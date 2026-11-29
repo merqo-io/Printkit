@@ -260,6 +260,29 @@ describe("BridgePanel", () => {
     ).toBeInTheDocument();
   });
 
+  it("asks before an in-app link leaves the page while the printer is paired", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    await enableAndPair();
+    await waitFor(() => {
+      expect(ensureBridgePrinter).toHaveBeenCalled();
+    });
+    const anchor = document.createElement("a");
+    anchor.href = "/dashboard/history";
+    document.body.append(anchor);
+    const event = new MouseEvent("click", {
+      bubbles: true,
+      cancelable: true,
+      button: 0,
+    });
+    anchor.dispatchEvent(event);
+    anchor.remove();
+    expect(confirm).toHaveBeenCalledWith(
+      expect.stringMatching(/stops printing orders/),
+    );
+    expect(event.defaultPrevented).toBe(true);
+    confirm.mockRestore();
+  });
+
   it("connects the printer and registers it when pairing", async () => {
     await enableAndPair();
 

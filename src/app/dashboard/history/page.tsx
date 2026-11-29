@@ -3,8 +3,7 @@ import Link from "next/link";
 import { getVendorSession } from "@/lib/vendor-session";
 import { isHistoryCursor, listPrintHistoryPage } from "@/lib/print-history";
 import { listActiveLocations } from "@/lib/print-locations";
-import { PageHeader } from "@merqo/ui";
-import { SegmentedControl } from "@/components/segmented-control";
+import { PageHeader, SegmentedControl } from "@merqo/ui";
 import { Button } from "@merqo/ui/primitives";
 import { JobHistoryTable } from "./job-history-table";
 
@@ -48,7 +47,8 @@ export default async function HistoryPage({
         description="Every label, newest first."
       />
       <SegmentedControl
-        label="Filter labels"
+        ariaLabel="Filter labels"
+        LinkComponent={Link}
         className="mb-4"
         options={[
           {

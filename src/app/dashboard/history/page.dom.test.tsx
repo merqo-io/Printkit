@@ -116,7 +116,7 @@ it("marks Needs a booth current with ?unrouted=1 and links back to all labels", 
   );
   expect(screen.getByRole("link", { name: "Needs a booth" })).toHaveAttribute(
     "aria-current",
-    "true",
+    "page",
   );
   const all = screen.getByRole("link", { name: "All labels" });
   expect(all).toHaveAttribute("href", "/dashboard/history");
@@ -127,7 +127,7 @@ it("marks All labels current by default and deep-links the booth filter", async 
   render(await HistoryPage({ searchParams: Promise.resolve({}) }));
   expect(screen.getByRole("link", { name: "All labels" })).toHaveAttribute(
     "aria-current",
-    "true",
+    "page",
   );
   expect(screen.getByRole("link", { name: "Needs a booth" })).toHaveAttribute(
     "href",

@@ -12,6 +12,10 @@ function setVisibility(state: "visible" | "hidden") {
     configurable: true,
     get: () => state,
   });
+  Object.defineProperty(document, "hidden", {
+    configurable: true,
+    get: () => state === "hidden",
+  });
 }
 
 describe("AutoRefresh", () => {
@@ -22,6 +26,11 @@ describe("AutoRefresh", () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it("does not refresh on mount, the page has just rendered", () => {
+    render(<AutoRefresh />);
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it("refreshes every 30 seconds while visible", () => {
