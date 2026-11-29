@@ -19,7 +19,7 @@ import {
 import { fetchLabelCanvas, fetchSampleLabelCanvas } from "@/lib/label-image";
 import { useJobDelivery } from "./use-job-delivery";
 import { useWakeLock } from "./use-wake-lock";
-import { useLeaveGuard } from "./use-leave-guard";
+import { useLeaveGuard } from "@merqo/ui";
 import {
   reportPrintResult,
   logBridgeEvent,
@@ -32,6 +32,8 @@ import type { NiimbotBluetoothClient } from "@mmote/niimbluelib";
 type PairState = "unpaired" | "connecting" | "connected" | "error" | "lost";
 
 const HEARTBEAT_MS = 20_000;
+const LEAVE_BRIDGE_MESSAGE =
+  "Leave this page? This device stops printing orders until you come back and pair the printer again.";
 
 const UNSUPPORTED_COPY: Record<
   Exclude<BluetoothSupport, "supported">,
@@ -101,7 +103,7 @@ export function BridgePanel({
   }, [disconnect]);
 
   useWakeLock(enabled);
-  useLeaveGuard(enabled && pairState === "connected");
+  useLeaveGuard(enabled && pairState === "connected", LEAVE_BRIDGE_MESSAGE);
 
   const enqueue = useCallback(
     (task: (isCurrent: () => boolean) => Promise<void>) => {
