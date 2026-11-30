@@ -42,31 +42,40 @@ const FRAME = "h-[580px] w-[270px]";
  */
 export function PrintStory() {
   const [state, dispatch] = useReducer(storyReducer, INITIAL_STATE);
-  const [scrolled, setScrolled] = useState<StoryStep | null>(null);
+  const [mounted, setMounted] = useState(false);
   const reduced = usePrefersReducedMotion();
   const wide = useWide();
   const story = useRef<DeviceStoryHandle>(null);
 
+  // Server HTML always shows stage 0; reduced-motion visitors land on the
+  // final state, so the section stays invisible until that swap has happened.
   useLayoutEffect(() => {
     if (reduced) dispatch({ type: "settle" });
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the server render cannot know the visitor's motion preference, so reveal only after mount
+    setMounted(true);
   }, [reduced]);
+
+  const wideRef = useRef(wide);
+  useEffect(() => {
+    wideRef.current = wide;
+  });
 
   const queued = state.stage === 2;
   useEffect(() => {
     if (!queued) return;
     const id = setTimeout(
-      () => dispatch({ type: "act", act: "print", wide }),
+      () => dispatch({ type: "act", act: "print", wide: wideRef.current }),
       PRINT_DELAY_MS,
     );
     return () => clearTimeout(id);
-  }, [queued, wide]);
+  }, [queued]);
 
   const act = (a: StoryAct) => {
     dispatch({ type: "act", act: a, wide });
     if (wide && !reduced) story.current?.followStep(stepAfter(a));
   };
 
-  const step = reduced && wide && scrolled ? scrolled : STEP_OF[state.stage];
+  const step = STEP_OF[state.stage];
   const focus = focusOf(state);
   const cued = cuedScreen(state);
 
@@ -80,71 +89,73 @@ export function PrintStory() {
   });
 
   return (
-    <DeviceStory
-      id="how"
-      eyebrow="One order, two screens"
-      heading="What your customer sees. What you see."
-      intro="Follow one order from the customer's phone to the label in your hand. Tap through it on both screens."
-      steps={STORY_STEPS}
-      step={step}
-      focus={`story-${focus}`}
-      announcement={announcement(state)}
-      ref={story}
-      onStepSelect={(n) => dispatch({ type: "go", step: n as StoryStep })}
-      onScrollStep={(n) =>
-        reduced
-          ? setScrolled(n as StoryStep)
-          : dispatch({ type: "scroll", step: n as StoryStep })
-      }
-      onFocusChange={(id) =>
-        dispatch({
-          type: "tab",
-          screen: id === "story-phone" ? "phone" : "dashboard",
-        })
-      }
-      replay={{
-        label: "Play it again",
-        visible: state.stage >= 3,
-        cued: state.stage === 4,
-      }}
-      onReplay={() => act("replay")}
-      devices={[
-        {
-          ...device("phone", "Customer's phone", state.stage !== 2),
-          node: (
-            <PhoneFrame
-              label="Customer's phone"
-              realistic
-              browserBar={{ url: "qkit.merqo.io" }}
-              statusTime={CLOCKS[state.stage]}
-              className={FRAME}
-            >
-              <StoryPhoneScreen
-                stage={state.stage}
-                onPlace={() => act("place")}
-              />
-            </PhoneFrame>
-          ),
-        },
-        {
-          ...device("dashboard", "Your dashboard", state.stage !== 1),
-          node: (
-            <PhoneFrame
-              label="Your dashboard"
-              realistic
-              browserBar={{ url: "printkit.merqo.io" }}
-              statusTime={CLOCKS[state.stage]}
-              className={FRAME}
-            >
-              <StoryDashboardScreen
-                stage={state.stage}
-                onPair={() => act("pair")}
-                onHistory={() => act("history")}
-              />
-            </PhoneFrame>
-          ),
-        },
-      ]}
-    />
+    <div className={mounted ? undefined : "motion-reduce:invisible"}>
+      <DeviceStory
+        id="how"
+        eyebrow="One order, two screens"
+        heading="What your customer sees. What you see."
+        intro="Follow one order from the customer's phone to the label in your hand. Tap through it on both screens."
+        steps={STORY_STEPS}
+        step={step}
+        focus={`story-${focus}`}
+        announcement={announcement(state)}
+        ref={story}
+        onStepSelect={(n) => dispatch({ type: "go", step: n as StoryStep })}
+        onScrollStep={(n) => dispatch({ type: "scroll", step: n as StoryStep })}
+        onFocusChange={(id) =>
+          dispatch({
+            type: "tab",
+            screen: id === "story-phone" ? "phone" : "dashboard",
+          })
+        }
+        replay={{
+          label: "Play it again",
+          visible: state.stage >= 3,
+          cued: state.stage === 4,
+        }}
+        onReplay={() => act("replay")}
+        devices={[
+          {
+            ...device(
+              "phone",
+              "Customer's phone",
+              state.stage === 1 || state.stage >= 3,
+            ),
+            node: (
+              <PhoneFrame
+                label="Customer's phone"
+                realistic
+                browserBar={{ url: "qkit.merqo.io" }}
+                statusTime={CLOCKS[state.stage]}
+                className={FRAME}
+              >
+                <StoryPhoneScreen
+                  stage={state.stage}
+                  onPlace={() => act("place")}
+                />
+              </PhoneFrame>
+            ),
+          },
+          {
+            ...device("dashboard", "Your dashboard", state.stage !== 1),
+            node: (
+              <PhoneFrame
+                label="Your dashboard"
+                realistic
+                browserBar={{ url: "printkit.merqo.io" }}
+                statusTime={CLOCKS[state.stage]}
+                className={FRAME}
+              >
+                <StoryDashboardScreen
+                  stage={state.stage}
+                  onPair={() => act("pair")}
+                  onHistory={() => act("history")}
+                />
+              </PhoneFrame>
+            ),
+          },
+        ]}
+      />
+    </div>
   );
 }
