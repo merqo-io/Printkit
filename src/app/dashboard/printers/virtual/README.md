@@ -21,9 +21,21 @@ when `VERCEL_ENV === "production"`.
   has a real printer, creates (or reuses) a `virtual` catalog printer for
   it, and returns a freshly minted device token.
 - `virtual-printer-panel.tsx` — the printer itself: polls every 3 seconds,
-  downloads the PNG when a job is ready, renders it on screen and confirms
+  downloads the PNG when a job is ready, renders it on screen (large,
+  pixelated, newest first, with time and job reference) and confirms
   it with a success code. One poll at a time, so a slow render cannot
-  overlap the next tick. The token lives in component state only.
+  overlap the next tick. Shows status, last poll time and label count, and
+  has a Stop button.
+- `ticker.ts` / `tick-worker.ts` — the poll clock. A dedicated Web Worker
+  counts the interval because hidden-tab main-thread timers are throttled
+  (to once a minute after about five minutes), which would drop the printer
+  offline mid-demo. Falls back to `setInterval` without Worker support.
+- `stored-session.ts` — keeps the device token and booth in `sessionStorage`
+  (Zod-validated, try/catch) so a reload resumes; Stop or a rejected token
+  clears it.
+- `loading.tsx` — route skeleton.
+- Printer health for the `virtual` catalog entry uses a five minute online
+  window (`printerState` in `src/lib/printers.ts`); real connectors keep 60s.
   Its pending label uses the ellipsis character ("Starting…"), matching every other pending button.
 - `virtual-printer-panel.dom.test.tsx` — idle state, a full job round trip
   (poll, fetch, render, confirm), the error path, and a failed poll that is

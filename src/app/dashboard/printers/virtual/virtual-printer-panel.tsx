@@ -10,13 +10,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@merqo/ui/primitives";
-import { formatTime, usePolling } from "@merqo/ui";
+import { formatTime } from "@merqo/ui";
 import { startVirtualPrinter } from "./actions";
+import { clearSession, loadSession, saveSession } from "./stored-session";
+import { createBrowserTickWorker, startTicker } from "./ticker";
 
 const POLL_INTERVAL_MS = 3000;
 const MAX_PREVIEWS = 20;
 
 type Printed = { jobId: string; src: string; at: string };
+type Link = "connecting" | "online" | "trouble";
 
 /**
  * A printer made of HTML. It speaks the same CloudPRNT exchange a real Star
@@ -32,74 +35,111 @@ export function VirtualPrinterPanel({
   const [token, setToken] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [printed, setPrinted] = useState<Printed[]>([]);
+  const [printedCount, setPrintedCount] = useState(0);
+  const [link, setLink] = useState<Link>("connecting");
+  const [lastPollAt, setLastPollAt] = useState<string | null>(null);
   const busyRef = useRef(false);
   const mountedRef = useRef(false);
   const printedRef = useRef<Printed[]>([]);
 
   useEffect(() => {
     mountedRef.current = true;
+    const saved = loadSession();
+    if (
+      saved &&
+      locations.some((location) => location.id === saved.locationId)
+    ) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage does not exist during SSR, so the resume must happen after mount
+      setLocationId(saved.locationId);
+      setToken(saved.token);
+    }
     return () => {
       mountedRef.current = false;
       for (const preview of printedRef.current)
         URL.revokeObjectURL(preview.src);
       printedRef.current = [];
     };
+  }, [locations]);
+
+  const stop = useCallback(() => {
+    clearSession();
+    setToken(null);
+    setLink("connecting");
+    setLastPollAt(null);
   }, []);
 
-  const pollOnce = useCallback(async (deviceToken: string) => {
-    if (busyRef.current || !mountedRef.current) return;
-    busyRef.current = true;
-    try {
-      const url = `/api/cloudprnt/${deviceToken}`;
-      const poll = await fetch(url, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          printerMAC: "virtual-printer",
-          statusCode: "200 OK",
-        }),
-      });
-      if (!poll.ok) return;
+  const pollOnce = useCallback(
+    async (deviceToken: string) => {
+      if (busyRef.current || !mountedRef.current) return;
+      busyRef.current = true;
+      try {
+        const url = `/api/cloudprnt/${deviceToken}`;
+        const poll = await fetch(url, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            printerMAC: "virtual-printer",
+            statusCode: "200 OK",
+          }),
+        });
+        if (!mountedRef.current) return;
+        if (poll.status === 401 || poll.status === 403 || poll.status === 404) {
+          stop();
+          toast.error("The virtual printer's token is no longer valid.");
+          return;
+        }
+        if (!poll.ok) {
+          setLink("trouble");
+          return;
+        }
+        setLink("online");
+        setLastPollAt(formatTime(new Date()));
 
-      const body: { jobReady?: boolean; jobToken?: string } = await poll.json();
-      if (!body.jobReady || !body.jobToken) return;
+        const body: { jobReady?: boolean; jobToken?: string } =
+          await poll.json();
+        if (!body.jobReady || !body.jobToken) return;
 
-      const jobId = body.jobToken;
-      const job = await fetch(`${url}?token=${encodeURIComponent(jobId)}`);
-      if (!job.ok) return;
+        const jobId = body.jobToken;
+        const job = await fetch(`${url}?token=${encodeURIComponent(jobId)}`);
+        if (!job.ok) return;
 
-      const blob = await job.blob();
-      if (!mountedRef.current) return;
-      const previews = [
-        {
-          jobId,
-          src: URL.createObjectURL(blob),
-          at: formatTime(new Date()),
-        },
-        ...printedRef.current,
-      ];
-      for (const dropped of previews.splice(MAX_PREVIEWS))
-        URL.revokeObjectURL(dropped.src);
-      printedRef.current = previews;
-      setPrinted(previews);
+        const blob = await job.blob();
+        if (!mountedRef.current) return;
+        const previews = [
+          {
+            jobId,
+            src: URL.createObjectURL(blob),
+            at: formatTime(new Date()),
+          },
+          ...printedRef.current,
+        ];
+        for (const dropped of previews.splice(MAX_PREVIEWS))
+          URL.revokeObjectURL(dropped.src);
+        printedRef.current = previews;
+        setPrinted(previews);
+        setPrintedCount((count) => count + 1);
 
-      await fetch(`${url}?token=${encodeURIComponent(jobId)}&code=200`, {
-        method: "DELETE",
-      });
-    } catch (err) {
-      console.error("virtual printer poll failed", err);
-    } finally {
-      busyRef.current = false;
-    }
-  }, []);
-
-  usePolling(
-    async () => {
-      if (!token) return;
-      await pollOnce(token);
+        await fetch(`${url}?token=${encodeURIComponent(jobId)}&code=200`, {
+          method: "DELETE",
+        });
+      } catch (err) {
+        console.error("virtual printer poll failed", err);
+        if (mountedRef.current) setLink("trouble");
+      } finally {
+        busyRef.current = false;
+      }
     },
-    { intervalMs: POLL_INTERVAL_MS, enabled: token !== null },
+    [stop],
   );
+
+  useEffect(() => {
+    if (!token) return;
+    return startTicker(
+      () => void pollOnce(token),
+      POLL_INTERVAL_MS,
+      createBrowserTickWorker,
+    );
+  }, [token, pollOnce]);
 
   const onStart = async () => {
     setStarting(true);
@@ -110,6 +150,7 @@ export function VirtualPrinterPanel({
         toast.error(result.error);
         return;
       }
+      saveSession({ token: result.token, locationId });
       setToken(result.token);
       toast.success("Virtual printer running");
     } catch {
@@ -120,14 +161,23 @@ export function VirtualPrinterPanel({
     }
   };
 
+  let statusText = "Connecting…";
+  if (link === "online") statusText = "Online, polling";
+  else if (link === "trouble") statusText = "Connection problem, retrying";
+
   return (
     <div className="space-y-6">
       {!token && (
         <div className="flex flex-wrap items-end gap-3">
           <div className="space-y-1">
-            <p className="text-sm font-medium">Booth</p>
+            <label
+              htmlFor="virtual-booth"
+              className="text-muted-foreground text-sm font-medium"
+            >
+              Booth
+            </label>
             <Select value={locationId} onValueChange={setLocationId}>
-              <SelectTrigger className="w-64">
+              <SelectTrigger id="virtual-booth" className="w-64">
                 <SelectValue placeholder="Choose a booth" />
               </SelectTrigger>
               <SelectContent>
@@ -145,23 +195,50 @@ export function VirtualPrinterPanel({
         </div>
       )}
 
+      {token && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+          <div role="status" aria-live="polite" className="space-y-0.5">
+            <p
+              className={
+                link === "online"
+                  ? "text-success-text font-medium"
+                  : "text-muted-foreground font-medium"
+              }
+            >
+              {statusText}
+            </p>
+            <p className="text-muted-foreground text-sm">
+              {lastPollAt ? `Last poll ${lastPollAt}` : "No poll yet"}
+              {" · "}
+              {printedCount === 1 ? "1 label" : `${printedCount} labels`}
+            </p>
+          </div>
+          <Button variant="outline" onClick={stop}>
+            Stop
+          </Button>
+        </div>
+      )}
+
       {token && printed.length === 0 && (
         <p className="text-muted-foreground text-sm">
-          Waiting for a job. Place an order in qkit for this booth.
+          Waiting for a job. Place an order in qkit for this booth, or press
+          Print test label on the Printers page or in the label designer.
         </p>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="space-y-4">
         {printed.map((label) => (
-          <figure key={label.src} className="rounded-lg border p-3">
-            {/* eslint-disable-next-line @next/next/no-img-element -- data-URL label preview, nothing for next/image to optimise */}
+          <figure key={label.src} className="rounded-lg border p-4">
+            {/* eslint-disable-next-line @next/next/no-img-element -- blob label preview, nothing for next/image to optimise */}
             <img
               src={label.src}
               alt={`Label for job ${label.jobId}`}
               className="w-full bg-white"
+              style={{ imageRendering: "pixelated" }}
             />
-            <figcaption className="text-muted-foreground mt-2 text-xs">
-              {label.at}
+            <figcaption className="text-muted-foreground mt-2 flex justify-between gap-3 text-sm">
+              <span>{label.at}</span>
+              <span className="truncate">Job {label.jobId}</span>
             </figcaption>
           </figure>
         ))}

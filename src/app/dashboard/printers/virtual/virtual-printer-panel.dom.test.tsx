@@ -59,6 +59,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  sessionStorage.clear();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -180,4 +181,58 @@ it("logs a failed poll and keeps polling instead of throwing", async () => {
   );
   expect(fetchMock.mock.calls.length).toBeGreaterThan(1);
   errorSpy.mockRestore();
+});
+
+describe("persistence and stop", () => {
+  afterEach(() => sessionStorage.clear());
+
+  it("resumes polling after a reload from the stored token", async () => {
+    sessionStorage.setItem(
+      "printkit.virtual-printer",
+      JSON.stringify({ token: "saved-tok", locationId: "loc-1" }),
+    );
+    const calls = mockFetchSequence(false);
+    render(<VirtualPrinterPanel locations={LOCATIONS} />);
+
+    expect(await screen.findByText(/online, polling/i)).toBeInTheDocument();
+    expect(calls[0]?.url).toBe("/api/cloudprnt/saved-tok");
+    expect(startVirtualPrinterMock).not.toHaveBeenCalled();
+  });
+
+  it("stops polling and forgets the token", async () => {
+    const calls = mockFetchSequence(false);
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    render(<VirtualPrinterPanel locations={LOCATIONS} />);
+    await user.click(screen.getByRole("button", { name: /start virtual/i }));
+    await screen.findByText(/online, polling/i);
+
+    await user.click(screen.getByRole("button", { name: /^stop$/i }));
+    const before = calls.length;
+    await act(async () => vi.advanceTimersByTimeAsync(9000));
+
+    expect(calls).toHaveLength(before);
+    expect(sessionStorage.getItem("printkit.virtual-printer")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: /start virtual/i }),
+    ).toBeInTheDocument();
+  });
+
+  it("drops a stored token the server rejects", async () => {
+    sessionStorage.setItem(
+      "printkit.virtual-printer",
+      JSON.stringify({ token: "old", locationId: "loc-1" }),
+    );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("{}", { status: 401 })),
+    );
+    render(<VirtualPrinterPanel locations={LOCATIONS} />);
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: /start virtual/i }),
+      ).toBeInTheDocument(),
+    );
+    expect(sessionStorage.getItem("printkit.virtual-printer")).toBeNull();
+  });
 });

@@ -33,7 +33,7 @@ export async function listLocationPrinterSummaries(vendorId: string) {
       location,
       printer,
       state: printer
-        ? printerState(printer.last_seen_at)
+        ? printerState(printer.last_seen_at, new Date(), printer.catalog_id)
         : ("not_set_up" as const),
     };
   });
