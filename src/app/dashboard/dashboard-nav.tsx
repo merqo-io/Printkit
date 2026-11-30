@@ -63,6 +63,7 @@ export function DashboardNav({
       feedbackSource="vendor"
       feedbackMetric="nps"
       showNps
+      textSizeKey="printkit:scale:dashboard"
     />
   );
 }

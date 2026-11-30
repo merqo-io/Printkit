@@ -26,4 +26,11 @@ describe("DashboardNav", () => {
       await screen.findByRole("menuitem", { name: "Bluetooth guide" }),
     ).toHaveAttribute("href", "/guides/bluetooth-printers");
   });
+
+  it("adds the text size control to the account menu", async () => {
+    const user = userEvent.setup();
+    render(<DashboardNav signOut={vi.fn()} accountName="Ada's Prints" />);
+    await user.click(screen.getByRole("button", { name: "Account menu" }));
+    expect(await screen.findByText("Text size")).toBeInTheDocument();
+  });
 });

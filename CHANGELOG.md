@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.11.0] - 2026-12-01
+
+### Added
+
+- Vendors can scale dashboard text from a "Text size" row (A-, percent reset, A+) in the account menu; the choice is saved per browser.
+
+### Changed
+
+- Repinned `@merqo/ui` to 0.66.0 (a57834e), which adds the shared type scale and the account menu text size control.
+
 ## [0.10.0] - 2026-12-01
 
 ### Added
