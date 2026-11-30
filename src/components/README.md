@@ -35,7 +35,9 @@ lastSeenAt })`: one booth's printer and whether it is reachable. On a phone the 
 - `text-link.tsx` — `TextLink`: the one inline link style (accent colour, offset
   underline, visible focus ring).
 - `site-footer.tsx` — `SiteFooter({ showSignIn })`: `@merqo/ui`'s shared
-  family `Footer` with the printkit wordmark, tagline and copyright. The
+  family `Footer` in its compact single-row layout (`layout="compact"`, as in
+  qkit; no FAQ link since printkit has no `/faq`) with the printkit wordmark,
+  "a Merqo kit" tagline and copyright. The
   dashboard hides the sign-in link (everyone there is signed in); the public
   `/about` page and Bluetooth guide show it. Same adapter shape as
   stockkit's `SiteFooter`.

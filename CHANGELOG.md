@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.10.0] - 2026-12-01
 
 ### Added
 
@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The footer now uses the compact single-row layout with the same tagline and copyright as qkit.
 - Printer picker select is 44px tall on touch screens.
 - Repinned `@merqo/ui` to 0.65.1 (35444a3), which also brings in 0.65.0. In the signed-in landing header the Dashboard link now sits evenly beside FAQ and About from `sm` up (4px from About, was 16px). Its plan-catalog and pricing changes do not touch this kit.
 - Repinned `@merqo/ui` to 0.64.1 (855c2fd). The shared `authErrorMessage` matches rate-limit and network messages on word boundaries; no exports changed.

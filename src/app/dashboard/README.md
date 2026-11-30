@@ -14,9 +14,8 @@ The authenticated vendor area (`/dashboard/*`).
   `@merqo/ui`'s `accountLabel` (stall name, else name, else email local part),
   passed to the nav as `accountName`, then wraps `children` in
   `dashboard-nav.tsx`'s `DashboardNav` and a `max-w-7xl` `<main>`, followed by
-  a `<footer>` rendering `@merqo/ui`'s `LegalFooterLinks` — printkit's
-  public landing is signed-out only, so the Terms/Privacy links also live in
-  the dashboard shell for signed-in vendors.
+  `components/site-footer.tsx`'s `SiteFooter` (the compact `@merqo/ui`
+  `Footer`, which carries the Terms/Privacy links; sign-in link off).
   The layout is a full-height column: nav, `main` (grows to fill), then
   `SiteFooter`, so the footer sits at the bottom of short pages instead of
   under the content. Nav and footer are hidden when printing.
