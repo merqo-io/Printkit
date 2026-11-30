@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Changed
+
+- Dashboard chrome follows the `@merqo/ui` standards: the Bridge panel uses the shared `Label` and `FormError`, section titles use the `text-base font-semibold` recipe, and the nav active state is covered by tests.
+
 ## [0.10.0] - 2026-12-01
 
 ### Added

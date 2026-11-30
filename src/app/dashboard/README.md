@@ -41,7 +41,7 @@ The authenticated vendor area (`/dashboard/*`).
 - `first-run-panel.tsx` — `FirstRunPanel`: three numbered steps (booth, printer, first label) with done marks; the first open step gets the magenta mark. A step is done only when every earlier step is done too. Renders nothing once all three are done. Drawn with the shared `SetupStepsEmpty`. Step 1 links to qkit only when `NEXT_PUBLIC_QKIT_URL` is an http(s) URL.
 - `auto-refresh.tsx` — `AutoRefresh`: client component built on the shared `usePolling` (`refetchOnFocus`) that calls `router.refresh()` every 30 s and when the window regains focus, never while the tab is hidden and not on mount Reusable on other pages.
 - `unrouted-jobs-notice.tsx` / `unrouted-jobs-notice.dom.test.tsx` — `UnroutedJobsNotice`: the warning `Notice` whose linked "Needs a booth (N)" leads to `/dashboard/history?unrouted=1`, followed by a plain sentence saying those orders did not print. Renders nothing for a count of zero. Also rendered by `src/app/dev/ui-states/unrouted/` for the e2e check.
-- `dashboard-nav.dom.test.tsx` — RTL/jsdom test: renders the wordmark and
+- `dashboard-nav.dom.test.tsx` — RTL/jsdom test: `isActive` route matching, exactly one `aria-current` link, renders the wordmark and
   vendor name.
 - `layout.dom.test.tsx` — RTL/jsdom test: renders the nav (mocked) with
   the vendor's stall name, plus the page `children`.
