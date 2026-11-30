@@ -12,7 +12,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- Repinned `@merqo/ui` to 0.66.0 (a57834e), which adds the shared type scale and the account menu text size control.
+- Repinned `@merqo/ui` to 0.67.0 (8d2da3a), which adds the shared type scale and the account menu text size control (0.66.0), plus csv, `useMediaQuery` and stored-value exports.
+- Dashboard chrome follows the `@merqo/ui` standards: the Bridge panel uses the shared `Label` and `FormError`, section titles use the `text-base font-semibold` recipe, and the nav active state is covered by tests.
 
 ## [0.10.0] - 2026-12-01
 
