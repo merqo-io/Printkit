@@ -36,10 +36,10 @@ describe("FirstRunPanel", () => {
   it("links steps 2 and 3 to the printers page", () => {
     render(<FirstRunPanel progress={none} />);
     expect(
-      screen.getByRole("link", { name: "Pick your printer." }),
-    ).toHaveAttribute("href", "/dashboard/printers");
+      screen.getByRole("link", { name: "Add your printer." }),
+    ).toHaveAttribute("href", "/dashboard/printers/new");
     expect(
-      screen.getByRole("link", { name: "Print your first label." }),
+      screen.getByRole("link", { name: "Print a test label." }),
     ).toHaveAttribute("href", "/dashboard/printers");
   });
 
