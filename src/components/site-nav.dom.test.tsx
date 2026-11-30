@@ -44,6 +44,10 @@ it("puts the printkit wordmark, About and sign in in the shared nav", () => {
     "href",
     "/dashboard",
   );
+  expect(screen.getByRole("link", { name: "Guides" })).toHaveAttribute(
+    "href",
+    "/guides",
+  );
   expect(screen.getByRole("link", { name: "About" })).toHaveAttribute(
     "href",
     "/about",

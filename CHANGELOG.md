@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Public pages follow the `@merqo/ui` standards: a new `/guides` index (it used to 404) lists the guides, the nav gains a Guides link, and the Bluetooth guide gets a back link and the shared card-title heading recipe.
 - Dashboard chrome follows the `@merqo/ui` standards: the Bridge panel uses the shared `Label` and `FormError`, section titles use the `text-base font-semibold` recipe, and the nav active state is covered by tests.
 
 ## [0.10.0] - 2026-12-01
