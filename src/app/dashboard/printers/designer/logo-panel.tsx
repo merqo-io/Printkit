@@ -4,6 +4,7 @@ import Image from "next/image";
 import type { StickerTemplate } from "@/lib/sticker-template";
 import { removeStickerLogo, uploadStickerLogo } from "./actions";
 import { examples } from "./sticker-content";
+import { findFreeSpot } from "./sticker-move";
 
 type Element = StickerTemplate["elements"][number];
 type LogoElement = Extract<Element, { kind: "logo" }>;
@@ -50,8 +51,7 @@ export function newLogoElement(
     id: crypto.randomUUID(),
     kind: "logo",
     path,
-    xMm: template.marginMm,
-    yMm: template.marginMm,
+    ...findFreeSpot(template, size, size),
     widthMm: size,
     heightMm: size,
   };
@@ -90,8 +90,8 @@ export function LogoPanel({
   const label = hasLogo ? "Replace logo" : "Upload logo";
   return (
     <div className="space-y-2">
-      <h2 className="text-lg font-semibold">Logo</h2>
-      <label className="block text-sm font-medium">
+      <h2 className="text-base font-semibold">Logo</h2>
+      <label className="text-muted-foreground block text-sm font-medium">
         {label}
         <input
           aria-label={label}
@@ -103,12 +103,12 @@ export function LogoPanel({
             event.target.value = "";
             if (file) onFile(file);
           }}
-          className="border-input bg-background mt-1 w-full rounded-md border px-3 py-2"
+          className="border-input bg-background mt-1 w-full rounded-md border px-3 py-2 pointer-coarse:min-h-11"
         />
       </label>
       <p className="text-muted-foreground text-sm">
-        PNG or JPEG, up to 512 KB and 1024 by 1024 pixels. Logos show in this
-        editor but are not printed yet.
+        PNG or JPEG, up to 512 KB and 1024 by 1024 pixels. The logo prints as a
+        black and white image.
       </p>
     </div>
   );

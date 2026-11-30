@@ -9,13 +9,16 @@ export function StickerSize({
 }) {
   return (
     <div>
-      <h2 className="text-lg font-semibold">Sticker size</h2>
+      <h2 className="text-base font-semibold">Sticker size</h2>
       <p className="text-muted-foreground text-sm">
         Width across the roll and length along the feed.
       </p>
       <div className="mt-3 grid grid-cols-2 gap-3">
         {(["widthMm", "heightMm"] as const).map((key) => (
-          <label key={key} className="text-sm font-medium">
+          <label
+            key={key}
+            className="text-muted-foreground text-sm font-medium"
+          >
             {key === "widthMm" ? "Width (mm)" : "Length (mm)"}
             <input
               aria-label={key === "widthMm" ? "Width (mm)" : "Length (mm)"}
@@ -34,7 +37,7 @@ export function StickerSize({
               onKeyDown={(event) => {
                 if (event.key === "Enter") event.currentTarget.blur();
               }}
-              className="border-input bg-background mt-1 w-full rounded-md border px-3 py-2"
+              className="border-input bg-background mt-1 w-full rounded-md border px-3 py-2 pointer-coarse:min-h-11"
             />
           </label>
         ))}
