@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - "Print test label" from the Printers page now prints the booth's saved design with a sample order (#001, items, booth name) instead of the generic "#TEST" label; with no saved design it still prints the default label. The designer no longer says that orders and logos are not printed yet: both are, except on Feie printers, which print the standard label.
+- First-run journey polish: the Overview shows a "Design your label" card once a booth has a printer but no design, first-run steps say "Add your printer" and "Print a test label", the printer setup step explains CloudPRNT, the Choose a printer empty state uses the shared `EmptyState`, and Overview links keep a 44px tap height. The setup page's `notFound()` for a bad printer or booth is now tested.
 - Label designer controls use the shared `@merqo/ui` button, label and section-title styles, with 44px tap targets on touch.
 - Dashboard chrome follows the `@merqo/ui` standards: the Bridge panel uses the shared `Label` and `FormError`, section titles use the `text-base font-semibold` recipe, and the nav active state is covered by tests.
 

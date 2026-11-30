@@ -274,3 +274,5 @@ The B1 calibration sample uses the shared label renderer at 40 mm across by 60 m
 ## Module-private constants
 
 Limits and windows that nothing outside their module reads (`KIT_LIMIT`, `STUCK_AFTER_MS`, `HEALTH_ONLINE_MS`, `SEEN_WRITE_THROTTLE_MS`, `MAX_BATCH_LABELS`, `MAX_LOGOS`, `AUTH_NEXT_MAX_AGE`) are not exported, so `knip` flags any that gain an unused export again. `job-expiry.ts` is the one source for `JOB_EXPIRY_MS` and `CONFIRM_TIMEOUT_MS`; `job-dispatch.ts` imports them rather than re-exporting. `render-job.test.ts` covers the saved-design path, the default-layout fallback and the booth-name lookup.
+
+- `sticker-design-status.ts` — `hasStickerDesign(supabase, vendorId)`: whether the vendor has an active label design; drives the Overview "Design your label" card and treats a read error as designed.

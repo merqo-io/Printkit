@@ -28,7 +28,7 @@ export function SetupStepsEmpty({
         className,
       )}
     >
-      <h2 id={headingId} className="text-lg font-semibold">
+      <h2 id={headingId} className="text-base font-semibold">
         {heading}
       </h2>
       <ol className="mt-4 space-y-3">
@@ -94,7 +94,7 @@ export function boothPrintingSteps(qkitUrl: string | undefined): SetupStep[] {
         "In qkit, turn on printing for your booth."
       ),
     },
-    { body: "Pick your printer here." },
+    { body: "Add your printer here." },
     { body: "Print a test label." },
   ];
 }
