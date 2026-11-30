@@ -180,4 +180,25 @@ describe("buildTestPrintPayload", () => {
       designIgnored: true,
     });
   });
+
+  it("logs a failed booth label read and still builds the payload", async () => {
+    const { service } = fakeService(
+      { data: { design: defaultStickerTemplate }, error: null },
+      { data: null, error: { message: "label boom" } },
+    );
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { payload, designIgnored } = await buildTestPrintPayload(
+      service,
+      "v1",
+      "l1",
+      "Printer A",
+    );
+    expect(designIgnored).toBe(false);
+    expect(payload).toMatchObject({ booth_name: "" });
+    expect(spy).toHaveBeenCalledWith(
+      "test print: booth label read failed",
+      "label boom",
+    );
+    spy.mockRestore();
+  });
 });

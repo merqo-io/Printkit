@@ -48,12 +48,15 @@ export async function buildTestPrintPayload(
     return { payload: fallback, designIgnored: true };
   }
 
-  const { data: location } = await service
+  const { data: location, error: locationError } = await service
     .from("print_locations")
     .select("label")
     .eq("id", locationId)
     .eq("vendor_id", vendorId)
     .maybeSingle();
+  if (locationError) {
+    console.error("test print: booth label read failed", locationError.message);
+  }
   return {
     // The raw saved JSON, as create_label_batch freezes it, not the parsed copy.
     payload: {
