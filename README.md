@@ -124,7 +124,7 @@ server log.
 
 History (and the Overview's recent list) shows each label as a card on a phone
 and as a table from the `md` (768px) breakpoint up. An "All labels / Needs a booth"
-control filters the list (`?unrouted=1` still deep-links to it), test prints
+control (a client component, `src/app/dashboard/history/history-filter.tsx`) filters the list (`?unrouted=1` still deep-links to it), test prints
 have no Reprint, and the copy says "labels" rather than "jobs".
 
 `/reset-password` shows its form only to the session a fresh reset link
