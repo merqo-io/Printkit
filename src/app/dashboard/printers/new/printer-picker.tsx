@@ -165,7 +165,7 @@ export function PrinterPicker({
               id="sort"
               value={sort}
               onChange={(event) => setSort(event.target.value as Sort)}
-              className="border-input focus-visible:border-ring focus-visible:ring-ring/50 h-8 appearance-none rounded-md border bg-transparent pr-8 pl-3 text-sm shadow-xs outline-none focus-visible:ring-[3px] pointer-coarse:h-10 dark:bg-input/30"
+              className="border-input focus-visible:border-ring focus-visible:ring-ring/50 h-8 appearance-none rounded-md border bg-transparent pr-8 pl-3 text-sm shadow-xs outline-none focus-visible:ring-[3px] pointer-coarse:h-11 dark:bg-input/30"
             >
               <option value="recommended">Recommended</option>
               <option value="setup">Easiest setup</option>

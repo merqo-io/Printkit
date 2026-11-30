@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Printer picker select is 44px tall on touch screens.
 - Repinned `@merqo/ui` to 0.65.1 (35444a3), which also brings in 0.65.0. In the signed-in landing header the Dashboard link now sits evenly beside FAQ and About from `sm` up (4px from About, was 16px). Its plan-catalog and pricing changes do not touch this kit.
 - Repinned `@merqo/ui` to 0.64.1 (855c2fd). The shared `authErrorMessage` matches rate-limit and network messages on word boundaries; no exports changed.
 - Repinned `@merqo/ui` to 0.64.0 (1de01b1), which fixes the React #441 crash when `Timestamp` is server-rendered and normalises the legacy `starter` tier to `qkit`.
