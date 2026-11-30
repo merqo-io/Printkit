@@ -106,6 +106,14 @@ describe("PrinterPicker", () => {
     expect(cardNames().slice(0, 2)).toEqual(["FP-N20W", "FP-N20H"]);
   });
 
+  it("makes the sort select 44px tall on touch screens", () => {
+    renderPicker();
+    const sort = screen.getByLabelText("Sort");
+
+    expect(sort.className).toContain("pointer-coarse:h-11");
+    expect(sort.className).not.toContain("pointer-coarse:h-10");
+  });
+
   it("puts the cheapest printer with no monthly cost first by default", () => {
     renderPicker();
     expect(cardNames().slice(0, 3)).toEqual([
