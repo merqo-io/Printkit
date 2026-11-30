@@ -5,6 +5,8 @@ export type DesignerPrinter = {
   connector: string;
   labelWidthMm: number;
   labelHeightMm: number;
+  /** No recent heartbeat from the printer (printers.last_seen_at). */
+  offline?: boolean;
 };
 
 const close = (a: number, b: number) => Math.abs(a - b) < 0.05;

@@ -17,7 +17,10 @@ vi.mock("@/lib/vendor-session", () => ({ getVendorSession: mocks.session }));
 vi.mock("@/lib/print-locations", () => ({
   listActiveLocations: mocks.locations,
 }));
-vi.mock("@/lib/printers", () => ({ getPrinterByLocation: async () => null }));
+vi.mock("@/lib/printers", () => ({
+  getPrinterByLocation: async () => null,
+  printerState: () => "online",
+}));
 vi.mock("./sticker-designer", () => ({
   StickerDesigner: ({
     locationId,
@@ -106,6 +109,28 @@ describe("sticker designer page", () => {
     expect(
       screen.getByText(/Booth booth-1, width default/),
     ).toBeInTheDocument();
+  });
+  it("opens the first booth and offers a picker when there are several", async () => {
+    mocks.locations.mockResolvedValue([
+      { id: "booth-1", label: "Cart" },
+      { id: "booth-2", label: "Stall" },
+    ]);
+    render(await DesignerPage({ searchParams: Promise.resolve({}) }));
+    expect(screen.getByText(/Booth booth-1/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Stall" })).toHaveAttribute(
+      "href",
+      "/dashboard/printers/designer?location=booth-2",
+    );
+    expect(screen.getByRole("link", { name: "Cart" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+  it("has nothing to design without a booth", async () => {
+    mocks.locations.mockResolvedValue([]);
+    await expect(
+      DesignerPage({ searchParams: Promise.resolve({}) }),
+    ).rejects.toThrow("not found");
   });
   it("rejects booths that do not belong to the vendor", async () => {
     await expect(

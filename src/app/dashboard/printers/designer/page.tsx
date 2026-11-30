@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { PageHeader } from "@merqo/ui";
+import { Button } from "@merqo/ui/primitives";
 import { PrintersBackLink } from "@/components/printers-back-link";
 import { getVendorSession } from "@/lib/vendor-session";
 import { listActiveLocations } from "@/lib/print-locations";
-import { getPrinterByLocation } from "@/lib/printers";
+import { getPrinterByLocation, printerState } from "@/lib/printers";
 import { getCatalogEntry } from "@/lib/printer-catalog";
 import { stickerTemplateSchema } from "@/lib/sticker-template";
 import { StickerDesigner } from "./sticker-designer";
@@ -24,9 +26,11 @@ export default async function DesignerPage({
     listActiveLocations(user.id),
     searchParams,
   ]);
-  let location = locations.length === 1 ? locations[0] : undefined;
-  if (params.location)
-    location = locations.find((item) => item.id === params.location);
+  // Without ?location the first booth opens, with a picker for the others, so
+  // a vendor with several booths never lands on a 404.
+  const location = params.location
+    ? locations.find((item) => item.id === params.location)
+    : locations[0];
   if (!location) notFound();
   const { data, error } = await supabase
     .from("sticker_templates")
@@ -46,6 +50,7 @@ export default async function DesignerPage({
         connector: printerRow.connector,
         labelWidthMm: Number(printerRow.label_width_mm),
         labelHeightMm: Number(printerRow.label_height_mm),
+        offline: printerState(printerRow.last_seen_at) !== "online",
       }
     : undefined;
   return (
@@ -57,7 +62,27 @@ export default async function DesignerPage({
         back={<PrintersBackLink />}
         description={`Design a label for ${location.label}.`}
       />
+      {locations.length > 1 && (
+        <nav aria-label="Booths" className="flex flex-wrap gap-2">
+          {locations.map((item) => (
+            <Button
+              key={item.id}
+              asChild
+              size="sm"
+              variant={item.id === location.id ? "default" : "outline"}
+            >
+              <Link
+                href={`/dashboard/printers/designer?location=${item.id}`}
+                aria-current={item.id === location.id ? "page" : undefined}
+              >
+                {item.label}
+              </Link>
+            </Button>
+          ))}
+        </nav>
+      )}
       <StickerDesigner
+        key={location.id}
         locationId={location.id}
         initialTemplate={initial?.data}
         initialLogoUrls={logoUrls}

@@ -9,6 +9,7 @@ import { dispatchJob } from "@/lib/job-dispatch";
 import { printerState } from "@/lib/printers";
 import { merqoUpgradeUrl } from "@/lib/upgrade-url";
 import { TEST_PRINT_SOURCE_KIT } from "@/lib/test-print";
+import { buildTestPrintPayload } from "@/lib/test-print-payload";
 import {
   LABELS_UPGRADE_MESSAGE,
   vendorHasLabelAccess,
@@ -121,7 +122,8 @@ async function labelAccessError(
 }
 
 /**
- * Queues one sample label for a booth's printer. It goes through the same
+ * Queues one sample label for a booth's printer, drawn from the booth's saved
+ * design when it has one. It goes through the same
  * queue as real orders, so a label that prints proves the whole route works.
  * Ownership is re-derived from the session before the service-role write, and
  * a second test within a minute is refused so a double click cannot print a
@@ -183,10 +185,12 @@ export async function sendTestPrint(
       source_kit: TEST_PRINT_SOURCE_KIT,
       source_ref: crypto.randomUUID(),
       location_id: parsed.data,
-      payload: {
-        customer_name: printer.display_name || "Test print",
-        order_number: "TEST",
-      },
+      payload: await buildTestPrintPayload(
+        service,
+        user.id,
+        parsed.data,
+        printer.display_name,
+      ),
     })
     .select("id")
     .single();

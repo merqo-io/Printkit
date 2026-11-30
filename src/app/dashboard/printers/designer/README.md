@@ -2,7 +2,9 @@
 
 The authenticated, booth-scoped editor supports sticker dimensions, field positioning, typography, and a thermal-rendered sample preview. Vendors can save versioned designs after the owner applies the migration. The save action checks ownership, geometry, printer width, and sample overflow.
 
-Saved designs print on live orders, scaled to the paired printer's label size. The designer shows a note when that size differs from the design, and, for a Feie printer, that it prints the standard label. The sample preview never sends a print job.
+Saved designs print on live orders, scaled to the paired printer's label size. The designer shows a note when that size differs from the design, and, for a Feie printer, that it prints the standard label. The sample preview never sends a print job. The "Print test label" button saves a changed design first, then reuses `sendTestPrint` (so its one-minute cooldown and label-access check apply); it is off with a stated reason when the booth has no printer or the printer is offline.
+
+Without `?location` the page opens the first booth and shows a booth picker when the vendor has several; an unknown booth id is still a 404. New fields and logos are placed by `findFreeSpot` in `sticker-move.ts` so they do not overlap existing elements. The rendered preview is kept in a blob URL that is revoked on the next edit or render, and its request times out after 20 seconds.
 
 ## Moving fields
 

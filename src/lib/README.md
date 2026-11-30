@@ -149,6 +149,7 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   `reprintJob` when access is denied.
 - `list-all-users.ts` — `listAllUsers(supabase)`: every auth user across
   `listUsers()` pages (1000 per page, 50-page ceiling), for the email lookup.
+- `test-print-payload.ts` - `buildTestPrintPayload`: the payload of a dashboard test label. With a valid saved design for the booth it carries `_printkit_sticker_template` plus a sample order (#001, Alex, Kopi, booth name), so `renderSnapshotLabel` draws the design exactly like a live order; otherwise the plain "#TEST" payload.
 - `test-print.ts` - `TEST_PRINT_SOURCE_KIT` / `isTestPrint`: the `source_kit` of dashboard test labels; `notifyKitPrintStatus` returns early for it. `test-print.test.ts` pins the value, which `scripts/create-kit-key-input.mjs` hardcodes as a reserved kit slug.
 - `kit-callback.ts` — `notifyKitPrintStatus(kitSlug, sourceRef, status)`:
   fire-and-forget outbound callback on job status change, kit-agnostic —

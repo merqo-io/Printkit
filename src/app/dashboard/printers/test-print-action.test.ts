@@ -15,6 +15,11 @@ vi.mock("@/lib/vendor-entitlement", () => ({
 const dispatch = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/job-dispatch", () => ({ dispatchJob: dispatch }));
 
+const buildPayload = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/test-print-payload", () => ({
+  buildTestPrintPayload: buildPayload,
+}));
+
 const L = "22222222-2222-4222-8222-222222222222";
 const state = vi.hoisted(() => ({
   printer: null as { display_name: string; last_seen_at: string | null } | null,
@@ -92,10 +97,27 @@ beforeEach(() => {
   state.inserted = [];
   state.audits = [];
   dispatch.mockResolvedValue(undefined);
+  buildPayload.mockResolvedValue({
+    customer_name: "Printer A",
+    order_number: "TEST",
+  });
   access.mockResolvedValue(true);
 });
 
 describe("sendTestPrint", () => {
+  it("queues the payload built from the booth's saved design", async () => {
+    const payload = { order_number: "001", _printkit_sticker_template: {} };
+    buildPayload.mockResolvedValue(payload);
+    await sendTestPrint(L);
+    expect(buildPayload).toHaveBeenCalledWith(
+      expect.anything(),
+      "vendor-a",
+      L,
+      "Printer A",
+    );
+    expect(state.inserted[0]).toMatchObject({ payload });
+  });
+
   it("rejects an id that is not a uuid", async () => {
     expect(await sendTestPrint("nope")).toEqual({
       ok: false,

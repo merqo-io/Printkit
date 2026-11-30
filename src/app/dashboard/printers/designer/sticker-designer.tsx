@@ -2,6 +2,10 @@
 
 import Image from "next/image";
 import { FormError } from "@merqo/ui";
+import { Button } from "@merqo/ui/primitives";
+import { PositionPanel } from "./position-panel";
+import { PrintStatus, type PrintOutcome } from "./print-status";
+import { sendTestPrint } from "../actions";
 import { saveStickerDesign } from "./actions";
 import { StickerSize } from "./sticker-size";
 import { PrinterFitNotice, type DesignerPrinter } from "./printer-fit-notice";
@@ -52,14 +56,29 @@ export function StickerDesigner({
   const [rendering, setRendering] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [printing, setPrinting] = useState(false);
+  const [printOutcome, setPrintOutcome] = useState<PrintOutcome>(null);
   const previewVersion = useRef(0);
   const editVersion = useRef(0);
+  const renderedUrl = useRef<string | null>(null);
+  const previewPanel = useRef<HTMLDivElement>(null);
+  // Revoked by hand rather than in an effect on `rendered`: a strict-mode
+  // effect replay would free the URL while the image is still showing it.
+  const showRendered = (url: string | null) => {
+    if (renderedUrl.current) URL.revokeObjectURL(renderedUrl.current);
+    renderedUrl.current = url;
+    setRendered(url);
+  };
   useEffect(
     () => () => {
-      if (rendered) URL.revokeObjectURL(rendered);
+      if (renderedUrl.current) URL.revokeObjectURL(renderedUrl.current);
     },
-    [rendered],
+    [],
   );
+  useEffect(() => {
+    if (rendered) previewPanel.current?.scrollIntoView?.({ block: "nearest" });
+  }, [rendered]);
   const drag = useRef<DragState | null>(null);
   const selected = template.elements.find(
     (element) => element.id === selectedId,
@@ -84,8 +103,10 @@ export function StickerDesigner({
   function invalidate() {
     previewVersion.current += 1;
     editVersion.current += 1;
-    setRendered(null);
+    showRendered(null);
     setSaved(false);
+    setDirty(true);
+    setPrintOutcome(null);
   }
 
   async function renderPreview() {
@@ -101,6 +122,8 @@ export function StickerDesigner({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(template),
+        // A stalled request must not leave the button spinning forever.
+        signal: AbortSignal.timeout(20_000),
       });
       if (version !== previewVersion.current) return;
       if (!response.ok) {
@@ -119,7 +142,7 @@ export function StickerDesigner({
       }
       const blob = await response.blob();
       if (version !== previewVersion.current) return;
-      setRendered(URL.createObjectURL(blob));
+      showRendered(URL.createObjectURL(blob));
     } catch {
       if (version === previewVersion.current)
         setError(
@@ -129,6 +152,66 @@ export function StickerDesigner({
       if (version === previewVersion.current) setRendering(false);
     }
   }
+
+  // Returns whether the saved design now matches what is on screen.
+  async function save(): Promise<boolean> {
+    if (!locationId) return false;
+    setSaving(true);
+    setSaved(false);
+    const version = editVersion.current;
+    const result = await saveStickerDesign(locationId, template).catch(() => ({
+      ok: false as const,
+      error: "Could not save your design. Please try again.",
+    }));
+    setSaving(false);
+    if (!result.ok) {
+      setError(result.error);
+      return false;
+    }
+    if (version !== editVersion.current) return false;
+    setSaved(true);
+    setDirty(false);
+    return true;
+  }
+
+  async function printTest() {
+    if (!locationId || printing) return;
+    setPrinting(true);
+    setPrintOutcome(null);
+    try {
+      if (dirty && !(await save())) return;
+      const result = await sendTestPrint(locationId);
+      setPrintOutcome(
+        result.ok
+          ? {
+              tone: "ok",
+              text: result.offline
+                ? "Test label queued. It will print when the printer is back online."
+                : "Test label sent. It should print in a few seconds.",
+            }
+          : {
+              tone: "error",
+              text: result.error,
+              upgradeUrl: result.upgradeUrl,
+            },
+      );
+    } catch {
+      setPrintOutcome({
+        tone: "error",
+        text: "Could not send the test label. Please try again.",
+      });
+    } finally {
+      setPrinting(false);
+    }
+  }
+
+  function printBlockReason() {
+    if (!printer) return "Add a printer to this booth to print a test label.";
+    if (printer.offline)
+      return "The printer is offline. Test printing is off until it is back online.";
+    return "";
+  }
+  const printBlocker = printBlockReason();
 
   function updateElement(id: string, values: Partial<Element>) {
     update({
@@ -222,65 +305,54 @@ export function StickerDesigner({
 
   return (
     <div className="space-y-5">
-      <p
-        role="status"
-        className="bg-muted text-muted-foreground rounded-lg p-4 text-sm"
-      >
-        Designs can be saved for this booth. Order printing does not use them
-        yet.
-      </p>
       <div className="flex flex-wrap items-center gap-3">
         {locationId && (
-          <button
+          <Button type="button" disabled={saving} onClick={() => void save()}>
+            {saving ? "Saving…" : "Save design"}
+          </Button>
+        )}
+        <Button
+          type="button"
+          variant="outline"
+          onClick={renderPreview}
+          disabled={rendering}
+        >
+          {rendering ? "Rendering…" : "Render print preview"}
+        </Button>
+        {locationId && (
+          <Button
             type="button"
-            disabled={saving}
-            onClick={async () => {
-              setSaving(true);
-              setSaved(false);
-              const version = editVersion.current;
-              const result = await saveStickerDesign(
-                locationId,
-                template,
-              ).catch(() => ({
-                ok: false as const,
-                error: "Could not save your design. Please try again.",
-              }));
-              if (result.ok && version === editVersion.current) setSaved(true);
-              else if (!result.ok) setError(result.error);
-              setSaving(false);
-            }}
-            className="bg-primary text-primary-foreground rounded-md px-4 py-2 text-sm font-medium disabled:opacity-50"
+            variant="outline"
+            onClick={() => void printTest()}
+            disabled={printing || saving || Boolean(printBlocker)}
+            aria-describedby="designer-print-status"
           >
-            {saving ? "Saving�" : "Save design"}
-          </button>
+            {printing ? "Sending…" : "Print test label"}
+          </Button>
         )}
         {saved && (
           <span role="status" className="text-sm">
             Design saved for this booth.
           </span>
         )}
-        <button
-          type="button"
-          onClick={renderPreview}
-          disabled={rendering}
-          className="border-input rounded-md border px-4 py-2 text-sm font-medium disabled:opacity-50"
-        >
-          {rendering ? "Rendering�" : "Render print preview"}
-        </button>
-        <span className="text-muted-foreground text-sm">
-          This preview uses the printer renderer and does not print.
-        </span>
       </div>
+      <PrintStatus
+        blocker={locationId ? printBlocker : ""}
+        outcome={printOutcome}
+      />
       {rendered && (
-        <div className="bg-muted rounded-lg p-4">
+        <div ref={previewPanel} className="bg-muted rounded-lg p-4">
           <p className="mb-3 text-sm font-medium">Rendered print preview</p>
           <Image
             unoptimized
             src={rendered}
             width={320}
-            height={480}
+            height={Math.max(
+              1,
+              Math.round((320 * template.heightMm) / template.widthMm),
+            )}
             alt="Rendered sample sticker"
-            className="h-auto max-w-full"
+            className="h-auto max-w-full bg-white [image-rendering:pixelated]"
           />
         </div>
       )}
@@ -340,21 +412,23 @@ export function StickerDesigner({
           <PrinterFitNotice printer={printer} template={template} />
           <StickerSize template={template} onChange={update} />
           <div>
-            <h2 className="text-lg font-semibold">Fields</h2>
+            <h2 className="text-base font-semibold">Fields</h2>
             <p className="text-muted-foreground text-sm">
               Select a field, then drag it on the sticker or use the arrow keys.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               {template.elements.map((element) => (
-                <button
+                <Button
                   key={element.id}
                   type="button"
+                  variant="outline"
+                  size="sm"
                   aria-pressed={selectedId === element.id}
                   onClick={() => setSelectedId(element.id)}
-                  className="border-input rounded-md border px-3 py-2 text-sm aria-pressed:border-foreground aria-pressed:font-semibold"
+                  className="aria-pressed:border-foreground aria-pressed:font-semibold"
                 >
                   {element.kind === "field" ? names[element.field] : "Logo"}
-                </button>
+                </Button>
               ))}
             </div>
           </div>
@@ -376,114 +450,27 @@ export function StickerDesigner({
             />
           )}
           {selected && (
-            <div className="space-y-3">
-              <h2 className="text-lg font-semibold">Position and size</h2>
-              <div className="grid grid-cols-2 gap-3">
-                {(
-                  [
-                    ["xMm", "Left (mm)"],
-                    ["yMm", "Top (mm)"],
-                    ["widthMm", "Field width (mm)"],
-                    ["heightMm", "Field height (mm)"],
-                  ] as const
-                ).map(([key, label]) => (
-                  <label key={key} className="text-sm font-medium">
-                    {label}
-                    <input
-                      aria-label={label}
-                      type="number"
-                      step="0.5"
-                      value={selected[key]}
-                      onChange={(event) =>
-                        updateElement(selected.id, {
-                          [key]: Number(event.target.value),
-                        })
-                      }
-                      className="border-input bg-background mt-1 w-full rounded-md border px-3 py-2"
-                    />
-                  </label>
-                ))}
-              </div>
-              {selected.kind === "field" && (
-                <label className="block text-sm font-medium">
-                  Text size (mm)
-                  <input
-                    aria-label="Text size (mm)"
-                    type="number"
-                    min="1.5"
-                    step="0.5"
-                    value={selected.fontSizeMm}
-                    onChange={(event) =>
-                      updateElement(selected.id, {
-                        fontSizeMm: Number(event.target.value),
-                      })
-                    }
-                    className="border-input bg-background mt-1 w-full rounded-md border px-3 py-2"
-                  />
-                </label>
-              )}
-              {selected.kind === "field" && (
-                <div className="space-y-3">
-                  <label className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={selected.bold}
-                      onChange={(event) =>
-                        updateElement(selected.id, {
-                          bold: event.target.checked,
-                        })
-                      }
-                    />{" "}
-                    Bold text
-                  </label>
-                  <label className="block text-sm font-medium">
-                    Alignment
-                    <select
-                      aria-label="Alignment"
-                      value={selected.align}
-                      onChange={(event) => {
-                        const alignment = event.target.value;
-                        if (
-                          alignment === "left" ||
-                          alignment === "center" ||
-                          alignment === "right"
-                        )
-                          updateElement(selected.id, { align: alignment });
-                      }}
-                      className="border-input bg-background mt-1 w-full rounded-md border px-3 py-2"
-                    >
-                      <option value="left">Left</option>
-                      <option value="center">Center</option>
-                      <option value="right">Right</option>
-                    </select>
-                  </label>
-                </div>
-              )}
-              <button
-                type="button"
-                disabled={template.elements.length <= 1}
-                className="border-input rounded-md border px-3 py-2 text-sm disabled:opacity-50"
-                onClick={() => {
-                  const elements = template.elements.filter(
-                    (element) => element.id !== selected.id,
-                  );
-                  if (elements.length) {
-                    update({ ...template, elements });
-                    setSelectedId(elements[0].id);
-                    if (selected.kind === "logo" && locationId)
-                      discardLogo(locationId, selected.path, forgetLogoUrl);
-                  }
-                }}
-              >
-                {selected.kind === "logo" ? "Remove logo" : "Remove field"}
-              </button>
-            </div>
+            <PositionPanel
+              selected={selected}
+              canRemove={template.elements.length > 1}
+              onChange={(values) => updateElement(selected.id, values)}
+              onRemove={() => {
+                const elements = template.elements.filter(
+                  (element) => element.id !== selected.id,
+                );
+                update({ ...template, elements });
+                setSelectedId(elements[0].id);
+                if (selected.kind === "logo" && locationId)
+                  discardLogo(locationId, selected.path, forgetLogoUrl);
+              }}
+            />
           )}
           <FormError message={error} />
-          <button
+          <Button
             type="button"
+            variant="outline"
             disabled={!history.length}
-            className="border-input mr-2 rounded-md border px-4 py-2 text-sm font-medium disabled:opacity-50"
+            className="mr-2"
             onClick={() => {
               const previous = history[history.length - 1];
               if (previous) {
@@ -496,10 +483,10 @@ export function StickerDesigner({
             }}
           >
             Undo
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="border-input rounded-md border px-4 py-2 text-sm font-medium"
+            variant="outline"
             onClick={() => {
               invalidate();
               setRendering(false);
@@ -510,7 +497,7 @@ export function StickerDesigner({
             }}
           >
             Reset preview
-          </button>
+          </Button>
         </section>
       </div>
     </div>
