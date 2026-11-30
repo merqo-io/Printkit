@@ -2,8 +2,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { Hero } from "./hero";
-import { PrintJourney } from "./print-journey";
-import { LandingClosing, LandingFaq } from "./sections";
+import { PrintStory } from "./print-story";
+import { LandingClosing, LandingFaq, LandingValue } from "./sections";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -24,7 +24,8 @@ function renderLanding() {
   return render(
     <main>
       <Hero />
-      <PrintJourney />
+      <PrintStory />
+      <LandingValue />
       <LandingFaq />
       <LandingClosing />
     </main>,
@@ -55,7 +56,7 @@ describe("landing guardrails", () => {
   it("tells the journey in three steps and the FAQ in three rows", () => {
     stubReducedMotion(true);
     renderLanding();
-    expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(3);
+    expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(4);
     expect(document.getElementById("how")).not.toBeNull();
     expect(document.querySelectorAll("[data-faq-row]")).toHaveLength(3);
   });
@@ -74,5 +75,6 @@ describe("landing guardrails", () => {
     expect(screen.getAllByText("Printed").length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "Replay" })).toBeNull();
     expect(screen.getAllByText("Connected").length).toBeGreaterThan(0);
+    expect(screen.getByText("History")).toBeInTheDocument();
   });
 });

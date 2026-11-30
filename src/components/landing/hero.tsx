@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
-import { PhoneFrame, usePrefersReducedMotion } from "@merqo/ui";
+import { ArrowRight, Printer } from "lucide-react";
+import { ElevatedCard, PhoneFrame, usePrefersReducedMotion } from "@merqo/ui";
 import { Badge, Button } from "@merqo/ui/primitives";
 import type { PrintJobStatus } from "@/lib/print-jobs";
 import { CONTAINER } from "./rhythm";
@@ -49,55 +49,73 @@ function useHeroPlay() {
 export function Hero() {
   const { frame, showReplay, replay } = useHeroPlay();
   return (
-    <section
-      className={`${CONTAINER} grid items-center gap-12 py-16 sm:py-24 lg:grid-cols-2`}
-    >
-      <div>
-        <div className="flex flex-wrap items-center gap-3">
-          <Badge variant="outline">In build</Badge>
-          <p className="text-muted-foreground text-sm">
-            Built, not yet tried with vendors.
-          </p>
+    <section className="pt-[clamp(40px,7vw,96px)] pb-[clamp(56px,8vw,112px)]">
+      <div className={CONTAINER}>
+        <div className="grid items-center gap-10 min-[960px]:grid-cols-[1.05fr_1fr] min-[960px]:gap-16">
+          <div className="flex min-w-0 flex-col">
+            <div className="flex flex-wrap items-center gap-3">
+              <Badge variant="outline">In build</Badge>
+              <p className="text-muted-foreground text-[15px]">
+                Built, not yet tried with vendors.
+              </p>
+            </div>
+            <span className="bg-primary/12 text-primary mt-3.5 inline-flex items-center gap-2 self-start rounded-full px-3.5 py-1.5 text-xs font-semibold tracking-[0.18em] uppercase">
+              <Printer className="size-3.5" aria-hidden="true" />
+              Order in · label out
+            </span>
+            <h1 className="font-display mt-[22px] text-[clamp(44px,6.4vw,80px)] leading-[1.02] font-semibold tracking-[-0.02em] text-balance">
+              Every order, <br />
+              printed for you.
+            </h1>
+            <p className="text-muted-foreground mt-6 max-w-[34em] text-[clamp(17px,1.6vw,20px)] leading-[1.55]">
+              printkit turns each order from your qkit booth into a label on
+              your own printer. A Bluetooth printer needs a phone or laptop with
+              Chrome beside it to carry each label across.
+            </p>
+            <div className="mt-9 flex flex-wrap gap-3">
+              <Button
+                asChild
+                size="lg"
+                className="h-12 rounded-lg px-[26px] text-base font-semibold"
+              >
+                <Link href="/login">
+                  Sign in
+                  <ArrowRight className="size-4" />
+                </Link>
+              </Button>
+              <Button
+                asChild
+                size="lg"
+                variant="outline"
+                className="h-12 rounded-lg px-[26px] text-base font-semibold"
+              >
+                <a href="#how">See how</a>
+              </Button>
+            </div>
+          </div>
+          <div className="flex min-w-0 flex-col items-center gap-3">
+            <ElevatedCard className="flex w-full max-w-[460px] items-start justify-center gap-4 p-6 sm:p-8">
+              <PhoneFrame
+                label="Helper phone"
+                size="small"
+                className="h-[260px] w-[170px] max-w-full min-w-0 sm:w-[190px]"
+              >
+                <JobScreen
+                  status={STATUS_BY_FRAME[frame]}
+                  showJob={frame >= 1}
+                />
+              </PhoneFrame>
+              <PrinterSlot printed={frame >= FINAL_FRAME} />
+            </ElevatedCard>
+            <div className="flex min-h-11 items-center">
+              {showReplay ? (
+                <button type="button" onClick={replay} className={REPLAY}>
+                  Replay
+                </button>
+              ) : null}
+            </div>
+          </div>
         </div>
-        <p className="text-muted-foreground mt-4 font-mono text-xs tracking-widest uppercase">
-          printkit · print companion for qkit booths
-        </p>
-        <h1 className="font-display mt-4 max-w-xl text-4xl leading-[1.05] font-extrabold tracking-tight text-balance sm:text-5xl">
-          Print qkit orders on a Bluetooth printer.
-        </h1>
-        <p className="text-muted-foreground mt-5 max-w-md text-lg">
-          printkit turns each order from your qkit booth into a label. A
-          Bluetooth printer needs a phone or laptop with Chrome beside it to
-          carry each label across.
-        </p>
-        <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-          <Button asChild size="lg" className="min-h-11">
-            <Link href="/login">
-              Sign in
-              <ArrowRight className="size-4" />
-            </Link>
-          </Button>
-          <Button asChild size="lg" variant="outline" className="min-h-11">
-            <a href="#how">How it works</a>
-          </Button>
-        </div>
-      </div>
-      <div className="flex flex-col items-center gap-3 lg:items-end">
-        <div className="flex items-start justify-center gap-4">
-          <PhoneFrame
-            label="Helper phone"
-            size="small"
-            className="h-[260px] w-[170px] max-w-full min-w-0 sm:w-[190px]"
-          >
-            <JobScreen status={STATUS_BY_FRAME[frame]} showJob={frame >= 1} />
-          </PhoneFrame>
-          <PrinterSlot printed={frame >= FINAL_FRAME} />
-        </div>
-        {showReplay ? (
-          <button type="button" onClick={replay} className={REPLAY}>
-            Replay
-          </button>
-        ) : null}
       </div>
     </section>
   );

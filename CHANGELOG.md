@@ -4,17 +4,15 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [0.10.0] - 2026-12-01
+## [Unreleased]
 
 ### Added
-
-- The virtual printer now stays online in a background tab (its poll clock runs in a Web Worker), resumes after a page reload, has a Stop button, shows online status, last poll time and label count, and displays printed labels large and crisp with time and job reference. The dashboard gives virtual printers a five minute online window.
 
 - A public landing at `/` for signed-out visitors: an "In build" badge, a hero that acts out a label printing as a qkit order lands, a three-step journey (pair printer, order in, label prints), three FAQ rows linking the Bluetooth printer guide, and a closing sign-in call. Built from the shared `Journey`, `PhoneFrame`, `FaqRows` and `ClosingCall` in `src/components/landing/`. Signed-in vendors still go straight to `/dashboard`.
 
 ### Changed
 
-- The footer now uses the compact single-row layout with the same tagline and copyright as qkit.
+- The landing at `/` is redesigned to match qkit's: a restyled hero, a tappable "one story, two devices" section on the shared `DeviceStory` (the customer's phone ordering and the vendor's dashboard with the NIIMBOT B1 label coming out, across pair printer, order in, label prints and job in history), a value section, and the FAQ and closing call on the same rhythm. The scroll-played `PrintJourney` is removed.
 - Printer picker select is 44px tall on touch screens.
 - Repinned `@merqo/ui` to 0.65.1 (35444a3), which also brings in 0.65.0. In the signed-in landing header the Dashboard link now sits evenly beside FAQ and About from `sm` up (4px from About, was 16px). Its plan-catalog and pricing changes do not touch this kit.
 - Repinned `@merqo/ui` to 0.64.1 (855c2fd). The shared `authErrorMessage` matches rate-limit and network messages on word boundaries; no exports changed.
@@ -34,7 +32,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- `/dashboard/history` crashed on every load (React error #441 in production): the page passed `next/link` as `LinkComponent` from a Server Component into the client `SegmentedControl` added by the 0.63.0 repin, and a function cannot cross that boundary. The filter now lives in a client `HistoryFilter`, with a test that fails on any function prop in the page's server output.
 - An unknown `/dashboard/...` URL now renders the dashboard not-found page inside the dashboard nav and header instead of the bare root 404, via a `src/app/dashboard/[...slug]` catch-all.
 
 ### Added
