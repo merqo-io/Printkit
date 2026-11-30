@@ -28,7 +28,7 @@ export function SetupStepsEmpty({
         className,
       )}
     >
-      <h2 id={headingId} className="text-lg font-semibold">
+      <h2 id={headingId} className="text-base font-semibold">
         {heading}
       </h2>
       <ol className="mt-4 space-y-3">

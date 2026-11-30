@@ -54,7 +54,7 @@ export default async function DashboardPage() {
         {locations.length > 0 && (
           <section aria-labelledby="booths-heading">
             <div className="flex items-baseline justify-between gap-4">
-              <h2 id="booths-heading" className="text-lg font-semibold">
+              <h2 id="booths-heading" className="text-base font-semibold">
                 Booths
               </h2>
               <TextLink href="/dashboard/printers" className="text-sm">
@@ -81,7 +81,7 @@ export default async function DashboardPage() {
 
         <section aria-labelledby="recent-heading">
           <div className="flex items-baseline justify-between gap-4">
-            <h2 id="recent-heading" className="text-lg font-semibold">
+            <h2 id="recent-heading" className="text-base font-semibold">
               Recent jobs
             </h2>
             <TextLink href="/dashboard/history" className="text-sm">
