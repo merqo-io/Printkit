@@ -29,7 +29,10 @@ export function SiteNav({ user }: { user?: NavUser | null }) {
           <Wordmark className="text-3xl" />
         </Link>
       }
-      links={[{ label: "About", href: "/about" }]}
+      links={[
+        { label: "Guides", href: "/guides" },
+        { label: "About", href: "/about" },
+      ]}
       end={
         <>
           {user ? (

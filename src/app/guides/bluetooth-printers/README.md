@@ -22,3 +22,5 @@ least recommended way to print, then gives complete steps.
 [guides](../README.md)
 
 The guide names the on/off switch on the Connect a Bluetooth printer page "Printing", matching the page.
+
+It links back to the `/guides` index, and its section headings use the shared card-title recipe (`text-2xl font-bold tracking-tight`).

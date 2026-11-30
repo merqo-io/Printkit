@@ -28,6 +28,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Public pages follow the `@merqo/ui` standards: a new `/guides` index (it used to 404) lists the guides, the nav gains a Guides link, and the Bluetooth guide gets a back link and the shared card-title heading recipe.
 - First-run journey polish: the Overview shows a "Design your label" card once a booth has a printer but no design, first-run steps say "Add your printer" and "Print a test label", the printer setup step explains CloudPRNT, the Choose a printer empty state uses the shared `EmptyState`, and Overview links keep a 44px tap height. The setup page's `notFound()` for a bad printer or booth is now tested.
 - Repinned `@merqo/ui` to 0.67.0 (8d2da3a), which adds the shared type scale and the account menu text size control (0.66.0), plus csv, `useMediaQuery` and stored-value exports.
 - Dashboard chrome follows the `@merqo/ui` standards: the Bridge panel uses the shared `Label` and `FormError`, section titles use the `text-base font-semibold` recipe, and the nav active state is covered by tests.
