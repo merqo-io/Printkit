@@ -56,8 +56,7 @@ const eslintConfig = [
   }),
   // Supabase, rate-limit, kit-auth, kit-callback and legal-gate wrap the
   // shared piece with printkit's schema, tables and env. brand-icon keeps the
-  // magenta registration dot; segmented-control is link-based, while the
-  // shared one is a button radio group.
+  // magenta registration dot.
   ...merqoNoLocalCopies({
     allow: [
       "supabase-client",
@@ -68,7 +67,6 @@ const eslintConfig = [
       "kit-callback",
       "legal-gate",
       "brand-icon",
-      "segmented-control",
       // Renders inside the dashboard layout; the shared page is full-screen.
       "src/app/dashboard/error",
     ],

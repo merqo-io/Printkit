@@ -26,6 +26,7 @@ const textPairs: [string, string][] = [
   ["primary-foreground", "primary"],
   ["secondary-foreground", "secondary"],
   ["magenta-foreground", "magenta"],
+  ["gold-foreground", "gold"],
   ["muted-foreground", "muted"],
   ["accent-foreground", "accent"],
   ["sidebar-foreground", "sidebar"],
