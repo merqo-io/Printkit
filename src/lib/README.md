@@ -207,7 +207,8 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
 - `printers.ts` — `getPrinterByLocation`/`getPrinterByTokenHash`/
   `touchPrinterSeen`/`printerState`: reads of the `printers` table plus the
   one health signal every connector shares (`last_seen_at`, online inside
-  60s, written at most once per 20s so a printer polling every few seconds
+  60s, or 5 minutes for the `virtual` catalog entry via `printerState`'s
+  optional `catalogId` argument, written at most once per 20s so a printer polling every few seconds
   does not write a row per request). New rows get `display_name` from
   `catalogName(entry)`; existing rows keep their stored name.
 - `job-dispatch.ts` — `claimJob`/`sweepLocation`/`dispatchJob`: the job

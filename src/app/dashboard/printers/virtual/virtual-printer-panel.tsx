@@ -41,6 +41,8 @@ export function VirtualPrinterPanel({
   const busyRef = useRef(false);
   const mountedRef = useRef(false);
   const printedRef = useRef<Printed[]>([]);
+  // The token the printer is currently running with; a poll that outlives Stop or a token change must not touch state.
+  const activeTokenRef = useRef<string | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -62,6 +64,7 @@ export function VirtualPrinterPanel({
   }, [locations]);
 
   const stop = useCallback(() => {
+    activeTokenRef.current = null;
     clearSession();
     setToken(null);
     setLink("connecting");
@@ -72,6 +75,8 @@ export function VirtualPrinterPanel({
     async (deviceToken: string) => {
       if (busyRef.current || !mountedRef.current) return;
       busyRef.current = true;
+      const live = () =>
+        mountedRef.current && activeTokenRef.current === deviceToken;
       try {
         const url = `/api/cloudprnt/${deviceToken}`;
         const poll = await fetch(url, {
@@ -82,7 +87,7 @@ export function VirtualPrinterPanel({
             statusCode: "200 OK",
           }),
         });
-        if (!mountedRef.current) return;
+        if (!live()) return;
         if (poll.status === 401 || poll.status === 403 || poll.status === 404) {
           stop();
           toast.error("The virtual printer's token is no longer valid.");
@@ -104,7 +109,7 @@ export function VirtualPrinterPanel({
         if (!job.ok) return;
 
         const blob = await job.blob();
-        if (!mountedRef.current) return;
+        if (!live()) return;
         const previews = [
           {
             jobId,
@@ -124,7 +129,7 @@ export function VirtualPrinterPanel({
         });
       } catch (err) {
         console.error("virtual printer poll failed", err);
-        if (mountedRef.current) setLink("trouble");
+        if (live()) setLink("trouble");
       } finally {
         busyRef.current = false;
       }
@@ -134,6 +139,7 @@ export function VirtualPrinterPanel({
 
   useEffect(() => {
     if (!token) return;
+    activeTokenRef.current = token;
     return startTicker(
       () => void pollOnce(token),
       POLL_INTERVAL_MS,

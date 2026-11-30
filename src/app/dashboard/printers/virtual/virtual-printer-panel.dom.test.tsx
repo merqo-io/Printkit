@@ -217,6 +217,37 @@ describe("persistence and stop", () => {
     ).toBeInTheDocument();
   });
 
+  it("ignores a poll that finishes after Stop", async () => {
+    sessionStorage.setItem(
+      "printkit.virtual-printer",
+      JSON.stringify({ token: "tok", locationId: "loc-1" }),
+    );
+    let finish: (response: Response) => void = () => {};
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            finish = resolve;
+          }),
+      ),
+    );
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    render(<VirtualPrinterPanel locations={LOCATIONS} />);
+    await user.click(await screen.findByRole("button", { name: /^stop$/i }));
+
+    await act(async () => {
+      finish(new Response("{}", { status: 401 }));
+    });
+
+    expect(toastErrorMock).not.toHaveBeenCalled();
+    expect(screen.queryByText(/online, polling/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/last poll/i)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /start virtual/i }),
+    ).toBeInTheDocument();
+  });
+
   it("drops a stored token the server rejects", async () => {
     sessionStorage.setItem(
       "printkit.virtual-printer",
