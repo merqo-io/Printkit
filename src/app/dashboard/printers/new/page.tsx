@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { getVendorSession } from "@/lib/vendor-session";
 import { listActiveLocations } from "@/lib/print-locations";
-import { PageHeader } from "@merqo/ui";
+import Link from "next/link";
+import { EmptyState, PageHeader } from "@merqo/ui";
+import { Button } from "@merqo/ui/primitives";
 import { PrintersBackLink } from "@/components/printers-back-link";
-import { TextLink } from "@/components/text-link";
 import { PrinterPicker } from "./printer-picker";
 
 export const metadata: Metadata = {
@@ -47,9 +48,15 @@ export default async function NewPrinterPage({
           includeDev={process.env.VERCEL_ENV !== "production"}
         />
       ) : (
-        <p className="text-sm">
-          <TextLink href="/dashboard/printers">Back to printers</TextLink>
-        </p>
+        <EmptyState
+          title="No booth is ready for a printer"
+          description="Turn on printing for a booth in qkit first, then come back to choose its printer."
+          primaryAction={
+            <Button asChild>
+              <Link href="/dashboard/printers">Back to printers</Link>
+            </Button>
+          }
+        />
       )}
     </div>
   );
