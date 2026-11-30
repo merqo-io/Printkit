@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Repinned `@merqo/ui` to 0.64.0 (1de01b1), which fixes the React #441 crash when `Timestamp` is server-rendered and normalises the legacy `starter` tier to `qkit`.
 - Repinned `@merqo/ui` to 0.63.0 (13c3d3f). Added `--gold` and `--gold-foreground` tokens (light and dark, contrast tested) for the shared gold `Badge`. The history filter uses the shared `SegmentedControl` in link mode, the bridge panel uses the shared `useLeaveGuard`, and `AutoRefresh` uses `usePolling` with refetch on focus. The local `SegmentedControl` and `use-leave-guard` are removed. The legal-accept spoofed-first-hop check was already covered by `clientIp`.
 
 - The printer setup "waiting for printer" step stops polling once the printer reports online; a test pins that and the virtual printer's failed-poll handling. The legal README now describes the shared `clientIp`.
