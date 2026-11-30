@@ -37,5 +37,5 @@ it("links qkit only for an http(s) URL", () => {
     "href",
     "https://qkit.example.com/",
   );
-  expect(screen.getByText("Pick your printer here.")).toBeVisible();
+  expect(screen.getByText("Add your printer here.")).toBeVisible();
 });

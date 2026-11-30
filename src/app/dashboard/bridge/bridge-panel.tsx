@@ -314,7 +314,7 @@ export function BridgePanel({
             {testPrinting ? "Printing test…" : "Print test"}
           </Button>
           <div className="space-y-2 border-t pt-4">
-            <p className="text-sm font-medium">40 � 60 mm sample</p>
+            <p className="text-sm font-medium">40 × 60 mm sample</p>
             <p className="text-muted-foreground text-sm">
               Preview the sample before printing one label. The roll width is
               assumed to be 40 mm.
@@ -333,7 +333,7 @@ export function BridgePanel({
                 onClick={() => handleTestPrint("b1-40x60")}
                 disabled={testPrinting}
               >
-                Print one 40 � 60 mm sample
+                Print one 40 × 60 mm sample
               </Button>
             </div>
           </div>

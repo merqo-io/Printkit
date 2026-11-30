@@ -6,9 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Test labels: the cooldown is now 15 seconds and a refused re-print in the designer reads "Printer is busy, try again in Ns" instead of an error; the designer rechecks an offline printer every 15 seconds (plus a "Check again" button), re-saves once if the design changed mid-save, says when the saved design could not be used, and notes that Feie printers print the standard label. The test-print online check honours the virtual printer's longer window.
+- Label design: a "Print test label" button in the designer that saves a changed design, then sends a sample order to the booth's printer (off with a reason when the booth has no printer or it is offline). A booth picker replaces the 404 for vendors with several booths. New fields and logos land in a free spot instead of on top of existing ones. The rendered preview stays visible until the design changes and no longer waits forever on a stalled request.
+
 ### Changed
 
 - The landing at `/` is redesigned to match qkit's: a restyled hero, a tappable "one story, two devices" section on the shared `DeviceStory` (the customer's phone ordering and the vendor's dashboard with the NIIMBOT B1 label coming out, across pair printer, order in, label prints and job in history), a value section, and the FAQ and closing call on the same rhythm. The scroll-played `PrintJourney` is removed.
+- "Print test label" from the Printers page now prints the booth's saved design with a sample order (#001, items, booth name) instead of the generic "#TEST" label; with no saved design it still prints the default label. The designer no longer says that orders and logos are not printed yet: both are, except on Feie printers, which print the standard label.
+- Label designer controls use the shared `@merqo/ui` button, label and section-title styles, with 44px tap targets on touch.
+
+### Fixed
+
+- Bridge sample label and README text showed replacement-character boxes instead of "×" and "—"; a test now rejects U+FFFD in `src`.
 
 ## [0.11.0] - 2026-12-01
 
@@ -18,6 +29,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Public pages follow the `@merqo/ui` standards: a new `/guides` index (it used to 404) lists the guides, the nav gains a Guides link, and the Bluetooth guide gets a back link and the shared card-title heading recipe.
 - First-run journey polish: the Overview shows a "Design your label" card once a booth has a printer but no design, first-run steps say "Add your printer" and "Print a test label", the printer setup step explains CloudPRNT, the Choose a printer empty state uses the shared `EmptyState`, and Overview links keep a 44px tap height. The setup page's `notFound()` for a bad printer or booth is now tested.
 - Repinned `@merqo/ui` to 0.67.0 (8d2da3a), which adds the shared type scale and the account menu text size control (0.66.0), plus csv, `useMediaQuery` and stored-value exports.
 - Dashboard chrome follows the `@merqo/ui` standards: the Bridge panel uses the shared `Label` and `FormError`, section titles use the `text-base font-semibold` recipe, and the nav active state is covered by tests.

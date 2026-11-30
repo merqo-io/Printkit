@@ -15,10 +15,19 @@ vi.mock("@/lib/vendor-entitlement", () => ({
 const dispatch = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/job-dispatch", () => ({ dispatchJob: dispatch }));
 
+const buildPayload = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/test-print-payload", () => ({
+  buildTestPrintPayload: buildPayload,
+}));
+
 const L = "22222222-2222-4222-8222-222222222222";
 const state = vi.hoisted(() => ({
-  printer: null as { display_name: string; last_seen_at: string | null } | null,
-  recent: [] as { id: string }[],
+  printer: null as {
+    display_name: string;
+    last_seen_at: string | null;
+    catalog_id: string;
+  } | null,
+  recent: [] as { id: string; created_at?: string }[],
   insertError: null as { message: string } | null,
   printerEqs: [] as Array<[string, string]>,
   inserted: [] as unknown[],
@@ -53,6 +62,7 @@ vi.mock("@/lib/supabase/server", () => ({
             const chain = {
               eq: () => chain,
               gte: () => chain,
+              order: () => chain,
               limit: () => Promise.resolve({ data: state.recent, error: null }),
               single: () =>
                 Promise.resolve({
@@ -85,17 +95,38 @@ import { sendTestPrint } from "./actions";
 beforeEach(() => {
   vi.resetAllMocks();
   session.mockResolvedValue({ user: { id: "vendor-a" } });
-  state.printer = { display_name: "Printer A", last_seen_at: null };
+  state.printer = {
+    display_name: "Printer A",
+    last_seen_at: null,
+    catalog_id: "star-mcprint2",
+  };
   state.recent = [];
   state.insertError = null;
   state.printerEqs = [];
   state.inserted = [];
   state.audits = [];
   dispatch.mockResolvedValue(undefined);
+  buildPayload.mockResolvedValue({
+    payload: { customer_name: "Printer A", order_number: "TEST" },
+    designIgnored: false,
+  });
   access.mockResolvedValue(true);
 });
 
 describe("sendTestPrint", () => {
+  it("queues the payload built from the booth's saved design", async () => {
+    const payload = { order_number: "001", _printkit_sticker_template: {} };
+    buildPayload.mockResolvedValue({ payload, designIgnored: false });
+    await sendTestPrint(L);
+    expect(buildPayload).toHaveBeenCalledWith(
+      expect.anything(),
+      "vendor-a",
+      L,
+      "Printer A",
+    );
+    expect(state.inserted[0]).toMatchObject({ payload });
+  });
+
   it("rejects an id that is not a uuid", async () => {
     expect(await sendTestPrint("nope")).toEqual({
       ok: false,
@@ -139,7 +170,7 @@ describe("sendTestPrint", () => {
 
   it("queues a test job, dispatches it and audits it", async () => {
     const result = await sendTestPrint(L);
-    expect(result).toEqual({ ok: true, offline: true });
+    expect(result).toEqual({ ok: true, offline: true, designIgnored: false });
     expect(state.inserted).toHaveLength(1);
     expect(state.inserted[0]).toMatchObject({
       vendor_id: "vendor-a",
@@ -160,14 +191,44 @@ describe("sendTestPrint", () => {
     state.printer = {
       display_name: "Printer A",
       last_seen_at: new Date().toISOString(),
+      catalog_id: "star-mcprint2",
     };
-    expect(await sendTestPrint(L)).toEqual({ ok: true, offline: false });
+    expect(await sendTestPrint(L)).toEqual({
+      ok: true,
+      offline: false,
+      designIgnored: false,
+    });
+  });
+
+  it("counts a virtual printer seen two minutes ago as online", async () => {
+    state.printer = {
+      display_name: "Virtual",
+      last_seen_at: new Date(Date.now() - 2 * 60_000).toISOString(),
+      catalog_id: "virtual",
+    };
+    expect(await sendTestPrint(L)).toMatchObject({ ok: true, offline: false });
+    state.printer = { ...state.printer, catalog_id: "star-mcprint2" };
+    expect(await sendTestPrint(L)).toMatchObject({ ok: true, offline: true });
+  });
+
+  it("reports when the saved design could not be used", async () => {
+    buildPayload.mockResolvedValue({
+      payload: { order_number: "TEST" },
+      designIgnored: true,
+    });
+    expect(await sendTestPrint(L)).toMatchObject({
+      ok: true,
+      designIgnored: true,
+    });
   });
 
   it("refuses a second test inside the cooldown", async () => {
-    state.recent = [{ id: "earlier" }];
+    state.recent = [
+      { id: "earlier", created_at: new Date(Date.now() - 5_000).toISOString() },
+    ];
     const result = await sendTestPrint(L);
-    expect(result.ok).toBe(false);
+    expect(result).toMatchObject({ ok: false, retryAfterSeconds: 10 });
+    expect(result).toMatchObject({ error: expect.stringContaining("10s") });
     expect(state.inserted).toHaveLength(0);
     expect(dispatch).not.toHaveBeenCalled();
   });

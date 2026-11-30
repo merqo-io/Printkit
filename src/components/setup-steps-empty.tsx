@@ -94,7 +94,7 @@ export function boothPrintingSteps(qkitUrl: string | undefined): SetupStep[] {
         "In qkit, turn on printing for your booth."
       ),
     },
-    { body: "Pick your printer here." },
+    { body: "Add your printer here." },
     { body: "Print a test label." },
   ];
 }

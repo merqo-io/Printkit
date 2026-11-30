@@ -1,7 +1,9 @@
 "use client";
 
 import type { StickerTemplate } from "@/lib/sticker-template";
+import { Button } from "@merqo/ui/primitives";
 import { names } from "./sticker-content";
+import { findFreeSpot } from "./sticker-move";
 
 type Element = StickerTemplate["elements"][number];
 type FieldName = Extract<Element, { kind: "field" }>["field"];
@@ -32,30 +34,35 @@ export function AddFieldButtons({
             ),
         )
         .map((field) => (
-          <button
+          <Button
             key={field}
             type="button"
-            className="border-input rounded-md border px-3 py-2 text-sm"
-            onClick={() =>
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              const widthMm = Math.min(
+                30,
+                template.widthMm - 2 * template.marginMm,
+              );
+              const heightMm = Math.min(
+                6,
+                template.heightMm - 2 * template.marginMm,
+              );
               onAdd({
                 id: crypto.randomUUID(),
                 kind: "field",
                 field,
-                xMm: template.marginMm,
-                yMm: template.marginMm,
-                widthMm: Math.min(30, template.widthMm - 2 * template.marginMm),
-                heightMm: Math.min(
-                  6,
-                  template.heightMm - 2 * template.marginMm,
-                ),
+                ...findFreeSpot(template, widthMm, heightMm),
+                widthMm,
+                heightMm,
                 fontSizeMm: 3,
                 bold: false,
                 align: "left",
-              })
-            }
+              });
+            }}
           >
             Add {names[field]}
-          </button>
+          </Button>
         ))}
     </div>
   );

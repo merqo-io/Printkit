@@ -53,7 +53,7 @@ it("directs vendors without active booths to qkit", async () => {
   summaries.mockResolvedValue([]);
   render(await PrintersPage());
   expect(screen.getByText(/No booths have printing turned on/)).toBeVisible();
-  expect(screen.getByText(/Pick your printer here/)).toBeVisible();
+  expect(screen.getByText(/Add your printer here/)).toBeVisible();
   expect(screen.getByText(/Print a test label/)).toBeVisible();
   expect(screen.queryByRole("link", { name: "qkit" })).toBeNull();
 });

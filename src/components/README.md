@@ -8,7 +8,7 @@ else sits flat here.
 
 ## Contents
 
-- `setup-steps-empty.tsx` — `SetupStepsEmpty({ heading, steps })`: the dashed-border numbered-steps empty state used by the Printers page, bridge page and first-run panel (heading is the `text-base font-semibold` section title), plus `boothPrintingSteps` (shared copy) and `safeQkitUrl`. Local so it can be swapped for merqo-ui later.
+- `setup-steps-empty.tsx` — `SetupStepsEmpty({ heading, steps })`: the dashed-border numbered-steps empty state used by the Printers page, bridge page and first-run panel (heading is the `text-base font-semibold` section title), plus `boothPrintingSteps` (shared copy; the printer step reads "Add your printer here.", matching the first-run copy) and `safeQkitUrl`. Local so it can be swapped for merqo-ui later.
 - `printer-status-row.tsx` — `PrinterStatusRow({ label, printerName, state,
 lastSeenAt })`: one booth's printer and whether it is reachable. On a phone the status sits under the booth name instead of beside it, so a long "Offline since" time wraps inside the card. A booth with no printer shows no name line, only the "No printer yet" status. It renders
   what the server already read from `printers.last_seen_at`, the health
@@ -21,7 +21,7 @@ lastSeenAt })`: one booth's printer and whether it is reachable. On a phone the 
   `@/lib/printer-info-copy`. It composes shared InfoTooltip with a 24px trigger (44px on coarse pointers) and opens on tap rather than hover, because
   vendors read these on an iPad where a hover tooltip never appears, and the
   trigger is a real button so it is reachable by keyboard.
-- `site-nav.tsx` — `SiteNav()`: `@merqo/ui`'s `LandingNav` with the printkit wordmark (to `/dashboard`), About (passed as `links`, so it folds into a burger below `sm`) and a "Sign in" button (to `/login`), the top bar of the public pages (`/about`, the Bluetooth guide). Given a `user` (the signed-in visitor as a `NavUser`, from `getNavUser()`), it shows `@merqo/ui`'s `LandingAccountNav` (Dashboard link, account menu) instead of Sign in; it stays a Server Component, so it passes no function props (such as `LinkComponent`) to the client account nav.
+- `site-nav.tsx` — `SiteNav()`: `@merqo/ui`'s `LandingNav` with the printkit wordmark (to `/dashboard`), Guides and About (passed as `links`, so it folds into a burger below `sm`) and a "Sign in" button (to `/login`), the top bar of the public pages (`/about`, `/guides`, the Bluetooth guide). Given a `user` (the signed-in visitor as a `NavUser`, from `getNavUser()`), it shows `@merqo/ui`'s `LandingAccountNav` (Dashboard link, account menu) instead of Sign in; it stays a Server Component, so it passes no function props (such as `LinkComponent`) to the client account nav.
 - `app-link-provider.tsx` — `AppLinks({ children })`: `@merqo/ui`'s `AppLinkProvider` fed `next/link`, mounted once in the root layout so every shared client component (account menu, dashboard nav, login forms) navigates client-side. A function prop cannot cross from a Server Component into those client exports, so none passes `LinkComponent`.
 - `printers-back-link.tsx` — `PrintersBackLink()`: the `back` slot content for
   the shared `@merqo/ui` `PageHeader` on every child page of Printers, a

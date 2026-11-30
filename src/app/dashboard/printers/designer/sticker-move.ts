@@ -39,3 +39,29 @@ export type DragState = {
   startY: number;
   canvasWidth: number;
 };
+
+/**
+ * First spot inside the printable margins, scanning top to bottom then left to
+ * right in 1 mm steps, where a box of this size touches no existing element.
+ * Falls back to the top-left margin corner when the sticker has no free room.
+ */
+export function findFreeSpot(
+  template: StickerTemplate,
+  widthMm: number,
+  heightMm: number,
+): { xMm: number; yMm: number } {
+  const { marginMm: m } = template;
+  const maxX = template.widthMm - m - widthMm;
+  const maxY = template.heightMm - m - heightMm;
+  const hits = (x: number, y: number) =>
+    template.elements.some(
+      (e) =>
+        x < e.xMm + e.widthMm &&
+        e.xMm < x + widthMm &&
+        y < e.yMm + e.heightMm &&
+        e.yMm < y + heightMm,
+    );
+  for (let y = m; y <= maxY; y++)
+    for (let x = m; x <= maxX; x++) if (!hits(x, y)) return { xMm: x, yMm: y };
+  return { xMm: m, yMm: m };
+}
