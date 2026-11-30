@@ -126,10 +126,24 @@ describe("sticker designer page", () => {
       "page",
     );
   });
-  it("has nothing to design without a booth", async () => {
+  it("shows an empty state instead of a 404 without any booth", async () => {
+    mocks.locations.mockResolvedValue([]);
+    render(await DesignerPage({ searchParams: Promise.resolve({}) }));
+    expect(screen.getByText("No booth to design for yet")).toBeVisible();
+    expect(
+      screen.getByText(
+        "Turn on printing for a booth in qkit, then come back to design its label.",
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Back to overview" }),
+    ).toHaveAttribute("href", "/dashboard");
+    expect(mocks.notFound).not.toHaveBeenCalled();
+  });
+  it("still 404s for an unknown booth id when the vendor has none", async () => {
     mocks.locations.mockResolvedValue([]);
     await expect(
-      DesignerPage({ searchParams: Promise.resolve({}) }),
+      DesignerPage({ searchParams: Promise.resolve({ location: "x" }) }),
     ).rejects.toThrow("not found");
   });
   it("rejects booths that do not belong to the vendor", async () => {

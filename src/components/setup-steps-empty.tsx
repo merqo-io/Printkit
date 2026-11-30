@@ -67,16 +67,22 @@ export function SetupStepsEmpty({
   );
 }
 
-/** Only an http(s) URL is linked, so a bad env value never becomes a link. */
-export function safeQkitUrl(url: string | undefined): string | null {
-  if (!url) return null;
+export const DEFAULT_QKIT_URL = "https://qkit.merqo.io/";
+
+/**
+ * Only an http(s) URL is linked, so a bad env value never becomes a link; an
+ * unset or unusable value falls back to the production qkit so the step always
+ * has somewhere to go.
+ */
+export function safeQkitUrl(url: string | undefined): string {
+  if (!url) return DEFAULT_QKIT_URL;
   try {
     const parsed = new URL(url);
     return parsed.protocol === "https:" || parsed.protocol === "http:"
       ? parsed.toString()
-      : null;
+      : DEFAULT_QKIT_URL;
   } catch {
-    return null;
+    return DEFAULT_QKIT_URL;
   }
 }
 
@@ -85,13 +91,11 @@ export function boothPrintingSteps(qkitUrl: string | undefined): SetupStep[] {
   const qkit = safeQkitUrl(qkitUrl);
   return [
     {
-      body: qkit ? (
+      body: (
         <>
           In <TextLink href={qkit}>qkit</TextLink>, turn on printing for your
           booth.
         </>
-      ) : (
-        "In qkit, turn on printing for your booth."
       ),
     },
     { body: "Add your printer here." },

@@ -47,7 +47,7 @@ export default async function DashboardPage() {
       <AutoRefresh />
       <PageHeader
         responsive
-        eyebrow="Your booths"
+        eyebrow={locations.length > 0 ? "Your booths" : undefined}
         title="Overview"
         description="Whether each booth's printer is online, and the latest labels from qkit orders."
       />

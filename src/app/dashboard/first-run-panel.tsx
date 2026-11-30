@@ -30,13 +30,11 @@ export function FirstRunPanel({
   const raw: (SetupStep & { done: boolean })[] = [
     {
       done: progress.hasBooth,
-      body: qkit ? (
+      body: (
         <>
           In <TextLink href={qkit}>qkit</TextLink>, turn on printing for your
           booth.
         </>
-      ) : (
-        "In qkit, turn on printing for your booth."
       ),
     },
     {

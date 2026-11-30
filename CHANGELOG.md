@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Zero-booth vendors: the label designer shows a "No booth to design for yet" empty state instead of "Page not found", the "turn on printing" step always links to qkit (defaulting to https://qkit.merqo.io), and the Overview hides its "Your booths" eyebrow until a booth exists.
+
 ### Added
 
 - Test labels: the cooldown is now 15 seconds and a refused re-print in the designer reads "Printer is busy, try again in Ns" instead of an error; the designer rechecks an offline printer every 15 seconds (plus a "Check again" button), re-saves once if the design changed mid-save, says when the saved design could not be used, and notes that Feie printers print the standard label. The test-print online check honours the virtual printer's longer window.
