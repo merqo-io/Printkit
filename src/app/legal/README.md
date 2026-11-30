@@ -53,9 +53,8 @@ The gate that sends vendors here lives in `@/lib/legal-gate`
 (`requireCurrentLegalAcceptance`), wired into `getVendorSession`
 (`@/lib/vendor-session`) — printkit's single vendor-gate entry point, called
 from `dashboard/layout.tsx`. `terms/` and `privacy/` are also linked from the
-dashboard shell's footer (`@merqo/ui`'s `LegalFooterLinks` in
-`dashboard/layout.tsx`) — printkit's public landing is signed-out only, so
-signed-in vendors get these links from the dashboard shell.
+dashboard shell's footer (`SiteFooter` in `dashboard/layout.tsx`, the
+compact `@merqo/ui` `Footer`).
 
 ## Parent
 

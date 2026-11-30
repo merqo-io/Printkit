@@ -10,12 +10,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Test labels: the cooldown is now 15 seconds and a refused re-print in the designer reads "Printer is busy, try again in Ns" instead of an error; the designer rechecks an offline printer every 15 seconds (plus a "Check again" button), re-saves once if the design changed mid-save, says when the saved design could not be used, and notes that Feie printers print the standard label. The test-print online check honours the virtual printer's longer window.
 - Label design: a "Print test label" button in the designer that saves a changed design, then sends a sample order to the booth's printer (off with a reason when the booth has no printer or it is offline). A booth picker replaces the 404 for vendors with several booths. New fields and logos land in a free spot instead of on top of existing ones. The rendered preview stays visible until the design changes and no longer waits forever on a stalled request.
-- A public landing at `/` for signed-out visitors: an "In build" badge, a hero that acts out a label printing as a qkit order lands, a three-step journey (pair printer, order in, label prints), three FAQ rows linking the Bluetooth printer guide, and a closing sign-in call. Built from the shared `Journey`, `PhoneFrame`, `FaqRows` and `ClosingCall` in `src/components/landing/`. Signed-in vendors still go straight to `/dashboard`.
 
 ### Changed
 
 - "Print test label" from the Printers page now prints the booth's saved design with a sample order (#001, items, booth name) instead of the generic "#TEST" label; with no saved design it still prints the default label. The designer no longer says that orders and logos are not printed yet: both are, except on Feie printers, which print the standard label.
 - Label designer controls use the shared `@merqo/ui` button, label and section-title styles, with 44px tap targets on touch.
+- Dashboard chrome follows the `@merqo/ui` standards: the Bridge panel uses the shared `Label` and `FormError`, section titles use the `text-base font-semibold` recipe, and the nav active state is covered by tests.
+
+### Fixed
+
+- Bridge sample label and README text showed replacement-character boxes instead of "×" and "—"; a test now rejects U+FFFD in `src`.
+
+## [0.10.0] - 2026-12-01
+
+### Added
+
+- The virtual printer now stays online in a background tab (its poll clock runs in a Web Worker), resumes after a page reload, has a Stop button, shows online status, last poll time and label count, and displays printed labels large and crisp with time and job reference. The dashboard gives virtual printers a five minute online window.
+
+- A public landing at `/` for signed-out visitors: an "In build" badge, a hero that acts out a label printing as a qkit order lands, a three-step journey (pair printer, order in, label prints), three FAQ rows linking the Bluetooth printer guide, and a closing sign-in call. Built from the shared `Journey`, `PhoneFrame`, `FaqRows` and `ClosingCall` in `src/components/landing/`. Signed-in vendors still go straight to `/dashboard`.
+
+### Changed
+
+- The footer now uses the compact single-row layout with the same tagline and copyright as qkit.
 - Printer picker select is 44px tall on touch screens.
 - Repinned `@merqo/ui` to 0.65.1 (35444a3), which also brings in 0.65.0. In the signed-in landing header the Dashboard link now sits evenly beside FAQ and About from `sm` up (4px from About, was 16px). Its plan-catalog and pricing changes do not touch this kit.
 - Repinned `@merqo/ui` to 0.64.1 (855c2fd). The shared `authErrorMessage` matches rate-limit and network messages on word boundaries; no exports changed.
@@ -35,6 +51,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `/dashboard/history` crashed on every load (React error #441 in production): the page passed `next/link` as `LinkComponent` from a Server Component into the client `SegmentedControl` added by the 0.63.0 repin, and a function cannot cross that boundary. The filter now lives in a client `HistoryFilter`, with a test that fails on any function prop in the page's server output.
 - An unknown `/dashboard/...` URL now renders the dashboard not-found page inside the dashboard nav and header instead of the bare root 404, via a `src/app/dashboard/[...slug]` catch-all.
 
 ### Added

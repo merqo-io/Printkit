@@ -64,6 +64,15 @@ describe("printerState", () => {
     expect(printerState("2026-09-20T09:58:00.000Z", now)).toBe("offline");
   });
 
+  it("gives the virtual printer a five minute grace window", () => {
+    const seen = "2026-09-20T09:56:00.000Z";
+    expect(printerState(seen, now, "virtual")).toBe("online");
+    expect(printerState(seen, now, "star-tsp143")).toBe("offline");
+    expect(printerState("2026-09-20T09:54:00.000Z", now, "virtual")).toBe(
+      "offline",
+    );
+  });
+
   it("is offline when the printer has never been seen", () => {
     expect(printerState(null, now)).toBe("offline");
   });

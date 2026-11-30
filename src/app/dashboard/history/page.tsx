@@ -3,8 +3,9 @@ import Link from "next/link";
 import { getVendorSession } from "@/lib/vendor-session";
 import { isHistoryCursor, listPrintHistoryPage } from "@/lib/print-history";
 import { listActiveLocations } from "@/lib/print-locations";
-import { PageHeader, SegmentedControl } from "@merqo/ui";
+import { PageHeader } from "@merqo/ui";
 import { Button } from "@merqo/ui/primitives";
+import { HistoryFilter } from "./history-filter";
 import { JobHistoryTable } from "./job-history-table";
 
 export const metadata: Metadata = {
@@ -46,23 +47,7 @@ export default async function HistoryPage({
         title="History"
         description="Every label, newest first."
       />
-      <SegmentedControl
-        ariaLabel="Filter labels"
-        LinkComponent={Link}
-        className="mb-4"
-        options={[
-          {
-            label: "All labels",
-            href: "/dashboard/history",
-            selected: !unrouted,
-          },
-          {
-            label: "Needs a booth",
-            href: "/dashboard/history?unrouted=1",
-            selected: unrouted,
-          },
-        ]}
-      />
+      <HistoryFilter unrouted={unrouted} />
 
       <JobHistoryTable
         jobs={jobs}
