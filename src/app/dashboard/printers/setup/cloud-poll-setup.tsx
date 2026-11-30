@@ -178,10 +178,12 @@ export function CloudPollSetup({
         </p>
       </Step>
 
-      <Step number={3} title="Paste the address into CloudPRNT settings">
+      <Step number={3} title="Paste the address into the printer's settings">
         <p className="text-muted-foreground text-sm">
-          Turn CloudPRNT on, paste the address into the server URL box, and set
-          the poll interval to 5 seconds. Save and restart the printer.
+          Find the CloudPRNT option (Star&apos;s name for printing over the
+          internet) and turn it on. Paste the address into the server URL box,
+          set how often it checks for labels to 5 seconds, then save and restart
+          the printer.
         </p>
       </Step>
 

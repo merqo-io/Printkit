@@ -9,6 +9,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - The landing at `/` is redesigned to match qkit's: a restyled hero, a tappable "one story, two devices" section on the shared `DeviceStory` (the customer's phone ordering and the vendor's dashboard with the NIIMBOT B1 label coming out, across pair printer, order in, label prints and job in history), a value section, and the FAQ and closing call on the same rhythm. The scroll-played `PrintJourney` is removed.
+
+## [0.11.0] - 2026-12-01
+
+### Added
+
+- Vendors can scale dashboard text from a "Text size" row (A-, percent reset, A+) in the account menu; the choice is saved per browser.
+
+### Changed
+
+- First-run journey polish: the Overview shows a "Design your label" card once a booth has a printer but no design, first-run steps say "Add your printer" and "Print a test label", the printer setup step explains CloudPRNT, the Choose a printer empty state uses the shared `EmptyState`, and Overview links keep a 44px tap height. The setup page's `notFound()` for a bad printer or booth is now tested.
+- Repinned `@merqo/ui` to 0.67.0 (8d2da3a), which adds the shared type scale and the account menu text size control (0.66.0), plus csv, `useMediaQuery` and stored-value exports.
 - Dashboard chrome follows the `@merqo/ui` standards: the Bridge panel uses the shared `Label` and `FormError`, section titles use the `text-base font-semibold` recipe, and the nav active state is covered by tests.
 
 ## [0.10.0] - 2026-12-01

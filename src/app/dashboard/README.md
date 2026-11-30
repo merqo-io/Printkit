@@ -35,7 +35,7 @@ The authenticated vendor area (`/dashboard/*`).
   `AccountMenuProps` in `@merqo/ui`. No plan/tier/tour concept exists in
   printkit yet, so those optional shared-component props are omitted.
   `extraLink` adds a "Bluetooth guide" entry to the avatar menu, pointing at
-  `/guides/bluetooth-printers`. The layout's `<main>` uses qkit's
+  `/guides/bluetooth-printers`. `textSizeKey="printkit:scale:dashboard"` adds the shared "Text size" row (A-, reset, A+) to the account menu; it is the only owner of the root font size under `/dashboard`. The layout's `<main>` uses qkit's
   `max-w-7xl px-5 py-7` rhythm.
 - `page.tsx` — the Overview: a "Needs a booth" `Notice` when unrouted jobs exist, the first-run panel until a label has printed, one `PrinterStatusRow` per booth (with a "Design label" link to the designer) in a `Panel`, and the five most recent jobs. `hasPrintedJob` (`@/lib/print-jobs-list`) decides whether the last first-run step is done, so a printed job older than the five shown still counts. Its title (page heading and tab title) matches the nav label.
 - `first-run-panel.tsx` — `FirstRunPanel`: three numbered steps (booth, printer, first label) with done marks; the first open step gets the magenta mark. A step is done only when every earlier step is done too. Renders nothing once all three are done. Drawn with the shared `SetupStepsEmpty`. Step 1 links to qkit only when `NEXT_PUBLIC_QKIT_URL` is an http(s) URL.
@@ -98,3 +98,5 @@ The shared `@merqo/ui` `Wordmark` always sets a size class, so `DashboardNav` an
 ## Page widths
 
 Sub-pages use two tiers inside the `max-w-7xl` layout: list pages (`printers`, `history`, `error.tsx`, `loading.tsx`) use `max-w-lg md:max-w-4xl`; form/flow pages (`printers/new`, `printers/setup`, `bridge`, `printers/virtual`) use `max-w-2xl`. The overview is uncapped.
+
+- `design-label-card.tsx` — `DesignLabelCard`, the Overview next-step card shown when a booth has a printer but no active label design (`hasStickerDesign` in `@/lib/sticker-design-status`). It links to the designer with the first printer booth's `?location=`, since the designer 404s without one when a vendor has several booths.
