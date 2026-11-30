@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
   testPrint: vi.fn(),
 }));
 const { save, upload, removeLogo, testPrint } = mocks;
+const router = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("../actions", () => ({ sendTestPrint: mocks.testPrint }));
 vi.mock("./actions", () => ({
   saveStickerDesign: mocks.save,
@@ -20,6 +22,7 @@ import { StickerDesigner } from "./sticker-designer";
 describe("sticker designer prototype", () => {
   beforeEach(() => {
     save.mockReset();
+    router.refresh.mockReset();
     testPrint.mockReset();
   });
   it("shows the actual dimensions and sample order fields without claiming to save", () => {
@@ -273,6 +276,115 @@ describe("sticker designer prototype", () => {
       fireEvent.click(screen.getByRole("button", { name: "Print test label" }));
       expect(await screen.findByText("Save broke")).toBeInTheDocument();
       expect(testPrint).not.toHaveBeenCalled();
+    });
+    const editLeft = () =>
+      fireEvent.change(screen.getByLabelText("Left (mm)"), {
+        target: { value: "5" },
+      });
+    const press = () =>
+      fireEvent.click(screen.getByRole("button", { name: "Print test label" }));
+    it("saves again when the design changed during the save, then sends", async () => {
+      save.mockImplementationOnce(async () => {
+        editLeft();
+        return { ok: true };
+      });
+      save.mockResolvedValueOnce({ ok: true });
+      testPrint.mockResolvedValueOnce({ ok: true, offline: false });
+      render(<StickerDesigner locationId="booth" printer={online} />);
+      fireEvent.change(screen.getByLabelText("Left (mm)"), {
+        target: { value: "4" },
+      });
+      press();
+      expect(await screen.findByText(/Test label sent/)).toBeInTheDocument();
+      expect(save).toHaveBeenCalledTimes(2);
+    });
+    it("asks to press again when the design keeps changing during saves", async () => {
+      let left = 5;
+      save.mockImplementation(async () => {
+        left += 1;
+        fireEvent.change(screen.getByLabelText("Left (mm)"), {
+          target: { value: String(left) },
+        });
+        return { ok: true };
+      });
+      render(<StickerDesigner locationId="booth" printer={online} />);
+      editLeft();
+      press();
+      expect(
+        await screen.findByText(
+          "Design changed while saving, press Print test label again.",
+        ),
+      ).toBeInTheDocument();
+      expect(testPrint).not.toHaveBeenCalled();
+    });
+    it("shows a busy printer as a neutral status, not an error", async () => {
+      testPrint.mockResolvedValueOnce({
+        ok: false,
+        error: "A test label was just sent.",
+        retryAfterSeconds: 7,
+      });
+      render(<StickerDesigner locationId="booth" printer={online} />);
+      press();
+      expect(
+        await screen.findByText("Printer is busy, try again in 7s."),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+    it("says when the saved design could not be used", async () => {
+      testPrint.mockResolvedValueOnce({
+        ok: true,
+        offline: false,
+        designIgnored: true,
+      });
+      render(<StickerDesigner locationId="booth" printer={online} />);
+      press();
+      expect(
+        await screen.findByText(/Saved design couldn.t be used/),
+      ).toBeInTheDocument();
+    });
+    it("notes that a Feie printer prints the standard label", () => {
+      render(
+        <StickerDesigner
+          locationId="booth"
+          printer={{ ...online, connector: "vendor_cloud" }}
+        />,
+      );
+      expect(
+        screen.getByText(/prints the standard label; designs apply/),
+      ).toBeInTheDocument();
+    });
+    it("rechecks an offline printer on a timer and on request", () => {
+      vi.useFakeTimers();
+      try {
+        const { unmount } = render(
+          <StickerDesigner
+            locationId="booth"
+            printer={{ ...online, offline: true }}
+          />,
+        );
+        vi.advanceTimersByTime(15_000);
+        expect(router.refresh).toHaveBeenCalledTimes(1);
+        fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+        expect(router.refresh).toHaveBeenCalledTimes(2);
+        unmount();
+        vi.advanceTimersByTime(30_000);
+        expect(router.refresh).toHaveBeenCalledTimes(2);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+    it("does not poll an online printer", () => {
+      vi.useFakeTimers();
+      try {
+        render(<StickerDesigner locationId="booth" printer={online} />);
+        vi.advanceTimersByTime(60_000);
+        expect(router.refresh).not.toHaveBeenCalled();
+        expect(
+          screen.queryByRole("button", { name: "Check again" }),
+        ).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
     });
     it("shows the cooldown refusal and a thrown failure", async () => {
       testPrint.mockResolvedValueOnce({ ok: false, error: "Wait a minute" });

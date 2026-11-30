@@ -18,15 +18,16 @@ const SAMPLE_ORDER = {
 /**
  * Payload for a test label. With a saved design it carries the same frozen
  * snapshot `create_label_batch` puts on a real order, so the renderer draws
- * the design; without one (or if it no longer validates) it is the plain
- * default label.
+ * the design; without one it is the plain default label. `designIgnored` is
+ * true when a design exists but could not be read or no longer validates, so
+ * the vendor is told the default label is not their design.
  */
 export async function buildTestPrintPayload(
   service: Service,
   vendorId: string,
   locationId: string,
   printerName: string,
-): Promise<Json> {
+): Promise<{ payload: Json; designIgnored: boolean }> {
   const fallback: Json = {
     customer_name: printerName || "Test print",
     order_number: "TEST",
@@ -40,10 +41,12 @@ export async function buildTestPrintPayload(
     .maybeSingle();
   if (error) {
     console.error("test print: design read failed", error.message);
-    return fallback;
+    return { payload: fallback, designIgnored: true };
   }
-  const design = data ? stickerTemplateSchema.safeParse(data.design) : null;
-  if (!design?.success) return fallback;
+  if (!data) return { payload: fallback, designIgnored: false };
+  if (!stickerTemplateSchema.safeParse(data.design).success) {
+    return { payload: fallback, designIgnored: true };
+  }
 
   const { data: location } = await service
     .from("print_locations")
@@ -52,8 +55,12 @@ export async function buildTestPrintPayload(
     .eq("vendor_id", vendorId)
     .maybeSingle();
   return {
-    ...SAMPLE_ORDER,
-    booth_name: location?.label ?? "",
-    [STICKER_SNAPSHOT_KEY]: design.data,
+    // The raw saved JSON, as create_label_batch freezes it, not the parsed copy.
+    payload: {
+      ...SAMPLE_ORDER,
+      booth_name: location?.label ?? "",
+      [STICKER_SNAPSHOT_KEY]: data.design,
+    },
+    designIgnored: false,
   };
 }

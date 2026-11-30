@@ -50,7 +50,12 @@ export default async function DesignerPage({
         connector: printerRow.connector,
         labelWidthMm: Number(printerRow.label_width_mm),
         labelHeightMm: Number(printerRow.label_height_mm),
-        offline: printerState(printerRow.last_seen_at) !== "online",
+        offline:
+          printerState(
+            printerRow.last_seen_at,
+            new Date(),
+            printerRow.catalog_id,
+          ) !== "online",
       }
     : undefined;
   return (

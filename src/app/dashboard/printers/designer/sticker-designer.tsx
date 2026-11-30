@@ -3,8 +3,12 @@
 import Image from "next/image";
 import { FormError } from "@merqo/ui";
 import { Button } from "@merqo/ui/primitives";
+import { CanvasElement } from "./canvas-element";
+import { DesignerToolbar } from "./designer-toolbar";
 import { PositionPanel } from "./position-panel";
-import { PrintStatus, type PrintOutcome } from "./print-status";
+import { PrintStatus, printOutcomeOf, type PrintOutcome } from "./print-status";
+import { useOfflineRecheck } from "./use-offline-recheck";
+import { useRenderedPreview } from "./use-rendered-preview";
 import { sendTestPrint } from "../actions";
 import { saveStickerDesign } from "./actions";
 import { StickerSize } from "./sticker-size";
@@ -14,7 +18,6 @@ import { arrowDelta, clampPosition, type DragState } from "./sticker-move";
 import { names } from "./sticker-content";
 import {
   discardLogo,
-  ElementFace,
   LogoPanel,
   newLogoElement,
   uploadLogo,
@@ -52,33 +55,21 @@ export function StickerDesigner({
   const [selectedId, setSelectedId] = useState(start.elements[0].id);
   const [error, setError] = useState("");
   const [history, setHistory] = useState<StickerTemplate[]>([]);
-  const [rendered, setRendered] = useState<string | null>(null);
   const [rendering, setRendering] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [printing, setPrinting] = useState(false);
   const [printOutcome, setPrintOutcome] = useState<PrintOutcome>(null);
+  const latestTemplate = useRef(template);
+  const { rendered, showRendered, panel: previewPanel } = useRenderedPreview();
   const previewVersion = useRef(0);
   const editVersion = useRef(0);
-  const renderedUrl = useRef<string | null>(null);
-  const previewPanel = useRef<HTMLDivElement>(null);
-  // Revoked by hand rather than in an effect on `rendered`: a strict-mode
-  // effect replay would free the URL while the image is still showing it.
-  const showRendered = (url: string | null) => {
-    if (renderedUrl.current) URL.revokeObjectURL(renderedUrl.current);
-    renderedUrl.current = url;
-    setRendered(url);
-  };
-  useEffect(
-    () => () => {
-      if (renderedUrl.current) URL.revokeObjectURL(renderedUrl.current);
-    },
-    [],
-  );
   useEffect(() => {
-    if (rendered) previewPanel.current?.scrollIntoView?.({ block: "nearest" });
-  }, [rendered]);
+    latestTemplate.current = template;
+  }, [template]);
+  const offline = Boolean(printer?.offline);
+  const recheck = useOfflineRecheck(offline);
   const drag = useRef<DragState | null>(null);
   const selected = template.elements.find(
     (element) => element.id === selectedId,
@@ -153,25 +144,44 @@ export function StickerDesigner({
     }
   }
 
-  // Returns whether the saved design now matches what is on screen.
-  async function save(): Promise<boolean> {
-    if (!locationId) return false;
+  // "stale" means the design was edited while the save was in flight.
+  async function save(): Promise<"saved" | "failed" | "stale"> {
+    if (!locationId) return "failed";
     setSaving(true);
     setSaved(false);
     const version = editVersion.current;
-    const result = await saveStickerDesign(locationId, template).catch(() => ({
+    const result = await saveStickerDesign(
+      locationId,
+      latestTemplate.current,
+    ).catch(() => ({
       ok: false as const,
       error: "Could not save your design. Please try again.",
     }));
     setSaving(false);
     if (!result.ok) {
       setError(result.error);
-      return false;
+      return "failed";
     }
-    if (version !== editVersion.current) return false;
+    if (version !== editVersion.current) return "stale";
     setSaved(true);
     setDirty(false);
-    return true;
+    return "saved";
+  }
+
+  // One retry covers an edit made during the save; after that the vendor decides.
+  async function saveForPrint(): Promise<boolean> {
+    let outcome = await save();
+    if (outcome === "stale") {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      outcome = await save();
+    }
+    if (outcome === "stale") {
+      setPrintOutcome({
+        tone: "info",
+        text: "Design changed while saving, press Print test label again.",
+      });
+    }
+    return outcome === "saved";
   }
 
   async function printTest() {
@@ -179,22 +189,9 @@ export function StickerDesigner({
     setPrinting(true);
     setPrintOutcome(null);
     try {
-      if (dirty && !(await save())) return;
+      if (dirty && !(await saveForPrint())) return;
       const result = await sendTestPrint(locationId);
-      setPrintOutcome(
-        result.ok
-          ? {
-              tone: "ok",
-              text: result.offline
-                ? "Test label queued. It will print when the printer is back online."
-                : "Test label sent. It should print in a few seconds.",
-            }
-          : {
-              tone: "error",
-              text: result.error,
-              upgradeUrl: result.upgradeUrl,
-            },
-      );
+      setPrintOutcome(printOutcomeOf(result));
     } catch {
       setPrintOutcome({
         tone: "error",
@@ -305,39 +302,21 @@ export function StickerDesigner({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-3">
-        {locationId && (
-          <Button type="button" disabled={saving} onClick={() => void save()}>
-            {saving ? "Saving…" : "Save design"}
-          </Button>
-        )}
-        <Button
-          type="button"
-          variant="outline"
-          onClick={renderPreview}
-          disabled={rendering}
-        >
-          {rendering ? "Rendering…" : "Render print preview"}
-        </Button>
-        {locationId && (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void printTest()}
-            disabled={printing || saving || Boolean(printBlocker)}
-            aria-describedby="designer-print-status"
-          >
-            {printing ? "Sending…" : "Print test label"}
-          </Button>
-        )}
-        {saved && (
-          <span role="status" className="text-sm">
-            Design saved for this booth.
-          </span>
-        )}
-      </div>
+      <DesignerToolbar
+        canSave={Boolean(locationId)}
+        saving={saving}
+        saved={saved}
+        rendering={rendering}
+        printing={printing}
+        printDisabled={Boolean(printBlocker)}
+        onSave={() => void save()}
+        onRender={renderPreview}
+        onPrint={() => void printTest()}
+      />
       <PrintStatus
         blocker={locationId ? printBlocker : ""}
+        onCheckAgain={locationId && offline ? recheck : undefined}
+        standardLabelOnly={printer?.connector === "vendor_cloud"}
         outcome={printOutcome}
       />
       {rendered && (
@@ -374,37 +353,18 @@ export function StickerDesigner({
               Shift to move it by 10.
             </p>
             {template.elements.map((element) => (
-              <button
+              <CanvasElement
                 key={element.id}
-                type="button"
-                aria-label={`Select ${element.kind === "field" ? names[element.field] : "logo"}`}
-                aria-describedby="designer-move-hint"
-                aria-pressed={selectedId === element.id}
+                template={template}
+                element={element}
+                pressed={selectedId === element.id}
+                logoUrls={logoUrls}
                 onKeyDown={(event) => nudge(event, element)}
                 onPointerDown={(event) => startDrag(event, element)}
                 onPointerMove={moveDrag}
-                onPointerUp={endDrag}
-                onPointerCancel={endDrag}
-                onLostPointerCapture={endDrag}
-                onClick={() => setSelectedId(element.id)}
-                className="absolute cursor-move touch-none overflow-hidden whitespace-pre-line border border-transparent leading-tight outline-ring focus-visible:outline-2 focus-visible:outline-offset-2 aria-pressed:border-current"
-                style={{
-                  left: `${(100 * element.xMm) / template.widthMm}%`,
-                  top: `${(100 * element.yMm) / template.heightMm}%`,
-                  width: `${(100 * element.widthMm) / template.widthMm}%`,
-                  height: `${(100 * element.heightMm) / template.heightMm}%`,
-                  fontSize:
-                    element.kind === "field"
-                      ? `${(100 * element.fontSizeMm) / template.widthMm}cqw`
-                      : "12px",
-                  fontWeight:
-                    element.kind === "field" && element.bold ? 700 : 400,
-                  textAlign:
-                    element.kind === "field" ? element.align : "center",
-                }}
-              >
-                <ElementFace element={element} logoUrls={logoUrls} />
-              </button>
+                onPointerEnd={endDrag}
+                onSelect={() => setSelectedId(element.id)}
+              />
             ))}
           </div>
         </section>

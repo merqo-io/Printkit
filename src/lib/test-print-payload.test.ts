@@ -4,11 +4,34 @@ vi.mock("@/lib/supabase/server", () => ({
   createServiceClient: async () => ({}),
 }));
 
+const mocks = vi.hoisted(() => ({
+  download: undefined as undefined | ((path: string) => Promise<Uint8Array>),
+}));
+// The renderer reads logos from storage; tests feed it bytes instead.
+vi.mock("@/lib/sticker-logos", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./sticker-logos")>();
+  return {
+    ...actual,
+    loadStickerLogos: (...args: Parameters<typeof actual.loadStickerLogos>) =>
+      actual.loadStickerLogos(
+        args[0],
+        args[1],
+        args[2] ?? mocks.download,
+        args[3],
+      ),
+  };
+});
+
+import { createCanvas } from "@napi-rs/canvas";
+import { loadStickerLogos } from "./sticker-logos";
 import {
   renderSnapshotLabel,
   STICKER_SNAPSHOT_KEY,
 } from "./render-sticker-label";
-import { defaultStickerTemplate } from "./sticker-template";
+import {
+  defaultStickerTemplate,
+  type StickerTemplate,
+} from "./sticker-template";
 import { buildTestPrintPayload } from "./test-print-payload";
 
 type Reply = { data: unknown; error: { message: string } | null };
@@ -40,12 +63,13 @@ describe("buildTestPrintPayload", () => {
       { data: { design: defaultStickerTemplate }, error: null },
       { data: { label: "Kopitiam Cart" }, error: null },
     );
-    const payload = await buildTestPrintPayload(
+    const { payload, designIgnored } = await buildTestPrintPayload(
       service,
       "v1",
       "l1",
       "Printer A",
     );
+    expect(designIgnored).toBe(false);
     expect(payload).toMatchObject({
       order_number: "001",
       booth_name: "Kopitiam Cart",
@@ -62,7 +86,7 @@ describe("buildTestPrintPayload", () => {
       { data: { design: defaultStickerTemplate }, error: null },
       { data: { label: "Kopitiam Cart" }, error: null },
     );
-    const payload = await buildTestPrintPayload(
+    const { payload } = await buildTestPrintPayload(
       service,
       "v1",
       "l1",
@@ -75,6 +99,56 @@ describe("buildTestPrintPayload", () => {
     expect(png?.subarray(1, 4).toString()).toBe("PNG");
   });
 
+  it("keeps the raw saved JSON and renders a design with a logo without falling back", async () => {
+    const vendorId = "11111111-1111-4111-8111-111111111111";
+    const locationId = "22222222-2222-4222-8222-222222222222";
+    const path = `${vendorId}/${locationId}/33333333-3333-4333-8333-333333333333.png`;
+    const withLogo: StickerTemplate = {
+      ...defaultStickerTemplate,
+      elements: [
+        ...defaultStickerTemplate.elements.slice(0, 1),
+        {
+          id: "44444444-4444-4444-8444-444444444444",
+          kind: "logo",
+          path,
+          xMm: 28,
+          yMm: 3,
+          widthMm: 9,
+          heightMm: 8,
+        },
+      ],
+    };
+    // An extra key the schema would strip proves the snapshot is not re-serialised.
+    const saved = { ...withLogo, futureKey: true };
+    const { service } = fakeService(
+      { data: { design: saved }, error: null },
+      { data: { label: "Cart" }, error: null },
+    );
+    const { payload } = await buildTestPrintPayload(
+      service,
+      vendorId,
+      locationId,
+      "Printer A",
+    );
+    expect(payload).toMatchObject({ [STICKER_SNAPSHOT_KEY]: saved });
+    const canvas = createCanvas(8, 8);
+    const logoPng = canvas.toBuffer("image/png");
+    const download = vi.fn(async () => new Uint8Array(logoPng));
+    const logos = await loadStickerLogos(
+      withLogo,
+      { vendorId, locationId },
+      download,
+    );
+    expect(logos.size).toBe(1);
+    mocks.download = download;
+    const png = await renderSnapshotLabel(payload, {
+      dpi: 203,
+      owner: { vendorId, locationId },
+    });
+    expect(png?.subarray(1, 4).toString()).toBe("PNG");
+    expect(download).toHaveBeenCalledWith(path);
+  });
+
   it("falls back to the default label with no saved design", async () => {
     const { service } = fakeService(
       { data: null, error: null },
@@ -82,7 +156,7 @@ describe("buildTestPrintPayload", () => {
     );
     expect(
       await buildTestPrintPayload(service, "v1", "l1", "Printer A"),
-    ).toEqual(fallback);
+    ).toEqual({ payload: fallback, designIgnored: false });
   });
 
   it("falls back when the design cannot be read or no longer validates", async () => {
@@ -93,7 +167,7 @@ describe("buildTestPrintPayload", () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(
       await buildTestPrintPayload(failed.service, "v1", "l1", "Printer A"),
-    ).toEqual(fallback);
+    ).toEqual({ payload: fallback, designIgnored: true });
     spy.mockRestore();
     const invalid = fakeService(
       { data: { design: { version: 9 } }, error: null },
@@ -101,6 +175,9 @@ describe("buildTestPrintPayload", () => {
     );
     expect(
       await buildTestPrintPayload(invalid.service, "v1", "l1", ""),
-    ).toEqual({ customer_name: "Test print", order_number: "TEST" });
+    ).toEqual({
+      payload: { customer_name: "Test print", order_number: "TEST" },
+      designIgnored: true,
+    });
   });
 });

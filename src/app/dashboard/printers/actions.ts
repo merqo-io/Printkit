@@ -97,10 +97,18 @@ export async function removePrinter(
 }
 
 export type SendTestPrintResult =
-  | { ok: true; offline: boolean }
-  | { ok: false; error: string; upgradeUrl?: string };
+  | { ok: true; offline: boolean; designIgnored: boolean }
+  | {
+      ok: false;
+      error: string;
+      upgradeUrl?: string;
+      /** Set when the cooldown refused the send, so callers can say how long to wait. */
+      retryAfterSeconds?: number;
+    };
 
-const TEST_PRINT_COOLDOWN_MS = 60_000;
+// Short enough that a demo re-print is not blocked, long enough that a double
+// click cannot queue a stack of labels.
+const TEST_PRINT_COOLDOWN_MS = 15_000;
 
 // Null means allowed. A failed lookup reads as a generic failure, not a
 // denial, so a vendor with a paid plan is not told to upgrade during an outage.
@@ -126,7 +134,7 @@ async function labelAccessError(
  * design when it has one. It goes through the same
  * queue as real orders, so a label that prints proves the whole route works.
  * Ownership is re-derived from the session before the service-role write, and
- * a second test within a minute is refused so a double click cannot print a
+ * a second test within 15 seconds is refused so a double click cannot print a
  * stack of labels.
  */
 export async function sendTestPrint(
@@ -141,7 +149,7 @@ export async function sendTestPrint(
 
   const { data: printer, error: readError } = await service
     .from("printers")
-    .select("id, display_name, last_seen_at")
+    .select("id, display_name, last_seen_at, catalog_id")
     .eq("location_id", parsed.data)
     .eq("vendor_id", user.id)
     .maybeSingle();
@@ -159,24 +167,41 @@ export async function sendTestPrint(
   const since = new Date(Date.now() - TEST_PRINT_COOLDOWN_MS).toISOString();
   const { data: recent, error: recentError } = await service
     .from("print_jobs")
-    .select("id")
+    .select("id, created_at")
     .eq("vendor_id", user.id)
     .eq("location_id", parsed.data)
     .eq("source_kit", TEST_PRINT_SOURCE_KIT)
     .gte("created_at", since)
+    .order("created_at", { ascending: false })
     .limit(1);
   if (recentError) {
     console.error("sendTestPrint: recent read failed", recentError.message);
     return { ok: false, error: "Could not send the test label." };
   }
   if (recent && recent.length > 0) {
+    const sentAt = recent[0].created_at
+      ? new Date(recent[0].created_at).getTime()
+      : Date.now();
+    const retryAfterSeconds = Math.min(
+      TEST_PRINT_COOLDOWN_MS / 1000,
+      Math.max(
+        1,
+        Math.ceil((sentAt + TEST_PRINT_COOLDOWN_MS - Date.now()) / 1000),
+      ),
+    );
     return {
       ok: false,
-      error:
-        "A test label was just sent. Wait a minute before sending another.",
+      error: `A test label was just sent. Try again in ${retryAfterSeconds}s.`,
+      retryAfterSeconds,
     };
   }
 
+  const { payload, designIgnored } = await buildTestPrintPayload(
+    service,
+    user.id,
+    parsed.data,
+    printer.display_name,
+  );
   const { data: job, error: insertError } = await service
     .from("print_jobs")
     .insert({
@@ -185,12 +210,7 @@ export async function sendTestPrint(
       source_kit: TEST_PRINT_SOURCE_KIT,
       source_ref: crypto.randomUUID(),
       location_id: parsed.data,
-      payload: await buildTestPrintPayload(
-        service,
-        user.id,
-        parsed.data,
-        printer.display_name,
-      ),
+      payload,
     })
     .select("id")
     .single();
@@ -224,5 +244,11 @@ export async function sendTestPrint(
   }
 
   revalidatePath("/dashboard/history");
-  return { ok: true, offline: printerState(printer.last_seen_at) !== "online" };
+  return {
+    ok: true,
+    offline:
+      printerState(printer.last_seen_at, new Date(), printer.catalog_id) !==
+      "online",
+    designIgnored,
+  };
 }
