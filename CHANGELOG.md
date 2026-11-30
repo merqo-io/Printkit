@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The virtual printer now stays online in a background tab (its poll clock runs in a Web Worker), resumes after a page reload, has a Stop button, shows online status, last poll time and label count, and displays printed labels large and crisp with time and job reference. The dashboard gives virtual printers a five minute online window.
+
 - A public landing at `/` for signed-out visitors: an "In build" badge, a hero that acts out a label printing as a qkit order lands, a three-step journey (pair printer, order in, label prints), three FAQ rows linking the Bluetooth printer guide, and a closing sign-in call. Built from the shared `Journey`, `PhoneFrame`, `FaqRows` and `ClosingCall` in `src/components/landing/`. Signed-in vendors still go straight to `/dashboard`.
 
 ### Changed

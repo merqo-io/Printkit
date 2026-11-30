@@ -196,3 +196,5 @@ The legal pages render the shared `LegalPage` (through a small client wrapper) a
 Each dashboard route has its own `loading.tsx` skeleton (Printers, History, Label design, printer setup, Bridge) that mirrors the page width, and `src/app/dashboard/not-found.tsx` keeps a bad `/dashboard/...` URL inside the dashboard shell; the `src/app/dashboard/[...slug]` catch-all throws `notFound()` for unmatched URLs so that page is reached instead of the root 404.
 
 The printers "More" menu uses `@merqo/ui/primitives`' `DropdownMenu`, and the label designer's fields are keyboard-movable (see `src/app/dashboard/printers/designer/README.md`).
+
+The in-browser virtual printer (`/dashboard/printers/virtual`) keeps polling in a background tab by running its timer in a Web Worker, resumes after a reload, and counts as online for 5 minutes after its last poll.

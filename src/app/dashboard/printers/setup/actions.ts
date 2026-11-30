@@ -242,5 +242,5 @@ export async function readPrinterState(
 
   const printer = await getPrinterByLocation(locationId);
   if (!printer) return "not_set_up";
-  return printerState(printer.last_seen_at);
+  return printerState(printer.last_seen_at, new Date(), printer.catalog_id);
 }
