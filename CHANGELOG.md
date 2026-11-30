@@ -31,6 +31,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `/dashboard/history` crashed on every load (React error #441 in production): the page passed `next/link` as `LinkComponent` from a Server Component into the client `SegmentedControl` added by the 0.63.0 repin, and a function cannot cross that boundary. The filter now lives in a client `HistoryFilter`, with a test that fails on any function prop in the page's server output.
 - An unknown `/dashboard/...` URL now renders the dashboard not-found page inside the dashboard nav and header instead of the bare root 404, via a `src/app/dashboard/[...slug]` catch-all.
 
 ### Added
