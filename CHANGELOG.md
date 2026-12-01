@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Security
 
 - Removed the second, weaker Content-Security-Policy (`script-src 'unsafe-inline'`) from `next.config.ts`. `proxy.ts` is now the only source of the CSP, so every response carries one policy: a nonce on per-request routes, the static policy elsewhere.
+- Pinned `cross-spawn` to 7.1.2 through a `pnpm-workspace.yaml` override to clear GHSA-ghv9-86vm-4v8m.
 
 ### Fixed
 
