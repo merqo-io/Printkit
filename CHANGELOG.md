@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The landing at `/` is redesigned to match qkit's: a restyled hero, a tappable "one story, two devices" section on the shared `DeviceStory` (the customer's phone ordering and the vendor's dashboard with the NIIMBOT B1 label coming out, across pair printer, order in, label prints and job in history), a value section, and the FAQ and closing call on the same rhythm. The scroll-played `PrintJourney` is removed.
 - "Print test label" from the Printers page now prints the booth's saved design with a sample order (#001, items, booth name) instead of the generic "#TEST" label; with no saved design it still prints the default label. The designer no longer says that orders and logos are not printed yet: both are, except on Feie printers, which print the standard label.
 - Label designer controls use the shared `@merqo/ui` button, label and section-title styles, with 44px tap targets on touch.
 

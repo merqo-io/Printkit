@@ -1,13 +1,10 @@
-import { Button } from "@merqo/ui/primitives";
 import { JobStatusBadge } from "@/app/dashboard/job-status-badge";
 import { examples } from "@/app/dashboard/printers/designer/sticker-content";
 import type { PrintJobStatus } from "@/lib/print-jobs";
 
 /** Strings lifted from the Bridge panel (`dashboard/bridge/bridge-panel.tsx`). */
 export const PAIR_BUTTON = "Pair printer";
-export const CONNECTING = "Connecting…";
 export const CONNECTED = "Connected";
-export const PRINT_TEST = "Print test";
 export const PRINTING_SWITCH = "Printing";
 
 const SCREEN = "flex h-full flex-col gap-3 p-3 text-left text-xs";
@@ -22,42 +19,6 @@ function PrintingRow() {
         <span className="ml-auto size-3 rounded-full bg-primary-foreground" />
       </span>
       <span className="font-medium">{PRINTING_SWITCH}</span>
-    </div>
-  );
-}
-
-/** Frames: 0 "Pair printer", 1 "Connecting…", 2 "Connected" with "Print test". */
-export function PairScreen({ frame }: { frame: number }) {
-  return (
-    <div className={SCREEN}>
-      <PrintingRow />
-      {frame === 0 ? (
-        <Button
-          size="sm"
-          tabIndex={-1}
-          aria-hidden
-          className="pointer-events-none min-h-11"
-        >
-          {PAIR_BUTTON}
-        </Button>
-      ) : null}
-      {frame === 1 ? (
-        <p className="text-muted-foreground">{CONNECTING}</p>
-      ) : null}
-      {frame >= 2 ? (
-        <>
-          <p className="text-success-text font-medium">{CONNECTED}</p>
-          <Button
-            size="sm"
-            variant="outline"
-            tabIndex={-1}
-            aria-hidden
-            className="pointer-events-none min-h-11"
-          >
-            {PRINT_TEST}
-          </Button>
-        </>
-      ) : null}
     </div>
   );
 }
@@ -117,7 +78,7 @@ export function PrinterSlot({ printed }: { printed: boolean }) {
   return (
     <div className="flex flex-col items-center">
       <div className="bg-muted rounded-lg border px-4 py-3 text-xs font-medium">
-        Bluetooth printer
+        NIIMBOT B1
       </div>
       <div className="bg-foreground h-px w-32" />
       <div className="h-40 overflow-hidden">
