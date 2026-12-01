@@ -1,4 +1,5 @@
 import type { StickerTemplate } from "@/lib/sticker-template";
+import { Button } from "@merqo/ui/primitives";
 
 export type DesignerPrinter = {
   model: string;
@@ -18,9 +19,11 @@ const close = (a: number, b: number) => Math.abs(a - b) < 0.05;
 export function PrinterFitNotice({
   printer,
   template,
+  onMatch,
 }: {
   printer?: DesignerPrinter;
   template: StickerTemplate;
+  onMatch?: () => void;
 }) {
   if (!printer) return null;
   if (printer.connector === "vendor_cloud")
@@ -36,11 +39,18 @@ export function PrinterFitNotice({
   )
     return null;
   return (
-    <p role="note" className="rounded-md border p-3 text-sm">
+    <div role="note" className="rounded-md border p-3 text-sm">
       Your {printer.model} label is {printer.labelWidthMm} by{" "}
       {printer.labelHeightMm} mm, but this sticker is {template.widthMm} by{" "}
       {template.heightMm} mm. It will be scaled to fit the label and centered.
       Set the sticker size to match for the sharpest print.
-    </p>
+      {onMatch && (
+        <div className="mt-2">
+          <Button type="button" variant="outline" size="sm" onClick={onMatch}>
+            Match printer size
+          </Button>
+        </div>
+      )}
+    </div>
   );
 }

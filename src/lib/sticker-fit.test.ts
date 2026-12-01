@@ -1,0 +1,102 @@
+import { describe, expect, it } from "vitest";
+import { fitTemplateToSize } from "./sticker-fit";
+import {
+  defaultStickerTemplate,
+  stickerTemplateSchema,
+  type StickerTemplate,
+} from "./sticker-template";
+
+const logoPath =
+  "10000000-0000-4000-8000-000000000001/20000000-0000-4000-8000-000000000002/30000000-0000-4000-8000-000000000003.png";
+
+const valid = (template: StickerTemplate) =>
+  stickerTemplateSchema.safeParse(template).success;
+
+describe("fitTemplateToSize", () => {
+  it("turns the 40x60 default into a valid 50x30 template", () => {
+    const fitted = fitTemplateToSize(defaultStickerTemplate, 50, 30);
+    expect(fitted.widthMm).toBe(50);
+    expect(fitted.heightMm).toBe(30);
+    expect(valid(fitted)).toBe(true);
+  });
+
+  it("scales positions by the ratio of the printable areas", () => {
+    const fitted = fitTemplateToSize(defaultStickerTemplate, 80, 120);
+    const first = fitted.elements[0];
+    expect(first.xMm).toBeCloseTo(2 + (3 - 2) * (76 / 36), 1);
+    expect(first.widthMm).toBeCloseTo(24 * (76 / 36), 1);
+    expect(first.yMm).toBeCloseTo(2 + (3 - 2) * (116 / 56), 1);
+    expect(valid(fitted)).toBe(true);
+  });
+
+  it("scales text by the smaller ratio so it stays inside its box", () => {
+    const fitted = fitTemplateToSize(defaultStickerTemplate, 50, 30);
+    const scaled = fitted.elements[0];
+    expect(scaled.kind === "field" && scaled.fontSizeMm).toBeCloseTo(
+      6 * Math.min(46 / 36, 26 / 56),
+      1,
+    );
+  });
+
+  it("clamps font size to the schema minimum and maximum", () => {
+    const small = fitTemplateToSize(defaultStickerTemplate, 20, 20);
+    for (const element of small.elements)
+      if (element.kind === "field")
+        expect(element.fontSizeMm).toBeGreaterThanOrEqual(1.5);
+    const big = fitTemplateToSize(
+      {
+        ...defaultStickerTemplate,
+        elements: [
+          { ...defaultStickerTemplate.elements[0], fontSizeMm: 25 },
+        ] as StickerTemplate["elements"],
+      },
+      200,
+      500,
+    );
+    const only = big.elements[0];
+    expect(only.kind === "field" && only.fontSizeMm).toBe(30);
+    expect(valid(big)).toBe(true);
+  });
+
+  it("keeps a logo's aspect ratio inside its scaled box", () => {
+    const template: StickerTemplate = {
+      ...defaultStickerTemplate,
+      elements: [
+        {
+          id: "40000000-0000-4000-8000-000000000004",
+          kind: "logo",
+          path: logoPath,
+          xMm: 4,
+          yMm: 4,
+          widthMm: 20,
+          heightMm: 10,
+        },
+      ],
+    };
+    const fitted = fitTemplateToSize(template, 100, 60);
+    const logo = fitted.elements[0];
+    expect(logo.widthMm / logo.heightMm).toBeCloseTo(2, 1);
+    expect(logo.widthMm).toBeLessThanOrEqual(20 * (96 / 36) + 0.01);
+    expect(logo.heightMm).toBeLessThanOrEqual(10.01);
+    expect(valid(fitted)).toBe(true);
+  });
+
+  it("never lets rounding push an element past the margin", () => {
+    for (const [w, h] of [
+      [43, 37],
+      [57.3, 31.7],
+      [20, 20],
+      [200, 500],
+      [33.3, 77.7],
+    ])
+      expect(valid(fitTemplateToSize(defaultStickerTemplate, w, h))).toBe(true);
+  });
+
+  it("keeps ids and the margin", () => {
+    const fitted = fitTemplateToSize(defaultStickerTemplate, 50, 30);
+    expect(fitted.marginMm).toBe(2);
+    expect(fitted.elements.map((e) => e.id)).toEqual(
+      defaultStickerTemplate.elements.map((e) => e.id),
+    );
+  });
+});

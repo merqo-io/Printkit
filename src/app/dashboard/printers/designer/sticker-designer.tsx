@@ -15,6 +15,7 @@ import { StickerSize } from "./sticker-size";
 import { PrinterFitNotice, type DesignerPrinter } from "./printer-fit-notice";
 import { AddFieldButtons } from "./add-field-buttons";
 import { arrowDelta, clampPosition, type DragState } from "./sticker-move";
+import { fitTemplateToSize } from "@/lib/sticker-fit";
 import { names } from "./sticker-content";
 import {
   discardLogo,
@@ -78,9 +79,24 @@ export function StickerDesigner({
   function update(next: StickerTemplate) {
     const result = stickerTemplateSchema.safeParse(next);
     if (!result.success) {
-      setError(
-        "The label or a field extends outside the printable margins. Adjust the field or use a larger label.",
+      const resized =
+        next.widthMm !== template.widthMm ||
+        next.heightMm !== template.heightMm;
+      const pastEdge = result.error.issues.some(
+        (issue) =>
+          issue.message === "Element extends outside printable margins",
       );
+      let message =
+        "The label or a field extends outside the printable margins. Adjust the field or use a larger label.";
+      if (resized && pastEdge) {
+        const canMatch = printer && printer.connector !== "vendor_cloud";
+        message = `Some fields extend past the new size. ${
+          canMatch
+            ? 'Press "Match printer size" to fit them, or move the fields first.'
+            : "Move or shrink those fields first."
+        }`;
+      }
+      setError(message);
       return;
     }
     invalidate();
@@ -369,7 +385,20 @@ export function StickerDesigner({
           </div>
         </section>
         <section aria-label="Sticker settings" className="space-y-6">
-          <PrinterFitNotice printer={printer} template={template} />
+          <PrinterFitNotice
+            printer={printer}
+            template={template}
+            onMatch={() =>
+              printer &&
+              update(
+                fitTemplateToSize(
+                  template,
+                  printer.labelWidthMm,
+                  printer.labelHeightMm,
+                ),
+              )
+            }
+          />
           <StickerSize template={template} onChange={update} />
           <div>
             <h2 className="text-base font-semibold">Fields</h2>

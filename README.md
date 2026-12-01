@@ -127,6 +127,12 @@ and as a table from the `md` (768px) breakpoint up. An "All labels / Needs a boo
 control (a client component, `src/app/dashboard/history/history-filter.tsx`) filters the list (`?unrouted=1` still deep-links to it), test prints
 have no Reprint, and the copy says "labels" rather than "jobs".
 
+In the sticker designer (`src/app/dashboard/printers/designer/`), when the
+label size does not match the selected printer's media, the printer-fit notice
+offers a "Match printer size" button that resizes the template to the printer
+(`fitTemplateToSize` in `src/lib/sticker-fit.ts`). If fields extend past the new
+edge the resize is refused with a specific message instead of a generic error.
+
 `/reset-password` shows its form only to the session a fresh reset link
 created, within 15 minutes, through a signed recovery-window cookie set by
 `/auth/callback`. Any other signed-in session gets the expired card. See
