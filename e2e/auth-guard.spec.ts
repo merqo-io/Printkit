@@ -12,7 +12,7 @@ test.describe("auth guard", () => {
     await expect(
       page.getByRole("heading", {
         level: 1,
-        name: "Print qkit orders on a Bluetooth printer.",
+        name: "Every order, printed for you.",
       }),
     ).toBeVisible();
   });
