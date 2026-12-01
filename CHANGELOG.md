@@ -4,7 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.11.2] - 2026-12-01
+
+### Changed
+
+- Bridge mode persistence now uses the shared `readStored` / `writeStored` helpers from `@merqo/ui`; stored values are unchanged.
 
 ### Fixed
 
