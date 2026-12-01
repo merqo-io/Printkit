@@ -25,6 +25,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Bridge sample label and README text showed replacement-character boxes instead of "×" and "—"; a test now rejects U+FFFD in `src`.
 
+## [0.11.1] - 2026-12-01
+
+### Security
+
+- Pinned `cross-spawn` to 7.1.2 through a `pnpm-workspace.yaml` override (GHSA-ghv9-86vm-4v8m).
+
 ## [0.11.0] - 2026-12-01
 
 ### Added
