@@ -24,4 +24,11 @@ describe("bridge-mode", () => {
     localStorage.setItem("printkit:bridge-mode", "not-json");
     expect(isBridgeModeEnabled()).toBe(false);
   });
+
+  it("reads values stored by the old string format", () => {
+    localStorage.setItem("printkit:bridge-mode", "true");
+    expect(isBridgeModeEnabled()).toBe(true);
+    localStorage.setItem("printkit:bridge-mode", "false");
+    expect(isBridgeModeEnabled()).toBe(false);
+  });
 });
