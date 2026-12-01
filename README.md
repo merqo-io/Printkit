@@ -75,7 +75,7 @@ payloads 90 days after printing and deletes expired bridge pairing codes.
 for the security context). The Vercel build does not use
 `output: "standalone"`; that config was dropped.
 
-Dashboard form errors use the shared `FormError` from `@merqo/ui`. Shared shadcn primitives (`Badge`, `Button`, `Input`, `Label`, `Select`, `Switch`, `Tooltip`, `Alert`, `cn`) come from `@merqo/ui/primitives`.
+Dashboard form errors use the shared `FormError` from `@merqo/ui`. The Bridge mode flag in `src/lib/bridge-mode.ts` persists through the shared `readStored` / `writeStored`. Shared shadcn primitives (`Badge`, `Button`, `Input`, `Label`, `Select`, `Switch`, `Tooltip`, `Alert`, `cn`) come from `@merqo/ui/primitives`.
 
 The Overview fills the dashboard layout's full `max-w-7xl` width, shows three first-run steps (booth, printer, first label) until a label has printed (a step shows done only when every earlier step is done), refreshes itself on tab focus and every 30 seconds while visible, and every dashboard page header carries a short eyebrow (Overview: "Your booths"); the designer is reached from Printers, and a "Design your label" card appears once a booth has a printer but no label design. The first step always links to qkit: set the optional `NEXT_PUBLIC_QKIT_URL` (see `.env.example`) before building to point it elsewhere than `https://qkit.merqo.io`. The "Your booths" eyebrow appears only once a booth exists, and the label designer shows an empty state (not a 404) for a vendor with no booth printing.
 
@@ -169,9 +169,11 @@ The AI harness follows templateCentral 7.2.2: hook commands are anchored on the 
 
 printkit runs Next.js 16.4.6 (pinned exactly, with a matching `eslint-config-next`), which includes the fix for GHSA-mfr8-8qww-v76h.
 
+cross-spawn is pinned to 7.1.2 via pnpm-workspace.yaml overrides (GHSA-ghv9-86vm-4v8m). Overrides live in `pnpm-workspace.yaml`, one entry per package, and a repeated key breaks `pnpm install`.
+
 ## Security headers
 
-`src/proxy.ts` sets the CSP (nonce on per-request routes) and `X-Robots-Tag` off production; see `docs/security/`. The landing at `/` centres on a tappable "one story, two devices" walkthrough (`src/components/landing/print-story.tsx`, the shared `@merqo/ui` `DeviceStory` with two `PhoneFrame`s) and is the only page that search engines may index. It is indexable, and only in production (`app/page.tsx` robots metadata, `robots.ts` `allow: "/$"`); every other route and every preview is noindex and presents printkit as the print companion for qkit booths.
+`src/proxy.ts` is the only place the CSP is set (`next.config.ts` emits the other security headers but no CSP; nonce on per-request routes) and `X-Robots-Tag` off production; see `docs/security/`. The landing at `/` centres on a tappable "one story, two devices" walkthrough (`src/components/landing/print-story.tsx`, the shared `@merqo/ui` `DeviceStory` with two `PhoneFrame`s) and is the only page that search engines may index. It is indexable, and only in production (`app/page.tsx` robots metadata, `robots.ts` `allow: "/$"`); every other route and every preview is noindex and presents printkit as the print companion for qkit booths.
 
 ## Lint
 
