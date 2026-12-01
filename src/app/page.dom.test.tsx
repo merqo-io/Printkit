@@ -26,7 +26,7 @@ describe("Home", () => {
     expect(
       screen.getByRole("heading", {
         level: 1,
-        name: "Print qkit orders on a Bluetooth printer.",
+        name: "Every order, printed for you.",
       }),
     ).toBeInTheDocument();
     expect(

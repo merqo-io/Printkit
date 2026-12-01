@@ -36,7 +36,7 @@ test.describe("CSP", () => {
     const problems = watchCsp(page);
     await page.goto("/");
     await expect(
-      page.getByRole("heading", { level: 1, name: /Print qkit orders/ }),
+      page.getByRole("heading", { level: 1, name: /Every order, printed/ }),
     ).toBeVisible();
     expect(problems).toEqual([]);
   });
