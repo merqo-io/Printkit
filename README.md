@@ -165,7 +165,7 @@ printkit runs Next.js 16.4.6 (pinned exactly, with a matching `eslint-config-nex
 
 ## Security headers
 
-`src/proxy.ts` sets the CSP (nonce on per-request routes) and `X-Robots-Tag` off production; see `docs/security/`. The landing at `/` centres on a tappable "one story, two devices" walkthrough (`src/components/landing/print-story.tsx`, the shared `@merqo/ui` `DeviceStory` with two `PhoneFrame`s) and is the only page that search engines may index. It is indexable, and only in production (`app/page.tsx` robots metadata, `robots.ts` `allow: "/$"`); every other route and every preview is noindex and presents printkit as the print companion for qkit booths.
+`src/proxy.ts` is the only place the CSP is set (`next.config.ts` emits the other security headers but no CSP; nonce on per-request routes) and `X-Robots-Tag` off production; see `docs/security/`. The landing at `/` centres on a tappable "one story, two devices" walkthrough (`src/components/landing/print-story.tsx`, the shared `@merqo/ui` `DeviceStory` with two `PhoneFrame`s) and is the only page that search engines may index. It is indexable, and only in production (`app/page.tsx` robots metadata, `robots.ts` `allow: "/$"`); every other route and every preview is noindex and presents printkit as the print companion for qkit booths.
 
 ## Lint
 

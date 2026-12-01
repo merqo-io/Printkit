@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Security
+
+- Removed the second, weaker Content-Security-Policy (`script-src 'unsafe-inline'`) from `next.config.ts`. `proxy.ts` is now the only source of the CSP, so every response carries one policy: a nonce on per-request routes, the static policy elsewhere.
+
 ### Fixed
 
 - Zero-booth vendors: the label designer shows a "No booth to design for yet" empty state instead of "Page not found", the "turn on printing" step always links to qkit (defaulting to https://qkit.merqo.io), and the Overview hides its "Your booths" eyebrow until a booth exists.
