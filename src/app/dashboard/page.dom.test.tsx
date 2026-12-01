@@ -177,6 +177,12 @@ describe("DashboardPage", () => {
     expect(screen.queryByText("Design label")).toBeNull();
   });
 
+  it("hides the Your booths eyebrow when there are no booths", async () => {
+    vi.mocked(listLocationPrinterSummaries).mockResolvedValue([]);
+    render(await DashboardPage());
+    expect(screen.queryByText("Your booths")).toBeNull();
+  });
+
   it("shows the empty history state when there are no recent jobs", async () => {
     render(await DashboardPage());
     expect(screen.getByText("No labels yet.")).toBeInTheDocument();

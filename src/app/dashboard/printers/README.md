@@ -20,7 +20,7 @@ is online or it is not.
   setup steps, Design label, Use a different printer and Remove printer
   (`printer-actions.tsx`; the confirm is the shared `ConfirmDialog`, Escape or Cancel closes it; the More menu is the shared `DropdownMenu` and focus returns to More, and a failed removal shows its message in the dialog, and "Make a new address" in cloud setup asks the same way). An offline printer also shows
   a one-line check for its type (the virtual printer is told to press Start on its page instead of checking WiFi). With no booths the page lists three numbered
-  steps, linking to qkit when `NEXT_PUBLIC_QKIT_URL` is set.
+  steps, linking to qkit (`NEXT_PUBLIC_QKIT_URL`, default `https://qkit.merqo.io`).
 - `actions.ts` `sendTestPrint` refuses a second test within 15 seconds and returns `retryAfterSeconds`; the online check uses the printer's catalog id, so a virtual printer gets its longer window.
 - `test-print-button.tsx` - the "Print test label" button on each printer row and the setup wizard's connected state; takes an `offline` prop (from `last_seen_at` health) that disables it with a plain note; shows sent, queued and error messages inline and disables itself while sending.
 - `actions.ts` — `removePrinter`: vendor session, Zod-checked booth id, delete

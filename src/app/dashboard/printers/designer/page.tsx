@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { PageHeader } from "@merqo/ui";
+import { EmptyState, PageHeader } from "@merqo/ui";
 import { Button } from "@merqo/ui/primitives";
 import { PrintersBackLink } from "@/components/printers-back-link";
 import { getVendorSession } from "@/lib/vendor-session";
@@ -15,6 +15,28 @@ import { signLogoUrls } from "./logo-urls";
 export const metadata: Metadata = {
   title: "Label design",
 };
+
+function NoBoothState() {
+  return (
+    <div className="mx-auto max-w-6xl space-y-6">
+      <PageHeader
+        responsive
+        eyebrow="Printers"
+        title="Label design"
+        back={<PrintersBackLink />}
+      />
+      <EmptyState
+        title="No booth to design for yet"
+        description="Turn on printing for a booth in qkit, then come back to design its label."
+        primaryAction={
+          <Button asChild>
+            <Link href="/dashboard">Back to overview</Link>
+          </Button>
+        }
+      />
+    </div>
+  );
+}
 
 export default async function DesignerPage({
   searchParams,
@@ -31,6 +53,9 @@ export default async function DesignerPage({
   const location = params.location
     ? locations.find((item) => item.id === params.location)
     : locations[0];
+  if (!location && !params.location) {
+    return <NoBoothState />;
+  }
   if (!location) notFound();
   const { data, error } = await supabase
     .from("sticker_templates")
