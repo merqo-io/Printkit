@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.12.0] - 2026-12-02
+
+### Changed
+
+- Updated `@merqo/ui` to 0.68.0: the account menu's Text size is now a submenu ("Text size · 100%") with a preset list, under a new Preferences group.
+
 ## [0.11.2] - 2026-12-01
 
 ### Changed
