@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-01
+
 ### Security
 
 - Removed the second, weaker Content-Security-Policy (`script-src 'unsafe-inline'`) from `next.config.ts`. `proxy.ts` is now the only source of the CSP, so every response carries one policy: a nonce on per-request routes, the static policy elsewhere.
