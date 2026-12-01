@@ -163,7 +163,7 @@ The AI harness follows templateCentral 7.2.2: hook commands are anchored on the 
 
 printkit runs Next.js 16.4.6 (pinned exactly, with a matching `eslint-config-next`), which includes the fix for GHSA-mfr8-8qww-v76h.
 
-cross-spawn is pinned to 7.1.2 via pnpm-workspace.yaml overrides (GHSA-ghv9-86vm-4v8m).
+cross-spawn is pinned to 7.1.2 via pnpm-workspace.yaml overrides (GHSA-ghv9-86vm-4v8m). Overrides live in `pnpm-workspace.yaml`, one entry per package, and a repeated key breaks `pnpm install`.
 
 ## Security headers
 
