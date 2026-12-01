@@ -2,6 +2,14 @@
 
 import Image from "next/image";
 import { FormError } from "@merqo/ui";
+import { Button } from "@merqo/ui/primitives";
+import { CanvasElement } from "./canvas-element";
+import { DesignerToolbar } from "./designer-toolbar";
+import { PositionPanel } from "./position-panel";
+import { PrintStatus, printOutcomeOf, type PrintOutcome } from "./print-status";
+import { useOfflineRecheck } from "./use-offline-recheck";
+import { useRenderedPreview } from "./use-rendered-preview";
+import { sendTestPrint } from "../actions";
 import { saveStickerDesign } from "./actions";
 import { StickerSize } from "./sticker-size";
 import { PrinterFitNotice, type DesignerPrinter } from "./printer-fit-notice";
@@ -10,7 +18,6 @@ import { arrowDelta, clampPosition, type DragState } from "./sticker-move";
 import { names } from "./sticker-content";
 import {
   discardLogo,
-  ElementFace,
   LogoPanel,
   newLogoElement,
   uploadLogo,
@@ -48,18 +55,21 @@ export function StickerDesigner({
   const [selectedId, setSelectedId] = useState(start.elements[0].id);
   const [error, setError] = useState("");
   const [history, setHistory] = useState<StickerTemplate[]>([]);
-  const [rendered, setRendered] = useState<string | null>(null);
   const [rendering, setRendering] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [printing, setPrinting] = useState(false);
+  const [printOutcome, setPrintOutcome] = useState<PrintOutcome>(null);
+  const latestTemplate = useRef(template);
+  const { rendered, showRendered, panel: previewPanel } = useRenderedPreview();
   const previewVersion = useRef(0);
   const editVersion = useRef(0);
-  useEffect(
-    () => () => {
-      if (rendered) URL.revokeObjectURL(rendered);
-    },
-    [rendered],
-  );
+  useEffect(() => {
+    latestTemplate.current = template;
+  }, [template]);
+  const offline = Boolean(printer?.offline);
+  const recheck = useOfflineRecheck(offline);
   const drag = useRef<DragState | null>(null);
   const selected = template.elements.find(
     (element) => element.id === selectedId,
@@ -84,8 +94,10 @@ export function StickerDesigner({
   function invalidate() {
     previewVersion.current += 1;
     editVersion.current += 1;
-    setRendered(null);
+    showRendered(null);
     setSaved(false);
+    setDirty(true);
+    setPrintOutcome(null);
   }
 
   async function renderPreview() {
@@ -101,6 +113,8 @@ export function StickerDesigner({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(template),
+        // A stalled request must not leave the button spinning forever.
+        signal: AbortSignal.timeout(20_000),
       });
       if (version !== previewVersion.current) return;
       if (!response.ok) {
@@ -119,7 +133,7 @@ export function StickerDesigner({
       }
       const blob = await response.blob();
       if (version !== previewVersion.current) return;
-      setRendered(URL.createObjectURL(blob));
+      showRendered(URL.createObjectURL(blob));
     } catch {
       if (version === previewVersion.current)
         setError(
@@ -129,6 +143,72 @@ export function StickerDesigner({
       if (version === previewVersion.current) setRendering(false);
     }
   }
+
+  // "stale" means the design was edited while the save was in flight.
+  async function save(): Promise<"saved" | "failed" | "stale"> {
+    if (!locationId) return "failed";
+    setSaving(true);
+    setSaved(false);
+    const version = editVersion.current;
+    const result = await saveStickerDesign(
+      locationId,
+      latestTemplate.current,
+    ).catch(() => ({
+      ok: false as const,
+      error: "Could not save your design. Please try again.",
+    }));
+    setSaving(false);
+    if (!result.ok) {
+      setError(result.error);
+      return "failed";
+    }
+    if (version !== editVersion.current) return "stale";
+    setSaved(true);
+    setDirty(false);
+    return "saved";
+  }
+
+  // One retry covers an edit made during the save; after that the vendor decides.
+  async function saveForPrint(): Promise<boolean> {
+    let outcome = await save();
+    if (outcome === "stale") {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      outcome = await save();
+    }
+    if (outcome === "stale") {
+      setPrintOutcome({
+        tone: "info",
+        text: "Design changed while saving, press Print test label again.",
+      });
+    }
+    return outcome === "saved";
+  }
+
+  async function printTest() {
+    if (!locationId || printing) return;
+    setPrinting(true);
+    setPrintOutcome(null);
+    try {
+      if (dirty && !(await saveForPrint())) return;
+      const result = await sendTestPrint(locationId);
+      setPrintOutcome(printOutcomeOf(result));
+    } catch {
+      setPrintOutcome({
+        tone: "error",
+        text: "Could not send the test label. Please try again.",
+      });
+    } finally {
+      setPrinting(false);
+    }
+  }
+
+  function printBlockReason() {
+    if (!printer) return "Add a printer to this booth to print a test label.";
+    if (printer.offline)
+      return "The printer is offline. Test printing is off until it is back online.";
+    return "";
+  }
+  const printBlocker = printBlockReason();
 
   function updateElement(id: string, values: Partial<Element>) {
     update({
@@ -222,65 +302,36 @@ export function StickerDesigner({
 
   return (
     <div className="space-y-5">
-      <p
-        role="status"
-        className="bg-muted text-muted-foreground rounded-lg p-4 text-sm"
-      >
-        Designs can be saved for this booth. Order printing does not use them
-        yet.
-      </p>
-      <div className="flex flex-wrap items-center gap-3">
-        {locationId && (
-          <button
-            type="button"
-            disabled={saving}
-            onClick={async () => {
-              setSaving(true);
-              setSaved(false);
-              const version = editVersion.current;
-              const result = await saveStickerDesign(
-                locationId,
-                template,
-              ).catch(() => ({
-                ok: false as const,
-                error: "Could not save your design. Please try again.",
-              }));
-              if (result.ok && version === editVersion.current) setSaved(true);
-              else if (!result.ok) setError(result.error);
-              setSaving(false);
-            }}
-            className="bg-primary text-primary-foreground rounded-md px-4 py-2 text-sm font-medium disabled:opacity-50"
-          >
-            {saving ? "Saving�" : "Save design"}
-          </button>
-        )}
-        {saved && (
-          <span role="status" className="text-sm">
-            Design saved for this booth.
-          </span>
-        )}
-        <button
-          type="button"
-          onClick={renderPreview}
-          disabled={rendering}
-          className="border-input rounded-md border px-4 py-2 text-sm font-medium disabled:opacity-50"
-        >
-          {rendering ? "Rendering�" : "Render print preview"}
-        </button>
-        <span className="text-muted-foreground text-sm">
-          This preview uses the printer renderer and does not print.
-        </span>
-      </div>
+      <DesignerToolbar
+        canSave={Boolean(locationId)}
+        saving={saving}
+        saved={saved}
+        rendering={rendering}
+        printing={printing}
+        printDisabled={Boolean(printBlocker)}
+        onSave={() => void save()}
+        onRender={renderPreview}
+        onPrint={() => void printTest()}
+      />
+      <PrintStatus
+        blocker={locationId ? printBlocker : ""}
+        onCheckAgain={locationId && offline ? recheck : undefined}
+        standardLabelOnly={printer?.connector === "vendor_cloud"}
+        outcome={printOutcome}
+      />
       {rendered && (
-        <div className="bg-muted rounded-lg p-4">
+        <div ref={previewPanel} className="bg-muted rounded-lg p-4">
           <p className="mb-3 text-sm font-medium">Rendered print preview</p>
           <Image
             unoptimized
             src={rendered}
             width={320}
-            height={480}
+            height={Math.max(
+              1,
+              Math.round((320 * template.heightMm) / template.widthMm),
+            )}
             alt="Rendered sample sticker"
-            className="h-auto max-w-full"
+            className="h-auto max-w-full bg-white [image-rendering:pixelated]"
           />
         </div>
       )}
@@ -302,37 +353,18 @@ export function StickerDesigner({
               Shift to move it by 10.
             </p>
             {template.elements.map((element) => (
-              <button
+              <CanvasElement
                 key={element.id}
-                type="button"
-                aria-label={`Select ${element.kind === "field" ? names[element.field] : "logo"}`}
-                aria-describedby="designer-move-hint"
-                aria-pressed={selectedId === element.id}
+                template={template}
+                element={element}
+                pressed={selectedId === element.id}
+                logoUrls={logoUrls}
                 onKeyDown={(event) => nudge(event, element)}
                 onPointerDown={(event) => startDrag(event, element)}
                 onPointerMove={moveDrag}
-                onPointerUp={endDrag}
-                onPointerCancel={endDrag}
-                onLostPointerCapture={endDrag}
-                onClick={() => setSelectedId(element.id)}
-                className="absolute cursor-move touch-none overflow-hidden whitespace-pre-line border border-transparent leading-tight outline-ring focus-visible:outline-2 focus-visible:outline-offset-2 aria-pressed:border-current"
-                style={{
-                  left: `${(100 * element.xMm) / template.widthMm}%`,
-                  top: `${(100 * element.yMm) / template.heightMm}%`,
-                  width: `${(100 * element.widthMm) / template.widthMm}%`,
-                  height: `${(100 * element.heightMm) / template.heightMm}%`,
-                  fontSize:
-                    element.kind === "field"
-                      ? `${(100 * element.fontSizeMm) / template.widthMm}cqw`
-                      : "12px",
-                  fontWeight:
-                    element.kind === "field" && element.bold ? 700 : 400,
-                  textAlign:
-                    element.kind === "field" ? element.align : "center",
-                }}
-              >
-                <ElementFace element={element} logoUrls={logoUrls} />
-              </button>
+                onPointerEnd={endDrag}
+                onSelect={() => setSelectedId(element.id)}
+              />
             ))}
           </div>
         </section>
@@ -340,21 +372,23 @@ export function StickerDesigner({
           <PrinterFitNotice printer={printer} template={template} />
           <StickerSize template={template} onChange={update} />
           <div>
-            <h2 className="text-lg font-semibold">Fields</h2>
+            <h2 className="text-base font-semibold">Fields</h2>
             <p className="text-muted-foreground text-sm">
               Select a field, then drag it on the sticker or use the arrow keys.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               {template.elements.map((element) => (
-                <button
+                <Button
                   key={element.id}
                   type="button"
+                  variant="outline"
+                  size="sm"
                   aria-pressed={selectedId === element.id}
                   onClick={() => setSelectedId(element.id)}
-                  className="border-input rounded-md border px-3 py-2 text-sm aria-pressed:border-foreground aria-pressed:font-semibold"
+                  className="aria-pressed:border-foreground aria-pressed:font-semibold"
                 >
                   {element.kind === "field" ? names[element.field] : "Logo"}
-                </button>
+                </Button>
               ))}
             </div>
           </div>
@@ -376,114 +410,27 @@ export function StickerDesigner({
             />
           )}
           {selected && (
-            <div className="space-y-3">
-              <h2 className="text-lg font-semibold">Position and size</h2>
-              <div className="grid grid-cols-2 gap-3">
-                {(
-                  [
-                    ["xMm", "Left (mm)"],
-                    ["yMm", "Top (mm)"],
-                    ["widthMm", "Field width (mm)"],
-                    ["heightMm", "Field height (mm)"],
-                  ] as const
-                ).map(([key, label]) => (
-                  <label key={key} className="text-sm font-medium">
-                    {label}
-                    <input
-                      aria-label={label}
-                      type="number"
-                      step="0.5"
-                      value={selected[key]}
-                      onChange={(event) =>
-                        updateElement(selected.id, {
-                          [key]: Number(event.target.value),
-                        })
-                      }
-                      className="border-input bg-background mt-1 w-full rounded-md border px-3 py-2"
-                    />
-                  </label>
-                ))}
-              </div>
-              {selected.kind === "field" && (
-                <label className="block text-sm font-medium">
-                  Text size (mm)
-                  <input
-                    aria-label="Text size (mm)"
-                    type="number"
-                    min="1.5"
-                    step="0.5"
-                    value={selected.fontSizeMm}
-                    onChange={(event) =>
-                      updateElement(selected.id, {
-                        fontSizeMm: Number(event.target.value),
-                      })
-                    }
-                    className="border-input bg-background mt-1 w-full rounded-md border px-3 py-2"
-                  />
-                </label>
-              )}
-              {selected.kind === "field" && (
-                <div className="space-y-3">
-                  <label className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={selected.bold}
-                      onChange={(event) =>
-                        updateElement(selected.id, {
-                          bold: event.target.checked,
-                        })
-                      }
-                    />{" "}
-                    Bold text
-                  </label>
-                  <label className="block text-sm font-medium">
-                    Alignment
-                    <select
-                      aria-label="Alignment"
-                      value={selected.align}
-                      onChange={(event) => {
-                        const alignment = event.target.value;
-                        if (
-                          alignment === "left" ||
-                          alignment === "center" ||
-                          alignment === "right"
-                        )
-                          updateElement(selected.id, { align: alignment });
-                      }}
-                      className="border-input bg-background mt-1 w-full rounded-md border px-3 py-2"
-                    >
-                      <option value="left">Left</option>
-                      <option value="center">Center</option>
-                      <option value="right">Right</option>
-                    </select>
-                  </label>
-                </div>
-              )}
-              <button
-                type="button"
-                disabled={template.elements.length <= 1}
-                className="border-input rounded-md border px-3 py-2 text-sm disabled:opacity-50"
-                onClick={() => {
-                  const elements = template.elements.filter(
-                    (element) => element.id !== selected.id,
-                  );
-                  if (elements.length) {
-                    update({ ...template, elements });
-                    setSelectedId(elements[0].id);
-                    if (selected.kind === "logo" && locationId)
-                      discardLogo(locationId, selected.path, forgetLogoUrl);
-                  }
-                }}
-              >
-                {selected.kind === "logo" ? "Remove logo" : "Remove field"}
-              </button>
-            </div>
+            <PositionPanel
+              selected={selected}
+              canRemove={template.elements.length > 1}
+              onChange={(values) => updateElement(selected.id, values)}
+              onRemove={() => {
+                const elements = template.elements.filter(
+                  (element) => element.id !== selected.id,
+                );
+                update({ ...template, elements });
+                setSelectedId(elements[0].id);
+                if (selected.kind === "logo" && locationId)
+                  discardLogo(locationId, selected.path, forgetLogoUrl);
+              }}
+            />
           )}
           <FormError message={error} />
-          <button
+          <Button
             type="button"
+            variant="outline"
             disabled={!history.length}
-            className="border-input mr-2 rounded-md border px-4 py-2 text-sm font-medium disabled:opacity-50"
+            className="mr-2"
             onClick={() => {
               const previous = history[history.length - 1];
               if (previous) {
@@ -496,10 +443,10 @@ export function StickerDesigner({
             }}
           >
             Undo
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="border-input rounded-md border px-4 py-2 text-sm font-medium"
+            variant="outline"
             onClick={() => {
               invalidate();
               setRendering(false);
@@ -510,7 +457,7 @@ export function StickerDesigner({
             }}
           >
             Reset preview
-          </button>
+          </Button>
         </section>
       </div>
     </div>

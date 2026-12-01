@@ -4,6 +4,7 @@ import { afterEach, expect, it } from "vitest";
 import {
   SetupStepsEmpty,
   boothPrintingSteps,
+  DEFAULT_QKIT_URL,
   safeQkitUrl,
 } from "./setup-steps-empty";
 
@@ -24,9 +25,9 @@ it("renders a dashed block with a heading and numbered steps", () => {
 });
 
 it("links qkit only for an http(s) URL", () => {
-  expect(safeQkitUrl("javascript:alert(1)")).toBeNull();
-  expect(safeQkitUrl("not a url")).toBeNull();
-  expect(safeQkitUrl(undefined)).toBeNull();
+  expect(safeQkitUrl("javascript:alert(1)")).toBe(DEFAULT_QKIT_URL);
+  expect(safeQkitUrl("not a url")).toBe(DEFAULT_QKIT_URL);
+  expect(safeQkitUrl(undefined)).toBe(DEFAULT_QKIT_URL);
   render(
     <SetupStepsEmpty
       heading="H"
@@ -37,5 +38,5 @@ it("links qkit only for an http(s) URL", () => {
     "href",
     "https://qkit.example.com/",
   );
-  expect(screen.getByText("Pick your printer here.")).toBeVisible();
+  expect(screen.getByText("Add your printer here.")).toBeVisible();
 });

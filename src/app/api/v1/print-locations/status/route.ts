@@ -68,7 +68,7 @@ export async function GET(request: Request) {
       display_name: printer.display_name,
       catalog_id: printer.catalog_id,
       connector: printer.connector,
-      state: printerState(printer.last_seen_at),
+      state: printerState(printer.last_seen_at, new Date(), printer.catalog_id),
       last_seen_at: printer.last_seen_at,
       hardware_verified:
         getCatalogEntry(printer.catalog_id)?.hardwareVerified ?? false,

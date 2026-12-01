@@ -36,18 +36,19 @@ describe("FirstRunPanel", () => {
   it("links steps 2 and 3 to the printers page", () => {
     render(<FirstRunPanel progress={none} />);
     expect(
-      screen.getByRole("link", { name: "Pick your printer." }),
-    ).toHaveAttribute("href", "/dashboard/printers");
+      screen.getByRole("link", { name: "Add your printer." }),
+    ).toHaveAttribute("href", "/dashboard/printers/new");
     expect(
-      screen.getByRole("link", { name: "Print your first label." }),
+      screen.getByRole("link", { name: "Print a test label." }),
     ).toHaveAttribute("href", "/dashboard/printers");
   });
 
-  it("links step 1 to qkit only when a URL is set", () => {
+  it("links step 1 to qkit, defaulting to production", () => {
     const { rerender } = render(<FirstRunPanel progress={none} />);
-    expect(
-      screen.queryByRole("link", { name: "qkit" }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "qkit" })).toHaveAttribute(
+      "href",
+      "https://qkit.merqo.io/",
+    );
     rerender(
       <FirstRunPanel progress={none} qkitUrl="https://qkit.example.com" />,
     );
@@ -59,9 +60,10 @@ describe("FirstRunPanel", () => {
 
   it("ignores a qkit URL that is not http(s)", () => {
     render(<FirstRunPanel progress={none} qkitUrl="javascript:alert(1)" />);
-    expect(
-      screen.queryByRole("link", { name: "qkit" }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "qkit" })).toHaveAttribute(
+      "href",
+      "https://qkit.merqo.io/",
+    );
   });
 
   it("renders nothing once every step is done", () => {

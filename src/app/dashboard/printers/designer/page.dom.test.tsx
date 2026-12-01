@@ -17,7 +17,10 @@ vi.mock("@/lib/vendor-session", () => ({ getVendorSession: mocks.session }));
 vi.mock("@/lib/print-locations", () => ({
   listActiveLocations: mocks.locations,
 }));
-vi.mock("@/lib/printers", () => ({ getPrinterByLocation: async () => null }));
+vi.mock("@/lib/printers", () => ({
+  getPrinterByLocation: async () => null,
+  printerState: () => "online",
+}));
 vi.mock("./sticker-designer", () => ({
   StickerDesigner: ({
     locationId,
@@ -106,6 +109,42 @@ describe("sticker designer page", () => {
     expect(
       screen.getByText(/Booth booth-1, width default/),
     ).toBeInTheDocument();
+  });
+  it("opens the first booth and offers a picker when there are several", async () => {
+    mocks.locations.mockResolvedValue([
+      { id: "booth-1", label: "Cart" },
+      { id: "booth-2", label: "Stall" },
+    ]);
+    render(await DesignerPage({ searchParams: Promise.resolve({}) }));
+    expect(screen.getByText(/Booth booth-1/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Stall" })).toHaveAttribute(
+      "href",
+      "/dashboard/printers/designer?location=booth-2",
+    );
+    expect(screen.getByRole("link", { name: "Cart" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+  it("shows an empty state instead of a 404 without any booth", async () => {
+    mocks.locations.mockResolvedValue([]);
+    render(await DesignerPage({ searchParams: Promise.resolve({}) }));
+    expect(screen.getByText("No booth to design for yet")).toBeVisible();
+    expect(
+      screen.getByText(
+        "Turn on printing for a booth in qkit, then come back to design its label.",
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Back to overview" }),
+    ).toHaveAttribute("href", "/dashboard");
+    expect(mocks.notFound).not.toHaveBeenCalled();
+  });
+  it("still 404s for an unknown booth id when the vendor has none", async () => {
+    mocks.locations.mockResolvedValue([]);
+    await expect(
+      DesignerPage({ searchParams: Promise.resolve({ location: "x" }) }),
+    ).rejects.toThrow("not found");
   });
   it("rejects booths that do not belong to the vendor", async () => {
     await expect(

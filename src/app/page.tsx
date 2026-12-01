@@ -1,8 +1,13 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { BackToTop } from "@merqo/ui";
 import { Hero } from "@/components/landing/hero";
-import { PrintJourney } from "@/components/landing/print-journey";
-import { LandingClosing, LandingFaq } from "@/components/landing/sections";
+import { PrintStory } from "@/components/landing/print-story";
+import {
+  LandingClosing,
+  LandingFaq,
+  LandingValue,
+} from "@/components/landing/sections";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNav } from "@/components/site-nav";
 import { createServerClient } from "@/lib/supabase/server";
@@ -28,11 +33,13 @@ export default async function Home() {
       <SiteNav user={null} />
       <main className="flex-1">
         <Hero />
-        <PrintJourney />
+        <PrintStory />
+        <LandingValue />
         <LandingFaq />
         <LandingClosing />
       </main>
       <SiteFooter showSignIn />
+      <BackToTop />
     </div>
   );
 }

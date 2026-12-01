@@ -9,6 +9,12 @@ export type PrinterRow = Database["printkit"]["Tables"]["printers"]["Row"];
 export type PrinterState = "online" | "offline" | "not_set_up";
 
 const HEALTH_ONLINE_MS = 60_000;
+/**
+ * The virtual printer is a browser tab; if the worker clock is unavailable
+ * the tab's timers are throttled to once a minute when hidden, so it gets a
+ * longer window than a physical printer.
+ */
+const VIRTUAL_HEALTH_ONLINE_MS = 5 * 60_000;
 const SEEN_WRITE_THROTTLE_MS = 20_000;
 
 /**
@@ -19,10 +25,13 @@ const SEEN_WRITE_THROTTLE_MS = 20_000;
 export function printerState(
   lastSeenAt: string | null,
   now: Date = new Date(),
+  catalogId?: string | null,
 ): PrinterState {
   if (!lastSeenAt) return "offline";
   const age = now.getTime() - new Date(lastSeenAt).getTime();
-  return age <= HEALTH_ONLINE_MS ? "online" : "offline";
+  const window =
+    catalogId === "virtual" ? VIRTUAL_HEALTH_ONLINE_MS : HEALTH_ONLINE_MS;
+  return age <= window ? "online" : "offline";
 }
 
 /**

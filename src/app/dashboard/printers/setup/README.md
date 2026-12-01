@@ -53,3 +53,7 @@ The setup forms import `useAsyncAction` from `@merqo/ui`.
 The cloud printer address copy button is `@merqo/ui`'s `CopyButton`.
 
 `loading.tsx` is the route's skeleton, using the page's `max-w-2xl` cap so the layout does not jump when data arrives; it pulses only when motion is allowed.
+
+`readPrinterState` passes the printer's `catalog_id` to `printerState`, so a virtual printer shows online for its longer 5 minute window while the wizard waits.
+
+The CloudPRNT step explains the term in plain words, and an unknown model, a missing model or a booth the vendor does not own all end in `notFound()` (covered by `page.dom.test.tsx`).

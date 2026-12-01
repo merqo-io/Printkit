@@ -1,12 +1,30 @@
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
-import { ClosingCall, FaqRows } from "@merqo/ui";
+import { ArrowRight, Bluetooth, ListChecks, Tag } from "lucide-react";
+import { ClosingCall, ElevatedCard, FaqRows } from "@merqo/ui";
 import { Button } from "@merqo/ui/primitives";
 import { TextLink } from "@/components/text-link";
 import { CONTAINER, SECTION_PAD_Y } from "./rhythm";
 
 const H2 =
-  "text-balance font-display text-[clamp(32px,4.2vw,52px)] font-semibold leading-[1.05] tracking-[-0.015em]";
+  "text-balance font-display text-[clamp(34px,4.4vw,54px)] font-semibold leading-[1.05] tracking-[-0.015em]";
+
+const VALUES = [
+  {
+    icon: Tag,
+    title: "A label for every order",
+    body: "Order number, name and drink options print on the label, so the cup and the order never get separated.",
+  },
+  {
+    icon: Bluetooth,
+    title: "Works with the printer you own",
+    body: "A NIIMBOT B1 over Bluetooth, or a WiFi or 4G printer that needs no helper device at all.",
+  },
+  {
+    icon: ListChecks,
+    title: "A record of every job",
+    body: "Each print job is kept with its status, so you can see what printed and print it again if a label jams.",
+  },
+];
 
 export const GUIDE_HREF = "/guides/bluetooth-printers";
 
@@ -25,12 +43,45 @@ export const LANDING_FAQ = [
   },
 ];
 
+export function LandingValue() {
+  return (
+    <section className={`border-t ${SECTION_PAD_Y}`}>
+      <div className={CONTAINER}>
+        <p className="text-primary font-mono text-xs tracking-[0.14em] uppercase">
+          Why printkit
+        </p>
+        <h2 className={`${H2} mt-2.5 max-w-[16em]`}>
+          Less shouting orders, more handing them over.
+        </h2>
+        <ul className="mt-10 grid gap-4 min-[720px]:grid-cols-3">
+          {VALUES.map(({ icon: Icon, title, body }) => (
+            <li key={title}>
+              <ElevatedCard className="h-full space-y-3 p-6">
+                <span className="bg-primary/12 text-primary grid size-10 place-items-center rounded-lg">
+                  <Icon className="size-5" aria-hidden="true" />
+                </span>
+                <p className="font-display text-xl font-semibold">{title}</p>
+                <p className="text-muted-foreground">{body}</p>
+              </ElevatedCard>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
 export function LandingFaq() {
   return (
     <section id="faq" className={`scroll-mt-20 border-t ${SECTION_PAD_Y}`}>
       <div className={CONTAINER}>
         <div className="grid gap-10 min-[960px]:grid-cols-[1fr_1.4fr] min-[960px]:gap-16">
-          <h2 className={H2}>Questions vendors ask first.</h2>
+          <div>
+            <p className="text-primary font-mono text-xs tracking-[0.14em] uppercase">
+              Before you start
+            </p>
+            <h2 className={`${H2} mt-2.5`}>Questions vendors ask first.</h2>
+          </div>
           <div className="space-y-6">
             <FaqRows rows={LANDING_FAQ} />
             <TextLink

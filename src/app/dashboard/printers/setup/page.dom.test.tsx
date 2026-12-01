@@ -41,3 +41,23 @@ it("names a real printer by brand and model", async () => {
 it("names the virtual printer without a brand", async () => {
   expect(await titleFor("virtual")).toBe("Set up the Virtual printer");
 });
+
+async function open(searchParams: { location?: string; model?: string }) {
+  return PrinterSetupPage({ searchParams: Promise.resolve(searchParams) });
+}
+
+it("calls notFound for an unknown printer model", async () => {
+  await expect(
+    open({ location: "loc-1", model: "no-such-printer" }),
+  ).rejects.toThrow("not found");
+});
+
+it("calls notFound when no model is given", async () => {
+  await expect(open({ location: "loc-1" })).rejects.toThrow("not found");
+});
+
+it("calls notFound for a booth the vendor does not own", async () => {
+  await expect(
+    open({ location: "other", model: "niimbot-b1" }),
+  ).rejects.toThrow("not found");
+});

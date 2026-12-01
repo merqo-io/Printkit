@@ -24,7 +24,9 @@ function Section({
 }) {
   return (
     <section id={id} className="scroll-mt-8">
-      <h2 className="font-display mt-12 text-2xl font-semibold">{title}</h2>
+      <h2 className="font-display mt-12 text-2xl font-bold tracking-tight">
+        {title}
+      </h2>
       <div className="mt-3 space-y-3">{children}</div>
     </section>
   );
@@ -59,7 +61,10 @@ export default async function BluetoothPrintersGuide() {
     <>
       <SiteNav user={user} />
       <main className="mx-auto max-w-2xl px-5 py-12">
-        <PageHeader title="Bluetooth printers" />
+        <PageHeader
+          title="Bluetooth printers"
+          back={{ href: "/guides", label: "All guides" }}
+        />
 
         <Notice tone="warning" title="Read this first" className="mt-6">
           <p>{BLUETOOTH_WARNING}</p>

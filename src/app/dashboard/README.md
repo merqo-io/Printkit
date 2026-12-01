@@ -14,9 +14,8 @@ The authenticated vendor area (`/dashboard/*`).
   `@merqo/ui`'s `accountLabel` (stall name, else name, else email local part),
   passed to the nav as `accountName`, then wraps `children` in
   `dashboard-nav.tsx`'s `DashboardNav` and a `max-w-7xl` `<main>`, followed by
-  a `<footer>` rendering `@merqo/ui`'s `LegalFooterLinks` — printkit's
-  public landing is signed-out only, so the Terms/Privacy links also live in
-  the dashboard shell for signed-in vendors.
+  `components/site-footer.tsx`'s `SiteFooter` (the compact `@merqo/ui`
+  `Footer`, which carries the Terms/Privacy links; sign-in link off).
   The layout is a full-height column: nav, `main` (grows to fill), then
   `SiteFooter`, so the footer sits at the bottom of short pages instead of
   under the content. Nav and footer are hidden when printing.
@@ -36,13 +35,13 @@ The authenticated vendor area (`/dashboard/*`).
   `AccountMenuProps` in `@merqo/ui`. No plan/tier/tour concept exists in
   printkit yet, so those optional shared-component props are omitted.
   `extraLink` adds a "Bluetooth guide" entry to the avatar menu, pointing at
-  `/guides/bluetooth-printers`. The layout's `<main>` uses qkit's
+  `/guides/bluetooth-printers`. `textSizeKey="printkit:scale:dashboard"` adds the shared "Text size" row (A-, reset, A+) to the account menu; it is the only owner of the root font size under `/dashboard`. The layout's `<main>` uses qkit's
   `max-w-7xl px-5 py-7` rhythm.
 - `page.tsx` — the Overview: a "Needs a booth" `Notice` when unrouted jobs exist, the first-run panel until a label has printed, one `PrinterStatusRow` per booth (with a "Design label" link to the designer) in a `Panel`, and the five most recent jobs. `hasPrintedJob` (`@/lib/print-jobs-list`) decides whether the last first-run step is done, so a printed job older than the five shown still counts. Its title (page heading and tab title) matches the nav label.
-- `first-run-panel.tsx` — `FirstRunPanel`: three numbered steps (booth, printer, first label) with done marks; the first open step gets the magenta mark. A step is done only when every earlier step is done too. Renders nothing once all three are done. Drawn with the shared `SetupStepsEmpty`. Step 1 links to qkit only when `NEXT_PUBLIC_QKIT_URL` is an http(s) URL.
+- `first-run-panel.tsx` — `FirstRunPanel`: three numbered steps (booth, printer, first label) with done marks; the first open step gets the magenta mark. A step is done only when every earlier step is done too. Renders nothing once all three are done. Drawn with the shared `SetupStepsEmpty`. Step 1 links to qkit at `NEXT_PUBLIC_QKIT_URL` when that is an http(s) URL, otherwise at `https://qkit.merqo.io`.
 - `auto-refresh.tsx` — `AutoRefresh`: client component built on the shared `usePolling` (`refetchOnFocus`) that calls `router.refresh()` every 30 s and when the window regains focus, never while the tab is hidden and not on mount Reusable on other pages.
 - `unrouted-jobs-notice.tsx` / `unrouted-jobs-notice.dom.test.tsx` — `UnroutedJobsNotice`: the warning `Notice` whose linked "Needs a booth (N)" leads to `/dashboard/history?unrouted=1`, followed by a plain sentence saying those orders did not print. Renders nothing for a count of zero. Also rendered by `src/app/dev/ui-states/unrouted/` for the e2e check.
-- `dashboard-nav.dom.test.tsx` — RTL/jsdom test: renders the wordmark and
+- `dashboard-nav.dom.test.tsx` — RTL/jsdom test: `isActive` route matching, exactly one `aria-current` link, renders the wordmark and
   vendor name.
 - `layout.dom.test.tsx` — RTL/jsdom test: renders the nav (mocked) with
   the vendor's stall name, plus the page `children`.
@@ -90,7 +89,7 @@ see `bridge/README.md` for what reads it.
 
 Overview and printers pages share `listLocationPrinterSummaries`, which batches the verified vendor's active-booth printer summaries instead of one query per booth.
 
-The Overview header (the shared `@merqo/ui` `PageHeader`) carries a "Your booths" eyebrow. Its booth list shows each printer's status only; the per-booth "Design label" link was removed (the designer is reached from Printers).
+The Overview header (the shared `@merqo/ui` `PageHeader`) carries a "Your booths" eyebrow once the vendor has a booth (hidden before, so the first-run panel stands alone). Its booth list shows each printer's status only; the per-booth "Design label" link was removed (the designer is reached from Printers).
 
 Dashboard pages import their shadcn primitives and `cn` from `@merqo/ui/primitives`.
 
@@ -99,3 +98,5 @@ The shared `@merqo/ui` `Wordmark` always sets a size class, so `DashboardNav` an
 ## Page widths
 
 Sub-pages use two tiers inside the `max-w-7xl` layout: list pages (`printers`, `history`, `error.tsx`, `loading.tsx`) use `max-w-lg md:max-w-4xl`; form/flow pages (`printers/new`, `printers/setup`, `bridge`, `printers/virtual`) use `max-w-2xl`. The overview is uncapped.
+
+- `design-label-card.tsx` — `DesignLabelCard`, the Overview next-step card shown when a booth has a printer but no active label design (`hasStickerDesign` in `@/lib/sticker-design-status`). It links to the designer with the first printer booth's `?location=`, since the designer 404s without one when a vendor has several booths.

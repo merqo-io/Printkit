@@ -45,7 +45,7 @@ it("keeps the CloudPRNT steps for a Star printer", async () => {
   expect(
     screen.getByRole("button", { name: "Create the address" }),
   ).toBeVisible();
-  expect(screen.getByText(/Turn CloudPRNT on/)).toBeVisible();
+  expect(screen.getByText(/Find the CloudPRNT option/)).toBeVisible();
   expect(screen.getByText(/same WiFi/)).toBeVisible();
   expect(screen.queryByRole("link", { name: /virtual printer/i })).toBeNull();
   expect(await screen.findByText(/Waiting for your printer/)).toBeVisible();

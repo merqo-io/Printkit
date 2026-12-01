@@ -12,7 +12,7 @@ const LINKS = [
   { href: "/dashboard/history", label: "History" },
 ];
 
-function isActive(path: string, href: string): boolean {
+export function isActive(path: string, href: string): boolean {
   return href === "/dashboard" ? path === "/dashboard" : path.startsWith(href);
 }
 
@@ -63,6 +63,7 @@ export function DashboardNav({
       feedbackSource="vendor"
       feedbackMetric="nps"
       showNps
+      textSizeKey="printkit:scale:dashboard"
     />
   );
 }

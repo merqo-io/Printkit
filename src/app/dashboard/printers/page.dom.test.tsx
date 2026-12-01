@@ -53,11 +53,14 @@ it("directs vendors without active booths to qkit", async () => {
   summaries.mockResolvedValue([]);
   render(await PrintersPage());
   expect(screen.getByText(/No booths have printing turned on/)).toBeVisible();
-  expect(screen.getByText(/Pick your printer here/)).toBeVisible();
+  expect(screen.getByText(/Add your printer here/)).toBeVisible();
   expect(screen.getByText(/Print a test label/)).toBeVisible();
-  expect(screen.queryByRole("link", { name: "qkit" })).toBeNull();
+  expect(screen.getByRole("link", { name: "qkit" })).toHaveAttribute(
+    "href",
+    "https://qkit.merqo.io/",
+  );
 });
-it("links to qkit in the empty state only when its address is set", async () => {
+it("links to the configured qkit address in the empty state", async () => {
   vi.stubEnv("NEXT_PUBLIC_QKIT_URL", "https://qkit.test");
   summaries.mockResolvedValue([]);
   render(await PrintersPage());

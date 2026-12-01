@@ -12,6 +12,9 @@ vi.mock("@/lib/print-jobs-list", () => ({
   countUnroutedJobs: vi.fn().mockResolvedValue(0),
   hasPrintedJob: vi.fn().mockResolvedValue(false),
 }));
+vi.mock("@/lib/sticker-design-status", () => ({
+  hasStickerDesign: vi.fn().mockResolvedValue(true),
+}));
 vi.mock("@/lib/location-printer-summaries", () => ({
   listLocationPrinterSummaries: vi.fn().mockResolvedValue([]),
 }));
@@ -24,6 +27,7 @@ import {
   hasPrintedJob,
   listPrintJobs,
 } from "@/lib/print-jobs-list";
+import { hasStickerDesign } from "@/lib/sticker-design-status";
 import DashboardPage from "./page";
 
 function booth(state: "online" | "offline" | "not_set_up") {
@@ -46,6 +50,26 @@ describe("DashboardPage", () => {
     vi.mocked(countUnroutedJobs).mockReset().mockResolvedValue(0);
     vi.mocked(listPrintJobs).mockReset().mockResolvedValue([]);
     vi.mocked(hasPrintedJob).mockReset().mockResolvedValue(false);
+    vi.mocked(hasStickerDesign).mockReset().mockResolvedValue(true);
+  });
+
+  it("points a vendor with a printer but no design at the designer", async () => {
+    vi.mocked(listLocationPrinterSummaries).mockResolvedValue([
+      booth("online"),
+    ]);
+    vi.mocked(hasStickerDesign).mockResolvedValue(false);
+    render(await DashboardPage());
+    expect(
+      screen.getByRole("link", { name: "Design your label" }),
+    ).toHaveAttribute("href", "/dashboard/printers/designer?location=loc-1");
+  });
+
+  it("hides the design card once a label is designed or no printer exists", async () => {
+    vi.mocked(listLocationPrinterSummaries).mockResolvedValue([
+      booth("online"),
+    ]);
+    render(await DashboardPage());
+    expect(screen.queryByText("Design your label")).toBeNull();
   });
 
   it("reports each booth's printer and its live state", async () => {
@@ -151,6 +175,12 @@ describe("DashboardPage", () => {
     render(await DashboardPage());
     expect(screen.getByText("Your booths")).toBeInTheDocument();
     expect(screen.queryByText("Design label")).toBeNull();
+  });
+
+  it("hides the Your booths eyebrow when there are no booths", async () => {
+    vi.mocked(listLocationPrinterSummaries).mockResolvedValue([]);
+    render(await DashboardPage());
+    expect(screen.queryByText("Your booths")).toBeNull();
   });
 
   it("shows the empty history state when there are no recent jobs", async () => {

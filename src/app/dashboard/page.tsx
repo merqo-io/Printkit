@@ -5,6 +5,7 @@ import {
   countUnroutedJobs,
   hasPrintedJob,
 } from "@/lib/print-jobs-list";
+import { hasStickerDesign } from "@/lib/sticker-design-status";
 import { listLocationPrinterSummaries } from "@/lib/location-printer-summaries";
 import { PageHeader } from "@merqo/ui";
 import { Panel } from "@/components/panel";
@@ -12,6 +13,7 @@ import { PrinterStatusRow } from "@/components/printer-status-row";
 import { TextLink } from "@/components/text-link";
 import { JobHistoryTable } from "./history/job-history-table";
 import { AutoRefresh } from "./auto-refresh";
+import { DesignLabelCard } from "./design-label-card";
 import { FirstRunPanel } from "./first-run-panel";
 import { UnroutedJobsNotice } from "./unrouted-jobs-notice";
 
@@ -21,12 +23,14 @@ export const metadata: Metadata = {
 
 export default async function DashboardPage() {
   const { supabase, user } = await getVendorSession();
-  const [recentJobs, printers, unroutedCount, hasPrinted] = await Promise.all([
-    listPrintJobs(supabase, user.id, 5),
-    listLocationPrinterSummaries(user.id),
-    countUnroutedJobs(user.id),
-    hasPrintedJob(user.id),
-  ]);
+  const [recentJobs, printers, unroutedCount, hasPrinted, hasDesign] =
+    await Promise.all([
+      listPrintJobs(supabase, user.id, 5),
+      listLocationPrinterSummaries(user.id),
+      countUnroutedJobs(user.id),
+      hasPrintedJob(user.id),
+      hasStickerDesign(supabase, user.id),
+    ]);
 
   const locations = printers.map(({ location }) => location);
   const progress = {
@@ -34,6 +38,8 @@ export default async function DashboardPage() {
     hasPrinter: printers.some(({ printer }) => printer !== null),
     hasPrintedJob: hasPrinted,
   };
+  // The designer needs a booth named when there are several.
+  const designBooth = printers.find(({ printer }) => printer !== null);
   const qkitUrl = process.env.NEXT_PUBLIC_QKIT_URL;
 
   return (
@@ -41,7 +47,7 @@ export default async function DashboardPage() {
       <AutoRefresh />
       <PageHeader
         responsive
-        eyebrow="Your booths"
+        eyebrow={locations.length > 0 ? "Your booths" : undefined}
         title="Overview"
         description="Whether each booth's printer is online, and the latest labels from qkit orders."
       />
@@ -51,13 +57,20 @@ export default async function DashboardPage() {
 
         <FirstRunPanel progress={progress} qkitUrl={qkitUrl} />
 
+        {designBooth && !hasDesign && (
+          <DesignLabelCard locationId={designBooth.location.id} />
+        )}
+
         {locations.length > 0 && (
           <section aria-labelledby="booths-heading">
             <div className="flex items-baseline justify-between gap-4">
-              <h2 id="booths-heading" className="text-lg font-semibold">
+              <h2 id="booths-heading" className="text-base font-semibold">
                 Booths
               </h2>
-              <TextLink href="/dashboard/printers" className="text-sm">
+              <TextLink
+                href="/dashboard/printers"
+                className="inline-flex min-h-11 items-center text-sm"
+              >
                 Manage printers
               </TextLink>
             </div>
@@ -81,10 +94,13 @@ export default async function DashboardPage() {
 
         <section aria-labelledby="recent-heading">
           <div className="flex items-baseline justify-between gap-4">
-            <h2 id="recent-heading" className="text-lg font-semibold">
+            <h2 id="recent-heading" className="text-base font-semibold">
               Recent jobs
             </h2>
-            <TextLink href="/dashboard/history" className="text-sm">
+            <TextLink
+              href="/dashboard/history"
+              className="inline-flex min-h-11 items-center text-sm"
+            >
               View all
             </TextLink>
           </div>

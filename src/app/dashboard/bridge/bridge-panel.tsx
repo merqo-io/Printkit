@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Switch } from "@merqo/ui/primitives";
+import { Label, Switch } from "@merqo/ui/primitives";
 import { Button } from "@merqo/ui/primitives";
 import { Alert, AlertDescription, AlertTitle } from "@merqo/ui/primitives";
 import { isBridgeModeEnabled, setBridgeModeEnabled } from "@/lib/bridge-mode";
@@ -19,7 +19,7 @@ import {
 import { fetchLabelCanvas, fetchSampleLabelCanvas } from "@/lib/label-image";
 import { useJobDelivery } from "./use-job-delivery";
 import { useWakeLock } from "./use-wake-lock";
-import { useLeaveGuard } from "@merqo/ui";
+import { FormError, useLeaveGuard } from "@merqo/ui";
 import {
   reportPrintResult,
   logBridgeEvent,
@@ -290,11 +290,11 @@ export function BridgePanel({
     <div className="space-y-6">
       <div className="flex items-center gap-3">
         <Switch
+          id="bridge-printing"
           checked={enabled}
           onCheckedChange={handleToggle}
-          aria-label="Printing"
         />
-        <span className="text-sm font-medium">Printing</span>
+        <Label htmlFor="bridge-printing">Printing</Label>
       </div>
 
       {enabled && pairState === "unpaired" && (
@@ -314,7 +314,7 @@ export function BridgePanel({
             {testPrinting ? "Printing test…" : "Print test"}
           </Button>
           <div className="space-y-2 border-t pt-4">
-            <p className="text-sm font-medium">40 � 60 mm sample</p>
+            <p className="text-sm font-medium">40 × 60 mm sample</p>
             <p className="text-muted-foreground text-sm">
               Preview the sample before printing one label. The roll width is
               assumed to be 40 mm.
@@ -333,7 +333,7 @@ export function BridgePanel({
                 onClick={() => handleTestPrint("b1-40x60")}
                 disabled={testPrinting}
               >
-                Print one 40 � 60 mm sample
+                Print one 40 × 60 mm sample
               </Button>
             </div>
           </div>
@@ -341,18 +341,13 @@ export function BridgePanel({
       )}
       {enabled && pairState === "lost" && (
         <div className="space-y-3">
-          <p role="alert" className="text-destructive text-sm">
-            Printer disconnected. Check it is switched on and within a few
-            metres of this device. Orders wait until it is back.
-          </p>
+          <FormError message="Printer disconnected. Check it is switched on and within a few metres of this device. Orders wait until it is back." />
           <Button onClick={handlePair}>Reconnect</Button>
         </div>
       )}
       {enabled && pairState === "error" && (
         <div className="space-y-3">
-          <p role="alert" className="text-destructive text-sm">
-            Could not pair with the printer. Check it is on and nearby.
-          </p>
+          <FormError message="Could not pair with the printer. Check it is on and nearby." />
           <Button onClick={handlePair}>Try again</Button>
         </div>
       )}

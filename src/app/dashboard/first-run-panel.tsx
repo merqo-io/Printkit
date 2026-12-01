@@ -30,24 +30,22 @@ export function FirstRunPanel({
   const raw: (SetupStep & { done: boolean })[] = [
     {
       done: progress.hasBooth,
-      body: qkit ? (
+      body: (
         <>
           In <TextLink href={qkit}>qkit</TextLink>, turn on printing for your
           booth.
         </>
-      ) : (
-        "In qkit, turn on printing for your booth."
       ),
     },
     {
       done: progress.hasPrinter,
-      body: <TextLink href="/dashboard/printers">Pick your printer.</TextLink>,
+      body: (
+        <TextLink href="/dashboard/printers/new">Add your printer.</TextLink>
+      ),
     },
     {
       done: progress.hasPrintedJob,
-      body: (
-        <TextLink href="/dashboard/printers">Print your first label.</TextLink>
-      ),
+      body: <TextLink href="/dashboard/printers">Print a test label.</TextLink>,
     },
   ];
   // A step only counts once every earlier step is done, so the marks stay in

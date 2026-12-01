@@ -2,17 +2,15 @@ import Link from "next/link";
 import { Footer } from "@merqo/ui";
 import { Wordmark } from "@/components/wordmark";
 
-/**
- * printkit's copy of the family footer: `@merqo/ui`'s shared `Footer` with
- * the printkit wordmark and tagline. The dashboard leaves the sign-in link
- * off, since everyone there is already signed in.
- */
+/** Compact family footer, matching qkit; no faqHref because printkit has no /faq route. */
 export function SiteFooter({ showSignIn = false }: { showSignIn?: boolean }) {
   return (
     <Footer
       kitName="printkit"
-      tagline="Order labels for Merqo vendors."
+      tagline="a Merqo kit"
+      copyright="© 2026 Merqo"
       showSignIn={showSignIn}
+      layout="compact"
       wordmark={
         <Link
           href="/dashboard"
