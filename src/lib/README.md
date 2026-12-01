@@ -229,6 +229,7 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   time if unset, instead of silently reading `undefined`.
 - `location-printer-summaries.ts` — reads active locations and batches minimal printer summaries, scoped by vendor and location IDs, for overview and printers pages.
 - `bluetooth-support.ts`: `getBluetoothSupport(nav, ua)`: `supported`, `ios` (iPhone, iPad including the Mac-UA iPad, Chrome for iOS), `unsupported-browser` or `insecure-context`, for the Bridge page.
+- `bridge-mode.ts`: `isBridgeModeEnabled()` / `setBridgeModeEnabled(enabled)`, the persisted Bridge mode flag (`printkit:bridge-mode`) via the shared `readStored` / `writeStored` from `@merqo/ui`.
 - `rate-limit.ts`: `clientIp(headers)` picks `x-vercel-forwarded-for`, then `x-real-ip`, then the LAST `x-forwarded-for` hop (the first is client-spoofable) and returns null when none is set. `rateLimit(supabase, key, limit, windowSeconds)` runs the `check_rate_limit` RPC and fails open; `rateLimitStrict` is the same but fails closed (used for pairing). `tooManyRequests()` builds the 429 with `Retry-After: 60`; `enforceIpLimit` (pre-auth, `kit-ip`/`agent-ip` buckets, skipped when no IP) and `enforceKitLimit` (post-auth, `kit:<slug>`) wrap it for routes. Limits per 60 seconds: pairing 10 per IP (shared `pair:noip` bucket when no IP), CloudPRNT 120 per token, kit routes 300 per IP and 600 per kit, agent routes 240 per IP.
 
 ## Connectivity
@@ -276,3 +277,5 @@ The B1 calibration sample uses the shared label renderer at 40 mm across by 60 m
 Limits and windows that nothing outside their module reads (`KIT_LIMIT`, `STUCK_AFTER_MS`, `HEALTH_ONLINE_MS`, `SEEN_WRITE_THROTTLE_MS`, `MAX_BATCH_LABELS`, `MAX_LOGOS`, `AUTH_NEXT_MAX_AGE`) are not exported, so `knip` flags any that gain an unused export again. `job-expiry.ts` is the one source for `JOB_EXPIRY_MS` and `CONFIRM_TIMEOUT_MS`; `job-dispatch.ts` imports them rather than re-exporting. `render-job.test.ts` covers the saved-design path, the default-layout fallback and the booth-name lookup.
 
 - `sticker-design-status.ts` — `hasStickerDesign(supabase, vendorId)`: whether the vendor has an active label design; drives the Overview "Design your label" card and treats a read error as designed.
+
+- `sticker-fit.ts` — `fitTemplateToSize`: rescales a sticker template to a new width and length (positions and boxes by the printable-area ratios, text by the smaller ratio, logos keep their aspect), rounded to 0.1 mm so the result still passes `stickerTemplateSchema`.

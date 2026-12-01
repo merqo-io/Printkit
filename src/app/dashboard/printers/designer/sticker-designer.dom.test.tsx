@@ -52,6 +52,66 @@ describe("sticker designer prototype", () => {
     );
     expect(screen.queryByRole("note")).not.toBeInTheDocument();
   });
+  it("suggests Match printer size when a resize is rejected and a printer is paired", () => {
+    render(
+      <StickerDesigner
+        printer={{
+          model: "FP-N20W",
+          connector: "cloud_poll",
+          labelWidthMm: 50,
+          labelHeightMm: 30,
+        }}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText("Width (mm)"), {
+      target: { value: "20" },
+    });
+    fireEvent.blur(screen.getByLabelText("Width (mm)"));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /Press "Match printer size"/,
+    );
+  });
+  it("fits the design to the printer label with Match printer size and saves it", async () => {
+    save.mockResolvedValueOnce({ ok: true });
+    render(
+      <StickerDesigner
+        locationId="booth"
+        printer={{
+          model: "FP-N20W",
+          connector: "cloud_poll",
+          labelWidthMm: 50,
+          labelHeightMm: 30,
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Match printer size" }));
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Width (mm)")).toHaveValue(50);
+    expect(screen.getByLabelText("Length (mm)")).toHaveValue(30);
+    fireEvent.click(screen.getByRole("button", { name: "Save design" }));
+    await waitFor(() =>
+      expect(save).toHaveBeenCalledWith(
+        "booth",
+        expect.objectContaining({ widthMm: 50, heightMm: 30 }),
+      ),
+    );
+  });
+  it("offers no Match printer size button for a Feie printer", () => {
+    render(
+      <StickerDesigner
+        printer={{
+          model: "Feie",
+          connector: "vendor_cloud",
+          labelWidthMm: 40,
+          labelHeightMm: 30,
+        }}
+      />,
+    );
+    expect(
+      screen.queryByRole("button", { name: "Match printer size" }),
+    ).not.toBeInTheDocument();
+  });
   it("says a Feie printer prints the standard label", () => {
     render(
       <StickerDesigner
@@ -101,7 +161,7 @@ describe("sticker designer prototype", () => {
     });
     fireEvent.blur(screen.getByLabelText("Width (mm)"));
     expect(screen.getByRole("alert")).toHaveTextContent(
-      /outside the printable margins/i,
+      /fields extend past the new size.*move or shrink those fields first/i,
     );
     expect(screen.getByLabelText("Width (mm)")).toHaveValue(40);
     fireEvent.click(screen.getByRole("button", { name: "Reset preview" }));

@@ -75,7 +75,7 @@ payloads 90 days after printing and deletes expired bridge pairing codes.
 for the security context). The Vercel build does not use
 `output: "standalone"`; that config was dropped.
 
-Dashboard form errors use the shared `FormError` from `@merqo/ui`. Shared shadcn primitives (`Badge`, `Button`, `Input`, `Label`, `Select`, `Switch`, `Tooltip`, `Alert`, `cn`) come from `@merqo/ui/primitives`.
+Dashboard form errors use the shared `FormError` from `@merqo/ui`. The Bridge mode flag in `src/lib/bridge-mode.ts` persists through the shared `readStored` / `writeStored`. Shared shadcn primitives (`Badge`, `Button`, `Input`, `Label`, `Select`, `Switch`, `Tooltip`, `Alert`, `cn`) come from `@merqo/ui/primitives`.
 
 The Overview fills the dashboard layout's full `max-w-7xl` width, shows three first-run steps (booth, printer, first label) until a label has printed (a step shows done only when every earlier step is done), refreshes itself on tab focus and every 30 seconds while visible, and every dashboard page header carries a short eyebrow (Overview: "Your booths"); the designer is reached from Printers, and a "Design your label" card appears once a booth has a printer but no label design. The first step always links to qkit: set the optional `NEXT_PUBLIC_QKIT_URL` (see `.env.example`) before building to point it elsewhere than `https://qkit.merqo.io`. The "Your booths" eyebrow appears only once a booth exists, and the label designer shows an empty state (not a 404) for a vendor with no booth printing.
 
@@ -126,6 +126,12 @@ History (and the Overview's recent list) shows each label as a card on a phone
 and as a table from the `md` (768px) breakpoint up. An "All labels / Needs a booth"
 control (a client component, `src/app/dashboard/history/history-filter.tsx`) filters the list (`?unrouted=1` still deep-links to it), test prints
 have no Reprint, and the copy says "labels" rather than "jobs".
+
+In the sticker designer (`src/app/dashboard/printers/designer/`), when the
+label size does not match the selected printer's media, the printer-fit notice
+offers a "Match printer size" button that resizes the template to the printer
+(`fitTemplateToSize` in `src/lib/sticker-fit.ts`). If fields extend past the new
+edge the resize is refused with a specific message instead of a generic error.
 
 `/reset-password` shows its form only to the session a fresh reset link
 created, within 15 minutes, through a signed recovery-window cookie set by
