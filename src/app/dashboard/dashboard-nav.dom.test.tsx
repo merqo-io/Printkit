@@ -52,6 +52,9 @@ describe("DashboardNav", () => {
     const user = userEvent.setup();
     render(<DashboardNav signOut={vi.fn()} accountName="Ada's Prints" />);
     await user.click(screen.getByRole("button", { name: "Account menu" }));
-    expect(await screen.findByText("Text size")).toBeInTheDocument();
+    expect(await screen.findByText("Preferences")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("menuitem", { name: "Text size · 100%" }),
+    ).toBeInTheDocument();
   });
 });
