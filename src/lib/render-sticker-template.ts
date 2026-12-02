@@ -4,7 +4,8 @@ import {
   stickerTemplateSchema,
   type StickerTemplate,
 } from "@/lib/sticker-template";
-import { mmToPx } from "@/lib/label-raster";
+import { mmToPx } from "@/lib/mm";
+import { needsBoldFace } from "@/lib/print-legibility";
 import { drawLogoBitmap } from "@/lib/sticker-logo-bitmap";
 
 const NORMAL = "StickerTemplateNormal";
@@ -279,30 +280,38 @@ function layoutField(
   ctx: Ctx,
   element: FieldElement,
   text: string,
-  opts: { dpi: number; overflow: OverflowMode },
+  opts: { dpi: number; overflow: OverflowMode; scale: number },
 ): Fitted | null {
-  const { dpi, overflow } = opts;
+  const { dpi, overflow, scale } = opts;
   const box = {
     width: mmToPx(element.widthMm, dpi),
     height: mmToPx(element.heightMm, dpi),
   };
   const measure = (value: string) => ctx.measureText(value).width;
-  const setSize = (size: number) => {
-    ctx.font = `${size}px "${element.bold ? BOLD : NORMAL}", "${CJK}"`;
-  };
   const design = mmToPx(element.fontSizeMm, dpi);
-  if (overflow === "fit")
-    return fitText(
-      text,
-      box,
-      { design, min: mmToPx(MIN_FONT_MM, dpi) },
-      { setSize, measure },
-    );
-  setSize(design);
-  const lineHeight = Math.ceil(design * 1.25);
-  const lines = wrapText(text, box.width, measure);
-  if (!lines || lines.length * lineHeight > box.height) return null;
-  return { fontSize: design, lineHeight, lines };
+  const layout = (autoBold: boolean) => {
+    const setSize = (size: number) => {
+      const bold =
+        element.bold ||
+        (autoBold && needsBoldFace({ bold: false, designPx: size, scale }));
+      ctx.font = `${size}px "${bold ? BOLD : NORMAL}", "${CJK}"`;
+    };
+    if (overflow === "fit")
+      return fitText(
+        text,
+        box,
+        { design, min: mmToPx(MIN_FONT_MM, dpi) },
+        { setSize, measure },
+      );
+    setSize(design);
+    const lineHeight = Math.ceil(design * 1.25);
+    const lines = wrapText(text, box.width, measure);
+    if (!lines || lines.length * lineHeight > box.height) return null;
+    return { fontSize: design, lineHeight, lines };
+  };
+  // The wider bold face must never turn a design that fitted before into a
+  // text_overflow, so a box it overflows falls back to the element's own face.
+  return layout(true) ?? (element.bold ? null : layout(false));
 }
 
 function drawElements(
@@ -334,7 +343,11 @@ function drawElements(
         });
       continue;
     }
-    const fitted = layoutField(ctx, element, values[element.field] ?? "", opts);
+    const fitted = layoutField(ctx, element, values[element.field] ?? "", {
+      dpi,
+      overflow,
+      scale,
+    });
     if (!fitted) {
       if (overflow === "fit") continue;
       return { ok: false, error: "text_overflow", elementId: element.id };

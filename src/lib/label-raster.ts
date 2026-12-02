@@ -1,6 +1,7 @@
 import path from "node:path";
 import { createCanvas, GlobalFonts } from "@napi-rs/canvas";
 import type { LabelLayout } from "@/lib/label-layout";
+import { mmToPx } from "@/lib/mm";
 
 const FONT_DIR = path.join(process.cwd(), "src/assets/fonts");
 const FONT_FAMILY = "PrintkitLabel";
@@ -38,9 +39,7 @@ const SIZE_SCALE: Record<"sm" | "md" | "lg" | "xl", number> = {
   xl: 0.3,
 };
 
-export function mmToPx(mm: number, dpi: number): number {
-  return Math.round((mm / 25.4) * dpi);
-}
+export { mmToPx };
 
 /**
  * Draws a layout to a monochrome PNG. Every pixel ends pure black or pure
