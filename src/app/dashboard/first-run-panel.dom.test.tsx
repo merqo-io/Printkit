@@ -74,4 +74,23 @@ describe("FirstRunPanel", () => {
     );
     expect(container).toBeEmptyDOMElement();
   });
+
+  it("shows the signed-in account while the QKit step is open", () => {
+    render(<FirstRunPanel progress={none} email="a@b.co" />);
+    expect(
+      screen.getByText("Signed in as a@b.co. Use the same account in QKit."),
+    ).toBeVisible();
+  });
+
+  it("hides the account hint without an email", () => {
+    render(<FirstRunPanel progress={none} />);
+    expect(screen.queryByText(/Signed in as/)).not.toBeInTheDocument();
+  });
+
+  it("hides the account hint once the QKit step is done", () => {
+    render(
+      <FirstRunPanel progress={{ ...none, hasBooth: true }} email="a@b.co" />,
+    );
+    expect(screen.queryByText(/Signed in as/)).not.toBeInTheDocument();
+  });
 });
