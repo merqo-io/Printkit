@@ -311,7 +311,19 @@ function layoutField(
   };
   // The wider bold face must never turn a design that fitted before into a
   // text_overflow, so a box it overflows falls back to the element's own face.
-  return layout(true) ?? (element.bold ? null : layout(false));
+  if (overflow !== "fit")
+    return layout(true) ?? (element.bold ? null : layout(false));
+  // Fit mode never returns null for overflow, it truncates, so compare the
+  // faces: bold unless only the element's own face keeps the whole text.
+  const boldLayout = layout(true);
+  if (element.bold || !boldLayout || !isTruncated(boldLayout, text))
+    return boldLayout;
+  const ownLayout = layout(false);
+  return ownLayout && !isTruncated(ownLayout, text) ? ownLayout : boldLayout;
+}
+
+function isTruncated(fitted: Fitted, text: string): boolean {
+  return !text.includes("…") && fitted.lines.some((line) => line.endsWith("…"));
 }
 
 function drawElements(

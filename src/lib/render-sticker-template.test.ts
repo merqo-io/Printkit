@@ -109,5 +109,23 @@ describe("sticker template rendering", () => {
         if (!fits(true, w) && fits(false, w)) width = w;
       expect(width).not.toBeNull();
     });
+    it("in fit mode keeps the regular face when only it avoids truncation", () => {
+      const render = (bold: boolean, widthMm: number) => {
+        const result = renderStickerTemplate(
+          small(bold, 2.2, widthMm),
+          text,
+          203,
+          {
+            overflow: "fit",
+          },
+        );
+        if (!result.ok) throw new Error(result.error);
+        return result.png;
+      };
+      let differs = false;
+      for (let w = 5; w < 40 && !differs; w += 0.1)
+        differs = !render(false, w).equals(render(true, w));
+      expect(differs).toBe(true);
+    });
   });
 });
