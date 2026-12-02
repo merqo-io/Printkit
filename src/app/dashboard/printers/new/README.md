@@ -38,3 +38,5 @@ The printer picker takes its primitives and `cn` from `@merqo/ui/primitives`.
 The page column is `max-w-2xl` (form/flow tier).
 
 When the vendor has no booth with printing turned on, the page shows a shared `EmptyState` whose one action goes back to printers.
+
+Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.

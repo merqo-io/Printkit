@@ -22,7 +22,7 @@ export function LegalPageClient({
       wordmark={
         <span>
           <Wordmark className="text-2xl" />
-          <span className="sr-only">printkit home</span>
+          <span className="sr-only">PrintKit home</span>
         </span>
       }
       LinkComponent={Link}

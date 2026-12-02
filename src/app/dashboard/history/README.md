@@ -47,3 +47,5 @@ History controls take `Button`, `Select`, `Badge` and `cn` from `@merqo/ui/primi
 ## Width
 
 The page column is `max-w-lg md:max-w-4xl` (list tier).
+
+Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.

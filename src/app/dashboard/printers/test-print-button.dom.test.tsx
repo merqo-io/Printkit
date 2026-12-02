@@ -11,10 +11,10 @@ import { TestPrintButton } from "./test-print-button";
 beforeEach(() => vi.resetAllMocks());
 afterEach(cleanup);
 
-it("links the upgrade phrase to the Merqo dashboard when labels are blocked", async () => {
+it("links the upgrade phrase to the merqo dashboard when labels are blocked", async () => {
   m.test.mockResolvedValue({
     ok: false,
-    error: "Needs a plan. Upgrade in your Merqo account to print labels.",
+    error: "Needs a plan. Upgrade in your merqo account to print labels.",
     upgradeUrl: "https://www.merqo.io/dashboard",
   });
   render(<TestPrintButton locationId="loc-1" />);
@@ -22,7 +22,7 @@ it("links the upgrade phrase to the Merqo dashboard when labels are blocked", as
     screen.getByRole("button", { name: "Print test label" }),
   );
   const link = await screen.findByRole("link", {
-    name: "Upgrade in your Merqo account",
+    name: "Upgrade in your merqo account",
   });
   expect(link).toHaveAttribute("href", "https://www.merqo.io/dashboard");
 });

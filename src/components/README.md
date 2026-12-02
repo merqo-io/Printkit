@@ -62,3 +62,5 @@ lastSeenAt })`: one booth's printer and whether it is reachable. On a phone the 
 Shared components import shadcn primitives and `cn` from `@merqo/ui/primitives`; `Alert` too. `button-touch.dom.test.tsx` guards the 44px touch sizes of the shared `Button`.
 
 `site-nav.tsx`'s header Sign in button is `h-11` (44px) to match the shared `LandingNav` tap targets.
+
+Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.

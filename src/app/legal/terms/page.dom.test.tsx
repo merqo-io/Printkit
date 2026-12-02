@@ -8,7 +8,7 @@ describe("TermsPage", () => {
     render(<TermsPage />);
     expect(screen.getByText("Who we are")).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: /printkit home/i }),
+      screen.getByRole("link", { name: /PrintKit home/i }),
     ).toHaveAttribute("href", "/");
   });
 });

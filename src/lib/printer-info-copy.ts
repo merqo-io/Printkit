@@ -41,7 +41,7 @@ export const INFO_COPY: Record<InfoTopic, { title: string; body: string }> = {
   },
   untested: {
     title: "Untested with real hardware",
-    body: "Built to the maker's published instructions, but Merqo has not yet tested this exact model on a real unit.",
+    body: "Built to the maker's published instructions, but merqo has not yet tested this exact model on a real unit.",
   },
   setup_effort: {
     title: "Setup effort",

@@ -24,7 +24,7 @@ it("renders a dashed block with a heading and numbered steps", () => {
   expect(screen.getByText("Two").closest("[aria-current]")).not.toBeNull();
 });
 
-it("links qkit only for an http(s) URL", () => {
+it("links QKit only for an http(s) URL", () => {
   expect(safeQkitUrl("javascript:alert(1)")).toBe(DEFAULT_QKIT_URL);
   expect(safeQkitUrl("not a url")).toBe(DEFAULT_QKIT_URL);
   expect(safeQkitUrl(undefined)).toBe(DEFAULT_QKIT_URL);
@@ -34,7 +34,7 @@ it("links qkit only for an http(s) URL", () => {
       steps={boothPrintingSteps("https://qkit.example.com")}
     />,
   );
-  expect(screen.getByRole("link", { name: "qkit" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "QKit" })).toHaveAttribute(
     "href",
     "https://qkit.example.com/",
   );

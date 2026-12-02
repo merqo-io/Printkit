@@ -49,22 +49,22 @@ it("shows setup links and live status from the scoped summaries", async () => {
   expect(linkedRow).not.toBeNull();
   expect(linkedRow?.className).toContain("target:ring-2");
 });
-it("directs vendors without active booths to qkit", async () => {
+it("directs vendors without active booths to QKit", async () => {
   summaries.mockResolvedValue([]);
   render(await PrintersPage());
   expect(screen.getByText(/No booths have printing turned on/)).toBeVisible();
   expect(screen.getByText(/Add your printer here/)).toBeVisible();
   expect(screen.getByText(/Print a test label/)).toBeVisible();
-  expect(screen.getByRole("link", { name: "qkit" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "QKit" })).toHaveAttribute(
     "href",
     "https://qkit.merqo.io/",
   );
 });
-it("links to the configured qkit address in the empty state", async () => {
+it("links to the configured QKit address in the empty state", async () => {
   vi.stubEnv("NEXT_PUBLIC_QKIT_URL", "https://qkit.test");
   summaries.mockResolvedValue([]);
   render(await PrintersPage());
-  expect(screen.getByRole("link", { name: "qkit" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "QKit" })).toHaveAttribute(
     "href",
     "https://qkit.test/",
   );

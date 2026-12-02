@@ -172,13 +172,13 @@ describe("LoginPage", () => {
     );
   });
 
-  it("points new vendors to qkit instead of offering sign-up", () => {
+  it("points new vendors to QKit instead of offering sign-up", () => {
     render(<LoginPage />);
 
     expect(
       screen.queryByRole("button", { name: /create an account/i }),
     ).not.toBeInTheDocument();
-    expect(screen.getByText(/print companion for qkit booths/i)).toBeVisible();
+    expect(screen.getByText(/print companion for QKit booths/i)).toBeVisible();
   });
 });
 

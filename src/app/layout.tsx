@@ -28,9 +28,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: { default: "printkit", template: "printkit | %s" },
+  title: { default: "PrintKit", template: "PrintKit | %s" },
   description:
-    "The print companion for qkit booths: connect a printer to each booth.",
+    "The print companion for QKit booths: connect a printer to each booth.",
   robots: { index: false, follow: false },
 };
 

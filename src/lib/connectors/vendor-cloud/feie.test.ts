@@ -155,7 +155,7 @@ describe("feie: send", () => {
     expect(result).toEqual({ ok: true, driverRef: "order-9" });
   });
 
-  it("asks Feie to call back when printkit knows its own address", async () => {
+  it("asks Feie to call back when PrintKit knows its own address", async () => {
     process.env.PRINTKIT_PUBLIC_URL = "https://printkit.test";
     const fetchMock = feieResponds({ ret: 0, msg: "ok", data: "order-9" });
 

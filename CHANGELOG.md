@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Brand display casing: kit names read PascalCase (QKit, PrintKit) and merqo is lowercase in visible copy, bridge-agent log lines and tests, and `@merqo/ui` is updated to 0.70.0 (670fdb6), whose `kitDisplayName` does the same in the shared footer, about copy and metadata.
 - Updated `@merqo/ui` to 0.69.1: the shared `AboutMerqo` copy says qkit has finished its pilot and the other kits are deployed and in early access (0.69.0), and that printkit prints on a receipt or label printer, not only Bluetooth (0.69.1).
 
 ## [0.12.0] - 2026-12-02

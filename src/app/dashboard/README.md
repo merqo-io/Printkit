@@ -100,3 +100,5 @@ The shared `@merqo/ui` `Wordmark` always sets a size class, so `DashboardNav` an
 Sub-pages use two tiers inside the `max-w-7xl` layout: list pages (`printers`, `history`, `error.tsx`, `loading.tsx`) use `max-w-lg md:max-w-4xl`; form/flow pages (`printers/new`, `printers/setup`, `bridge`, `printers/virtual`) use `max-w-2xl`. The overview is uncapped.
 
 - `design-label-card.tsx` — `DesignLabelCard`, the Overview next-step card shown when a booth has a printer but no active label design (`hasStickerDesign` in `@/lib/sticker-design-status`). It links to the designer with the first printer booth's `?location=`, since the designer 404s without one when a vendor has several booths.
+
+Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.

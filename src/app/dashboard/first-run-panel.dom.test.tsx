@@ -43,24 +43,24 @@ describe("FirstRunPanel", () => {
     ).toHaveAttribute("href", "/dashboard/printers");
   });
 
-  it("links step 1 to qkit, defaulting to production", () => {
+  it("links step 1 to QKit, defaulting to production", () => {
     const { rerender } = render(<FirstRunPanel progress={none} />);
-    expect(screen.getByRole("link", { name: "qkit" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "QKit" })).toHaveAttribute(
       "href",
       "https://qkit.merqo.io/",
     );
     rerender(
       <FirstRunPanel progress={none} qkitUrl="https://qkit.example.com" />,
     );
-    expect(screen.getByRole("link", { name: "qkit" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "QKit" })).toHaveAttribute(
       "href",
       "https://qkit.example.com/",
     );
   });
 
-  it("ignores a qkit URL that is not http(s)", () => {
+  it("ignores a QKit URL that is not http(s)", () => {
     render(<FirstRunPanel progress={none} qkitUrl="javascript:alert(1)" />);
-    expect(screen.getByRole("link", { name: "qkit" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "QKit" })).toHaveAttribute(
       "href",
       "https://qkit.merqo.io/",
     );

@@ -60,3 +60,5 @@ The bridge panel and location picker take `Button`, `Select`, `Badge` and `cn` f
 `loading.tsx` is the route's skeleton, built from the shared `Skeleton` and `ListSkeleton`, using the page's `max-w-2xl` cap so the layout does not jump when data arrives; the shared skeleton pulses only when motion is allowed.
 
 The sample-label text in `bridge-panel.tsx` uses a real multiplication sign ("40 × 60 mm"); `src/lib/source-encoding.test.ts` fails on any U+FFFD in `src` so a mis-saved file cannot ship it.
+
+Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.
