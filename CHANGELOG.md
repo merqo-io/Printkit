@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- The first-run panel shows the signed-in account under the qkit step ("Signed in as ... Use the same account in qkit."), so a vendor who sees no booths can tell they are signed in to printkit and qkit as different accounts.
+
 ### Changed
 
 - A booth with no saved design now starts from a layout that fits its paired printer: a hand-laid 50x30 mm landscape label for the standard size, the portrait default fitted to any other size, and the plain default for Feie or no printer. Text whose printed size is under 26 px (after any scale-to-fit) now uses the bold face, because regular strokes break apart under the 1-bit threshold; existing saved designs and queued job snapshots will therefore print bolder.

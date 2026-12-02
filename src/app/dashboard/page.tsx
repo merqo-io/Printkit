@@ -55,7 +55,11 @@ export default async function DashboardPage() {
       <div className="space-y-8">
         <UnroutedJobsNotice count={unroutedCount} />
 
-        <FirstRunPanel progress={progress} qkitUrl={qkitUrl} />
+        <FirstRunPanel
+          progress={progress}
+          qkitUrl={qkitUrl}
+          email={user.email}
+        />
 
         {designBooth && !hasDesign && (
           <DesignLabelCard locationId={designBooth.location.id} />
