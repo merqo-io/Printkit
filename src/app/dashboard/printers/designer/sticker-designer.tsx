@@ -16,6 +16,7 @@ import { PrinterFitNotice, type DesignerPrinter } from "./printer-fit-notice";
 import { AddFieldButtons } from "./add-field-buttons";
 import { arrowDelta, clampPosition, type DragState } from "./sticker-move";
 import { fitTemplateToSize } from "@/lib/sticker-fit";
+import { startTemplateFor } from "@/lib/sticker-start";
 import { names } from "./sticker-content";
 import {
   discardLogo,
@@ -25,13 +26,13 @@ import {
 } from "./logo-panel";
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
 import {
-  defaultStickerTemplate,
   stickerTemplateSchema,
   type StickerTemplate,
 } from "@/lib/sticker-template";
@@ -51,7 +52,10 @@ export function StickerDesigner({
 }) {
   const [logoUrls, setLogoUrls] = useState(initialLogoUrls);
   const [uploading, setUploading] = useState(false);
-  const start = initialTemplate ?? defaultStickerTemplate;
+  const start = useMemo(
+    () => initialTemplate ?? startTemplateFor(printer),
+    [initialTemplate, printer],
+  );
   const [template, setTemplate] = useState<StickerTemplate>(start);
   const [selectedId, setSelectedId] = useState(start.elements[0].id);
   const [error, setError] = useState("");
@@ -372,6 +376,7 @@ export function StickerDesigner({
               <CanvasElement
                 key={element.id}
                 template={template}
+                printer={printer}
                 element={element}
                 pressed={selectedId === element.id}
                 logoUrls={logoUrls}
@@ -480,8 +485,8 @@ export function StickerDesigner({
               invalidate();
               setRendering(false);
               setHistory((items) => [...items.slice(-19), template]);
-              setTemplate(defaultStickerTemplate);
-              setSelectedId(defaultStickerTemplate.elements[0].id);
+              setTemplate(start);
+              setSelectedId(start.elements[0].id);
               setError("");
             }}
           >

@@ -62,4 +62,70 @@ describe("sticker template rendering", () => {
     expect(result.ok && result.png.readUInt32BE(16)).toBe(mmToPx(100, 203));
     expect(result.ok && result.png.readUInt32BE(20)).toBe(mmToPx(60, 203));
   });
+  describe("small-text boldening", () => {
+    const small = (bold: boolean, fontSizeMm: number, widthMm = 30) => ({
+      ...defaultStickerTemplate,
+      elements: [
+        {
+          ...defaultStickerTemplate.elements[3],
+          bold,
+          fontSizeMm,
+          widthMm,
+          heightMm: 10,
+        },
+      ],
+    });
+    const text = { item_options: "O (black) Normal sugar" };
+    const png = (template: unknown, dpi: number) => {
+      const result = renderStickerTemplate(template, text, dpi);
+      if (!result.ok) throw new Error(result.error);
+      return result.png;
+    };
+    it("prints small regular text with the bold face at 203 dpi", () => {
+      expect(
+        png(small(false, 2.2), 203).equals(png(small(true, 2.2), 203)),
+      ).toBe(true);
+    });
+    it("keeps regular text regular once it prints large enough", () => {
+      expect(
+        png(small(false, 2.2), 300).equals(png(small(true, 2.2), 300)),
+      ).toBe(false);
+    });
+    it("bolds regular text shrunk below the threshold by the label fit", () => {
+      const fitted = (template: unknown) => {
+        const result = renderStickerTemplate(template, text, 203, {
+          fitTo: { widthMm: 30, heightMm: 30 },
+        });
+        if (!result.ok) throw new Error(result.error);
+        return result.png;
+      };
+      expect(fitted(small(false, 4)).equals(fitted(small(true, 4)))).toBe(true);
+    });
+    it("falls back to the regular face when the bold face would overflow", () => {
+      const fits = (bold: boolean, widthMm: number) =>
+        renderStickerTemplate(small(bold, 2.2, widthMm), text, 203).ok;
+      let width: number | null = null;
+      for (let w = 5; w < 40 && width === null; w += 0.1)
+        if (!fits(true, w) && fits(false, w)) width = w;
+      expect(width).not.toBeNull();
+    });
+    it("in fit mode keeps the regular face when only it avoids truncation", () => {
+      const render = (bold: boolean, widthMm: number) => {
+        const result = renderStickerTemplate(
+          small(bold, 2.2, widthMm),
+          text,
+          203,
+          {
+            overflow: "fit",
+          },
+        );
+        if (!result.ok) throw new Error(result.error);
+        return result.png;
+      };
+      let differs = false;
+      for (let w = 5; w < 40 && !differs; w += 0.1)
+        differs = !render(false, w).equals(render(true, w));
+      expect(differs).toBe(true);
+    });
+  });
 });

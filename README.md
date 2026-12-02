@@ -133,6 +133,12 @@ offers a "Match printer size" button that resizes the template to the printer
 (`fitTemplateToSize` in `src/lib/sticker-fit.ts`). If fields extend past the new
 edge the resize is refused with a specific message instead of a generic error.
 
+A booth with no saved design starts the designer from a template sized to its
+paired printer: a 50x30 landscape preset for 50x30 media, the default fitted to
+other sizes (`startTemplateFor` in `src/lib/sticker-start.ts`). The renderer
+draws text that would print under 26 px after scaling in the bold face so it
+survives the 1-bit threshold (`src/lib/print-legibility.ts`).
+
 `/reset-password` shows its form only to the session a fresh reset link
 created, within 15 minutes, through a signed recovery-window cookie set by
 `/auth/callback`. Any other signed-in session gets the expired card. See

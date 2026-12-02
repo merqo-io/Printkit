@@ -34,6 +34,29 @@ describe("sticker designer prototype", () => {
       screen.getByRole("button", { name: "Select Drink options" }),
     ).toHaveTextContent("Normal sugar");
   });
+  it("starts a booth with no saved design at the paired printer's label size, and Reset returns to it", () => {
+    render(
+      <StickerDesigner
+        printer={{
+          model: "FP-N20W",
+          connector: "cloud_poll",
+          labelWidthMm: 50,
+          labelHeightMm: 30,
+        }}
+      />,
+    );
+    expect(screen.getByLabelText("Width (mm)")).toHaveValue(50);
+    expect(screen.getByLabelText("Length (mm)")).toHaveValue(30);
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Width (mm)"), {
+      target: { value: "60" },
+    });
+    fireEvent.blur(screen.getByLabelText("Width (mm)"));
+    expect(screen.getByLabelText("Width (mm)")).toHaveValue(60);
+    fireEvent.click(screen.getByRole("button", { name: "Reset preview" }));
+    expect(screen.getByLabelText("Width (mm)")).toHaveValue(50);
+    expect(screen.getByLabelText("Length (mm)")).toHaveValue(30);
+  });
   it("warns when the printer label size differs from the design, and shows nothing when it matches", () => {
     const printer = {
       model: "FP-N20W",
@@ -41,12 +64,18 @@ describe("sticker designer prototype", () => {
       labelWidthMm: 50,
       labelHeightMm: 30,
     };
-    const { rerender } = render(<StickerDesigner printer={printer} />);
+    const { rerender } = render(
+      <StickerDesigner
+        initialTemplate={defaultStickerTemplate}
+        printer={printer}
+      />,
+    );
     expect(screen.getByRole("note")).toHaveTextContent(
       /label is 50 by 30 mm, but this sticker is 40 by 60 mm/,
     );
     rerender(
       <StickerDesigner
+        initialTemplate={defaultStickerTemplate}
         printer={{ ...printer, labelWidthMm: 40, labelHeightMm: 60 }}
       />,
     );
@@ -55,6 +84,7 @@ describe("sticker designer prototype", () => {
   it("suggests Match printer size when a resize is rejected and a printer is paired", () => {
     render(
       <StickerDesigner
+        initialTemplate={defaultStickerTemplate}
         printer={{
           model: "FP-N20W",
           connector: "cloud_poll",
@@ -75,6 +105,7 @@ describe("sticker designer prototype", () => {
     save.mockResolvedValueOnce({ ok: true });
     render(
       <StickerDesigner
+        initialTemplate={defaultStickerTemplate}
         locationId="booth"
         printer={{
           model: "FP-N20W",
@@ -100,6 +131,7 @@ describe("sticker designer prototype", () => {
   it("offers no Match printer size button for a Feie printer", () => {
     render(
       <StickerDesigner
+        initialTemplate={defaultStickerTemplate}
         printer={{
           model: "Feie",
           connector: "vendor_cloud",
@@ -115,6 +147,7 @@ describe("sticker designer prototype", () => {
   it("says a Feie printer prints the standard label", () => {
     render(
       <StickerDesigner
+        initialTemplate={defaultStickerTemplate}
         printer={{
           model: "FP-N20W",
           connector: "vendor_cloud",
