@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- A booth with no saved design now starts from a layout that fits its paired printer: a hand-laid 50x30 mm landscape label for the standard size, the portrait default fitted to any other size, and the plain default for Feie or no printer. Text whose printed size is under 26 px (after any scale-to-fit) now uses the bold face, because regular strokes break apart under the 1-bit threshold; existing saved designs and queued job snapshots will therefore print bolder.
 - Updated `@merqo/ui` to 0.69.1: the shared `AboutMerqo` copy says qkit has finished its pilot and the other kits are deployed and in early access (0.69.0), and that printkit prints on a receipt or label printer, not only Bluetooth (0.69.1).
 
 ## [0.12.0] - 2026-12-02

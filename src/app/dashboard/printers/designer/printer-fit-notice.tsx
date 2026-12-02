@@ -8,6 +8,7 @@ export type DesignerPrinter = {
   labelHeightMm: number;
   /** No recent heartbeat from the printer (printers.last_seen_at). */
   offline?: boolean;
+  dpi?: number;
 };
 
 const close = (a: number, b: number) => Math.abs(a - b) < 0.05;
