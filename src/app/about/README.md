@@ -3,8 +3,8 @@
 ## Purpose
 
 The public `/about` page the shared footer's "About" link points at. It
-renders `@merqo/ui`'s `AboutMerqo` (the family's shared Merqo story) for
-printkit, the same way qkit and loopkit do, so that link never lands on the
+renders `@merqo/ui`'s `AboutMerqo` (the family's shared merqo story) for
+PrintKit, the same way QKit and LoopKit do, so that link never lands on the
 404 page.
 
 ## Contents
@@ -14,7 +14,7 @@ printkit, the same way qkit and loopkit do, so that link never lands on the
   `/guides/bluetooth-printers` (a signed-out visitor is not sent into the
   dashboard), and `SiteFooter`
   with the sign-in link shown. Its tab title is "About".
-- `page.dom.test.tsx` — renders the real `AboutMerqo` copy: it names printkit, the call to action links to the public printer guide, and it has no `$`, em dash or banned words.
+- `page.dom.test.tsx` — renders the real `AboutMerqo` copy: it names PrintKit, the call to action links to the public printer guide, and it has no `$`, em dash or banned words.
 
 The Bluetooth printer guide link is at least 44px tall (`min-h-11`) so it is finger-sized on a phone.
 

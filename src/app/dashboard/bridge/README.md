@@ -4,12 +4,12 @@ Hooks and components for the bridge device's dashboard, managing real-time job d
 
 The Bridge-mode runtime: Web Bluetooth pairing to a NIIMBOT B1, automatic
 printing of any job the Realtime feed delivers, test print, print-failure
-UX. This is the only part of printkit that ever touches
+UX. This is the only part of PrintKit that ever touches
 `navigator.bluetooth`/`navigator.wakeLock`.
 
 ## Contents
 
-- **`page.tsx`** — Server component: calls `getVendorSession`, server-fetches the vendor's `listActiveLocations`, and resolves which `BridgePanel` to render — a `?booth=<id>` search param (matched against a location's `source_ref`, e.g. qkit's own booth id — deep-linked from qkit's booth settings "Choose the printer for this booth" link) skips straight to that location's panel; otherwise auto-selects when there's exactly one location, shows the shared setup-steps empty state when there are none, and renders `BridgeLocationGate` to let the vendor pick when there are 2+.
+- **`page.tsx`** — Server component: calls `getVendorSession`, server-fetches the vendor's `listActiveLocations`, and resolves which `BridgePanel` to render — a `?booth=<id>` search param (matched against a location's `source_ref`, e.g. QKit's own booth id — deep-linked from QKit's booth settings "Choose the printer for this booth" link) skips straight to that location's panel; otherwise auto-selects when there's exactly one location, shows the shared setup-steps empty state when there are none, and renders `BridgeLocationGate` to let the vendor pick when there are 2+.
 - **`bridge-location-gate.tsx`** — Client component holding the picked-location state between `page.tsx`'s server-fetched location list and `BridgePanel`: renders `LocationPicker` until a booth is chosen, then renders `BridgePanel` with the resolved `locationId`.
 - **`location-picker.tsx`** — Presentational `LocationPicker({locations, onSelect})`: one button per active location, calling `onSelect(id)` on click.
 - **`page.tsx` layout** — `PageHeader` ("Connect a Bluetooth printer", back to Printers) over a `Panel` holding the body.

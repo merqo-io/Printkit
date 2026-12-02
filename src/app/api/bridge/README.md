@@ -4,7 +4,7 @@
 
 What a Bluetooth bridge device downloads to print. The bridge renders
 nothing itself, so a Bluetooth printer produces the same label as a cloud
-printer: printkit draws it, the device only pushes bytes over Bluetooth.
+printer: PrintKit draws it, the device only pushes bytes over Bluetooth.
 
 These routes are authenticated by the vendor's own session, because the
 Android bridge is the vendor's browser. The Raspberry Pi agent has its own

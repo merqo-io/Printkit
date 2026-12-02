@@ -3,7 +3,7 @@
 ## Purpose
 
 Inbound `POST` route calling kits use to register or update a "print
-location" — an opaque, labeled routing point (e.g. one of qkit's booths)
+location" — an opaque, labeled routing point (e.g. one of QKit's booths)
 that a vendor can later pair a physical bridge/printer device to.
 
 ## Contents

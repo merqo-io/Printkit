@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The pgTAP suite that proves printkit's Postgres-enforced authorization
+The pgTAP suite that proves PrintKit's Postgres-enforced authorization
 actually holds. Because authorization lives in RLS policies and grants
 rather than in application code, this suite — not the Vitest suite — is
 the authoritative check on it: a mocked unit test can only assert what the
@@ -46,7 +46,7 @@ app _asks_ the database for, never what the database _permits_.
 
 - `rate-limits.test.sql`: `0014`: no client access to `rate_limits`, anon and authenticated cannot call the limiter, per-key counting, input bounds and window expiry.
 
-- `db-hygiene.test.sql`: `0015`: the foreign key indexes exist and every printkit table has RLS on.
+- `db-hygiene.test.sql`: `0015`: the foreign key indexes exist and every PrintKit table has RLS on.
 
 ## Connectivity
 

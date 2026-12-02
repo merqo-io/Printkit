@@ -1,8 +1,8 @@
-# printkit
+# PrintKit
 
 Public page rules (radius, shadow, hover and motion) are recorded in `DESIGN.md`.
 
-Hardware print connector for Merqo vendors. Prints a label for every
+Hardware print connector for merqo vendors. Prints a label for every
 order, through one of three connectors (`src/lib/connectors/`):
 `cloud_poll` for printers that fetch their own jobs (Star CloudPRNT; the setup page stops polling once the printer is online),
 `vendor_cloud` for printers reached through their maker's cloud (Feie 4G),
@@ -17,18 +17,18 @@ the recommendation order: iPad-alone printers with no monthly cost first
 once (`src/lib/label-layout.ts`) and rendered per driver, a PNG for most,
 Feie's own markup for Feie. Architecture is job-type-agnostic for later job
 types (receipt, kitchen-ticket, shelf-label, invoice). Internal-only —
-reached through a vendor's existing sibling-kit relationship (qkit today),
+reached through a vendor's existing sibling-kit relationship (QKit today),
 no public marketing site or pricing; `/` redirects straight to
 `/dashboard`. `POST /api/v1/print-jobs` accepts an optional `job_type`,
 limited to `label` or `label_batch` (anything else returns 400). The outbound
 print-status callback is kit-agnostic too — configured per calling kit in
-`kit_api_keys` (`callback_url`/`callback_secret`), not hardcoded to qkit.
+`kit_api_keys` (`callback_url`/`callback_secret`), not hardcoded to QKit.
 The secret is only sent to an `https:` URL without embedded credentials;
 anything else is skipped and logged.
 Its body names the job `source_ref`, with `order_id` kept beside it until
 every calling kit reads the new name. `GET /api/v1/print-locations/status`
-also returns `manage_url`, the printkit page for that location, so a calling
-kit links to it instead of building printkit paths.
+also returns `manage_url`, the PrintKit page for that location, so a calling
+kit links to it instead of building PrintKit paths.
 `GET /api/merqo/vendor-activity` (bearer `MERQO_METRICS_SECRET`) gives merqo's
 admin vendor page a vendor's printer and job activity plus recent failures
 from the `ops_events` log (30-day retention).
@@ -48,7 +48,7 @@ See `AGENTS.md` for the full stack, commands, and data model. A vendor can
 pair a separate physical bridge/printer to each of their booths, not just
 one shared bridge per vendor — see `print_locations` in `AGENTS.md`'s
 data model section. The bridge page also accepts a `?booth=<id>` deep link
-(matched against a location's `source_ref`) so a calling kit — qkit's booth
+(matched against a location's `source_ref`) so a calling kit — QKit's booth
 settings today — can send a vendor straight to one booth's pairing panel;
 see `src/app/dashboard/bridge/README.md`. Bluetooth pairing refuses a booth that is configured for a different printer, so a B1 never stands in for it.
 
@@ -77,13 +77,13 @@ for the security context). The Vercel build does not use
 
 Dashboard form errors use the shared `FormError` from `@merqo/ui`. The Bridge mode flag in `src/lib/bridge-mode.ts` persists through the shared `readStored` / `writeStored`. Shared shadcn primitives (`Badge`, `Button`, `Input`, `Label`, `Select`, `Switch`, `Tooltip`, `Alert`, `cn`) come from `@merqo/ui/primitives`.
 
-The Overview fills the dashboard layout's full `max-w-7xl` width, shows three first-run steps (booth, printer, first label) until a label has printed (a step shows done only when every earlier step is done), refreshes itself on tab focus and every 30 seconds while visible, and every dashboard page header carries a short eyebrow (Overview: "Your booths"); the designer is reached from Printers, and a "Design your label" card appears once a booth has a printer but no label design. The first step always links to qkit: set the optional `NEXT_PUBLIC_QKIT_URL` (see `.env.example`) before building to point it elsewhere than `https://qkit.merqo.io`. The "Your booths" eyebrow appears only once a booth exists, and the label designer shows an empty state (not a 404) for a vendor with no booth printing.
+The Overview fills the dashboard layout's full `max-w-7xl` width, shows three first-run steps (booth, printer, first label) until a label has printed (a step shows done only when every earlier step is done), refreshes itself on tab focus and every 30 seconds while visible, and every dashboard page header carries a short eyebrow (Overview: "Your booths"); the designer is reached from Printers, and a "Design your label" card appears once a booth has a printer but no label design. The first step always links to QKit: set the optional `NEXT_PUBLIC_QKIT_URL` (see `.env.example`) before building to point it elsewhere than `https://qkit.merqo.io`. The "Your booths" eyebrow appears only once a booth exists, and the label designer shows an empty state (not a 404) for a vendor with no booth printing.
 
-While the first-run panel's booth step is open, it shows "Signed in as <email>. Use the same account in QKit." (`src/app/dashboard/first-run-panel.tsx`). A vendor whose booths do not appear is usually signed in to printkit and qkit as different accounts, since printkit lists booths by its own user id.
+While the first-run panel's booth step is open, it shows "Signed in as <email>. Use the same account in QKit." (`src/app/dashboard/first-run-panel.tsx`). A vendor whose booths do not appear is usually signed in to PrintKit and QKit as different accounts, since PrintKit lists booths by its own user id.
 
-The Printers page lets a vendor remove or swap a booth's printer (with a confirm), regenerate a cloud printer's address, edit a Feie SN and KEY, and reach the designer, and print a test label to any booth's printer (it goes through the normal queue, never reaches a calling kit, and shows as "Test print" in History, and the button is disabled while the printer is offline). The page refreshes itself; an offline virtual printer gets its own hint (press Start on its page) rather than the WiFi one. Overview and printers share a vendor-scoped batch loader. Connector setup flows live in separate local components; history uses shared DataTable with Printkit-specific action eligibility.
+The Printers page lets a vendor remove or swap a booth's printer (with a confirm), regenerate a cloud printer's address, edit a Feie SN and KEY, and reach the designer, and print a test label to any booth's printer (it goes through the normal queue, never reaches a calling kit, and shows as "Test print" in History, and the button is disabled while the printer is offline). The page refreshes itself; an offline virtual printer gets its own hint (press Start on its page) rather than the WiFi one. Overview and printers share a vendor-scoped batch loader. Connector setup flows live in separate local components; history uses shared DataTable with PrintKit-specific action eligibility.
 
-Each page sets its own `metadata.title`, which the root layout's template turns into "printkit | <title>" (lowercase, like every mention outside the wordmark). Public pages open with the shared `LandingNav` (`SiteNav`, which shows Dashboard and the account menu with Sign out to a signed-in visitor; it stays a Server Component and passes no function props to the client account nav) and a dashboard page's way back is the shared `BackButton`. The footer is the family's shared `@merqo/ui` `Footer` in its compact single-row layout (as in qkit, with no FAQ link because printkit has no `/faq`), through `src/components/site-footer.tsx`, and `/about` renders the shared `AboutMerqo` story, with a call to action that links to the public Bluetooth printer guide. `/guides` is the public index of those guides, and the nav links to it. Every dashboard page is built from the shared parts in `src/components/` (`Panel`, `Notice`, `Steps`, `TextLink`) and the shared `@merqo/ui` `PageHeader`, and colour comes from the tokens in `src/app/globals.css`, including the `success`/`warning`/`info` status tokens, never from raw Tailwind colours. Rows that pair a name with a status, like `PrinterStatusRow`, stack below the `sm` breakpoint so they fit a phone. A Bluetooth bridge reports its booth online only while a printer is actually paired, its test print runs one at a time, and leaving the page while a printer is paired asks first. A dashboard error shows inside the dashboard (`src/app/dashboard/error.tsx`); both error pages' "Try again" re-fetches from the server, and a malformed history cursor falls back to the newest page.
+Each page sets its own `metadata.title`, which the root layout's template turns into "PrintKit | <title>". Public pages open with the shared `LandingNav` (`SiteNav`, which shows Dashboard and the account menu with Sign out to a signed-in visitor; it stays a Server Component and passes no function props to the client account nav) and a dashboard page's way back is the shared `BackButton`. The footer is the family's shared `@merqo/ui` `Footer` in its compact single-row layout (as in QKit, with no FAQ link because PrintKit has no `/faq`), through `src/components/site-footer.tsx`, and `/about` renders the shared `AboutMerqo` story, with a call to action that links to the public Bluetooth printer guide. `/guides` is the public index of those guides, and the nav links to it. Every dashboard page is built from the shared parts in `src/components/` (`Panel`, `Notice`, `Steps`, `TextLink`) and the shared `@merqo/ui` `PageHeader`, and colour comes from the tokens in `src/app/globals.css`, including the `success`/`warning`/`info` status tokens, never from raw Tailwind colours. Rows that pair a name with a status, like `PrinterStatusRow`, stack below the `sm` breakpoint so they fit a phone. A Bluetooth bridge reports its booth online only while a printer is actually paired, its test print runs one at a time, and leaving the page while a printer is paired asks first. A dashboard error shows inside the dashboard (`src/app/dashboard/error.tsx`); both error pages' "Try again" re-fetches from the server, and a malformed history cursor falls back to the newest page.
 Shared dashboard nav/account menu, and `JobStatusBadge`'s shared
 `StatusBadge` shape, come from `@merqo/ui`
 (`github:merqo-io/merqo-ui#670fdb639b9080f7b9af9e7e252656caf1a7f092`, tagged `v0.70.0`, `package.json`; `pnpm-workspace.yaml` allows its build for that commit only). Its help icons take taps through a 44px touch area on touch devices, and a long tooltip wraps inside the viewport; where a help icon follows a button (Bluetooth setup) it carries a small margin so that area stays off the button. This audited source includes shared client-boundary and account-menu hardening; login uses its shared `GoogleMark` instead of a local copy. Earlier releases added
@@ -97,7 +97,7 @@ also gates a signed-in vendor on a current terms/privacy acceptance
 `TermsAcceptanceCheckbox` no longer collects a typed legal name — just the
 agree checkbox.
 
-`/legal/terms` now renders only printkit's own Annex schedule
+`/legal/terms` now renders only PrintKit's own Annex schedule
 (`<LegalDocument doc="terms" kit="printkit" />`), not every sibling kit's —
 previously every kit's `/legal/terms` page showed the full multi-kit annex
 since none passed kit context. `legal/accept/actions.ts`'s recorded
@@ -109,11 +109,11 @@ secondary, process-magenta accent) — see `src/app/globals.css`'s own header co
 The shared `@merqo/ui` `PageHeader` (props `eyebrow`, `title`, `description`,
 `action`, `back`, `responsive`) opens every dashboard page, and every `Button`
 size is at least 44px tall on touch screens, so tap targets stay
-finger-sized. The printer picker's sort select is 44px tall on touch screens too. The pinned `@merqo/ui` is 0.70.0 (670fdb6; 0.70.0 adds `kitDisplayName`, which renders kit slugs PascalCase (PrintKit, QKit) in the shared footer, about copy and metadata; 0.69.1 (53865f1) 0.69.1 and 0.69.0 change only the shared `AboutMerqo` copy: qkit has finished its pilot, the other kits are in early access, and printkit prints on a receipt or label printer, not only Bluetooth; 0.68.0 (5a08fd8) 0.68.0 turns the account menu's "Text size" into a "Text size · 100%" submenu with a preset list under a "Preferences" group; 0.66.0 added the shared type scale and the account menu's "Text size" control, which vendors use to scale dashboard text; 0.65.1 (35444a3) 0.65.1 evens the signed-in landing header so Dashboard sits 4px from About, as FAQ does, and 0.65.0 changes only plan-catalog and pricing pieces this kit does not use; 0.64.1 makes the shared `authErrorMessage` match rate-limit and network messages on word boundaries; 0.64.0 fixed the React #441 crash when `Timestamp` is server-rendered and normalised the legacy `starter` tier to `qkit`; 0.63.0 changes: the shared `SegmentedControl` and `useLeaveGuard` replace the local ones, `AutoRefresh` uses `usePolling`, and the 0.62.1 changes still apply: the shared `AboutMerqo` copy now says qkit is running in a pilot, lists printkit and drops the one-sign-in sentence, and `Footer` and `LandingNav` have 44px tap targets; `Timestamp` and `formatDateTime` (Singapore time) replace the kit's own date helper; `LandingNav` folds its `links` (About) into a burger below `sm`; `AppLinks` in the root layout gives its client components `next/link`, so none takes a `LinkComponent` prop; 0.54.0 added the shared `/auth/confirm` form and handler back `src/app/auth/confirm/`, the shared `ErrorPage`, `NotFound`, `GlobalError`, `EmptyState` and `FormError` replace the kit's own copies); the
+finger-sized. The printer picker's sort select is 44px tall on touch screens too. The pinned `@merqo/ui` is 0.70.0 (670fdb6; 0.70.0 adds `kitDisplayName`, which renders kit slugs PascalCase (PrintKit, QKit) in the shared footer, about copy and metadata; 0.69.1 (53865f1) 0.69.1 and 0.69.0 change only the shared `AboutMerqo` copy: QKit has finished its pilot, the other kits are in early access, and PrintKit prints on a receipt or label printer, not only Bluetooth; 0.68.0 (5a08fd8) 0.68.0 turns the account menu's "Text size" into a "Text size · 100%" submenu with a preset list under a "Preferences" group; 0.66.0 added the shared type scale and the account menu's "Text size" control, which vendors use to scale dashboard text; 0.65.1 (35444a3) 0.65.1 evens the signed-in landing header so Dashboard sits 4px from About, as FAQ does, and 0.65.0 changes only plan-catalog and pricing pieces this kit does not use; 0.64.1 makes the shared `authErrorMessage` match rate-limit and network messages on word boundaries; 0.64.0 fixed the React #441 crash when `Timestamp` is server-rendered and normalised the legacy `starter` tier to `qkit`; 0.63.0 changes: the shared `SegmentedControl` and `useLeaveGuard` replace the local ones, `AutoRefresh` uses `usePolling`, and the 0.62.1 changes still apply: the shared `AboutMerqo` copy now says QKit is running in a pilot, lists PrintKit and drops the one-sign-in sentence, and `Footer` and `LandingNav` have 44px tap targets; `Timestamp` and `formatDateTime` (Singapore time) replace the kit's own date helper; `LandingNav` folds its `links` (About) into a burger below `sm`; `AppLinks` in the root layout gives its client components `next/link`, so none takes a `LinkComponent` prop; 0.54.0 added the shared `/auth/confirm` form and handler back `src/app/auth/confirm/`, the shared `ErrorPage`, `NotFound`, `GlobalError`, `EmptyState` and `FormError` replace the kit's own copies); the
 remove-printer confirm uses its `ConfirmDialog`. See `src/components/README.md`.
 
 The dashboard avatar menu has a "Bluetooth guide" link, and the dashboard
-`<main>` uses qkit's `px-5 py-7` spacing. See `src/app/dashboard/README.md`. Dashboard sub-pages use two width tiers: list pages `max-w-lg md:max-w-4xl`, form/flow pages `max-w-2xl`.
+`<main>` uses QKit's `px-5 py-7` spacing. See `src/app/dashboard/README.md`. Dashboard sub-pages use two width tiers: list pages `max-w-lg md:max-w-4xl`, form/flow pages `max-w-2xl`.
 
 A vendor can now reprint an already-`printed` label, not just a `failed`
 one — see `src/app/dashboard/history/README.md`'s `reprintJob` entry.
@@ -175,17 +175,17 @@ The AI harness follows templateCentral 7.2.2: hook commands are anchored on the 
 
 ## Framework
 
-printkit runs Next.js 16.4.6 (pinned exactly, with a matching `eslint-config-next`), which includes the fix for GHSA-mfr8-8qww-v76h.
+PrintKit runs Next.js 16.4.6 (pinned exactly, with a matching `eslint-config-next`), which includes the fix for GHSA-mfr8-8qww-v76h.
 
 cross-spawn is pinned to 7.1.2 via pnpm-workspace.yaml overrides (GHSA-ghv9-86vm-4v8m). Overrides live in `pnpm-workspace.yaml`, one entry per package, and a repeated key breaks `pnpm install`.
 
 ## Security headers
 
-`src/proxy.ts` is the only place the CSP is set (`next.config.ts` emits the other security headers but no CSP; nonce on per-request routes) and `X-Robots-Tag` off production; see `docs/security/`. The landing at `/` centres on a tappable "one story, two devices" walkthrough (`src/components/landing/print-story.tsx`, the shared `@merqo/ui` `DeviceStory` with two `PhoneFrame`s) and is the only page that search engines may index. It is indexable, and only in production (`app/page.tsx` robots metadata, `robots.ts` `allow: "/$"`); every other route and every preview is noindex and presents printkit as the print companion for qkit booths.
+`src/proxy.ts` is the only place the CSP is set (`next.config.ts` emits the other security headers but no CSP; nonce on per-request routes) and `X-Robots-Tag` off production; see `docs/security/`. The landing at `/` centres on a tappable "one story, two devices" walkthrough (`src/components/landing/print-story.tsx`, the shared `@merqo/ui` `DeviceStory` with two `PhoneFrame`s) and is the only page that search engines may index. It is indexable, and only in production (`app/page.tsx` robots metadata, `robots.ts` `allow: "/$"`); every other route and every preview is noindex and presents PrintKit as the print companion for QKit booths.
 
 ## Lint
 
-`eslint.config.mjs` consumes the shared `@merqo/ui/eslint` preset (comment and directive hygiene, size and complexity limits, no colour literals or em dashes in `src`). `eslint.config.test.ts` asserts the key rules stay at `error`. Colour literals are allowed only in `src/lib/brand-icon.tsx`. It also enables `merqoNoLocalCopies`, which reports any kit-local copy of a piece `@merqo/ui` ships; the wrappers listed in its `allow` array (Supabase clients, rate limiter, kit auth and callback, legal gate, `brand-icon`, `segmented-control`, and the path `src/app/dashboard/error`, whose boundary renders inside the dashboard layout) adapt shared code to printkit's tables and variants.
+`eslint.config.mjs` consumes the shared `@merqo/ui/eslint` preset (comment and directive hygiene, size and complexity limits, no colour literals or em dashes in `src`). `eslint.config.test.ts` asserts the key rules stay at `error`. Colour literals are allowed only in `src/lib/brand-icon.tsx`. It also enables `merqoNoLocalCopies`, which reports any kit-local copy of a piece `@merqo/ui` ships; the wrappers listed in its `allow` array (Supabase clients, rate limiter, kit auth and callback, legal gate, `brand-icon`, `segmented-control`, and the path `src/app/dashboard/error`, whose boundary renders inside the dashboard layout) adapt shared code to PrintKit's tables and variants.
 
 ## Multi-label batch candidate
 

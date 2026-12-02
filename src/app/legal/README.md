@@ -3,13 +3,13 @@
 ## Purpose
 
 The public legal-document pages and the acceptance interstitial. Content lives
-in `@merqo/ui` (one source, shared by merqo and every kit); printkit only
+in `@merqo/ui` (one source, shared by merqo and every kit); PrintKit only
 routes to it and, on `accept/`, records the vendor's acceptance with merqo.
 
 ## Contents
 
 - `legal-page-client.tsx` — `LegalPageClient`, a `"use client"` wrapper around
-  `@merqo/ui`'s `LegalPage` (printkit wordmark linking home through
+  `@merqo/ui`'s `LegalPage` (PrintKit wordmark linking home through
   `next/link`). It exists because the package bundle inlines the client-only
   `LegalDocument` without a client boundary, which 500s when `LegalPage`
   renders from a Server Component in production.
@@ -48,10 +48,10 @@ routes to it and, on `accept/`, records the vendor's acceptance with merqo.
 
 ## Connectivity
 
-printkit owns no acceptance record — merqo does (`merqo.legal_acceptances`).
+PrintKit owns no acceptance record — merqo does (`merqo.legal_acceptances`).
 The gate that sends vendors here lives in `@/lib/legal-gate`
 (`requireCurrentLegalAcceptance`), wired into `getVendorSession`
-(`@/lib/vendor-session`) — printkit's single vendor-gate entry point, called
+(`@/lib/vendor-session`) — PrintKit's single vendor-gate entry point, called
 from `dashboard/layout.tsx`. `terms/` and `privacy/` are also linked from the
 dashboard shell's footer (`SiteFooter` in `dashboard/layout.tsx`, the
 compact `@merqo/ui` `Footer`).

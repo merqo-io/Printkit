@@ -4,10 +4,10 @@
 
 `GET /api/v1/print-locations/status?source_ref=<ref>` — a calling kit asks
 whether one of its own locations has a printer set up, and whether that
-printer is currently reachable. qkit's booth Printing section renders this
+printer is currently reachable. QKit's booth Printing section renders this
 directly.
 
-It exists so a calling kit never needs printkit's Supabase realtime
+It exists so a calling kit never needs PrintKit's Supabase realtime
 channels (or its database) to show printer status: one bearer-authed HTTP
 read, same as every other cross-kit call.
 
@@ -45,13 +45,13 @@ for a location with no printer yet, or:
 }
 ```
 
-`manage_url` is in every 200 answer. It is the printkit page a vendor should
+`manage_url` is in every 200 answer. It is the PrintKit page a vendor should
 open for that location, so a calling kit shows one link and never builds a
-printkit path of its own:
+PrintKit path of its own:
 
 | The location                     | `manage_url` points to                   |
 | -------------------------------- | ---------------------------------------- |
-| unknown to printkit, or inactive | the printers list                        |
+| unknown to PrintKit, or inactive | the printers list                        |
 | active, no printer               | the picker for that location             |
 | active, has a printer            | that location's row on the printers list |
 
@@ -60,7 +60,7 @@ origin is `publicSiteUrl()`, or the origin the request arrived on when no
 public origin is configured.
 
 `state` is `online` when the printer was seen inside the last 60 seconds,
-otherwise `offline`. `hardware_verified` is false until Merqo has tested
+otherwise `offline`. `hardware_verified` is false until merqo has tested
 that model's driver on a real unit, so a kit can label it honestly.
 
 ## Connectivity

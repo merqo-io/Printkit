@@ -3,7 +3,7 @@
 ## Purpose
 
 `GET /api/merqo/vendor-activity?email=...`: merqo hub's per-vendor detail
-lookup for its `/admin/vendors/[email]` printkit card. The response satisfies
+lookup for its `/admin/vendors/[email]` PrintKit card. The response satisfies
 `vendorActivityPayloadSchema` from `@merqo/ui/contracts`.
 
 ## Contents

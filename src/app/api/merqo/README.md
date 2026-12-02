@@ -2,8 +2,8 @@
 
 ## Purpose
 
-Merqo-facing route handlers: bearer-authenticated endpoints the merqo hub
-calls into printkit.
+merqo-facing route handlers: bearer-authenticated endpoints the merqo hub
+calls into PrintKit.
 
 ## Contents
 

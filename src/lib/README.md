@@ -14,15 +14,15 @@ everything else sits flat here.
   Supabase's `GenericSchema` constraint with proper `Tables`, `Views`, and
   `Functions` typing for the `printkit` schema.
 - `site-url.ts` — `publicSiteUrl()`: the absolute origin a printer can
-  reach printkit on (`PRINTKIT_PUBLIC_URL`, else Vercel's production or
+  reach PrintKit on (`PRINTKIT_PUBLIC_URL`, else Vercel's production or
   deployment host), or null. Used for a CloudPRNT printer's address, the status API's `manage_url` and
   Feie's callback URL; null rather than "" so nothing hands a device a
   relative URL.
 - `manage-url.ts` — `locationManageUrl(requestOrigin, location, hasPrinter)`:
-  the absolute printkit page a vendor should open for one location (the
+  the absolute PrintKit page a vendor should open for one location (the
   printers list, the picker, or that location's row), returned by
   `GET /api/v1/print-locations/status` as `manage_url` so no calling kit
-  builds a printkit path. `locationRowId(id)` is the row's element id,
+  builds a PrintKit path. `locationRowId(id)` is the row's element id,
   shared with the printers page so the link and the row cannot drift.
 - `auth-return.ts` — `authNextCookie(next, secure)`: the `document.cookie`
   string that saves the login page's return path as `printkit_auth_next`
@@ -38,7 +38,7 @@ everything else sits flat here.
   returns `ready`, `expired` or `failed`. `recoveryWindowCookieOptions`
   sets httpOnly, secure, `sameSite=lax`, `path=/reset-password`.
 - `legal-gate.ts` — `checkLegalAcceptance(email)`/
-  `requireCurrentLegalAcceptance(email)`. printkit owns no acceptance
+  `requireCurrentLegalAcceptance(email)`. PrintKit owns no acceptance
   record — merqo does — so currency is a bearer-authed (`MERQO_CUSTOMER_SECRET`)
   `GET /api/merqo/legal-status` call, cached in the new `legal_check_state`
   table (migration `0007`) for 5 minutes to keep the call off every gated
@@ -75,7 +75,7 @@ everything else sits flat here.
   `updatePrintJobStatus(jobId, status)`: the single choke point for
   changing a row's status — updates it, then (on a terminal status,
   `"printed"`/`"failed"`) calls `notifyKitPrintStatus` with the row's own
-  `source_kit`, kit-agnostic — no longer hardcoded to qkit. Called by
+  `source_kit`, kit-agnostic — no longer hardcoded to QKit. Called by
   `history/actions.ts`'s `reprintJob` and `bridge/actions.ts`'s
   `reportPrintResult`, both of which check the calling vendor owns the job
   first. Its optional write conditions are applied by `applyConditions`.
@@ -131,7 +131,7 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   on a failed read. Reads are capped (1000 events, 200 stuck jobs).
 - `merqo-vendor-activity.ts` — `computeVendorActivity(stats, summary)`: the
   pure payload behind `GET /api/merqo/vendor-activity`. `plan` is always null
-  (printkit has no paid tier) and `active` means at least one printer. Status
+  (PrintKit has no paid tier) and `active` means at least one printer. Status
   bands, first match wins: `stuck` (any stuck job), `attention` (30-day
   failure rate at or above 20%), `new` (no job yet), `quiet` (no job in 30
   days), else `healthy`. A null `summary` omits `incidents`/`recent`.
@@ -156,7 +156,7 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   fire-and-forget outbound callback on job status change, kit-agnostic —
   looks the calling kit's `callback_url`/`callback_secret` up from
   `kit_api_keys` (`0006_kit_api_keys_callback.sql`) instead of assuming
-  qkit via env vars, and no-ops silently if either is unset (not every
+  QKit via env vars, and no-ops silently if either is unset (not every
   calling kit needs a callback). Never throws; every failure (lookup error,
   missing config, network error, non-2xx) is swallowed after a log line.
   The secret is sent only to an `https:` URL with no embedded credentials;
@@ -167,7 +167,7 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   (gets a session-scoped Supabase client and the authenticated user,
   redirects to `/login` if none, then bounces to `/legal/accept` via
   `requireCurrentLegalAcceptance` — see `legal-gate.ts` above — if the
-  vendor's terms/privacy acceptance is stale). This is printkit's single
+  vendor's terms/privacy acceptance is stale). This is PrintKit's single
   vendor-gate entry point (`dashboard/layout.tsx` calls it), so the legal
   check lives here once rather than duplicated per call site.
 - `merqo-rpc.ts` — shared `.schema("merqo").rpc(...)` caller for every cross-kit `merqo.*` RPC below.
@@ -221,7 +221,7 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   maker's cloud for `vendor_cloud` printers and is a no-op for the pull
   connectors, which wait for the device to ask.
 - `brand-icon.tsx` — `brandIcon(size)` + `BRAND_INK`/`BRAND_PAPER`/`BRAND_MAGENTA`: the
-  printkit "P" mark (paper letter on ink, magenta dot) as a `ReactElement` for
+  PrintKit "P" mark (paper letter on ink, magenta dot) as a `ReactElement` for
   `ImageResponse`-generated icons (favicon, apple-touch). Hex literals, not
   theme tokens, since `ImageResponse` needs concrete CSS colors; its test
   checks they equal the light-theme tokens in `globals.css`.
@@ -240,7 +240,7 @@ concern — see its README.
 
 ## Parent
 
-[printkit](../../README.md)
+[PrintKit](../../README.md)
 
 Device result callers supply atomic location/state/attempt predicates to
 updatePrintJobStatus. A rejected predicate or database error returns ok:false
@@ -268,7 +268,7 @@ The B1 calibration sample uses the shared label renderer at 40 mm across by 60 m
 
 ## Wrappers over @merqo/ui
 
-`supabase/client.ts`, `supabase/server.ts`, `supabase/middleware.ts`, `rate-limit.ts`, `kit-auth.ts`, `kit-callback.ts` and `legal-gate.ts` are thin adapters: the logic lives in `@merqo/ui` and the file supplies printkit's schema, tables, env and call shape. They are listed in `allow` for `merqoNoLocalCopies` in `eslint.config.mjs` so importers keep one local call shape.
+`supabase/client.ts`, `supabase/server.ts`, `supabase/middleware.ts`, `rate-limit.ts`, `kit-auth.ts`, `kit-callback.ts` and `legal-gate.ts` are thin adapters: the logic lives in `@merqo/ui` and the file supplies PrintKit's schema, tables, env and call shape. They are listed in `allow` for `merqoNoLocalCopies` in `eslint.config.mjs` so importers keep one local call shape.
 
 `nav-user.ts` resolves the signed-in visitor for the public pages: `getNavUser()` reads the auth user with the server client, takes the name from the merqo vendor profile's `stall_name` (falling back to the auth user's own name if that read fails) through `@merqo/ui`'s `toNavUser`, and returns `null` when signed out. `account-menu-wiring.ts` holds the Get help and Feedback adapters used by the dashboard nav; they throw the action's error so the shared forms can show it.
 
