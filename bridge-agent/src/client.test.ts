@@ -113,6 +113,12 @@ describe("PrintkitClient.reportResult", () => {
 });
 
 describe("PrintkitClient input checks", () => {
+  it("names PrintKit when the address is not a URL", () => {
+    expect(() => new PrintkitClient("not a url", TOKEN)).toThrow(
+      /Not a valid PrintKit address/,
+    );
+  });
+
   it("refuses a plain-HTTP PrintKit address off this machine", () => {
     expect(() => new PrintkitClient("http://printkit.test", TOKEN)).toThrow(
       /https/,
