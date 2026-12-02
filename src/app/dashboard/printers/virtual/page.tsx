@@ -29,7 +29,7 @@ export default async function VirtualPrinterPage() {
       <div>
         {locations.length === 0 ? (
           <p className="text-muted-foreground text-sm">
-            No booths have printing enabled yet. Turn it on in qkit&apos;s booth
+            No booths have printing enabled yet. Turn it on in QKit&apos;s booth
             settings first.
           </p>
         ) : (

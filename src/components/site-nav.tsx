@@ -23,7 +23,7 @@ export function SiteNav({ user }: { user?: NavUser | null }) {
       wordmark={
         <Link
           href="/dashboard"
-          aria-label="printkit home"
+          aria-label="PrintKit home"
           className="font-display text-3xl font-semibold tracking-tight transition-opacity hover:opacity-80"
         >
           <Wordmark className="text-3xl" />

@@ -42,7 +42,7 @@ describe("BridgePage", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows a message directing the vendor to qkit's booth settings when there are no active locations", async () => {
+  it("shows a message directing the vendor to QKit's booth settings when there are no active locations", async () => {
     vi.mocked(listActiveLocations).mockResolvedValue([]);
     render(await BridgePage({ searchParams: Promise.resolve({}) }));
     expect(

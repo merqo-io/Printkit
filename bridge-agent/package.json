@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Raspberry Pi agent that prints printkit jobs on a Bluetooth label printer",
+  "description": "Raspberry Pi agent that prints PrintKit jobs on a Bluetooth label printer",
   "bin": {
     "printkit-bridge": "./dist/cli.js"
   },

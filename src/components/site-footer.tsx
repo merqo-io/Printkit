@@ -7,14 +7,14 @@ export function SiteFooter({ showSignIn = false }: { showSignIn?: boolean }) {
   return (
     <Footer
       kitName="printkit"
-      tagline="a Merqo kit"
-      copyright="© 2026 Merqo"
+      tagline="a merqo kit"
+      copyright="© 2026 merqo"
       showSignIn={showSignIn}
       layout="compact"
       wordmark={
         <Link
           href="/dashboard"
-          aria-label="printkit home"
+          aria-label="PrintKit home"
           className="text-lg transition-opacity hover:opacity-80"
         >
           <Wordmark className="text-lg" />

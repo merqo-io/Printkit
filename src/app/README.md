@@ -76,3 +76,5 @@ Request boundaries use bounded body parsing before privileged work. Pending form
 Pages here import the shadcn primitives (`Button`, `Input`, `Label`, `Select`, `Badge`, `Switch`, `Tooltip`) and `cn` from `@merqo/ui/primitives`, not from local copies.
 
 Shared pieces (`useAsyncAction`, `ElevatedCard`, `safeRedirectPath`, `themeProps`) are imported from `@merqo/ui` rather than kept as local copies.
+
+Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.

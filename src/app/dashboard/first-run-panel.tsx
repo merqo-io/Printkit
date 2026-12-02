@@ -35,11 +35,11 @@ export function FirstRunPanel({
       done: progress.hasBooth,
       body: (
         <>
-          In <TextLink href={qkit}>qkit</TextLink>, turn on printing for your
+          In <TextLink href={qkit}>QKit</TextLink>, turn on printing for your
           booth.
           {email && !progress.hasBooth && (
             <span className="text-muted-foreground mt-1 block text-xs">
-              Signed in as {email}. Use the same account in qkit.
+              Signed in as {email}. Use the same account in QKit.
             </span>
           )}
         </>

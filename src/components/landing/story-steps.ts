@@ -21,7 +21,7 @@ export const STORY_STEPS: {
     tab: "Order",
     who: "On their phone",
     heading: "An order comes in from qkit.",
-    body: "Your customer orders from their phone as usual. printkit receives the order the moment it is placed and queues a print job for it.",
+    body: "Your customer orders from their phone as usual. PrintKit receives the order the moment it is placed and queues a print job for it.",
     try: "Tap Place order on the customer's phone.",
   },
   {

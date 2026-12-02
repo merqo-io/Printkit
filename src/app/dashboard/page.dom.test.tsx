@@ -58,7 +58,7 @@ describe("DashboardPage", () => {
     render(await DashboardPage());
     expect(
       screen.getByText(
-        "Signed in as vendor@example.com. Use the same account in qkit.",
+        "Signed in as vendor@example.com. Use the same account in QKit.",
       ),
     ).toBeVisible();
   });

@@ -49,7 +49,7 @@ export default async function DashboardPage() {
         responsive
         eyebrow={locations.length > 0 ? "Your booths" : undefined}
         title="Overview"
-        description="Whether each booth's printer is online, and the latest labels from qkit orders."
+        description="Whether each booth's printer is online, and the latest labels from QKit orders."
       />
 
       <div className="space-y-8">

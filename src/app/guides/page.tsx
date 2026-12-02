@@ -7,7 +7,7 @@ import { getNavUser } from "@/lib/nav-user";
 
 export const metadata: Metadata = {
   title: "Guides",
-  description: "Help pages for setting up printkit printers.",
+  description: "Help pages for setting up PrintKit printers.",
 };
 
 const GUIDES = [
@@ -27,7 +27,7 @@ export default async function GuidesIndex() {
       <main className="mx-auto w-full max-w-2xl flex-1 px-5 py-12">
         <PageHeader
           title="Guides"
-          description="Help for setting up printkit, no sign-in needed."
+          description="Help for setting up PrintKit, no sign-in needed."
         />
         <ul className="space-y-3">
           {GUIDES.map((guide) => (

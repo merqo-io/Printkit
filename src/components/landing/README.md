@@ -24,3 +24,5 @@ Buttons, the guide link and the story's in-screen buttons have a minimum height 
 ## Parent
 
 [components](../README.md)
+
+Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.

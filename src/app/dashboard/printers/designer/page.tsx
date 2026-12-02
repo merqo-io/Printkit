@@ -43,7 +43,7 @@ function NoBoothState() {
       />
       <EmptyState
         title="No booth to design for yet"
-        description="Turn on printing for a booth in qkit, then come back to design its label."
+        description="Turn on printing for a booth in QKit, then come back to design its label."
         primaryAction={
           <Button asChild>
             <Link href="/dashboard">Back to overview</Link>

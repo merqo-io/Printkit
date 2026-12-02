@@ -227,7 +227,7 @@ export function VirtualPrinterPanel({
 
       {token && printed.length === 0 && (
         <p className="text-muted-foreground text-sm">
-          Waiting for a job. Place an order in qkit for this booth, or press
+          Waiting for a job. Place an order in QKit for this booth, or press
           Print test label on the Printers page or in the label designer.
         </p>
       )}

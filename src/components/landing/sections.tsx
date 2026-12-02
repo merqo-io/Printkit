@@ -31,7 +31,7 @@ export const GUIDE_HREF = "/guides/bluetooth-printers";
 export const LANDING_FAQ = [
   {
     q: "Where do the orders come from?",
-    a: "From qkit. In qkit you turn on printing for your booth, and printkit queues each order as a print job for it.",
+    a: "From QKit. In QKit you turn on printing for your booth, and PrintKit queues each order as a print job for it.",
   },
   {
     q: "Do I need a Bluetooth printer?",
@@ -48,7 +48,7 @@ export function LandingValue() {
     <section className={`border-t ${SECTION_PAD_Y}`}>
       <div className={CONTAINER}>
         <p className="text-primary font-mono text-xs tracking-[0.14em] uppercase">
-          Why printkit
+          Why PrintKit
         </p>
         <h2 className={`${H2} mt-2.5 max-w-[16em]`}>
           Less shouting orders, more handing them over.
@@ -114,7 +114,7 @@ export function LandingClosing() {
           }
           aside={
             <p className="text-lg leading-[1.55]">
-              In qkit, turn on printing for your booth, then pick your printer.
+              In QKit, turn on printing for your booth, then pick your printer.
             </p>
           }
         />

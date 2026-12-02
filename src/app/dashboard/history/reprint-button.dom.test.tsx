@@ -74,7 +74,7 @@ describe("ReprintButton", () => {
   it("shows the upgrade message with a link when labels are blocked", async () => {
     reprintJobMock.mockResolvedValueOnce({
       success: false,
-      error: "Needs a plan. Upgrade in your Merqo account to print labels.",
+      error: "Needs a plan. Upgrade in your merqo account to print labels.",
       upgradeUrl: "https://www.merqo.io/dashboard",
     });
     render(<ReprintButton jobId="job-1" />);
@@ -83,7 +83,7 @@ describe("ReprintButton", () => {
     await waitFor(() => expect(toastError).toHaveBeenCalledTimes(1));
     render(<div>{toastError.mock.calls[0][0] as ReactNode}</div>);
     expect(
-      screen.getByRole("link", { name: "Upgrade in your Merqo account" }),
+      screen.getByRole("link", { name: "Upgrade in your merqo account" }),
     ).toHaveAttribute("href", "https://www.merqo.io/dashboard");
   });
 

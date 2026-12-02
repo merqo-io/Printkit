@@ -159,7 +159,7 @@ describe("createPrinterUrl", () => {
     });
   });
 
-  it("mints nothing when printkit does not know its own address", async () => {
+  it("mints nothing when PrintKit does not know its own address", async () => {
     siteUrl = null;
     vi.spyOn(console, "error").mockImplementation(() => undefined);
 

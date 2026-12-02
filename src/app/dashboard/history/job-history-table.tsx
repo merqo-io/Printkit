@@ -16,7 +16,7 @@ import type { PrintJob } from "@/lib/print-jobs-list";
 export function JobHistoryTable({
   jobs,
   locations = [],
-  emptyMessage = "Each qkit order shows up here.",
+  emptyMessage = "Each QKit order shows up here.",
 }: {
   jobs: PrintJob[];
   locations?: { id: string; label: string }[];

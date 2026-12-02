@@ -71,10 +71,10 @@ export default async function BluetoothPrintersGuide() {
         </Notice>
 
         <p className="text-muted-foreground mt-6 text-sm leading-relaxed">
-          printkit is the print companion for qkit booths. This page is for
+          PrintKit is the print companion for QKit booths. This page is for
           vendors who already own a Bluetooth label printer and want to keep
           using it. Everything below is the extra work that printer needs. A
-          printer that reaches printkit by itself needs none of it.
+          printer that reaches PrintKit by itself needs none of it.
         </p>
 
         <Section id="why" title="Why a second device is needed">
@@ -83,7 +83,7 @@ export default async function BluetoothPrintersGuide() {
             listens to a device within about 10 metres of it.
           </p>
           <p className="text-muted-foreground text-sm leading-relaxed">
-            printkit runs on the internet, so something next to the printer has
+            PrintKit runs on the internet, so something next to the printer has
             to carry each label the last few metres over Bluetooth. On an iPad
             that job is impossible: Apple does not let websites use Bluetooth.
           </p>
@@ -92,7 +92,7 @@ export default async function BluetoothPrintersGuide() {
             these work, because Chrome on them can use Bluetooth: an Android
             phone, a Windows laptop, or a Mac. A Raspberry Pi works too, with no
             screen to leave on. An iPad or iPhone cannot, whatever you try:
-            Bluetooth and USB are both closed to websites there. Merqo has
+            Bluetooth and USB are both closed to websites there. merqo has
             printed a NIIMBOT B1 this way from a laptop and confirmed an iPad
             cannot.
           </p>
@@ -112,11 +112,11 @@ export default async function BluetoothPrintersGuide() {
               </p>,
               <p key="2" className="text-sm">
                 In the phone&apos;s settings, turn <b>Battery Saver off</b>. It
-                stops Bluetooth working in the background, and printkit cannot
+                stops Bluetooth working in the background, and PrintKit cannot
                 override it.
               </p>,
               <p key="3" className="text-sm">
-                Open printkit in Chrome on that phone and sign in.
+                Open PrintKit in Chrome on that phone and sign in.
               </p>,
               <p key="4" className="text-sm">
                 Go to Printers, open your booth, and turn <b>Printing</b> on.
@@ -129,7 +129,7 @@ export default async function BluetoothPrintersGuide() {
                 Tap <b>Print test</b>. A test label should come out.
               </p>,
               <p key="7" className="text-sm">
-                Leave that screen open during service. printkit keeps the screen
+                Leave that screen open during service. PrintKit keeps the screen
                 awake by itself.
               </p>,
             ]}
@@ -159,7 +159,7 @@ export default async function BluetoothPrintersGuide() {
               </p>,
               <div key="3" className="space-y-2">
                 <p className="text-sm">
-                  Install Node 24 and git, then download the printkit bridge:
+                  Install Node 24 and git, then download the PrintKit bridge:
                 </p>
                 <Command>
                   curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E
@@ -178,7 +178,7 @@ export default async function BluetoothPrintersGuide() {
               </div>,
               <div key="4" className="space-y-2">
                 <p className="text-sm">
-                  In printkit, open your booth, choose the Bluetooth printer and
+                  In PrintKit, open your booth, choose the Bluetooth printer and
                   pick Raspberry Pi. It shows a pairing code. On the Pi:
                 </p>
                 <Command>printkit-bridge pair ABCD-2345</Command>
@@ -247,7 +247,7 @@ export default async function BluetoothPrintersGuide() {
                 A label printed but the order says it failed
               </dt>
               <dd className="text-muted-foreground mt-1 text-sm">
-                The confirmation did not get back to printkit in time. The label
+                The confirmation did not get back to PrintKit in time. The label
                 is fine. You can ignore it, or reprint from History.
               </dd>
             </div>
@@ -272,7 +272,7 @@ export default async function BluetoothPrintersGuide() {
         </Section>
 
         <p className="text-muted-foreground mt-12 text-sm">
-          Still stuck? Ask us from the help menu inside printkit, or{" "}
+          Still stuck? Ask us from the help menu inside PrintKit, or{" "}
           <TextLink href="/dashboard/printers">set up a printer</TextLink>.
         </p>
       </main>

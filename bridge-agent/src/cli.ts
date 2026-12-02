@@ -63,7 +63,7 @@ async function run(): Promise<void> {
 function usage(): void {
   log("printkit-bridge <command>");
   log("");
-  log("  pair <code>            Pair this device with a printer in printkit");
+  log("  pair <code>            Pair this device with a printer in PrintKit");
   log("  use <name> [model]     Choose which Bluetooth printer to print on");
   log("  run                    Print jobs until stopped");
 }

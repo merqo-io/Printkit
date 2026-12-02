@@ -17,7 +17,7 @@ export const SUPPORT_CATEGORY_LABELS: Record<
 > = {
   printer: "Printer / Bluetooth",
   account: "Account / sign-in",
-  integration: "qkit connection",
+  integration: "QKit connection",
   other: "Something else",
 };
 

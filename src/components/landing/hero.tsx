@@ -68,7 +68,7 @@ export function Hero() {
               printed for you.
             </h1>
             <p className="text-muted-foreground mt-6 max-w-[34em] text-[clamp(17px,1.6vw,20px)] leading-[1.55]">
-              printkit turns each order from your qkit booth into a label on
+              PrintKit turns each order from your QKit booth into a label on
               your own printer. A Bluetooth printer needs a phone or laptop with
               Chrome beside it to carry each label across.
             </p>

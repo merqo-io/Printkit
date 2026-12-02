@@ -69,3 +69,5 @@ Unexpected OAuth or password request failures restore the controls and retain cr
 `layout.tsx` also forces per-request rendering so the nonce CSP from `proxy.ts` reaches this page's scripts.
 
 The login page takes its primitives and `cn` from `@merqo/ui/primitives`.
+
+Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.

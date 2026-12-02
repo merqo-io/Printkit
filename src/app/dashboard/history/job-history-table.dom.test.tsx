@@ -71,7 +71,7 @@ describe("JobHistoryTable", () => {
     render(<JobHistoryTable jobs={[]} />);
     expect(screen.getByText("No labels yet.")).toBeInTheDocument();
     expect(
-      screen.getByText("Each qkit order shows up here."),
+      screen.getByText("Each QKit order shows up here."),
     ).toBeInTheDocument();
   });
 

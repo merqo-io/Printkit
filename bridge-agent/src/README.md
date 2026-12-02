@@ -21,3 +21,5 @@ The Raspberry Pi agent's source, built to `../dist/` by `npm run build`.
 The polling client binds result reports to the claimed job attempt. Configuration tests cover private credential storage; mocked transport tests do not establish physical printer behavior.
 
 Batch jobs are delivered as separate label jobs. The loop regression suite covers independent success and failure for a three-label order.
+
+Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.

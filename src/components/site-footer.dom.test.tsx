@@ -13,18 +13,18 @@ vi.mock("@merqo/ui", async (importOriginal) => ({
 
 import { SiteFooter } from "./site-footer";
 
-it("passes printkit's name and hides sign-in by default", () => {
+it("passes PrintKit's name and hides sign-in by default", () => {
   render(<SiteFooter />);
   expect(footerProps).toHaveBeenLastCalledWith(
     expect.objectContaining({
       kitName: "printkit",
       showSignIn: false,
       layout: "compact",
-      tagline: "a Merqo kit",
-      copyright: "© 2026 Merqo",
+      tagline: "a merqo kit",
+      copyright: "© 2026 merqo",
     }),
   );
-  expect(screen.getByRole("link", { name: "printkit home" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "PrintKit home" })).toHaveAttribute(
     "href",
     "/dashboard",
   );
