@@ -58,4 +58,4 @@ recorded in `.claude/harness.json`.
 
 ## Parent
 
-[printkit](../README.md)
+[PrintKit](../README.md)

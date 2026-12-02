@@ -8,7 +8,7 @@ for this project.
 ## Contents
 
 - `actions/` — server actions backing Sheet-embedded widgets on the dashboard nav (feedback, "Get help") plus sign-out; see its own README.
-- `api/v1/print-jobs/` — inbound `POST` route for calling kits (qkit) to
+- `api/v1/print-jobs/` — inbound `POST` route for calling kits (QKit) to
   queue a print job. Verifies the caller's bearer secret via
   `verifyKitAuth` (`@/lib/kit-auth`), validates the body with a Zod schema
   (`vendor_id` UUID, `payload` object, `source_ref`, optional
@@ -19,10 +19,10 @@ for this project.
   error's own status (e.g. 409 on a duplicate `source_kit`+`source_ref`) —
   see its own README.
 - `api/v1/print-locations/` — inbound `POST` route calling kits use to
-  register/update a print location (e.g. one of qkit's booths) that a
+  register/update a print location (e.g. one of QKit's booths) that a
   vendor can pair a bridge device to — see its own README.
 - `apple-icon.tsx` — `AppleIcon` route handler; renders `brandIcon(180)` as a 180×180 PNG for iOS home-screen touch icons.
-- `about/` — public `/about` page: the shared `AboutMerqo` story for printkit, the target of the footer's About link; see its own README.
+- `about/` — public `/about` page: the shared `AboutMerqo` story for PrintKit, the target of the footer's About link; see its own README.
 - `auth/callback/` — Supabase auth callback route (`GET`, OAuth code exchange via `exchangeCodeForSession`); redirects to `next` (same-origin only) or `/dashboard` on success, `/login?error=oauth` on failure or a missing code.
 - `auth/confirm/` — `/auth/confirm` page (a Continue button, never consumes the token on GET) and `verify/`, the POST route that verifies an emailed `token_hash`; failures go to `/login?error=link`. See its own README.
 - `dev/` — development-only routes that render dashboard states without a session, 404 in production; see its own README.
@@ -34,8 +34,8 @@ for this project.
 - `globals.css` — Tailwind v4 entry point: theme tokens, base layer, and custom utility classes; `@source` includes `node_modules/@merqo/ui/dist` so its components' Tailwind classes get compiled here too. Colour tokens (including `--gold` and `--gold-foreground` for the shared gold `Badge`) are the "Ink and paper" palette: black-ink primary on receipt-paper background (inverted in `.dark`), the warm-grey secondary, and process magenta as the one accent (`magenta` for dots and marks, `magenta-text` for words, `magenta-foreground` for text on a magenta fill). The shadcn `accent` stays a neutral hover surface. `chart-1..5` and `sidebar-*` complete the shadcn set. Neutrals take the paper's warm hue; `muted-foreground` and every `*-text` token clear 4.5:1 on the page. `success`, `warning` and `info` each have a base (dots, fills, tints) and a `-text` variant (words).
 - `globals.contrast.test.ts` — parses the `:root` and `.dark` tokens from `globals.css` and asserts WCAG AA for the key pairs (4.5:1 text, 3:1 for input, ring, magenta and chart colours), using `test/color.ts`.
 - `icon.tsx` — `Icon` route handler; renders `brandIcon(32)` as a 32×32 PNG favicon (paper "P" on ink with a magenta dot).
-- `layout.tsx` — `RootLayout`. Loads `Fraunces`/`Inter`/`JetBrains_Mono` via `next/font/google`, sets `metadata` (title template `printkit | %s`, default `printkit`, noindex/nofollow robots), wraps children in `next-themes`' `ThemeProvider` (`attribute="class"`, system default), then `TooltipProvider` and `AppLinks` (`@/components/app-link-provider`, so shared client components get `next/link`) around the children and `Toaster`.
-- `login/` — sign-in page (no sign-up; new vendors start with qkit), including the "Forgot password?" flow — see its own README.
+- `layout.tsx` — `RootLayout`. Loads `Fraunces`/`Inter`/`JetBrains_Mono` via `next/font/google`, sets `metadata` (title template `PrintKit | %s`, default `PrintKit`, noindex/nofollow robots), wraps children in `next-themes`' `ThemeProvider` (`attribute="class"`, system default), then `TooltipProvider` and `AppLinks` (`@/components/app-link-provider`, so shared client components get `next/link`) around the children and `Toaster`.
+- `login/` — sign-in page (no sign-up; new vendors start with QKit), including the "Forgot password?" flow — see its own README.
 - `page-titles.test.ts` — checks every page exports its own `metadata.title`, matching its heading, including the two `dev/ui-states/` previews. The label design page ("Label design") and the Bluetooth printer page ("Connect a Bluetooth printer") are covered there too.
 - `page.tsx` — `Home`. The public landing at `/` for signed-out visitors (`@/components/landing/*` inside `SiteNav`/`SiteFooter`, plus the shared `BackToTop`); a signed-in vendor (`supabase.auth.getUser()`) is redirected to `/dashboard`. Its `metadata.robots` is index/follow, the only page that lifts the layout's noindex.
 
@@ -50,11 +50,11 @@ every request via `src/lib/supabase/middleware.ts`. `layout.tsx` (root)
 is the ancestor of every route below; `page.tsx` (the public landing, which redirects a signed-in vendor to
 `/dashboard`) is the only route directly under `app/` besides the special
 Next.js files.
-`api/v1/print-jobs/` is the inbound route qkit calls on order-placed;
-printkit's own outbound callback on job status change is kit-agnostic —
+`api/v1/print-jobs/` is the inbound route QKit calls on order-placed;
+PrintKit's own outbound callback on job status change is kit-agnostic —
 `src/lib/kit-callback.ts`'s `notifyKitPrintStatus`, invoked from
 `updatePrintJobStatus` (`@/lib/print-jobs`), looks the calling kit's own
-callback config up from `kit_api_keys` rather than assuming qkit.
+callback config up from `kit_api_keys` rather than assuming QKit.
 `dashboard/dashboard-nav.tsx`
 calls `actions/feedback.ts` and `actions/support.ts` directly (their
 Sheet UI lives inside `@merqo/ui`'s `DashboardNav`, not a page route);

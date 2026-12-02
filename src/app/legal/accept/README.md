@@ -4,7 +4,7 @@
 
 The legal-acceptance interstitial a signed-in vendor is redirected to when
 their accepted terms/privacy versions are behind `@merqo/ui`'s
-`LEGAL_VERSIONS`. printkit owns no acceptance record — merqo does — so this
+`LEGAL_VERSIONS`. PrintKit owns no acceptance record — merqo does — so this
 folder's job is entirely to collect the vendor's consent and forward it.
 
 ## Contents
@@ -44,6 +44,6 @@ Regression fixtures restore environment and transport mocks between tests so mis
 
 The `next` form field is length-checked by Zod before `safeRedirectPath` runs.
 
-The Merqo base URL comes from the shared `merqoBaseUrl()` from `@merqo/ui/kit-api`.
+The merqo base URL comes from the shared `merqoBaseUrl()` from `@merqo/ui/kit-api`.
 
 The sign-out button takes `Button` from `@merqo/ui/primitives`.

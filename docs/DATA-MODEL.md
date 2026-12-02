@@ -8,8 +8,8 @@ Moved out of `AGENTS.md` to keep the always-loaded context small.
   identify the calling kit's order. RLS: vendor reads (not writes) only their
   own rows; writes are service-role + bearer-secret, server-only.
 - `print_locations`: one row per `(source_kit, source_ref)` — a calling
-  kit's own opaque location id (e.g. qkit's `booths.id`), never
-  interpreted by printkit itself. Lets a vendor pair a separate physical
+  kit's own opaque location id (e.g. QKit's `booths.id`), never
+  interpreted by PrintKit itself. Lets a vendor pair a separate physical
   bridge to each location instead of one shared bridge per vendor.
   `print_jobs.location_id` (nullable) references it; RLS: vendor
   read-only own rows, writes service-role + bearer-secret.
@@ -23,5 +23,5 @@ Moved out of `AGENTS.md` to keep the always-loaded context small.
   allow-list + immutable audit trail (service-role insert/select only, no
   update/delete grant ever issued, RLS admin-read-only). Logs bridge
   connected/disconnected, printer paired, printer removed, test print sent,
-  manual reprint triggered, qkit link connected/disconnected, print-job
+  manual reprint triggered, QKit link connected/disconnected, print-job
   config changed.

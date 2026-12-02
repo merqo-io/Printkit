@@ -4,7 +4,7 @@
 
 The device-facing endpoint for `cloud_poll` printers: one URL per printer,
 handling the printer's poll, its job download and its result confirmation.
-This is the only route in printkit that a physical printer talks to
+This is the only route in PrintKit that a physical printer talks to
 directly, and the only one authenticated by a URL token rather than a
 vendor session or a kit secret.
 

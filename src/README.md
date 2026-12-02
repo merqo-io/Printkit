@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The printkit application source.
+The PrintKit application source.
 
 ## Contents
 
@@ -13,4 +13,4 @@ The printkit application source.
 
 ## Parent
 
-[Printkit](../README.md)
+[PrintKit](../README.md)
