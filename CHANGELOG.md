@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- The first-run panel shows the signed-in account under the qkit step ("Signed in as ... Use the same account in qkit."), so a vendor who sees no booths can tell they are signed in to printkit and qkit as different accounts.
+
 ### Changed
 
 - Updated `@merqo/ui` to 0.69.1: the shared `AboutMerqo` copy says qkit has finished its pilot and the other kits are deployed and in early access (0.69.0), and that printkit prints on a receipt or label printer, not only Bluetooth (0.69.1).
