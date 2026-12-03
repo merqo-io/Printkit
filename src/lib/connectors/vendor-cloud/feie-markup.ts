@@ -1,4 +1,11 @@
 import type { LabelElement, LabelLayout } from "@/lib/label-layout";
+import {
+  cellCount as receiptCells,
+  columnsFor,
+  type PaperWidthMm,
+  type Receipt,
+  type ReceiptBlock,
+} from "@/lib/receipt-layout";
 
 export const FEIE_DOTS_PER_MM = 8;
 export const FEIE_CONTENT_LIMIT = 5000;
@@ -90,4 +97,60 @@ export function toFeieMarkup(layout: LabelLayout): string {
     markup = next;
   }
   return markup;
+}
+
+function receiptLine(block: ReceiptBlock, paper: PaperWidthMm): string {
+  if (block.kind === "divider") {
+    return `${"-".repeat(columnsFor(paper, "normal"))}<BR>`;
+  }
+  if (block.kind === "feed") return "<BR>".repeat(block.lines);
+  if (block.kind === "cut") return "<CUT>";
+  if (block.kind === "qr") return `<QR>${escapeMarkup(block.value)}</QR>`;
+
+  const cols = columnsFor(paper, block.size);
+  const big = block.size !== "normal";
+  const wrap = (inner: string) => {
+    const bolded = block.bold && !big ? `<BOLD>${inner}</BOLD>` : inner;
+    return big ? `<B>${bolded}</B>` : bolded;
+  };
+
+  if (block.kind === "row") {
+    const gap = Math.max(
+      1,
+      cols - receiptCells(block.left) - receiptCells(block.right),
+    );
+    const line =
+      escapeMarkup(block.left) + " ".repeat(gap) + escapeMarkup(block.right);
+    return wrap(line) + "<BR>";
+  }
+
+  const body = escapeMarkup(block.text);
+  if (block.align === "center") {
+    const inner = block.bold && !big ? `<BOLD>${body}</BOLD>` : body;
+    const [open, close] = big ? ["<CB>", "</CB>"] : ["<C>", "</C>"];
+    return open + inner + close + "<BR>";
+  }
+  const pad =
+    block.align === "right" ? cols - receiptCells(block.text) : block.indent;
+  return wrap(" ".repeat(Math.max(0, pad)) + body) + "<BR>";
+}
+
+/**
+ * Receipt ticket in Feie's text tags, one line per block. Blocks are dropped
+ * whole at the content limit, but the trailing feed and cut always survive.
+ */
+export function toFeieReceiptMarkup(receipt: Receipt): string {
+  const tail = receipt.blocks.slice(-2);
+  const reserved = tail
+    .map((b) => receiptLine(b, receipt.paperWidthMm))
+    .join("");
+  const budget = FEIE_CONTENT_LIMIT - Buffer.byteLength(reserved, "utf8");
+
+  let markup = "";
+  for (const block of receipt.blocks.slice(0, -2)) {
+    const next = markup + receiptLine(block, receipt.paperWidthMm);
+    if (Buffer.byteLength(next, "utf8") > budget) break;
+    markup = next;
+  }
+  return markup + reserved;
 }

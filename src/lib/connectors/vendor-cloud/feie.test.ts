@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createHash } from "node:crypto";
 import { buildLabelLayout } from "@/lib/label-layout";
+import { buildReceipt } from "@/lib/receipt-layout";
 import { feieDriver } from "./feie";
 
 const job = {
@@ -153,6 +154,32 @@ describe("feie: send", () => {
     expect(body.get("content")).toContain("<SIZE>50,30</SIZE>");
     expect(body.get("times")).toBe("1");
     expect(result).toEqual({ ok: true, driverRef: "order-9" });
+  });
+
+  it("prints a receipt job through Open_printMsg", async () => {
+    const fetchMock = feieResponds({ ret: 0, msg: "ok", data: "order-r1" });
+    const receipt = buildReceipt(
+      {
+        _printkit_receipt: "v1",
+        order_number: "42",
+        items: [{ name: "Tea", qty: 1 }],
+      },
+      { variant: "kitchen", paperWidthMm: 58 },
+    );
+
+    const result = await feieDriver.send("SN1", {
+      jobId: "job-r",
+      receipt,
+      dpi: 203,
+    });
+
+    const body = lastBody(fetchMock);
+    expect(body.get("apiname")).toBe("Open_printMsg");
+    expect(body.get("sn")).toBe("SN1");
+    expect(body.get("times")).toBe("1");
+    expect(body.get("content")).toContain("<CB>KITCHEN</CB>");
+    expect(body.get("content")).toContain("<CUT>");
+    expect(result).toEqual({ ok: true, driverRef: "order-r1" });
   });
 
   it("asks Feie to call back when PrintKit knows its own address", async () => {

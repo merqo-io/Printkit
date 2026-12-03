@@ -197,6 +197,19 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   Pure, so it is unit-testable without a canvas, and it is the one place
   label content changes: raster drivers render it through `label-raster.ts`,
   markup drivers translate it into their own tags.
+- `receipt-payload.ts` — zod schema and `parseReceiptPayload` for the receipt
+  v1 payload (`_printkit_receipt: "v1"`, order number, 1 to 100 items,
+  optional customer, vendor, notes, display-only total and paid flag).
+  PrintKit only prints the Paid/Unpaid text; it never handles funds.
+- `receipt-layout.ts` — `buildReceipt(payload, { variant, paperWidthMm })`:
+  renderer-neutral blocks (text, two-column row, divider, qr, feed, cut) for
+  a `customer` copy or a price-free `kitchen` copy on 58 or 80 mm paper.
+  Wraps to 32 or 48 columns (fewer at larger sizes, CJK counts double) and
+  height is whatever the blocks add up to.
+- `receipt-raster.ts` — `rasterizeReceipt(receipt)`: monochrome PNG at 203 dpi
+  as tall as its content, 48 mm wide for 58 mm paper and 72 mm for 80 mm.
+  Reuses the fonts and thresholding of `label-raster.ts`, so CJK renders; QR
+  blocks are not drawn (no encoder bundled).
 - `label-raster.ts` — `rasterizeLayout(layout, dpi)`/`mmToPx(mm, dpi)`:
   draws a layout to a monochrome PNG with `@napi-rs/canvas`, thresholding
   every pixel to pure black or white because a thermal head has no grey.
