@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getVendorSession } from "@/lib/vendor-session";
 import {
@@ -190,7 +191,7 @@ export async function saveStickerDesign(
     return { ok: false, error: "That booth is not available." };
   const { data: printer, error: printerError } = await supabase
     .from("printers")
-    .select("catalog_id")
+    .select("id, catalog_id")
     .eq("location_id", location.data)
     .eq("vendor_id", user.id)
     .maybeSingle();
@@ -234,5 +235,23 @@ export async function saveStickerDesign(
       ok: false,
       error: "Could not save your design. Please try again.",
     };
+  if (printer) {
+    const { error: sizeError } = await service
+      .from("printers")
+      .update({
+        label_width_mm: design.data.widthMm,
+        label_height_mm: design.data.heightMm,
+      })
+      .eq("id", printer.id)
+      .eq("vendor_id", user.id);
+    if (sizeError)
+      return {
+        ok: false,
+        error:
+          "Saved your design, but could not update the printer's label size. Please try again.",
+      };
+    revalidatePath("/dashboard/printers/designer");
+    revalidatePath("/dashboard/printers");
+  }
   return { ok: true };
 }
