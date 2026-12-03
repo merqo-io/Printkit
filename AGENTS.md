@@ -1,6 +1,6 @@
 <!-- templateCentral: nextjs@7.2.2 (Supabase variant — shared project, schema per kit) -->
 
-# AGENTS.md — printkit
+# AGENTS.md — PrintKit
 
 > STOP — This project diverges from the stock templateCentral Next.js stack on
 > the data layer only. Auth/DB/realtime are **Supabase** (`@supabase/ssr`), not
@@ -8,14 +8,14 @@
 > an app repository layer. Runtime matches tc: Next 16, route protection in
 > `src/proxy.ts`, and `cookies()`/`headers()`/`params`/`searchParams` are async.
 
-## What printkit is
+## What PrintKit is
 
-Hardware print connector for Merqo vendors — job-type-agnostic architecture,
+Hardware print connector for merqo vendors — job-type-agnostic architecture,
 v0.1 ships one job type (label, via the NIIMBOT B1). Owns the `printkit`
-schema in the shared Supabase project. qkit calls printkit's bearer-secret
-`POST /api/v1/print-jobs` on order-placed; printkit calls back on job status
+schema in the shared Supabase project. QKit calls PrintKit's bearer-secret
+`POST /api/v1/print-jobs` on order-placed; PrintKit calls back on job status
 change via a kit-agnostic lookup (`kit_api_keys.callback_url`/
-`callback_secret`, `src/lib/kit-callback.ts`) — qkit is the only calling kit
+`callback_secret`, `src/lib/kit-callback.ts`) — QKit is the only calling kit
 configured today, not the only one supported. Full design:
 `docs/superpowers/specs/2026-08-21-printkit-v0.1-design.md`.
 
@@ -78,7 +78,7 @@ platform-operator audit trail, service-role insert/select only).
 - Kit API routes verify the calling kit with `verifyKitAuth` before database
   access. Bridge-agent routes verify device credentials with `resolveAgent`;
   public pairing redeems a bounded, expiring, single-use pairing code.
-- No shared code library for print/Bluetooth logic — printkit-only, never
+- No shared code library for print/Bluetooth logic — PrintKit-only, never
   imported by another kit.
 - After editing the schema, update both `supabase/migrations/` and
   `src/lib/types.ts`.
