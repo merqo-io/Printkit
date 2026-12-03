@@ -1,6 +1,6 @@
 import type { KeyboardEvent, PointerEvent } from "react";
 import type { StickerTemplate } from "@/lib/sticker-template";
-import { names } from "./sticker-content";
+import { elementName } from "./element-name";
 import { ElementFace } from "./logo-panel";
 import type { DesignerPrinter } from "./printer-fit-notice";
 import { mmToPx } from "@/lib/mm";
@@ -53,33 +53,48 @@ export function CanvasElement({
   onSelect: () => void;
 }) {
   const field = element.kind === "field" ? element : null;
+  const box = {
+    left: `${(100 * element.xMm) / template.widthMm}%`,
+    top: `${(100 * element.yMm) / template.heightMm}%`,
+  };
   return (
-    <button
-      type="button"
-      aria-label={`Select ${field ? names[field.field] : "logo"}`}
-      aria-describedby="designer-move-hint"
-      aria-pressed={pressed}
-      onKeyDown={onKeyDown}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerEnd}
-      onPointerCancel={onPointerEnd}
-      onLostPointerCapture={onPointerEnd}
-      onClick={onSelect}
-      className="absolute cursor-move touch-none overflow-hidden whitespace-pre-line border border-transparent leading-tight outline-ring focus-visible:outline-2 focus-visible:outline-offset-2 aria-pressed:border-current"
-      style={{
-        left: `${(100 * element.xMm) / template.widthMm}%`,
-        top: `${(100 * element.yMm) / template.heightMm}%`,
-        width: `${(100 * element.widthMm) / template.widthMm}%`,
-        height: `${(100 * element.heightMm) / template.heightMm}%`,
-        fontSize: field
-          ? `${(100 * field.fontSizeMm) / template.widthMm}cqw`
-          : "12px",
-        fontWeight: field && boldFace(field, template, printer) ? 700 : 400,
-        textAlign: field ? field.align : "center",
-      }}
-    >
-      <ElementFace element={element} logoUrls={logoUrls} />
-    </button>
+    <>
+      <button
+        type="button"
+        aria-label={`Select ${field ? elementName(field) : "logo"}`}
+        aria-describedby="designer-move-hint"
+        aria-pressed={pressed}
+        onKeyDown={onKeyDown}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerEnd}
+        onPointerCancel={onPointerEnd}
+        onLostPointerCapture={onPointerEnd}
+        onClick={onSelect}
+        className="absolute cursor-move touch-none overflow-hidden whitespace-pre-line leading-tight outline-ring focus-visible:outline-2 focus-visible:outline-offset-2 aria-pressed:outline-2 aria-pressed:outline-blue-600 hover:outline-1 hover:outline-dashed hover:outline-blue-400 aria-pressed:hover:outline-solid aria-pressed:hover:outline-blue-600"
+        style={{
+          ...box,
+          width: `${(100 * element.widthMm) / template.widthMm}%`,
+          height: `${(100 * element.heightMm) / template.heightMm}%`,
+          fontSize: field
+            ? `${(100 * field.fontSizeMm) / template.widthMm}cqw`
+            : "12px",
+          fontWeight: field && boldFace(field, template, printer) ? 700 : 400,
+          textAlign: field ? field.align : "center",
+        }}
+      >
+        <ElementFace element={element} logoUrls={logoUrls} />
+      </button>
+      {pressed && (
+        // Outside the button, which clips its content, so the tag can sit above the element.
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute z-10 -translate-y-full rounded-t-sm bg-blue-600 px-1.5 py-0.5 text-[11px] leading-none font-medium whitespace-nowrap text-white"
+          style={box}
+        >
+          {elementName(element)}
+        </span>
+      )}
+    </>
   );
 }

@@ -10,6 +10,14 @@ Without `?location` the page opens the first booth and shows a booth picker when
 
 Each field on the preview is a focusable button named "Select <field>" and described by the arrow-key instructions. Dragging and the arrow keys (1 mm, Shift 10 mm) share `clampPosition` in `sticker-move.ts`, so both stay inside the printable margins.
 
+## Editing and removing
+
+The selected element gets a solid outline and a name tag on the sticker, and an "Editing: <name>" panel (`position-panel.tsx`) directly under the Fields list. It groups Position (X/Y from the top-left, mm), Size, and for fields Text (size, a Bold toggle, align left/centre/right buttons). A field can be removed three ways: the X on its chip in the Fields list (`field-chips.tsx`), Delete or Backspace on a focused canvas element, or Remove in the panel header. All three go through `removeElement`, so they land on the Undo history and a removed logo still discards its stored file. The last element cannot be removed; the controls are disabled with a title saying why.
+
+## Print preview
+
+"Render print preview" opens a dialog (`preview-dialog.tsx`, built on the shared `Dialog` from `@merqo/ui/primitives`) that shows the rendering state, the image, any render error and a Close button. Re-opening re-renders. Any edit bumps `previewVersion`, drops the image and closes the dialog.
+
 ## Logos
 
 A vendor can upload one PNG or JPEG logo (512 KB and 1024 by 1024 pixels at most) and place it as a `logo` element. `uploadStickerLogo` decides the type from magic bytes, reads the pixel size from the PNG or JPEG header (`logo-image.ts`), and stores the file with the service role at `<vendor_id>/<booth_id>/<uuid>.<png|jpg>` in the private `sticker-logos` bucket. The template holds only that storage path. The page signs short-lived URLs with the vendor session so bucket RLS decides what is visible. `removeStickerLogo` deletes the file unless a saved version still uses it and returns `kept` so the client knows whether it survived, and `saveStickerDesign` refuses logos outside the vendor and booth folder or missing from storage.

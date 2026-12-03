@@ -8,10 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Designer: fields can be removed from an X on each chip in the Fields list or with Delete/Backspace on the sticker, as well as from the panel; removal is undoable and the last element stays.
 - The first-run panel shows the signed-in account under the qkit step ("Signed in as ... Use the same account in qkit."), so a vendor who sees no booths can tell they are signed in to printkit and qkit as different accounts.
 
 ### Changed
 
+- Designer: the selected element has a solid outline and name tag on the sticker, and the settings panel is titled "Editing: <name>" with Position, Size and Text sections (Bold toggle, alignment buttons), placed under the Fields list. The logo upload is a styled dropzone with a focus ring and drag-and-drop. "Render print preview" opens in a dialog instead of above the editor.
 - AGENTS.md and DESIGN.md use the brand display casing (PascalCase kit names, lowercase merqo). Documentation only.
 
 ### Changed

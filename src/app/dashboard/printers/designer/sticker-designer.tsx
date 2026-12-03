@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { FormError } from "@merqo/ui";
 import { Button } from "@merqo/ui/primitives";
 import { CanvasElement } from "./canvas-element";
@@ -17,7 +16,8 @@ import { AddFieldButtons } from "./add-field-buttons";
 import { arrowDelta, clampPosition, type DragState } from "./sticker-move";
 import { fitTemplateToSize } from "@/lib/sticker-fit";
 import { startTemplateFor } from "@/lib/sticker-start";
-import { names } from "./sticker-content";
+import { PreviewDialog } from "./preview-dialog";
+import { FieldChips } from "./field-chips";
 import {
   discardLogo,
   LogoPanel,
@@ -67,7 +67,8 @@ export function StickerDesigner({
   const [printing, setPrinting] = useState(false);
   const [printOutcome, setPrintOutcome] = useState<PrintOutcome>(null);
   const latestTemplate = useRef(template);
-  const { rendered, showRendered, panel: previewPanel } = useRenderedPreview();
+  const { rendered, showRendered } = useRenderedPreview();
+  const [previewOpen, setPreviewOpen] = useState(false);
   const previewVersion = useRef(0);
   const editVersion = useRef(0);
   useEffect(() => {
@@ -115,6 +116,7 @@ export function StickerDesigner({
     previewVersion.current += 1;
     editVersion.current += 1;
     showRendered(null);
+    setPreviewOpen(false);
     setSaved(false);
     setDirty(true);
     setPrintOutcome(null);
@@ -122,6 +124,8 @@ export function StickerDesigner({
 
   async function renderPreview() {
     const version = ++previewVersion.current;
+    showRendered(null);
+    setPreviewOpen(true);
     setRendering(true);
     setError("");
     try {
@@ -270,6 +274,18 @@ export function StickerDesigner({
     setSelectedId(added.id);
   }
 
+  // Removal goes through update(), so it lands on the Undo history like any other edit.
+  function removeElement(target: Element) {
+    if (template.elements.length < 2) return;
+    const elements = template.elements.filter(
+      (element) => element.id !== target.id,
+    );
+    update({ ...template, elements });
+    setSelectedId(elements[0].id);
+    if (target.kind === "logo" && locationId)
+      discardLogo(locationId, target.path, forgetLogoUrl);
+  }
+
   function startDrag(event: PointerEvent<HTMLButtonElement>, element: Element) {
     const canvas = event.currentTarget.parentElement;
     if (!canvas) return;
@@ -306,6 +322,11 @@ export function StickerDesigner({
   // Arrow keys give keyboard users the same movement as dragging, clamped to
   // the same printable area.
   function nudge(event: KeyboardEvent<HTMLButtonElement>, element: Element) {
+    if (event.key === "Delete" || event.key === "Backspace") {
+      event.preventDefault();
+      removeElement(element);
+      return;
+    }
     const [dx, dy] = arrowDelta(event.key, event.shiftKey);
     if (!dx && !dy) return;
     event.preventDefault();
@@ -339,22 +360,15 @@ export function StickerDesigner({
         standardLabelOnly={printer?.connector === "vendor_cloud"}
         outcome={printOutcome}
       />
-      {rendered && (
-        <div ref={previewPanel} className="bg-muted rounded-lg p-4">
-          <p className="mb-3 text-sm font-medium">Rendered print preview</p>
-          <Image
-            unoptimized
-            src={rendered}
-            width={320}
-            height={Math.max(
-              1,
-              Math.round((320 * template.heightMm) / template.widthMm),
-            )}
-            alt="Rendered sample sticker"
-            className="h-auto max-w-full bg-white [image-rendering:pixelated]"
-          />
-        </div>
-      )}
+      <PreviewDialog
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+        rendering={rendering}
+        rendered={rendered}
+        error={error}
+        widthMm={template.widthMm}
+        heightMm={template.heightMm}
+      />
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)]">
         <section
           aria-label="Sticker preview"
@@ -362,7 +376,7 @@ export function StickerDesigner({
         >
           <div
             aria-label={`Sticker preview, ${template.widthMm} by ${template.heightMm} millimetres`}
-            className="relative w-full max-w-[320px] overflow-hidden bg-white text-black shadow-md"
+            className="relative w-full max-w-[320px] bg-white text-black shadow-md"
             style={{
               aspectRatio: `${template.widthMm} / ${template.heightMm}`,
               containerType: "inline-size",
@@ -410,22 +424,25 @@ export function StickerDesigner({
             <p className="text-muted-foreground text-sm">
               Select a field, then drag it on the sticker or use the arrow keys.
             </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {template.elements.map((element) => (
-                <Button
-                  key={element.id}
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  aria-pressed={selectedId === element.id}
-                  onClick={() => setSelectedId(element.id)}
-                  className="aria-pressed:border-foreground aria-pressed:font-semibold"
-                >
-                  {element.kind === "field" ? names[element.field] : "Logo"}
-                </Button>
-              ))}
-            </div>
+            <FieldChips
+              elements={template.elements}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              onRemove={removeElement}
+            />
           </div>
+          {selected ? (
+            <PositionPanel
+              selected={selected}
+              canRemove={template.elements.length > 1}
+              onChange={(values) => updateElement(selected.id, values)}
+              onRemove={() => removeElement(selected)}
+            />
+          ) : (
+            <p className="text-muted-foreground text-sm">
+              Select a field on the sticker or in the list to edit it.
+            </p>
+          )}
           <AddFieldButtons
             template={template}
             onAdd={(element) => {
@@ -443,23 +460,7 @@ export function StickerDesigner({
               onFile={(file) => void chooseLogo(file)}
             />
           )}
-          {selected && (
-            <PositionPanel
-              selected={selected}
-              canRemove={template.elements.length > 1}
-              onChange={(values) => updateElement(selected.id, values)}
-              onRemove={() => {
-                const elements = template.elements.filter(
-                  (element) => element.id !== selected.id,
-                );
-                update({ ...template, elements });
-                setSelectedId(elements[0].id);
-                if (selected.kind === "logo" && locationId)
-                  discardLogo(locationId, selected.path, forgetLogoUrl);
-              }}
-            />
-          )}
-          <FormError message={error} />
+          {!previewOpen && <FormError message={error} />}
           <Button
             type="button"
             variant="outline"
