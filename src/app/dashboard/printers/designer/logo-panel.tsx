@@ -1,6 +1,8 @@
 "use client";
 
 import Image from "next/image";
+import { useState } from "react";
+import { Upload } from "lucide-react";
 import type { StickerTemplate } from "@/lib/sticker-template";
 import { removeStickerLogo, uploadStickerLogo } from "./actions";
 import { examples } from "./sticker-content";
@@ -87,12 +89,29 @@ export function LogoPanel({
   uploading: boolean;
   onFile: (file: File) => void;
 }) {
+  const [dragging, setDragging] = useState(false);
   const label = hasLogo ? "Replace logo" : "Upload logo";
   return (
     <div className="space-y-2">
       <h2 className="text-base font-semibold">Logo</h2>
-      <label className="text-muted-foreground block text-sm font-medium">
-        {label}
+      <label
+        data-dragging={dragging}
+        onDragOver={(event) => {
+          if (uploading) return;
+          event.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(event) => {
+          event.preventDefault();
+          setDragging(false);
+          const file = event.dataTransfer.files[0];
+          if (file && !uploading) onFile(file);
+        }}
+        className="border-input text-muted-foreground hover:bg-muted has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-background data-[dragging=true]:bg-muted flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-md border-2 border-dashed px-3 py-4 text-center text-sm font-medium has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-offset-2 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60"
+      >
+        <Upload aria-hidden="true" className="size-4 shrink-0" />
+        <span>{uploading ? "Uploading…" : label}</span>
         <input
           aria-label={label}
           type="file"
@@ -103,7 +122,7 @@ export function LogoPanel({
             event.target.value = "";
             if (file) onFile(file);
           }}
-          className="border-input bg-background mt-1 w-full rounded-md border px-3 py-2 pointer-coarse:min-h-11"
+          className="sr-only"
         />
       </label>
       <p className="text-muted-foreground text-sm">

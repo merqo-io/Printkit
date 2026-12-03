@@ -101,7 +101,7 @@
       "path": ".gitleaks.toml"
     },
     ".github/workflows/ci.yml": {
-      "origin_hash": "cf784c3db1a11b518186c966c1351cfc50429c45bb2f44646e20922cd4890940",
+      "origin_hash": "f14d9820b55a4e6b762d15a75b6c394ae3360086f06a3c37115e99b30e9bef3a",
       "path": ".github/workflows/ci.yml"
     },
     ".claude/verify-harness.sh": {
