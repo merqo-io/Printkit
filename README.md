@@ -213,7 +213,7 @@ Each dashboard route has its own `loading.tsx` skeleton (Printers, History, Labe
 
 The label designer has a "Print test label" button that saves unsaved changes first, then prints the saved design with a sample order; it is disabled with a reason when the booth has no printer or the printer is offline.
 
-The printers "More" menu uses `@merqo/ui/primitives`' `DropdownMenu`, and the label designer's fields are keyboard-movable (see `src/app/dashboard/printers/designer/README.md`). The designer also shows an "Editing" panel for the selected field, removes fields from a chip, the panel or the Delete key (undoable), and opens the print preview in a dialog.
+The printers "More" menu uses `@merqo/ui/primitives`' `DropdownMenu`, and the label designer's fields are keyboard-movable (see `src/app/dashboard/printers/designer/README.md`). The designer also shows an "Editing" panel for the selected field, removes fields from a chip, the panel or the Delete key (undoable), and opens the print preview in a dialog. The selected field also has eight resize handles (drag to resize, clamped to the margins, one Undo step).
 
 The in-browser virtual printer (`/dashboard/printers/virtual`) keeps polling in a background tab by running its timer in a Web Worker, resumes after a reload, and counts as online for 5 minutes after its last poll.
 
