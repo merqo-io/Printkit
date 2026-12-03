@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Inbound `POST` route calling kits (qkit) use to queue a print job on
+Inbound `POST` route calling kits (QKit) use to queue a print job on
 order-placed.
 
 ## Contents
@@ -10,7 +10,7 @@ order-placed.
 - `route.ts` — `POST /api/v1/print-jobs`. Verifies the caller's bearer
   secret via `verifyKitAuth` (`@/lib/kit-auth`), validates the body with
   Zod (`vendor_id` UUID, `payload` object, `source_ref`, an optional
-  `location_ref` — the calling kit's own opaque location id, e.g. qkit's
+  `location_ref` — the calling kit's own opaque location id, e.g. QKit's
   `booths.id`, used to route the job to a specific paired bridge instead
   of just the vendor as a whole — and an optional `job_type`, limited
   to `label` or `label_batch`; anything else is a 400. The set mirrors the
@@ -21,7 +21,7 @@ order-placed.
   status (e.g. 409 on a duplicate `source_kit`+`source_ref`, 403
   `{"error":"labels_not_entitled"}` when the vendor has neither a live
   paid entitlement nor a running event pass, 503 when that lookup fails).
-  qkit surfaces any non-2xx `error` string the same way, so 403 was chosen
+  QKit surfaces any non-2xx `error` string the same way, so 403 was chosen
   over 402 to avoid proxy and CDN special-casing of "payment required". An omitted
   or unresolvable `location_ref` never fails the request — the job is
   still created, just without a `location_id`.

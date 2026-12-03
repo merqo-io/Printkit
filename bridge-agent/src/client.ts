@@ -18,11 +18,11 @@ export function printkitOrigin(raw: string): string {
   try {
     url = new URL(raw);
   } catch {
-    throw new Error(`Not a valid printkit address: ${JSON.stringify(raw)}`);
+    throw new Error(`Not a valid PrintKit address: ${JSON.stringify(raw)}`);
   }
   const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
   if (url.protocol !== "https:" && !(url.protocol === "http:" && local)) {
-    throw new Error("The printkit address must start with https://");
+    throw new Error("The PrintKit address must start with https://");
   }
   return url.origin;
 }
@@ -142,7 +142,7 @@ export class PrintkitClient {
     };
     if (!body.job_id) return null;
     if (typeof body.job_id !== "string" || !JOB_ID_PATTERN.test(body.job_id)) {
-      throw new Error("printkit returned a job id in an unexpected format.");
+      throw new Error("PrintKit returned a job id in an unexpected format.");
     }
     return { jobId: body.job_id, sentAt: checkedSentAt(body.sent_at) };
   }

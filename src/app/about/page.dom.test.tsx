@@ -8,10 +8,10 @@ vi.mock("@/lib/nav-user", () => ({
 
 import AboutPage from "./page";
 
-it("renders the real about copy for printkit and points at the public printer guide", async () => {
+it("renders the real about copy for PrintKit and points at the public printer guide", async () => {
   const { container } = render(await AboutPage());
   const copy = (container.textContent ?? "").replace(/\s+/g, " ");
-  expect(copy).toContain("printkit");
+  expect(copy).toContain("PrintKit");
   expect(
     screen.getByRole("link", { name: "Read the Bluetooth printer guide" }),
   ).toHaveAttribute("href", "/guides/bluetooth-printers");

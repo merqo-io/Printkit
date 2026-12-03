@@ -3,7 +3,7 @@
 ## Purpose
 
 The connector for printers reached through their maker's own cloud service.
-printkit pushes the job over HTTP; the maker delivers it to the printer,
+PrintKit pushes the job over HTTP; the maker delivers it to the printer,
 typically over 4G. No helper device, no app, and no WiFi needed at the
 stall, which is what suits an outdoor cart.
 
@@ -16,7 +16,7 @@ stall, which is what suits an outdoor cart.
   KEY once and keeps only the SN, and reads Feie's `data.no` list, since
   Feie answers `ret: 0` even when it refused the printer (a wrong KEY, or
   a printer bound to 3 accounts already; "already added" counts as success); `send` posts the label markup with a `backurl` pointing at
-  printkit's callback route (when `PRINTKIT_PUBLIC_URL` or Vercel supplies
+  PrintKit's callback route (when `PRINTKIT_PUBLIC_URL` or Vercel supplies
   an origin) and stores the maker's own job id; `queryJob` and `queryPrinter` back the sweep and
   the health read. The Asia-Pacific station answers status in Chinese
   (`离线。` is offline); an "abnormal" printer, usually out of labels, is
@@ -69,3 +69,5 @@ Driven by `../../job-dispatch.ts` (dispatch and sweep) and
 [connectors](../README.md)
 
 Reconciliation and callbacks conditionally persist against the captured sent attempt. Transient lookup/write failures request retry; stale or unknown attempts remain idempotent acknowledgements.
+
+Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.

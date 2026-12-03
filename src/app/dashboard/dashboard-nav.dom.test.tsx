@@ -31,10 +31,10 @@ describe("DashboardNav", () => {
     expect(current[0]).toHaveTextContent("Overview");
   });
 
-  it("renders the printkit wordmark and vendor name", () => {
+  it("renders the PrintKit wordmark and vendor name", () => {
     render(<DashboardNav signOut={vi.fn()} accountName="Ada's Prints" />);
     expect(
-      screen.getByRole("link", { name: "printkit dashboard home" }),
+      screen.getByRole("link", { name: "PrintKit dashboard home" }),
     ).toHaveTextContent("PrintKit");
     expect(screen.getAllByText("Ada's Prints").length).toBeGreaterThan(0);
   });

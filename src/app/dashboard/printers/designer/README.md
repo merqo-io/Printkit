@@ -23,4 +23,8 @@ A failed save shows its message through the shared `@merqo/ui` `FormError`.
 
 `loading.tsx` is the route's skeleton, built from the shared `Skeleton`, using the page's `max-w-6xl` cap so the layout does not jump when data arrives; the shared skeleton pulses only when motion is allowed.
 
+A booth with no saved design starts from `startTemplateFor(printer)` (`src/lib/sticker-start.ts`): the 50x30 landscape preset, the default fitted to other sizes, or the plain default for Feie or no printer. Reset preview returns to that same start. The canvas mirrors the renderer's small-text rule (`needsBoldFace`, `src/lib/print-legibility.ts`) using the printer's dpi and the contain-scale; it cannot mirror fit-mode shrinking. The Render preview route renders at scale 1, so text that is only bolded by scale-to-fit shows regular there.
+
 The printer size note offers "Match printer size" (not for Feie), which calls `fitTemplateToSize` from `src/lib/sticker-fit.ts` through the designer's `update()` so undo and saved status keep working. A Width or Length change that would push fields past the margins is refused with a message that names the cause and suggests Match printer size when a printer is paired.
+
+Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.

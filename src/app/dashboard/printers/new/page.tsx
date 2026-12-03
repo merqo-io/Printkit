@@ -38,7 +38,7 @@ export default async function NewPrinterPage({
         description={
           booth
             ? `Which printer will print labels at ${booth.label}?`
-            : "Turn printing on for a booth in qkit first."
+            : "Turn printing on for a booth in QKit first."
         }
       />
 
@@ -50,7 +50,7 @@ export default async function NewPrinterPage({
       ) : (
         <EmptyState
           title="No booth is ready for a printer"
-          description="Turn on printing for a booth in qkit first, then come back to choose its printer."
+          description="Turn on printing for a booth in QKit first, then come back to choose its printer."
           primaryAction={
             <Button asChild>
               <Link href="/dashboard/printers">Back to printers</Link>

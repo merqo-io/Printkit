@@ -3,9 +3,10 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 
 vi.mock("@/lib/vendor-session", () => ({
-  getVendorSession: vi
-    .fn()
-    .mockResolvedValue({ supabase: {}, user: { id: "vendor-1" } }),
+  getVendorSession: vi.fn().mockResolvedValue({
+    supabase: {},
+    user: { id: "vendor-1", email: "vendor@example.com" },
+  }),
 }));
 vi.mock("@/lib/print-jobs-list", () => ({
   listPrintJobs: vi.fn().mockResolvedValue([]),
@@ -51,6 +52,15 @@ describe("DashboardPage", () => {
     vi.mocked(listPrintJobs).mockReset().mockResolvedValue([]);
     vi.mocked(hasPrintedJob).mockReset().mockResolvedValue(false);
     vi.mocked(hasStickerDesign).mockReset().mockResolvedValue(true);
+  });
+
+  it("shows the signed-in account while no booth exists", async () => {
+    render(await DashboardPage());
+    expect(
+      screen.getByText(
+        "Signed in as vendor@example.com. Use the same account in QKit.",
+      ),
+    ).toBeVisible();
   });
 
   it("points a vendor with a printer but no design at the designer", async () => {

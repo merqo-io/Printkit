@@ -21,7 +21,7 @@ lastSeenAt })`: one booth's printer and whether it is reachable. On a phone the 
   `@/lib/printer-info-copy`. It composes shared InfoTooltip with a 24px trigger (44px on coarse pointers) and opens on tap rather than hover, because
   vendors read these on an iPad where a hover tooltip never appears, and the
   trigger is a real button so it is reachable by keyboard.
-- `site-nav.tsx` — `SiteNav()`: `@merqo/ui`'s `LandingNav` with the printkit wordmark (to `/dashboard`), Guides and About (passed as `links`, so it folds into a burger below `sm`) and a "Sign in" button (to `/login`), the top bar of the public pages (`/about`, `/guides`, the Bluetooth guide). Given a `user` (the signed-in visitor as a `NavUser`, from `getNavUser()`), it shows `@merqo/ui`'s `LandingAccountNav` (Dashboard link, account menu) instead of Sign in; it stays a Server Component, so it passes no function props (such as `LinkComponent`) to the client account nav.
+- `site-nav.tsx` — `SiteNav()`: `@merqo/ui`'s `LandingNav` with the PrintKit wordmark (to `/dashboard`), Guides and About (passed as `links`, so it folds into a burger below `sm`) and a "Sign in" button (to `/login`), the top bar of the public pages (`/about`, `/guides`, the Bluetooth guide). Given a `user` (the signed-in visitor as a `NavUser`, from `getNavUser()`), it shows `@merqo/ui`'s `LandingAccountNav` (Dashboard link, account menu) instead of Sign in; it stays a Server Component, so it passes no function props (such as `LinkComponent`) to the client account nav.
 - `app-link-provider.tsx` — `AppLinks({ children })`: `@merqo/ui`'s `AppLinkProvider` fed `next/link`, mounted once in the root layout so every shared client component (account menu, dashboard nav, login forms) navigates client-side. A function prop cannot cross from a Server Component into those client exports, so none passes `LinkComponent`.
 - `printers-back-link.tsx` — `PrintersBackLink()`: the `back` slot content for
   the shared `@merqo/ui` `PageHeader` on every child page of Printers, a
@@ -36,11 +36,11 @@ lastSeenAt })`: one booth's printer and whether it is reachable. On a phone the 
   underline, visible focus ring).
 - `site-footer.tsx` — `SiteFooter({ showSignIn })`: `@merqo/ui`'s shared
   family `Footer` in its compact single-row layout (`layout="compact"`, as in
-  qkit; no FAQ link since printkit has no `/faq`) with the printkit wordmark,
-  "a Merqo kit" tagline and copyright. The
+  QKit; no FAQ link since PrintKit has no `/faq`) with the PrintKit wordmark,
+  "a merqo kit" tagline and copyright. The
   dashboard hides the sign-in link (everyone there is signed in); the public
   `/about` page and Bluetooth guide show it. Same adapter shape as
-  stockkit's `SiteFooter`.
+  StockKit's `SiteFooter`.
 - `wordmark.tsx` — `Wordmark({ className })`: the "PrintKit" brand mark
   (magenta "Print" + plain "Kit") as a thin wrapper over `@merqo/ui`'s
   `Wordmark`. The shared shell always sets a size (default `text-xl`), so
@@ -55,10 +55,12 @@ lastSeenAt })`: one booth's printer and whether it is reachable. On a phone the 
 
 ## Parent
 
-[printkit](../../README.md)
+[PrintKit](../../README.md)
 
-- `labels-upgrade-message.tsx` - `LabelsUpgradeMessage`: the labels-blocked message with "Upgrade in your Merqo account" rendered as a `TextLink` to the Merqo dashboard (same tab).
+- `labels-upgrade-message.tsx` - `LabelsUpgradeMessage`: the labels-blocked message with "Upgrade in your merqo account" rendered as a `TextLink` to the merqo dashboard (same tab).
 
 Shared components import shadcn primitives and `cn` from `@merqo/ui/primitives`; `Alert` too. `button-touch.dom.test.tsx` guards the 44px touch sizes of the shared `Button`.
 
 `site-nav.tsx`'s header Sign in button is `h-11` (44px) to match the shared `LandingNav` tap targets.
+
+Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.

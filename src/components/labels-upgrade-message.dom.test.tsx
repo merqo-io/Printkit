@@ -7,12 +7,12 @@ describe("LabelsUpgradeMessage", () => {
   it("links the upgrade phrase to the given URL", () => {
     render(
       <LabelsUpgradeMessage
-        message="Needs a paid plan. Upgrade in your Merqo account to print labels."
+        message="Needs a paid plan. Upgrade in your merqo account to print labels."
         upgradeUrl="https://www.merqo.io/dashboard"
       />,
     );
     expect(
-      screen.getByRole("link", { name: "Upgrade in your Merqo account" }),
+      screen.getByRole("link", { name: "Upgrade in your merqo account" }),
     ).toHaveAttribute("href", "https://www.merqo.io/dashboard");
   });
 

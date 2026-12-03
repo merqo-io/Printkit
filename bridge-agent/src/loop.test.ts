@@ -98,7 +98,7 @@ describe("runLoop", () => {
     expect(nextJob).toHaveBeenCalledTimes(3);
   });
 
-  it("backs off when printkit cannot be reached", async () => {
+  it("backs off when PrintKit cannot be reached", async () => {
     nextJob.mockRejectedValue(new Error("network down"));
 
     await runLoop(deps(), times(3));
@@ -108,7 +108,7 @@ describe("runLoop", () => {
     expect(waits[2]).toBeGreaterThan(waits[1]);
   });
 
-  it("returns to the normal interval once printkit answers again", async () => {
+  it("returns to the normal interval once PrintKit answers again", async () => {
     nextJob
       .mockRejectedValueOnce(new Error("network down"))
       .mockResolvedValue(null);

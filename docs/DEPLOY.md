@@ -1,12 +1,12 @@
-# printkit — Deploy Notes
+# PrintKit — Deploy Notes
 
-printkit runs on the shared Merqo Supabase project in its own `printkit`
+PrintKit runs on the shared merqo Supabase project in its own `printkit`
 schema (it calls `merqo.*` RPCs there), Vercel-deployed from
 `github.com/merqo-io/Printkit`.
 
 ## First deploy
 
-1. Create a Supabase project for printkit. Link it and apply migrations in
+1. Create a Supabase project for PrintKit. Link it and apply migrations in
    order (`supabase link --project-ref <ref>` then `supabase db push`) —
    all committed migrations, currently `0001_printkit_core.sql` through `0009_cloud_poll_claim_revision.sql`.
    Validate them against a disposable local database before applying them to the hosted project.
@@ -18,17 +18,17 @@ schema (it calls `merqo.*` RPCs there), Vercel-deployed from
      only, plus Preview for Git branch `staging` (see Staging). Leave it
      unset on other previews: they don't run on merqo.io, so setting it
      there breaks login instead of just failing to share it.
-3. Mint qkit's inbound bearer secret AND its outbound callback config in one
+3. Mint QKit's inbound bearer secret AND its outbound callback config in one
    call: pipe the callback secret from your secret manager into
    `node scripts/create-kit-key.mjs qkit --callback-url https://qkit.merqo.io/api/printkit/print-status --callback-secret-stdin`
    (needs `NEXT_PUBLIC_SUPABASE_URL`/`SUPABASE_SECRET_KEY` in the shell env).
-   The printed inbound secret goes into qkit's `PRINTKIT_KIT_SECRET` (raw,
-   no `kit_slug:` prefix — qkit's own client code adds that); the
-   callback secret supplied through standard input must equal qkit's own
+   The printed inbound secret goes into QKit's `PRINTKIT_KIT_SECRET` (raw,
+   no `kit_slug:` prefix — QKit's own client code adds that); the
+   callback secret supplied through standard input must equal QKit's own
    `PRINTKIT_CALLBACK_SECRET`. Both the inbound secret and the outbound
-   callback config now live in `kit_api_keys` — there is no printkit-side
+   callback config now live in `kit_api_keys` — there is no PrintKit-side
    env var for either anymore.
-4. On qkit's side, set `NEXT_PUBLIC_PRINTKIT_URL` to this deployment's URL.
+4. On QKit's side, set `NEXT_PUBLIC_PRINTKIT_URL` to this deployment's URL.
 
 ## Staging
 
@@ -42,7 +42,7 @@ Vercel `Preview` deployments (the staging branch and CLI previews) use the
 shared staging Supabase project (`merqo-staging`), not production. The `staging` branch, kept on `main` by
 the `staging sync` workflow, is served at `printkit-staging.merqo.io`. Full
 setup, the env model and the rollout checklist live in merqo's
-`docs/STAGING.md`. printkit's `Preview` values:
+`docs/STAGING.md`. PrintKit's `Preview` values:
 
 - `NEXT_PUBLIC_SUPABASE_URL` (team shared), `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`,
   `SUPABASE_SECRET_KEY`: the staging project.
@@ -53,9 +53,9 @@ setup, the env model and the rollout checklist live in merqo's
   browser rejects the cookie and sign-in breaks.
 - `PRINTKIT_PUBLIC_URL`: `https://printkit-staging.merqo.io` for Git branch
   `staging` only. CLI previews fall back to their own deployment URL.
-- qkit's staging caller row in `printkit.kit_api_keys` comes from
+- QKit's staging caller row in `printkit.kit_api_keys` comes from
   `supabase/seed/staging-kit-keys.sql` (run in the staging SQL Editor), not
-  from `scripts/create-kit-key.mjs`. Its two secrets must equal qkit's
+  from `scripts/create-kit-key.mjs`. Its two secrets must equal QKit's
   Preview `PRINTKIT_KIT_SECRET` and `PRINTKIT_CALLBACK_SECRET`.
 
 Vercel Deployment Protection must be off on this project (it still challenges
@@ -64,7 +64,7 @@ workflow only fast-forwards `staging` to `main`; Vercel may skip that build
 because it already built the commit for production.
 
 Load the `printkit` schema on staging with `scripts/staging-migrate.sh`, after
-merqo's and qkit's, not with `supabase db push`: every kit shares one
+merqo's and QKit's, not with `supabase db push`: every kit shares one
 migration history table and reuses the same version numbers.
 
 ### Migration-bearing PRs: staging first
@@ -81,7 +81,7 @@ Before merging a PR that adds a file under `supabase/migrations/`:
 3. Merge the PR.
 4. Apply the same file to production the usual way (Supabase SQL Editor).
 
-## Merqo entitlements (label gate)
+## merqo entitlements (label gate)
 
 Label print jobs are blocked for any vendor without a live paid entitlement or
 a running event pass. Until merqo pushes, every vendor has no
@@ -90,7 +90,7 @@ a running event pass. Until merqo pushes, every vendor has no
 1. Apply migration `0017_vendor_entitlements.sql`.
 2. Set `MERQO_PROVISION_SECRET` in Vercel (same value as merqo's
    `MERQO_PROVISION_SECRET`). Unset, every push gets 401.
-3. Deploy printkit.
+3. Deploy PrintKit.
 4. In merqo, add the `printkit` products row, then trigger a resync push so
    existing paying vendors get their row. Check one vendor can print before
    announcing.
@@ -100,22 +100,22 @@ resync in step 4, so run the resync immediately after the deploy.
 
 ## Notes
 
-- The qkit↔printkit cross-kit integration (order-placed job creation,
+- The QKit↔PrintKit cross-kit integration (order-placed job creation,
   print-status callback, manual reprint) is fully built — Plans 1-4 are
   complete. The only remaining v0.1 step is the manual hands-on hardware
   test with a real NIIMBOT B1.
 - Two independent secret pairs, do not mix up: `PRINTKIT_KIT_SECRET`
-  (qkit→printkit, "create a job") is unrelated to the `kit_api_keys.
-callback_secret` row this deployment presents back to qkit's own
+  (QKit→PrintKit, "create a job") is unrelated to the `kit_api_keys.
+callback_secret` row this deployment presents back to QKit's own
   `PRINTKIT_CALLBACK_SECRET` ("job printed/failed").
-- **Migration note for an already-deployed printkit**: the outbound
+- **Migration note for an already-deployed PrintKit**: the outbound
   callback used to read `QKIT_CALLBACK_SECRET`/`NEXT_PUBLIC_QKIT_URL` from
   env vars; both are now ignored for callbacks (`src/lib/kit-callback.ts` reads
   `kit_api_keys.callback_url`/`callback_secret` instead). Run step 3's
   command against the live project before or immediately after this ships,
-  or job-status callbacks to qkit silently stop until you do (fails open,
+  or job-status callbacks to QKit silently stop until you do (fails open,
   logged, never breaks order/print flow itself).
 - `NEXT_PUBLIC_QKIT_URL` is optional again, for a different job: it makes the
-  "turn on printing" step on the Overview's first-run panel a link to qkit.
+  "turn on printing" step on the Overview's first-run panel a link to QKit.
   Unset leaves that step as plain text. Next.js inlines `NEXT_PUBLIC_*` values
   at build time, so set it before building; changing it needs a redeploy.

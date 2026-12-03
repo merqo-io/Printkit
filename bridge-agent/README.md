@@ -3,28 +3,28 @@
 ## Purpose
 
 A small Node program that turns a Raspberry Pi into a print bridge: it asks
-printkit for jobs and prints them on a Bluetooth label printer sitting next
+PrintKit for jobs and prints them on a Bluetooth label printer sitting next
 to it. It exists for vendors who already own a Bluetooth printer but cannot
 leave an Android phone beside it all day.
 
-This is the least recommended way to print with printkit, and the vendor
-guide says so. A printer that reaches printkit by itself needs none of this.
+This is the least recommended way to print with PrintKit, and the vendor
+guide says so. A printer that reaches PrintKit by itself needs none of this.
 
-It is a printkit client, not a CloudPRNT client: the Pi cannot hold a vendor
-session, so it authenticates with its own device token and polls printkit's
+It is a PrintKit client, not a CloudPRNT client: the Pi cannot hold a vendor
+session, so it authenticates with its own device token and polls PrintKit's
 own agent endpoints.
 
 ## Contents
 
 - `src/client.ts` — `PrintkitClient`: pair, poll, download a label, report
-  the outcome. It refuses a non-HTTPS printkit address (plain HTTP only to
-  this machine), a token not in printkit's format and a job id that is not
+  the outcome. It refuses a non-HTTPS PrintKit address (plain HTTP only to
+  this machine), a token not in PrintKit's format and a job id that is not
   a UUID, since all three come from a file or the network. `UnauthorizedError` is kept distinct from other failures so
-  the loop can tell "printkit is unreachable" (back off and retry) from
+  the loop can tell "PrintKit is unreachable" (back off and retry) from
   "this agent has been unpaired" (stop for good).
 - `src/loop.ts` — `runOnce`/`runLoop`. One job at a time. A print failure is
-  reported rather than retried, because printkit owns the retry decision and
-  a silent retry would burn labels. Unreachable printkit backs off
+  reported rather than retried, because PrintKit owns the retry decision and
+  a silent retry would burn labels. Unreachable PrintKit backs off
   exponentially to a minute.
 - `src/config.ts` — the agent token and chosen printer, stored in
   `~/.printkit-bridge/config.json` with mode `600`: whoever can read that
@@ -46,8 +46,8 @@ own agent endpoints.
 
 ## Setup
 
-1. In printkit, add a Bluetooth printer to a booth and choose Raspberry Pi.
-   printkit shows an 8-character pairing code, good for 10 minutes and
+1. In PrintKit, add a Bluetooth printer to a booth and choose Raspberry Pi.
+   PrintKit shows an 8-character pairing code, good for 10 minutes and
    usable once.
 2. On the Pi (Raspberry Pi OS, Node 24+):
    `git clone --depth 1 https://github.com/merqo-io/Printkit.git`, then
@@ -57,7 +57,7 @@ own agent endpoints.
 5. `printkit-bridge use "<printer Bluetooth name or address>" B1`
 6. `sudo systemctl start printkit-bridge@<user>.service`
 
-`PRINTKIT_URL` overrides the printkit host (for a preview deployment);
+`PRINTKIT_URL` overrides the PrintKit host (for a preview deployment);
 `PRINTKIT_BRIDGE_HOME` overrides the config directory.
 
 ## Troubleshooting
@@ -79,7 +79,7 @@ These come from the Bluetooth library's own Linux notes (`@stoprocent/noble`).
 The upstream library is tested on Windows and macOS. Linux goes through
 noble's HCI binding, which is widely used on a Pi, but no label has been
 printed from one here. Everything is covered by tests against a fake
-printer library and a fake printkit, and the agent builds and runs its CLI.
+printer library and a fake PrintKit, and the agent builds and runs its CLI.
 That is the hardware gate the printer catalog's `hardwareVerified` flag
 waits on.
 
@@ -115,3 +115,5 @@ the running loop and use its bounded backoff without a process restart.
 The installer requires the committed package-lock.json and runs npm ci with lifecycle scripts disabled. It explicitly rebuilds only the locked native Bluetooth/USB packages as the ordinary service user, then builds the agent and removes development dependencies. Root copies the completed files; dependency scripts never run as root. Shell source paths are passed as positional arguments, so spaces and apostrophes remain literal. The installer aborts on a failed locked install. The locked transitive dependency `cross-spawn` is 7.1.2.
 
 Operator regression tests use a fake npm executable and temporary directories: node --test test/operators/*.test.mjs. Bluetooth installation and physical printing still require Raspberry Pi hardware validation.
+
+Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.

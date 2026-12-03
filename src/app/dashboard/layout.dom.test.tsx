@@ -21,9 +21,9 @@ vi.mock("./dashboard-nav", () => ({
 }));
 vi.mock("@merqo/ui", async (importActual) => ({
   ...(await importActual<typeof import("@merqo/ui")>()),
-  Footer: ({ kitName }: { kitName: string }) => (
+  Footer: ({ copyright }: { copyright: string }) => (
     <footer>
-      <span>© 2026 {kitName}</span>
+      <span>{copyright}</span>
       <a href="/legal/terms">Terms</a>
       <a href="/legal/privacy">Privacy</a>
     </footer>
@@ -49,7 +49,7 @@ describe("DashboardLayout", () => {
     expect(screen.queryByText("vendor@test.dev")).not.toBeInTheDocument();
   });
 
-  it("uses the qkit main container rhythm", async () => {
+  it("uses the QKit main container rhythm", async () => {
     render(await DashboardLayout({ children: <p>page content</p> }));
     const main = screen.getByRole("main");
     expect(main).toHaveClass("mx-auto", "max-w-7xl", "px-5", "py-7");
@@ -58,7 +58,7 @@ describe("DashboardLayout", () => {
 
   it("renders the shared family footer with the legal links", async () => {
     render(await DashboardLayout({ children: <p>page content</p> }));
-    expect(screen.getByText("© 2026 printkit")).toBeInTheDocument();
+    expect(screen.getByText("© 2026 merqo")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Terms" })).toHaveAttribute(
       "href",
       "/legal/terms",

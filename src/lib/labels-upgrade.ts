@@ -4,4 +4,4 @@
  * same thing; vendor-entitlement.ts is server-only and cannot be imported by
  * client components.
  */
-export const LABELS_UPGRADE_LINK_TEXT = "Upgrade in your Merqo account";
+export const LABELS_UPGRADE_LINK_TEXT = "Upgrade in your merqo account";

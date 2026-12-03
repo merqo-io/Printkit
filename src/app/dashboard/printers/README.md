@@ -6,7 +6,7 @@ Where a vendor chooses a printer for a booth and gets it printing. It is
 the main entry point of the dashboard, in place of the old bridge-only
 screen, because most vendors now use a printer that needs no bridge at all.
 
-Everything a vendor reads here avoids printkit's own vocabulary: no
+Everything a vendor reads here avoids PrintKit's own vocabulary: no
 connector, driver, endpoint or poll. A booth has a printer, and the printer
 is online or it is not.
 
@@ -20,7 +20,7 @@ is online or it is not.
   setup steps, Design label, Use a different printer and Remove printer
   (`printer-actions.tsx`; the confirm is the shared `ConfirmDialog`, Escape or Cancel closes it; the More menu is the shared `DropdownMenu` and focus returns to More, and a failed removal shows its message in the dialog, and "Make a new address" in cloud setup asks the same way). An offline printer also shows
   a one-line check for its type (the virtual printer is told to press Start on its page instead of checking WiFi). With no booths the page lists three numbered
-  steps, linking to qkit (`NEXT_PUBLIC_QKIT_URL`, default `https://qkit.merqo.io`).
+  steps, linking to QKit (`NEXT_PUBLIC_QKIT_URL`, default `https://qkit.merqo.io`).
 - `actions.ts` `sendTestPrint` refuses a second test within 15 seconds and returns `retryAfterSeconds`; the online check uses the printer's catalog id, so a virtual printer gets its longer window.
 - `test-print-button.tsx` - the "Print test label" button on each printer row and the setup wizard's connected state; takes an `offline` prop (from `last_seen_at` health) that disables it with a plain note; shows sent, queued and error messages inline and disables itself while sending.
 - `actions.ts` — `removePrinter`: vendor session, Zod-checked booth id, delete
@@ -81,7 +81,7 @@ vendor-cloud driver. Links out to `/guides/bluetooth-printers` and
 
 The Printers header carries a "Printers" eyebrow, as do its child pages (designer, new, setup, and bridge).
 
-When label access is denied, `sendTestPrint` also returns `upgradeUrl` (the Merqo dashboard) and `TestPrintButton` renders the message with a real upgrade link. The `error` text is unchanged.
+When label access is denied, `sendTestPrint` also returns `upgradeUrl` (the merqo dashboard) and `TestPrintButton` renders the message with a real upgrade link. The `error` text is unchanged.
 
 Printer pages and actions take `Button`, `Badge` and `cn` from `@merqo/ui/primitives`.
 
@@ -92,3 +92,5 @@ The Upgrade link uses `merqoUpgradeUrl` from `@/lib/upgrade-url`.
 ## Width
 
 The list page column is `max-w-lg md:max-w-4xl` (list tier).
+
+Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.

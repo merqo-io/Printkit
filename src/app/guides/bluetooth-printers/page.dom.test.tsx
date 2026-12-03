@@ -22,16 +22,24 @@ it("frames the guide with the shared nav, footer and back-to-top button", async 
   ).toBeInTheDocument();
 });
 
-it("presents printkit as the print companion for qkit booths in plain copy", async () => {
+it("presents PrintKit as the print companion for QKit booths in plain copy", async () => {
   const { container } = render(await BluetoothPrintersGuide());
   const prose = container.cloneNode(true) as HTMLElement;
   prose.querySelectorAll("code").forEach((el) => el.remove());
   const copy = (prose.textContent ?? "").replace(/\s+/g, " ");
-  expect(copy).toContain("for qkit booths");
+  expect(copy).toContain("for QKit booths");
   expect(copy).not.toMatch(/\$/);
   expect(copy).not.toContain("—");
   expect(copy).not.toMatch(
     /\b(live|now|available today|proven|tiers?|shopkit|reachkit|free|pro)\b/i,
   );
+  expect(copy).toContain("PrintKit");
   expect(copy).not.toMatch(/Printkit|Qkit/);
+  const lowercaseBrand = copy
+    .split(" ")
+    .filter(
+      (word) =>
+        /^(?:printkit|qkit)$/i.test(word) && word === word.toLowerCase(),
+    );
+  expect(lowercaseBrand).toEqual([]);
 });

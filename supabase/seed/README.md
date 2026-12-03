@@ -7,8 +7,8 @@ in CI or on `supabase start`.
 
 ## Contents
 
-- `staging-kit-keys.sql` registers qkit as a printkit caller on staging: the
-  SHA-256 hash of qkit's staging `PRINTKIT_KIT_SECRET`, its callback URL on
+- `staging-kit-keys.sql` registers QKit as a PrintKit caller on staging: the
+  SHA-256 hash of QKit's staging `PRINTKIT_KIT_SECRET`, its callback URL on
   `qkit-staging.merqo.io` and its staging `PRINTKIT_CALLBACK_SECRET`, upserted
   into `printkit.kit_api_keys`. It refuses to run while a placeholder is left or
   when the database's registry points at production hosts, and is safe to
@@ -16,4 +16,4 @@ in CI or on `supabase start`.
 
 ## Parent
 
-[printkit](../../README.md)
+[PrintKit](../../README.md)

@@ -93,7 +93,7 @@ export function boothPrintingSteps(qkitUrl: string | undefined): SetupStep[] {
     {
       body: (
         <>
-          In <TextLink href={qkit}>qkit</TextLink>, turn on printing for your
+          In <TextLink href={qkit}>QKit</TextLink>, turn on printing for your
           booth.
         </>
       ),

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-SQL schema for the `printkit` schema in the shared Merqo Supabase project —
+SQL schema for the `printkit` schema in the shared merqo Supabase project —
 tables, RLS policies, and grants, applied in order.
 
 ## Contents
@@ -12,10 +12,10 @@ tables, RLS policies, and grants, applied in order.
 - `0003_printkit_print_jobs_idempotency.sql` — unique `(source_kit, source_ref)` constraint on `print_jobs`, so a retried job-creation call can't create a duplicate physical label; also drops `print_jobs_source_idx` (0001), now redundant with the new unique index on the same columns.
 - `0004_printkit_realtime.sql` — adds `print_jobs` to the `supabase_realtime` publication so the bridge device's `postgres_changes` subscription (Plan 4) receives job-delivery events. RLS still governs which rows a session receives.
 - `0005_print_locations.sql` — `print_locations` (location/booth registry per calling kit), `location_id` FK on `print_jobs`, per-vendor RLS, plus `print_locations_vendor_idx` (vendor_id, created_at) and `print_jobs_location_idx` (location_id) for the same RLS-filtered-by-vendor / FK-lookup access patterns as `0001`'s indexes.
-- `0006_kit_api_keys_callback.sql` — adds nullable `callback_url`/`callback_secret` to `kit_api_keys`, so a calling kit's print-status callback is configured per-row (`src/lib/kit-callback.ts`) instead of hardcoded to one kit's env vars. Plaintext, not hashed — printkit must present them itself.
-- `0007_legal_check_state.sql` — `legal_check_state`, a TTL cache (`email` PK, `checked_at`, `is_current`) for "is this vendor's terms/privacy acceptance current with merqo?" — printkit owns no acceptance record itself, so `src/lib/legal-gate.ts` calls merqo's `GET /api/merqo/legal-status` and caches the result here for 5 minutes, mirroring merqo's own `vendor_sync_state` throttle. Service-role only (RLS on, zero policies), same shape as `kit_api_keys`.
+- `0006_kit_api_keys_callback.sql` — adds nullable `callback_url`/`callback_secret` to `kit_api_keys`, so a calling kit's print-status callback is configured per-row (`src/lib/kit-callback.ts`) instead of hardcoded to one kit's env vars. Plaintext, not hashed — PrintKit must present them itself.
+- `0007_legal_check_state.sql` — `legal_check_state`, a TTL cache (`email` PK, `checked_at`, `is_current`) for "is this vendor's terms/privacy acceptance current with merqo?" — PrintKit owns no acceptance record itself, so `src/lib/legal-gate.ts` calls merqo's `GET /api/merqo/legal-status` and caches the result here for 5 minutes, mirroring merqo's own `vendor_sync_state` throttle. Service-role only (RLS on, zero policies), same shape as `kit_api_keys`.
 - `0008_printers_core.sql` — the printer-connectors core (`docs/superpowers/specs/2026-09-20-printer-connectors-design.md`): `printers` (one configured physical printer per `print_locations` row, carrying its catalog id, connector and driver, label size, `device_ref` and the `last_seen_at` health signal), `device_credentials` and `bridge_pairing_codes` (device-presented secrets as SHA-256 hashes, service-role only, zero policies — same shape as `kit_api_keys`), four new `print_jobs` columns (`driver_ref`, `failure_reason`, `sent_at`, `requeued_at`), and `claim_job(p_location_id, p_job_id)` — a `security definer` function that is the only path from `queued` to `sent`, using `for update skip locked` so two devices can never claim the same job. Also adds `print_locations_id_vendor_key` so `printers` enforces "the location belongs to the same vendor" with a composite FK rather than app code.
-- `0014_rate_limits.sql`: `rate_limits` + `check_rate_limit(key, limit, window_seconds)`, the fixed-window limiter copied from paykit `0019` (bounded inputs, sampled cleanup keeping a day of windows). RLS on, no policies; `EXECUTE` for `service_role` only. Backs the pairing and CloudPRNT route limits.
+- `0014_rate_limits.sql`: `rate_limits` + `check_rate_limit(key, limit, window_seconds)`, the fixed-window limiter copied from PayKit `0019` (bounded inputs, sampled cleanup keeping a day of windows). RLS on, no policies; `EXECUTE` for `service_role` only. Backs the pairing and CloudPRNT route limits.
 - `0015_fk_indexes.sql`: indexes the foreign key columns the Supabase advisor flagged as unindexed (`admin_audit.admin_id`, `bridge_pairing_codes.printer_id`, `printers (location_id, vendor_id)`, `print_batches.vendor_id`). All `create index if not exists`.
 
 ## Parent
@@ -34,7 +34,7 @@ apply it before deploying the strict revision-token HTTP route.
 
 `0013_ops_events.sql` adds `ops_events`, the append-only failure log behind
 `GET /api/merqo/vendor-activity`'s incidents. Its `kind` check allows only the
-kinds printkit writes (`print_failed`, `webhook_rejected`); `print_stuck` is
+kinds PrintKit writes (`print_failed`, `webhook_rejected`); `print_stuck` is
 computed from `print_jobs`. `ref` and `code` are capped at 64 characters and
 hold internal ids and machine codes only. RLS is on with zero policies, and
 only `service_role` may select or insert. `purge_ops_events()` deletes rows
@@ -42,7 +42,7 @@ older than 30 days and runs daily as the `printkit-ops-events-purge` `pg_cron`
 job; scheduling is best-effort, so the migration still applies where
 `pg_cron` is unavailable.
 
-`0017_vendor_entitlements.sql` adds `vendor_entitlements`, the cache of merqo's per-vendor entitlement push (own-row select, no client writes). `apply_vendor_entitlement` upserts by email and applies a push only when its `issued_at` is newer; `vendor_has_label_access` is the single definition of label access (live paid tier or running event pass). Both are `service_role`-only. printkit had no legacy plan columns, so there is no data migration: until merqo pushes, a vendor has no row and no label access.
+`0017_vendor_entitlements.sql` adds `vendor_entitlements`, the cache of merqo's per-vendor entitlement push (own-row select, no client writes). `apply_vendor_entitlement` upserts by email and applies a push only when its `issued_at` is newer; `vendor_has_label_access` is the single definition of label access (live paid tier or running event pass). Both are `service_role`-only. PrintKit had no legacy plan columns, so there is no data migration: until merqo pushes, a vendor has no row and no label access.
 
 ## Scoped administration predicates
 

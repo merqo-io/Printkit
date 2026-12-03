@@ -19,12 +19,12 @@ The authenticated vendor area (`/dashboard/*`).
   The layout is a full-height column: nav, `main` (grows to fill), then
   `SiteFooter`, so the footer sits at the bottom of short pages instead of
   under the content. Nav and footer are hidden when printing.
-- `loading.tsx` — the placeholder shown while a dashboard page reads printers and jobs on the server: a header built from the shared `@merqo/ui/primitives` `Skeleton` and two rows from the shared `ListSkeleton`, which carries the `role="status"` announcement. It and the Overview (`page.tsx`) add no width cap of their own, so they fill the layout's `max-w-7xl` like the other Merqo kits; sub-pages such as History and Bridge keep their narrower caps.
+- `loading.tsx` — the placeholder shown while a dashboard page reads printers and jobs on the server: a header built from the shared `@merqo/ui/primitives` `Skeleton` and two rows from the shared `ListSkeleton`, which carries the `role="status"` announcement. It and the Overview (`page.tsx`) add no width cap of their own, so they fill the layout's `max-w-7xl` like the other merqo kits; sub-pages such as History and Bridge keep their narrower caps.
 - `printers/`, `history/`, `printers/designer/`, `printers/setup/` and `bridge/` each have their own `loading.tsx` skeleton using the page's width cap; `not-found.tsx` is the dashboard-scoped 404 that keeps the nav and links back to the overview; `[...slug]/` is the catch-all that throws `notFound()` for unmatched URLs so they reach it.
 - `error.tsx` — the error fallback for dashboard pages. It renders inside the layout, so the nav and footer stay, with "Try again" and a link back to the overview, and logs the error with `console.error`. "Try again" calls `retry()`, which re-fetches the failed segment from the server; `reset()` only re-renders the cached payload, so a Server Component error would come straight back. It does not catch an error thrown by `layout.tsx` itself: that reaches the root `src/app/error.tsx`. Proven in a real browser by `e2e/dashboard-states.spec.ts` through `src/app/dev/ui-states/`.
 - `dashboard-nav.tsx` — `DashboardNav` (Get help and Feedback adapters come from `src/lib/account-menu-wiring.ts`): composes `@merqo/ui`'s shared
   `DashboardNav`/`AccountMenu` — same shared-component contract every
-  sibling kit uses. It passes no `LinkComponent`: the root layout's `AppLinks` provides `next/link`. Owns the printkit wordmark, the Overview/Printers/History
+  sibling kit uses. It passes no `LinkComponent`: the root layout's `AppLinks` provides `next/link`. Owns the PrintKit wordmark, the Overview/Printers/History
   nav links, active-route highlighting, and thin throw-adapting wrappers
   around `submitFeedbackAction`/`submitSupportMessageAction`
   (`@/app/actions/{feedback,support}`), which both return a
@@ -33,12 +33,12 @@ The authenticated vendor area (`/dashboard/*`).
   rejects on failure. `vendor.subtitle` (not just `vendor.name`, which
   only feeds the avatar's initials) carries the visible vendor name — see
   `AccountMenuProps` in `@merqo/ui`. No plan/tier/tour concept exists in
-  printkit yet, so those optional shared-component props are omitted.
+  PrintKit yet, so those optional shared-component props are omitted.
   `extraLink` adds a "Bluetooth guide" entry to the avatar menu, pointing at
-  `/guides/bluetooth-printers`. `textSizeKey="printkit:scale:dashboard"` adds the shared "Text size · 100%" submenu (preset radio list, 75-200%) under the account menu's "Preferences" group; it is the only owner of the root font size under `/dashboard`. The layout's `<main>` uses qkit's
+  `/guides/bluetooth-printers`. `textSizeKey="printkit:scale:dashboard"` adds the shared "Text size · 100%" submenu (preset radio list, 75-200%) under the account menu's "Preferences" group; it is the only owner of the root font size under `/dashboard`. The layout's `<main>` uses QKit's
   `max-w-7xl px-5 py-7` rhythm.
 - `page.tsx` — the Overview: a "Needs a booth" `Notice` when unrouted jobs exist, the first-run panel until a label has printed, one `PrinterStatusRow` per booth (with a "Design label" link to the designer) in a `Panel`, and the five most recent jobs. `hasPrintedJob` (`@/lib/print-jobs-list`) decides whether the last first-run step is done, so a printed job older than the five shown still counts. Its title (page heading and tab title) matches the nav label.
-- `first-run-panel.tsx` — `FirstRunPanel`: three numbered steps (booth, printer, first label) with done marks; the first open step gets the magenta mark. A step is done only when every earlier step is done too. Renders nothing once all three are done. Drawn with the shared `SetupStepsEmpty`. Step 1 links to qkit at `NEXT_PUBLIC_QKIT_URL` when that is an http(s) URL, otherwise at `https://qkit.merqo.io`.
+- `first-run-panel.tsx` — `FirstRunPanel`: three numbered steps (booth, printer, first label) with done marks; the first open step gets the magenta mark. A step is done only when every earlier step is done too. Renders nothing once all three are done. Drawn with the shared `SetupStepsEmpty`. Step 1 links to QKit at `NEXT_PUBLIC_QKIT_URL` when that is an http(s) URL, otherwise at `https://qkit.merqo.io`. While step 1 is open and an `email` prop is given (the signed-in account, from `page.tsx`), a muted line under it reads "Signed in as <email>. Use the same account in QKit.", since a PrintKit/QKit account mismatch looks exactly like printing being off.
 - `auto-refresh.tsx` — `AutoRefresh`: client component built on the shared `usePolling` (`refetchOnFocus`) that calls `router.refresh()` every 30 s and when the window regains focus, never while the tab is hidden and not on mount Reusable on other pages.
 - `unrouted-jobs-notice.tsx` / `unrouted-jobs-notice.dom.test.tsx` — `UnroutedJobsNotice`: the warning `Notice` whose linked "Needs a booth (N)" leads to `/dashboard/history?unrouted=1`, followed by a plain sentence saying those orders did not print. Renders nothing for a count of zero. Also rendered by `src/app/dev/ui-states/unrouted/` for the e2e check.
 - `dashboard-nav.dom.test.tsx` — RTL/jsdom test: `isActive` route matching, exactly one `aria-current` link, renders the wordmark and
@@ -55,7 +55,7 @@ The authenticated vendor area (`/dashboard/*`).
 - `page.tsx` / `page.dom.test.tsx` — dashboard overview: fetches
   `listActiveLocations` (`@/lib/print-locations`) and renders one
   `PrinterStatusRow` per active location (empty-state message when there are
-  none), a qkit connection info card, an unrouted-print-jobs callout (from
+  none), a QKit connection info card, an unrouted-print-jobs callout (from
   `countUnroutedJobs`, `@/lib/print-jobs-list`) linking to
   `/dashboard/history?unrouted=1` when the count is above zero, and recent
   print jobs via `JobHistoryTable` (limited to 5 jobs), passing the same
@@ -100,3 +100,5 @@ The shared `@merqo/ui` `Wordmark` always sets a size class, so `DashboardNav` an
 Sub-pages use two tiers inside the `max-w-7xl` layout: list pages (`printers`, `history`, `error.tsx`, `loading.tsx`) use `max-w-lg md:max-w-4xl`; form/flow pages (`printers/new`, `printers/setup`, `bridge`, `printers/virtual`) use `max-w-2xl`. The overview is uncapped.
 
 - `design-label-card.tsx` — `DesignLabelCard`, the Overview next-step card shown when a booth has a printer but no active label design (`hasStickerDesign` in `@/lib/sticker-design-status`). It links to the designer with the first printer booth's `?location=`, since the designer 404s without one when a vendor has several booths.
+
+Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.

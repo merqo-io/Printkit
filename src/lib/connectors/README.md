@@ -7,8 +7,8 @@ The driver layer for the three ways a print job can reach a printer, per
 
 | Connector      | Who opens the connection              | Example        |
 | -------------- | ------------------------------------- | -------------- |
-| `cloud_poll`   | The printer asks printkit for work    | Star CloudPRNT |
-| `vendor_cloud` | printkit calls the maker's cloud API  | Feie 4G        |
+| `cloud_poll`   | The printer asks PrintKit for work    | Star CloudPRNT |
+| `vendor_cloud` | PrintKit calls the maker's cloud API  | Feie 4G        |
 | `bridge`       | A helper device relays over Bluetooth | NIIMBOT B1     |
 
 A connector owns what is common to its delivery style: authenticating the

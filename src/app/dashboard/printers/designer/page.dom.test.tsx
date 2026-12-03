@@ -132,7 +132,7 @@ describe("sticker designer page", () => {
     expect(screen.getByText("No booth to design for yet")).toBeVisible();
     expect(
       screen.getByText(
-        "Turn on printing for a booth in qkit, then come back to design its label.",
+        "Turn on printing for a booth in QKit, then come back to design its label.",
       ),
     ).toBeVisible();
     expect(

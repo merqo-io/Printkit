@@ -20,9 +20,12 @@ function isFirstRunComplete(p: FirstRunProgress): boolean {
 export function FirstRunPanel({
   progress,
   qkitUrl,
+  email,
 }: {
   progress: FirstRunProgress;
   qkitUrl?: string;
+  /** Signed-in account, shown so a printkit/qkit account mismatch is obvious. */
+  email?: string | null;
 }) {
   if (isFirstRunComplete(progress)) return null;
 
@@ -32,8 +35,13 @@ export function FirstRunPanel({
       done: progress.hasBooth,
       body: (
         <>
-          In <TextLink href={qkit}>qkit</TextLink>, turn on printing for your
+          In <TextLink href={qkit}>QKit</TextLink>, turn on printing for your
           booth.
+          {email && !progress.hasBooth && (
+            <span className="text-muted-foreground mt-1 block text-xs">
+              Signed in as {email}. Use the same account in QKit.
+            </span>
+          )}
         </>
       ),
     },

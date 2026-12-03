@@ -9,10 +9,10 @@ vi.mock("next/font/google", () => ({
 const { metadata } = await import("./layout");
 
 describe("root layout metadata", () => {
-  it("titles every page through a lowercase printkit template", () => {
+  it("titles every page through a PrintKit template", () => {
     expect(metadata.title).toEqual({
-      default: "printkit",
-      template: "printkit | %s",
+      default: "PrintKit",
+      template: "PrintKit | %s",
     });
   });
 
@@ -20,7 +20,7 @@ describe("root layout metadata", () => {
     expect(metadata.robots).toEqual({ index: false, follow: false });
   });
 
-  it("describes printkit as the print companion for qkit booths", () => {
-    expect(metadata.description).toMatch(/for qkit booths/);
+  it("describes PrintKit as the print companion for QKit booths", () => {
+    expect(metadata.description).toMatch(/for QKit booths/);
   });
 });

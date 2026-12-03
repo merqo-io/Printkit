@@ -3,7 +3,7 @@
 ## Purpose
 
 The sign-in page (`/login`) — email+password and Google
-OAuth, plus password reset. There is no sign-up: the tagline says "New to printkit? Start in qkit." `/reset-password` completes emailed recovery links.
+OAuth, plus password reset. There is no sign-up: the tagline says "New to PrintKit? Start in QKit." `/reset-password` completes emailed recovery links.
 
 ## Contents
 
@@ -39,7 +39,7 @@ OAuth, plus password reset. There is no sign-up: the tagline says "New to printk
     (`#booth-<id>`) is put back on a valid `next`: the server never sees a
     fragment, but the browser keeps it across the proxy's redirect here.
 - `page.test.tsx` — RTL/jsdom tests: the `?error=oauth` banner, the
-  qkit pointer replacing sign-up, a rejected password sign-in showing its error, and the Forgot password flow (sends a
+  QKit pointer replacing sign-up, a rejected password sign-in showing its error, and the Forgot password flow (sends a
   reset email, toasts an error on an empty email or a failed reset call).
   Also the return path: a valid `next` is honoured by password sign-in and
   saved in the cookie for Google sign-in, every flow (reset included) sends
@@ -62,10 +62,12 @@ into.
 
 ## Parent
 
-[printkit](../../../README.md)
+[PrintKit](../../../README.md)
 
 Unexpected OAuth or password request failures restore the controls and retain credentials for retry. Successful navigation retains the pending state while leaving the page.
 
 `layout.tsx` also forces per-request rendering so the nonce CSP from `proxy.ts` reaches this page's scripts.
 
 The login page takes its primitives and `cn` from `@merqo/ui/primitives`.
+
+Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.

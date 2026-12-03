@@ -90,10 +90,10 @@ function LoginScreen() {
   return (
     <AuthShell
       wordmark={<Wordmark className="text-3xl" />}
-      tagline="New to printkit? Start in qkit."
+      tagline="New to PrintKit? Start in QKit."
       title="Welcome back"
       subtitle="Sign in to manage your printers and print jobs."
-      footer="printkit is the print companion for qkit booths."
+      footer="PrintKit is the print companion for QKit booths."
     >
       <LoginForm
         onPasswordSignIn={signIn}

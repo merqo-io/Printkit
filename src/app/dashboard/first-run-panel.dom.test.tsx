@@ -43,24 +43,24 @@ describe("FirstRunPanel", () => {
     ).toHaveAttribute("href", "/dashboard/printers");
   });
 
-  it("links step 1 to qkit, defaulting to production", () => {
+  it("links step 1 to QKit, defaulting to production", () => {
     const { rerender } = render(<FirstRunPanel progress={none} />);
-    expect(screen.getByRole("link", { name: "qkit" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "QKit" })).toHaveAttribute(
       "href",
       "https://qkit.merqo.io/",
     );
     rerender(
       <FirstRunPanel progress={none} qkitUrl="https://qkit.example.com" />,
     );
-    expect(screen.getByRole("link", { name: "qkit" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "QKit" })).toHaveAttribute(
       "href",
       "https://qkit.example.com/",
     );
   });
 
-  it("ignores a qkit URL that is not http(s)", () => {
+  it("ignores a QKit URL that is not http(s)", () => {
     render(<FirstRunPanel progress={none} qkitUrl="javascript:alert(1)" />);
-    expect(screen.getByRole("link", { name: "qkit" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "QKit" })).toHaveAttribute(
       "href",
       "https://qkit.merqo.io/",
     );
@@ -73,5 +73,24 @@ describe("FirstRunPanel", () => {
       />,
     );
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it("shows the signed-in account while the QKit step is open", () => {
+    render(<FirstRunPanel progress={none} email="a@b.co" />);
+    expect(
+      screen.getByText("Signed in as a@b.co. Use the same account in QKit."),
+    ).toBeVisible();
+  });
+
+  it("hides the account hint without an email", () => {
+    render(<FirstRunPanel progress={none} />);
+    expect(screen.queryByText(/Signed in as/)).not.toBeInTheDocument();
+  });
+
+  it("hides the account hint once the QKit step is done", () => {
+    render(
+      <FirstRunPanel progress={{ ...none, hasBooth: true }} email="a@b.co" />,
+    );
+    expect(screen.queryByText(/Signed in as/)).not.toBeInTheDocument();
   });
 });

@@ -11,10 +11,26 @@ import { getCatalogEntry } from "@/lib/printer-catalog";
 import { stickerTemplateSchema } from "@/lib/sticker-template";
 import { StickerDesigner } from "./sticker-designer";
 import { signLogoUrls } from "./logo-urls";
+import type { DesignerPrinter } from "./printer-fit-notice";
 
 export const metadata: Metadata = {
   title: "Label design",
 };
+
+function designerPrinter(
+  row: NonNullable<Awaited<ReturnType<typeof getPrinterByLocation>>>,
+): DesignerPrinter {
+  const entry = getCatalogEntry(row.catalog_id);
+  return {
+    model: entry?.model ?? "printer",
+    connector: row.connector,
+    labelWidthMm: Number(row.label_width_mm),
+    labelHeightMm: Number(row.label_height_mm),
+    dpi: entry?.dpi,
+    offline:
+      printerState(row.last_seen_at, new Date(), row.catalog_id) !== "online",
+  };
+}
 
 function NoBoothState() {
   return (
@@ -27,7 +43,7 @@ function NoBoothState() {
       />
       <EmptyState
         title="No booth to design for yet"
-        description="Turn on printing for a booth in qkit, then come back to design its label."
+        description="Turn on printing for a booth in QKit, then come back to design its label."
         primaryAction={
           <Button asChild>
             <Link href="/dashboard">Back to overview</Link>
@@ -69,20 +85,7 @@ export default async function DesignerPage({
     throw new Error("Stored sticker design is invalid");
   const logoUrls = await signLogoUrls(supabase.storage, initial?.data);
   const printerRow = await getPrinterByLocation(location.id);
-  const printer = printerRow
-    ? {
-        model: getCatalogEntry(printerRow.catalog_id)?.model ?? "printer",
-        connector: printerRow.connector,
-        labelWidthMm: Number(printerRow.label_width_mm),
-        labelHeightMm: Number(printerRow.label_height_mm),
-        offline:
-          printerState(
-            printerRow.last_seen_at,
-            new Date(),
-            printerRow.catalog_id,
-          ) !== "online",
-      }
-    : undefined;
+  const printer = printerRow ? designerPrinter(printerRow) : undefined;
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <PageHeader

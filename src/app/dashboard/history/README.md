@@ -36,7 +36,7 @@ Batch labels appear as individual jobs, so a missing or failed label can be insp
 
 The History header (the shared `@merqo/ui` `PageHeader`) carries a "Label history" eyebrow.
 
-When label access is denied, `reprintJob` also returns `upgradeUrl` (the Merqo dashboard) and `ReprintButton` shows the message in the toast with a real upgrade link. The `error` text is unchanged.
+When label access is denied, `reprintJob` also returns `upgradeUrl` (the merqo dashboard) and `ReprintButton` shows the message in the toast with a real upgrade link. The `error` text is unchanged.
 
 History controls take `Button`, `Select`, `Badge` and `cn` from `@merqo/ui/primitives`; the assign-location `Select` trigger is 44px on touch screens.
 
@@ -47,3 +47,5 @@ History controls take `Button`, `Select`, `Badge` and `cn` from `@merqo/ui/primi
 ## Width
 
 The page column is `max-w-lg md:max-w-4xl` (list tier).
+
+Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.
