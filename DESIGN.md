@@ -1,10 +1,10 @@
-# DESIGN.md: printkit
+# DESIGN.md: PrintKit
 
-Design notes for printkit, the hardware print connector for Merqo vendors (in build).
+Design notes for PrintKit, the hardware print connector for merqo vendors (in build).
 
 ## Public pages
 
-Public pages (about, guides, legal) follow the shared rules at https://github.com/merqo-io/merqo-ui/blob/main/docs/public-page-rules.md. This section never restates them; it only adds printkit's own values.
+Public pages (about, guides, legal) follow the shared rules at https://github.com/merqo-io/merqo-ui/blob/main/docs/public-page-rules.md. This section never restates them; it only adds PrintKit's own values.
 
 - **Routes covered:** `/`, `/about`, `/guides/*` (today `/guides/bluetooth-printers`) and `/legal/*` (`privacy`, `terms`, `accept`).
 - **Landing (`/`):** signed-out visitors get a landing (`src/app/page.tsx`, built from `src/components/landing/`): an "In build" hero with a print demo (`hero.tsx`), a 3-step journey (`print-journey.tsx`), 3 FAQ rows and a closing Sign in call (`sections.tsx`). Signed-in visitors redirect to `/dashboard`. There is no `/faq` route; do not add one from the shared rules.
