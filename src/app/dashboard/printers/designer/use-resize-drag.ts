@@ -50,6 +50,7 @@ export function useResizeDrag(
         yMm: element.yMm,
         widthMm: element.widthMm,
         heightMm: element.heightMm,
+        fontSizeMm: element.kind === "field" ? element.fontSizeMm : undefined,
       },
       startX: event.clientX,
       startY: event.clientY,

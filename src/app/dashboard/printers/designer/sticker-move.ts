@@ -32,7 +32,33 @@ export type Box = {
   yMm: number;
   widthMm: number;
   heightMm: number;
+  /** Set for text fields; their height cannot go below one line of this size. */
+  fontSizeMm?: number;
 };
+
+// The renderer's line height is 1.25 x the font size; the extra 0.2 mm covers
+// its pixel rounding so a box at the minimum still passes the save-time fit check.
+function minHeightMm(box: Box, room: number): number {
+  const line = box.fontSizeMm
+    ? Math.ceil((box.fontSizeMm * 1.25 + 0.2) * 10) / 10
+    : MIN_ELEMENT_MM;
+  return Math.min(Math.max(MIN_ELEMENT_MM, line), room);
+}
+
+// Brings a box that starts outside the margins back inside them, so the
+// clamp bounds below can never invert.
+function insideMargins(template: StickerTemplate, box: Box): Box {
+  const m = template.marginMm;
+  const widthMm = Math.min(box.widthMm, template.widthMm - 2 * m);
+  const heightMm = Math.min(box.heightMm, template.heightMm - 2 * m);
+  return {
+    ...box,
+    widthMm,
+    heightMm,
+    xMm: Math.max(m, Math.min(template.widthMm - m - widthMm, box.xMm)),
+    yMm: Math.max(m, Math.min(template.heightMm - m - heightMm, box.yMm)),
+  };
+}
 
 const between = (value: number, low: number, high: number) =>
   Math.max(low, Math.min(high, value));
@@ -46,7 +72,7 @@ const between = (value: number, low: number, high: number) =>
 export function resizeBox(
   template: StickerTemplate,
   handle: ResizeHandle,
-  start: Box,
+  from: Box,
   {
     dx,
     dy,
@@ -54,6 +80,8 @@ export function resizeBox(
   }: { dx: number; dy: number; keepAspect?: boolean },
 ): Box {
   const m = template.marginMm;
+  const start = insideMargins(template, from);
+  const minH = minHeightMm(start, template.heightMm - 2 * m);
   const right = start.xMm + start.widthMm;
   const bottom = start.yMm + start.heightMm;
   let left = start.xMm;
@@ -64,13 +92,9 @@ export function resizeBox(
     left = between(left + dx, m, right - MIN_ELEMENT_MM);
   if (handle.includes("e"))
     newRight = between(right + dx, left + MIN_ELEMENT_MM, template.widthMm - m);
-  if (handle.includes("n")) top = between(top + dy, m, bottom - MIN_ELEMENT_MM);
+  if (handle.includes("n")) top = between(top + dy, m, bottom - minH);
   if (handle.includes("s"))
-    newBottom = between(
-      bottom + dy,
-      top + MIN_ELEMENT_MM,
-      template.heightMm - m,
-    );
+    newBottom = between(bottom + dy, top + minH, template.heightMm - m);
   const moved = {
     xMm: left,
     yMm: top,
@@ -170,16 +194,16 @@ export function clampSize(
   width: number,
   height: number,
 ) {
-  const size = (value: number, at: number, extent: number) =>
-    round1(
-      Math.max(
-        MIN_ELEMENT_MM,
-        Math.min(extent - template.marginMm - at, value),
-      ),
-    );
+  const size = (value: number, at: number, extent: number, min: number) =>
+    round1(Math.max(min, Math.min(extent - template.marginMm - at, value)));
   return {
-    widthMm: size(width, element.xMm, template.widthMm),
-    heightMm: size(height, element.yMm, template.heightMm),
+    widthMm: size(width, element.xMm, template.widthMm, MIN_ELEMENT_MM),
+    heightMm: size(
+      height,
+      element.yMm,
+      template.heightMm,
+      minHeightMm(element, template.heightMm - 2 * template.marginMm),
+    ),
   };
 }
 

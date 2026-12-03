@@ -77,16 +77,45 @@ describe("resizeBox", () => {
   });
 });
 
+describe("text field minimum height", () => {
+  const field = { ...box, fontSizeMm: 4 };
+  it("stops a drag at one line of the font size", () => {
+    const shrunk = resizeBox(template, "s", field, { dx: 0, dy: -999 });
+    expect(shrunk.heightMm).toBeGreaterThanOrEqual(4 * 1.25);
+    expect(shrunk.heightMm).toBeLessThan(6);
+  });
+
+  it("applies to typed heights too, but not to boxes without a font", () => {
+    expect(clampSize(template, { ...field }, 5, 2).heightMm).toBeGreaterThan(5);
+    expect(clampSize(template, box, 5, 2).heightMm).toBe(MIN_ELEMENT_MM);
+  });
+});
+
+describe("a box that starts outside the margins", () => {
+  it("is brought back inside so the handle still resizes", () => {
+    const outside = { xMm: 0, yMm: 0, widthMm: 10, heightMm: 8 };
+    const grown = resizeBox(template, "se", outside, { dx: 5, dy: 5 });
+    expect(grown.xMm).toBe(m);
+    expect(grown.yMm).toBe(m);
+    expect(grown.widthMm).toBe(15);
+    expect(grown.heightMm).toBe(13);
+    const far = { xMm: W, yMm: H, widthMm: 10, heightMm: 8 };
+    const shrunk = resizeBox(template, "nw", far, { dx: 3, dy: 3 });
+    expect(shrunk.xMm + shrunk.widthMm).toBeLessThanOrEqual(W - m);
+    expect(shrunk.widthMm).toBe(7);
+  });
+});
+
 describe("clampEdit", () => {
   const [first] = template.elements;
   it("clamps a typed position and size instead of refusing them", () => {
-    const element = { ...first, xMm: 5, yMm: 5, widthMm: 10, heightMm: 5 };
+    const element = { ...first, xMm: 5, yMm: 5, widthMm: 10, heightMm: 12 };
     expect(clampEdit(template, element, { xMm: 999 })).toMatchObject({
       xMm: W - m - 10,
     });
     expect(clampEdit(template, element, { widthMm: 999 })).toEqual({
       widthMm: W - m - 5,
-      heightMm: 5,
+      heightMm: 12,
     });
     expect(clampEdit(template, element, { fontSizeMm: 4 } as never)).toEqual({
       fontSizeMm: 4,
