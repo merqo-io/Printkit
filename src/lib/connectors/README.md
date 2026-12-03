@@ -26,7 +26,9 @@ new brand is one driver file inside an existing connector.
   result types. `outputFormat` says what a driver needs from a label layout:
   `png` (rasterized by `../label-raster.ts`) or `markup` (translated into
   the brand's own tag language, because some printers cannot accept a
-  full-label image).
+  full-label image). `RenderedJob` is either a label job (`layout`) or a
+  receipt job (`receipt`, built by `../receipt-layout.ts`); the Feie driver
+  uses that to choose `Open_printMsg` over `Open_printLabelMsg`.
 - `registry.ts` — `registerDriver`/`getDriverMeta`/`listDriverMeta`/
   `isDriverAvailable`: driver id to metadata. Registering the same id twice
   throws rather than silently replacing a driver. `isDriverAvailable` is how
