@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Printer catalog: each model is a label or receipt printer, the add-printer cards show a Label or Receipt badge, and the Feie FP-N80WC (80 mm receipt and kitchen-ticket printer) is listed, untested on real hardware.
 - Designer: fields can be removed from an X on each chip in the Fields list or with Delete/Backspace on the sticker, as well as from the panel; removal is undoable and the last element stays.
 - The first-run panel shows the signed-in account under the qkit step ("Signed in as ... Use the same account in qkit."), so a vendor who sees no booths can tell they are signed in to printkit and qkit as different accounts.
 

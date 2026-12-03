@@ -116,11 +116,18 @@ describe("PrinterPicker", () => {
 
   it("puts the cheapest printer with no monthly cost first by default", () => {
     renderPicker();
-    expect(cardNames().slice(0, 3)).toEqual([
+    expect(cardNames().slice(0, 4)).toEqual([
       "FP-N20W",
+      "FP-N80WC",
       "mC-Label2",
       "FP-N20H",
     ]);
+  });
+
+  it("tells receipt printers from label printers", () => {
+    renderPicker();
+    expect(screen.getAllByText("Receipt")).toHaveLength(1);
+    expect(screen.getAllByText("Label").length).toBeGreaterThan(1);
   });
 
   it("states each printer's monthly cost", () => {
