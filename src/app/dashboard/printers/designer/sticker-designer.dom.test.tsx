@@ -508,6 +508,139 @@ describe("sticker designer prototype", () => {
       screen.getByRole("button", { name: "Select Booth name" }),
     ).toBeInTheDocument();
   });
+  describe("removing and editing", () => {
+    it("removes a field with its chip X and restores it with Undo", () => {
+      render(<StickerDesigner />);
+      fireEvent.click(
+        screen.getByRole("button", { name: "Remove Customer name" }),
+      );
+      expect(
+        screen.queryByRole("button", { name: "Select Customer name" }),
+      ).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+      expect(
+        screen.getByRole("button", { name: "Select Customer name" }),
+      ).toBeInTheDocument();
+    });
+    it("removes the selected canvas element with Delete or Backspace", () => {
+      render(<StickerDesigner />);
+      const field = screen.getByRole("button", {
+        name: "Select Customer name",
+      });
+      fireEvent.keyDown(field, { key: "Delete" });
+      expect(
+        screen.queryByRole("button", { name: "Select Customer name" }),
+      ).not.toBeInTheDocument();
+      const other = screen.getAllByRole("button", { name: /^Select / })[0];
+      fireEvent.keyDown(other, { key: "Backspace" });
+      expect(screen.getAllByRole("button", { name: /^Select / })).toHaveLength(
+        defaultStickerTemplate.elements.length - 2,
+      );
+    });
+    it("selects and focuses the adjacent element after Delete", async () => {
+      render(<StickerDesigner />);
+      const [first, second] = screen.getAllByRole("button", {
+        name: /^Select /,
+      });
+      const nextName = second.getAttribute("aria-label");
+      fireEvent.keyDown(first, { key: "Delete" });
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: nextName as string })).toBe(
+          document.activeElement,
+        ),
+      );
+      expect(
+        screen.getByRole("button", { name: nextName as string }),
+      ).toHaveAttribute("aria-pressed", "true");
+    });
+    it("never removes the last element", () => {
+      render(<StickerDesigner />);
+      const count = defaultStickerTemplate.elements.length;
+      for (let index = 0; index < count; index += 1) {
+        const [first] = screen.getAllByRole("button", { name: /^Select / });
+        fireEvent.keyDown(first, { key: "Delete" });
+      }
+      expect(screen.getAllByRole("button", { name: /^Select / })).toHaveLength(
+        1,
+      );
+      expect(
+        screen.getByRole("button", { name: "Remove field" }),
+      ).toBeDisabled();
+      expect(
+        screen.getByRole("button", { name: /^Remove (?!field)/ }),
+      ).toBeDisabled();
+    });
+    it("removes through the panel header button", () => {
+      render(<StickerDesigner />);
+      fireEvent.click(screen.getByRole("button", { name: "Remove field" }));
+      expect(screen.getAllByRole("button", { name: /^Select / })).toHaveLength(
+        defaultStickerTemplate.elements.length - 1,
+      );
+    });
+    it("titles the panel with the selected element and follows selection", () => {
+      render(<StickerDesigner />);
+      fireEvent.click(
+        screen.getByRole("button", { name: "Select Customer name" }),
+      );
+      expect(
+        screen.getByRole("heading", { name: "Editing: Customer name" }),
+      ).toBeInTheDocument();
+      const [other] = screen
+        .getAllByRole("button", { name: /^Select / })
+        .filter((button) => button.getAttribute("aria-pressed") === "false");
+      fireEvent.click(other);
+      expect(
+        screen.queryByRole("heading", { name: "Editing: Customer name" }),
+      ).not.toBeInTheDocument();
+    });
+    it("toggles bold and sets alignment from buttons", () => {
+      render(<StickerDesigner />);
+      const bold = screen.getByRole("button", { name: "Bold" });
+      const before = bold.getAttribute("aria-pressed");
+      fireEvent.click(bold);
+      expect(bold.getAttribute("aria-pressed")).not.toBe(before);
+      fireEvent.click(screen.getByRole("button", { name: "Align right" }));
+      expect(
+        screen.getByRole("button", { name: "Align right" }),
+      ).toHaveAttribute("aria-pressed", "true");
+    });
+  });
+  describe("print preview dialog", () => {
+    it("opens in a dialog with the image and closes", async () => {
+      const urlStatics = URL as unknown as Record<string, unknown>;
+      const original = {
+        createObjectURL: urlStatics.createObjectURL,
+        revokeObjectURL: urlStatics.revokeObjectURL,
+      };
+      urlStatics.createObjectURL = vi.fn(() => "blob:preview");
+      urlStatics.revokeObjectURL = vi.fn();
+      vi.stubGlobal(
+        "fetch",
+        vi
+          .fn()
+          .mockResolvedValue({ ok: true, blob: async () => new Blob(["x"]) }),
+      );
+      try {
+        render(<StickerDesigner />);
+        expect(screen.queryByRole("dialog")).toBeNull();
+        fireEvent.click(
+          screen.getByRole("button", { name: "Render print preview" }),
+        );
+        const dialog = await screen.findByRole("dialog");
+        expect(dialog).toHaveTextContent("Print preview");
+        expect(dialog).toHaveTextContent("does not print");
+        expect(
+          await screen.findByAltText("Rendered sample sticker"),
+        ).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Close" }));
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      } finally {
+        urlStatics.createObjectURL = original.createObjectURL;
+        urlStatics.revokeObjectURL = original.revokeObjectURL;
+        vi.unstubAllGlobals();
+      }
+    });
+  });
   describe("logo", () => {
     const first = `${"a".repeat(8)}-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222.png`;
     const second = first.replace(
@@ -523,6 +656,26 @@ describe("sticker designer prototype", () => {
         },
       });
 
+    it("shows a styled upload control with focus styles and accepts a dropped file", async () => {
+      upload.mockResolvedValueOnce({
+        ok: true,
+        path: first,
+        url: "https://signed/1",
+      });
+      render(<StickerDesigner locationId="booth" />);
+      const control = screen.getByLabelText("Upload logo").closest("label");
+      expect(control?.className).toContain("has-[:focus-visible]:ring-2");
+      expect(control?.className).toContain("cursor-pointer");
+      fireEvent.drop(control as HTMLElement, {
+        dataTransfer: {
+          files: [
+            new File([new Uint8Array([1])], "logo.png", { type: "image/png" }),
+          ],
+        },
+      });
+      await screen.findByAltText("Logo");
+      expect(upload).toHaveBeenCalled();
+    });
     it("offers no upload without a booth", () => {
       render(<StickerDesigner />);
       expect(screen.queryByLabelText("Upload logo")).not.toBeInTheDocument();
