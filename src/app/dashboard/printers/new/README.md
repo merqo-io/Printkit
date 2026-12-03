@@ -14,7 +14,7 @@ The printer picker: choose a model for a booth from the catalog.
 - `page.dom.test.tsx` — the named booth, the no-parameter default, and that
   an unknown booth never opens another booth's picker.
 - `printer-picker.tsx` — filters (works with iPad alone, connection, label
-  width), sort, and cards. A card shows only the essentials (recommended mark, iPad-alone or helper-device badge, price, how it connects, label width) with at most one `InfoButton`, on the iPad badge; setup, monthly cost, testing status and notes sit behind one "Details" disclosure. The default
+  width), sort, and cards. A card shows only the essentials (recommended mark, a Label or Receipt badge, iPad-alone or helper-device badge, price, how it connects, label width; the label-width filter hides receipt printers) with at most one `InfoButton`, on the iPad badge; setup, monthly cost, testing status and notes sit behind one "Details" disclosure. The default
   sort and the "Recommended" badge come from `compareRecommended` and
   `isRecommended` in the catalog: printers that work with an iPad alone and
   cost nothing more first (cheapest first), 4G printers second, Bluetooth
