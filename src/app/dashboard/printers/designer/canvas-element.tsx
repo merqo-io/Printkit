@@ -61,6 +61,7 @@ export function CanvasElement({
     <>
       <button
         type="button"
+        data-element-id={element.id}
         aria-label={`Select ${field ? elementName(field) : "logo"}`}
         aria-describedby="designer-move-hint"
         aria-pressed={pressed}
@@ -89,7 +90,7 @@ export function CanvasElement({
         // Outside the button, which clips its content, so the tag can sit above the element.
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute z-10 -translate-y-full rounded-t-sm bg-blue-600 px-1.5 py-0.5 text-[11px] leading-none font-medium whitespace-nowrap text-white"
+          className="pointer-events-none absolute z-10 max-w-full -translate-y-full truncate rounded-t-sm bg-blue-600 px-1.5 py-0.5 text-[11px] leading-none font-medium whitespace-nowrap text-white"
           style={box}
         >
           {elementName(element)}

@@ -39,12 +39,18 @@ export function FieldChips({
               title={
                 canRemove ? `Remove ${name}` : removeBlockedReason(element.kind)
               }
+              aria-describedby={canRemove ? undefined : `${element.id}-blocked`}
               disabled={!canRemove}
               onClick={() => onRemove(element)}
               className="border-input hover:bg-muted focus-visible:ring-ring inline-flex size-8 items-center justify-center rounded-r-md border border-l-0 focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:size-11"
             >
               <X aria-hidden="true" className="size-4" />
             </button>
+            {!canRemove && (
+              <span id={`${element.id}-blocked`} className="sr-only">
+                {removeBlockedReason(element.kind)}
+              </span>
+            )}
           </div>
         );
       })}

@@ -17,6 +17,8 @@ import { arrowDelta, clampPosition, type DragState } from "./sticker-move";
 import { fitTemplateToSize } from "@/lib/sticker-fit";
 import { startTemplateFor } from "@/lib/sticker-start";
 import { PreviewDialog } from "./preview-dialog";
+import { focusCanvasElement, neighbourId } from "./element-focus";
+import { rejectedEditMessage } from "./update-error";
 import { FieldChips } from "./field-chips";
 import {
   discardLogo,
@@ -87,21 +89,13 @@ export function StickerDesigner({
       const resized =
         next.widthMm !== template.widthMm ||
         next.heightMm !== template.heightMm;
-      const pastEdge = result.error.issues.some(
-        (issue) =>
-          issue.message === "Element extends outside printable margins",
+      setError(
+        rejectedEditMessage(
+          result.error.issues,
+          resized,
+          Boolean(printer && printer.connector !== "vendor_cloud"),
+        ),
       );
-      let message =
-        "The label or a field extends outside the printable margins. Adjust the field or use a larger label.";
-      if (resized && pastEdge) {
-        const canMatch = printer && printer.connector !== "vendor_cloud";
-        message = `Some fields extend past the new size. ${
-          canMatch
-            ? 'Press "Match printer size" to fit them, or move the fields first.'
-            : "Move or shrink those fields first."
-        }`;
-      }
-      setError(message);
       return;
     }
     invalidate();
@@ -281,7 +275,9 @@ export function StickerDesigner({
       (element) => element.id !== target.id,
     );
     update({ ...template, elements });
-    setSelectedId(elements[0].id);
+    const nextId = neighbourId(template.elements, elements, target.id);
+    setSelectedId(nextId);
+    focusCanvasElement(nextId);
     if (target.kind === "logo" && locationId)
       discardLogo(locationId, target.path, forgetLogoUrl);
   }
@@ -362,7 +358,10 @@ export function StickerDesigner({
       />
       <PreviewDialog
         open={previewOpen}
-        onOpenChange={setPreviewOpen}
+        onOpenChange={(open) => {
+          setPreviewOpen(open);
+          if (!open) setError("");
+        }}
         rendering={rendering}
         rendered={rendered}
         error={error}

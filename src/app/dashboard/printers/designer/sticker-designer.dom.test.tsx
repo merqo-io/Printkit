@@ -537,6 +537,22 @@ describe("sticker designer prototype", () => {
         defaultStickerTemplate.elements.length - 2,
       );
     });
+    it("selects and focuses the adjacent element after Delete", async () => {
+      render(<StickerDesigner />);
+      const [first, second] = screen.getAllByRole("button", {
+        name: /^Select /,
+      });
+      const nextName = second.getAttribute("aria-label");
+      fireEvent.keyDown(first, { key: "Delete" });
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: nextName as string })).toBe(
+          document.activeElement,
+        ),
+      );
+      expect(
+        screen.getByRole("button", { name: nextName as string }),
+      ).toHaveAttribute("aria-pressed", "true");
+    });
     it("never removes the last element", () => {
       render(<StickerDesigner />);
       const count = defaultStickerTemplate.elements.length;
@@ -616,12 +632,7 @@ describe("sticker designer prototype", () => {
         expect(
           await screen.findByAltText("Rendered sample sticker"),
         ).toBeInTheDocument();
-        // The dialog adds its own corner close button; the footer one comes last.
-        fireEvent.click(
-          screen
-            .getAllByRole("button", { name: "Close" })
-            .at(-1) as HTMLElement,
-        );
+        fireEvent.click(screen.getByRole("button", { name: "Close" }));
         await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
       } finally {
         urlStatics.createObjectURL = original.createObjectURL;

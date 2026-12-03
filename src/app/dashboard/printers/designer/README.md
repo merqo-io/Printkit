@@ -12,11 +12,11 @@ Each field on the preview is a focusable button named "Select <field>" and descr
 
 ## Editing and removing
 
-The selected element gets a solid outline and a name tag on the sticker, and an "Editing: <name>" panel (`position-panel.tsx`) directly under the Fields list. It groups Position (X/Y from the top-left, mm), Size, and for fields Text (size, a Bold toggle, align left/centre/right buttons). A field can be removed three ways: the X on its chip in the Fields list (`field-chips.tsx`), Delete or Backspace on a focused canvas element, or Remove in the panel header. All three go through `removeElement`, so they land on the Undo history and a removed logo still discards its stored file. The last element cannot be removed; the controls are disabled with a title saying why.
+The selected element gets a solid outline and a name tag on the sticker, and an "Editing: <name>" panel (`position-panel.tsx`) directly under the Fields list. It groups Position (X/Y from the top-left, mm), Size, and for fields Text (size, a Bold toggle, align left/centre/right buttons). A field can be removed three ways: the X on its chip in the Fields list (`field-chips.tsx`), Delete or Backspace on a focused canvas element, or Remove in the panel header. All three go through `removeElement`, so they land on the Undo history and a removed logo still discards its stored file. The last element cannot be removed; the controls are disabled with a title saying why. The same reason is exposed to screen readers through an `sr-only` description. After a removal the neighbouring element (the next one, or the previous when the last was removed) becomes selected and its canvas button takes focus (`element-focus.ts`); `element-name.ts` holds the display names and the blocked-removal reason, and `update-error.ts` the message for a rejected edit.
 
 ## Print preview
 
-"Render print preview" opens a dialog (`preview-dialog.tsx`, built on the shared `Dialog` from `@merqo/ui/primitives`) that shows the rendering state, the image, any render error and a Close button. Re-opening re-renders. Any edit bumps `previewVersion`, drops the image and closes the dialog.
+"Render print preview" opens a dialog (`preview-dialog.tsx`, built on the shared `Dialog` from `@merqo/ui/primitives`) that shows the rendering state, the image, any render error and a Close button. Its own Close button is the only one (the dialog's corner X is hidden), and closing clears the error so it cannot reappear under the page controls. Re-opening re-renders. Any edit bumps `previewVersion`, drops the image and closes the dialog.
 
 ## Logos
 
