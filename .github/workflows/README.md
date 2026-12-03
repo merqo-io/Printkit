@@ -43,6 +43,10 @@ secret scan, dependency audit).
 
 The `readme-freshness` gate skips `.claude/.harness-base/`, a snapshot of seeded harness files with no READMEs of its own.
 
+## Timeouts and concurrency
+
+Every job in `ci.yml` and `security.yml` sets `timeout-minutes` (twice the slowest recent successful run, minimum 10; CodeQL 30) so a hung job cannot burn runner minutes. Both files also share a workflow-level `concurrency` group keyed on the PR number or ref: a new push to a PR cancels its in-flight run, while pushes to `main` and `staging` and scheduled runs always finish.
+
 ## Parent
 
 [.github](../README.md)
