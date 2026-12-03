@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { buildReceipt, type PaperWidthMm } from "./receipt-layout";
-import { rasterizeReceipt, receiptWidthPx } from "./receipt-raster";
+import { createCanvas } from "@napi-rs/canvas";
+import { registerFonts } from "./label-raster";
+import { fitFont, rasterizeReceipt, receiptWidthPx } from "./receipt-raster";
 import type { ReceiptPayload } from "./receipt-payload";
 
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -49,5 +51,43 @@ describe("rasterizeReceipt", () => {
     });
     const png = await rasterizeReceipt(receipt);
     expect(png.subarray(0, 8)).toEqual(PNG_MAGIC);
+  });
+});
+
+describe("fitFont", () => {
+  it("shrinks a full-width line to fit the printable width", () => {
+    registerFonts();
+    const ctx = createCanvas(10, 10).getContext("2d");
+    const width = receiptWidthPx(58);
+    const text = "W".repeat(32);
+    fitFont(ctx, text, { scale: 1, bold: false }, width);
+    expect(ctx.measureText(text).width).toBeLessThanOrEqual(width);
+  });
+
+  it("keeps the base size when the text already fits", () => {
+    registerFonts();
+    const ctx = createCanvas(10, 10).getContext("2d");
+    expect(fitFont(ctx, "Tea", { scale: 1, bold: false }, 384)).toContain(
+      "24px",
+    );
+  });
+
+  it("rasterises a long two-column row at 58mm", async () => {
+    const receipt = buildReceipt(
+      {
+        _printkit_receipt: "v1",
+        order_number: "1",
+        items: [
+          {
+            name: "Roasted chicken noodle set with extra egg",
+            qty: 12,
+            price: 123.45,
+          },
+        ],
+      },
+      { variant: "customer", paperWidthMm: 58 },
+    );
+    const png = await rasterizeReceipt(receipt);
+    expect(png.readUInt32BE(16)).toBe(receiptWidthPx(58));
   });
 });

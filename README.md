@@ -218,3 +218,5 @@ The printers "More" menu uses `@merqo/ui/primitives`' `DropdownMenu`, and the la
 The in-browser virtual printer (`/dashboard/printers/virtual`) keeps polling in a background tab by running its timer in a Web Worker, resumes after a reload, and counts as online for 5 minutes after its last poll.
 
 AGENTS.md and DESIGN.md follow the same convention: kit names in PascalCase (QKit, PayKit, PrintKit), merqo in lowercase; code, paths and identifiers keep their literal form.
+
+Receipt and kitchen-ticket rendering (58 and 80 mm paper, customer and kitchen copies) is a library for now: `src/lib/receipt-*.ts` builds the layout and PNG, and the Feie driver prints it through `Open_printMsg`.

@@ -107,7 +107,8 @@ function receiptLine(block: ReceiptBlock, paper: PaperWidthMm): string {
   if (block.kind === "cut") return "<CUT>";
   if (block.kind === "qr") return `<QR>${escapeMarkup(block.value)}</QR>`;
 
-  const cols = columnsFor(paper, block.size);
+  // Feie has one double size, so "huge" prints at the same width as "large".
+  const cols = columnsFor(paper, block.size === "normal" ? "normal" : "large");
   const big = block.size !== "normal";
   const wrap = (inner: string) => {
     const bolded = block.bold && !big ? `<BOLD>${inner}</BOLD>` : inner;

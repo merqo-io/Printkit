@@ -1,4 +1,4 @@
-import { createCanvas } from "@napi-rs/canvas";
+import { createCanvas, type SKRSContext2D } from "@napi-rs/canvas";
 import { binarize, fontStack, registerFonts } from "@/lib/label-raster";
 import { mmToPx } from "@/lib/mm";
 import {
@@ -18,6 +18,25 @@ const BASE_LINE_PX = 32;
 const BASE_FONT_PX = 24;
 const DIVIDER_PX = 16;
 const PADDING_PX = 8;
+const ROW_GAP_PX = 8;
+const MIN_FONT_PX = 12;
+
+/** Proportional glyphs can run wider than the cell grid, so shrink to fit. */
+export function fitFont(
+  ctx: SKRSContext2D,
+  text: string,
+  style: { scale: number; bold: boolean },
+  maxWidth: number,
+): string {
+  const { scale, bold } = style;
+  let px = BASE_FONT_PX * scale;
+  ctx.font = fontStack(px, bold);
+  while (px > MIN_FONT_PX && ctx.measureText(text).width > maxWidth) {
+    px -= 1;
+    ctx.font = fontStack(px, bold);
+  }
+  return ctx.font;
+}
 
 export function receiptWidthPx(paperWidthMm: PaperWidthMm): number {
   return mmToPx(PRINTABLE_MM[paperWidthMm], RECEIPT_DPI);
@@ -64,23 +83,30 @@ export async function rasterizeReceipt(receipt: Receipt): Promise<Buffer> {
       ctx.fillRect(0, mid - 1, width, 2);
     } else if (block.kind === "text") {
       const scale = SIZE_MULTIPLIER[block.size];
-      ctx.font = fontStack(BASE_FONT_PX * scale, block.bold);
+      const indentPx = block.indent * cellPx * scale;
+      ctx.font = fitFont(
+        ctx,
+        block.text,
+        { scale, bold: block.bold },
+        width - indentPx,
+      );
       ctx.textAlign = block.align;
-      const anchor = {
-        left: block.indent * cellPx * scale,
-        center: width / 2,
-        right: width,
-      };
+      const anchor = { left: indentPx, center: width / 2, right: width };
       ctx.fillText(block.text, anchor[block.align], mid);
     } else if (block.kind === "row") {
-      ctx.font = fontStack(
-        BASE_FONT_PX * SIZE_MULTIPLIER[block.size],
-        block.bold,
+      const scale = SIZE_MULTIPLIER[block.size];
+      ctx.font = fitFont(ctx, block.right, { scale, bold: block.bold }, width);
+      const rightWidth = ctx.measureText(block.right).width;
+      ctx.textAlign = "right";
+      ctx.fillText(block.right, width, mid);
+      ctx.font = fitFont(
+        ctx,
+        block.left,
+        { scale, bold: block.bold },
+        width - rightWidth - ROW_GAP_PX,
       );
       ctx.textAlign = "left";
       ctx.fillText(block.left, 0, mid);
-      ctx.textAlign = "right";
-      ctx.fillText(block.right, width, mid);
     }
     y += h;
   }

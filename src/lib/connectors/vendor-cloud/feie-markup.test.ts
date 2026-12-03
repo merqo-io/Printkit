@@ -214,6 +214,27 @@ describe("toFeieReceiptMarkup", () => {
     );
   });
 
+  it("pads huge right-aligned text to the double-size width", () => {
+    const receipt: Receipt = {
+      paperWidthMm: 58,
+      variant: "customer",
+      blocks: [
+        {
+          kind: "text",
+          text: "ab",
+          align: "right",
+          size: "huge",
+          bold: true,
+          indent: 0,
+        },
+        { kind: "cut" },
+      ],
+    };
+    expect(toFeieReceiptMarkup(receipt)).toBe(
+      `<B>${" ".repeat(14)}ab</B><BR><CUT>`,
+    );
+  });
+
   it("drops whole lines over the content limit but keeps the cut", () => {
     const many = {
       ...receiptPayload,
