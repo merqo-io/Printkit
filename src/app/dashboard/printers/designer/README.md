@@ -10,6 +10,12 @@ Without `?location` the page opens the first booth and shows a booth picker when
 
 Each field on the preview is a focusable button named "Select <field>" and described by the arrow-key instructions. Dragging and the arrow keys (1 mm, Shift 10 mm) share `clampPosition` in `sticker-move.ts`, so both stay inside the printable margins.
 
+## Resizing
+
+The selected element shows eight handles (corners and edges) in a pointer-transparent frame next to its button, so they never take the body's move-drag. Dragging one runs `resizeBox` in `sticker-move.ts`: the opposite edge stays fixed, the moving edge stops at the printable margin and at a 2 mm minimum, and a logo keeps its aspect ratio on corner handles. A drag is clamped, never rejected, and is one Undo entry (the pre-drag template is stored on the first change). Alt or Ctrl with an arrow key resizes by 1 mm (Shift 10 mm), Right and Down growing; the sr-only hint describes it.
+
+The panel's number inputs (`number-field.tsx`) keep the typed text as a draft. A value that clamping would not change is applied at once; anything else (empty, below the minimum, past the margins) waits for blur or Enter and is then clamped (`clampSize`, `clampPosition`) rather than refused. The message area under the settings has a fixed height so an error never makes the page taller.
+
 ## Editing and removing
 
 The selected element gets a solid outline and a name tag on the sticker, and an "Editing: <name>" panel (`position-panel.tsx`) directly under the Fields list. It groups Position (X/Y from the top-left, mm), Size, and for fields Text (size, a Bold toggle, align left/centre/right buttons). A field can be removed three ways: the X on its chip in the Fields list (`field-chips.tsx`), Delete or Backspace on a focused canvas element, or Remove in the panel header. All three go through `removeElement`, so they land on the Undo history and a removed logo still discards its stored file. The last element cannot be removed; the controls are disabled with a title saying why. The same reason is exposed to screen readers through an `sr-only` description. After a removal the neighbouring element (the next one, or the previous when the last was removed) becomes selected and its canvas button takes focus (`element-focus.ts`); `element-name.ts` holds the display names and the blocked-removal reason, and `update-error.ts` the message for a rejected edit.
