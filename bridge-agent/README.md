@@ -112,7 +112,7 @@ the running loop and use its bounded backoff without a process restart.
 
 ## Reproducible installation
 
-The installer requires the committed package-lock.json and runs npm ci with lifecycle scripts disabled. It explicitly rebuilds only the locked native Bluetooth/USB packages as the ordinary service user, then builds the agent and removes development dependencies. Root copies the completed files; dependency scripts never run as root. Shell source paths are passed as positional arguments, so spaces and apostrophes remain literal. The installer aborts on a failed locked install. The locked transitive dependency `cross-spawn` is 7.1.2.
+The installer requires the committed package-lock.json and runs npm ci with lifecycle scripts disabled. It explicitly rebuilds only the locked native Bluetooth/USB packages as the ordinary service user, then builds the agent and removes development dependencies. Root copies the completed files; dependency scripts never run as root. Shell source paths are passed as positional arguments, so spaces and apostrophes remain literal. The installer aborts on a failed locked install. The locked transitive dependency `cross-spawn` is 7.1.2, and `zod` is pinned to 4.6.6 through an `overrides` entry in package.json (the niimblue-node parent asks for ^3.25.76).
 
 Operator regression tests use a fake npm executable and temporary directories: node --test test/operators/*.test.mjs. Bluetooth installation and physical printing still require Raspberry Pi hardware validation.
 

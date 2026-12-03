@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Security
+
+- Resolved the open Dependabot alerts: pnpm overrides `minimatch` copies in the vulnerable range to 11.0.8, and bridge-agent overrides the transitive `zod` to 4.6.6.
+
 ### Added
 
 - Designer: fields can be removed from an X on each chip in the Fields list or with Delete/Backspace on the sticker, as well as from the panel; removal is undoable and the last element stays.
