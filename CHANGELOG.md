@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A QKit label that cannot print now says why: a booth with no printer or a label that fails to draw is marked failed instead of returning an unknown-job error or a crash, and a failed print reported by the browser always carries a reason. Overview shows "N labels waiting. Your printer isn't connected." with a Connect your printer button while labels are queued for a booth whose printer is offline.
+
 ### Security
 
 - Resolved the open Dependabot alerts: pnpm overrides `minimatch` copies in the vulnerable range to 11.0.8, and bridge-agent overrides the transitive `zod` to 4.6.6.

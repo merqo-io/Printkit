@@ -13,6 +13,9 @@ vi.mock("@/lib/print-jobs-list", () => ({
   countUnroutedJobs: vi.fn().mockResolvedValue(0),
   hasPrintedJob: vi.fn().mockResolvedValue(false),
 }));
+vi.mock("@/lib/waiting-jobs", () => ({
+  countWaitingJobs: vi.fn().mockResolvedValue(0),
+}));
 vi.mock("@/lib/sticker-design-status", () => ({
   hasStickerDesign: vi.fn().mockResolvedValue(true),
 }));
@@ -28,6 +31,7 @@ import {
   hasPrintedJob,
   listPrintJobs,
 } from "@/lib/print-jobs-list";
+import { countWaitingJobs } from "@/lib/waiting-jobs";
 import { hasStickerDesign } from "@/lib/sticker-design-status";
 import DashboardPage from "./page";
 
@@ -52,6 +56,26 @@ describe("DashboardPage", () => {
     vi.mocked(listPrintJobs).mockReset().mockResolvedValue([]);
     vi.mocked(hasPrintedJob).mockReset().mockResolvedValue(false);
     vi.mocked(hasStickerDesign).mockReset().mockResolvedValue(true);
+    vi.mocked(countWaitingJobs).mockReset().mockResolvedValue(0);
+  });
+
+  it("asks for waiting labels only at booths that are not online", async () => {
+    vi.mocked(listLocationPrinterSummaries).mockResolvedValue([
+      booth("offline"),
+    ]);
+    vi.mocked(countWaitingJobs).mockResolvedValue(2);
+    render(await DashboardPage());
+    expect(countWaitingJobs).toHaveBeenCalledWith({}, "vendor-1", ["loc-1"]);
+    expect(screen.getByText(/2 labels waiting/)).toBeVisible();
+  });
+
+  it("hides the waiting notice when the booth is online", async () => {
+    vi.mocked(listLocationPrinterSummaries).mockResolvedValue([
+      booth("online"),
+    ]);
+    render(await DashboardPage());
+    expect(countWaitingJobs).toHaveBeenCalledWith({}, "vendor-1", []);
+    expect(screen.queryByText(/labels waiting/)).not.toBeInTheDocument();
   });
 
   it("shows the signed-in account while no booth exists", async () => {
