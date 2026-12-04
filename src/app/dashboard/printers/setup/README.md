@@ -44,7 +44,7 @@ The page header (the shared `@merqo/ui` `PageHeader`) sets the "Printers" eyebro
 
 The virtual printer step links to `/dashboard/printers/virtual`.
 
-`bridge-setup.tsx` names the Bluetooth page "Connect a Bluetooth printer" and its switch "Printing", matching the page itself.
+`bridge-setup.tsx` names the Bluetooth page "Connect a Bluetooth printer" and tells the vendor to press Connect printer (the one control that replaced the old Printing switch and Pair button) on the device in the booth.
 
 The setup forms take `Button`, `Input`, `Label` and `cn` from `@merqo/ui/primitives`.
 

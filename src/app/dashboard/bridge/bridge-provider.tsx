@@ -53,6 +53,8 @@ export type BridgeContextValue = {
 };
 
 const HEARTBEAT_MS = 20_000;
+// Prefix of the ensureBridgePrinter error for a booth that uses another printer.
+const OTHER_PRINTER_ERROR = "This booth has another printer configured.";
 const LAST_BOOTH_KEY = "printkit:bridge-last-booth";
 
 function readLastBooth(): Booth | null {
@@ -132,6 +134,11 @@ export function BridgeProvider({
   const mountedRef = useRef(false);
   const drainingRef = useRef(false);
   const unsubscribeRef = useRef<(() => void) | null>(null);
+  // Holds the chosen device until the booth's printer row is confirmed, so a
+  // booth configured for another printer never claims a job.
+  const pendingClientRef = useRef<NiimbotBluetoothClient | null>(null);
+  // A ref so two clicks in the same frame cannot open two chooser dialogs.
+  const connectingRef = useRef(false);
   // A ref, not only state, so clicks in the same frame see it at once.
   const testPrintingRef = useRef(false);
   const [testPrinting, setTestPrinting] = useState(false);
@@ -143,9 +150,12 @@ export function BridgeProvider({
     if (mountedRef.current) setTestPrinting(false);
     unsubscribeRef.current?.();
     unsubscribeRef.current = null;
-    const client = clientRef.current;
+    connectingRef.current = false;
+    for (const client of [clientRef.current, pendingClientRef.current]) {
+      if (client) disconnectPrinter(client).catch(() => {});
+    }
     clientRef.current = null;
-    if (client) disconnectPrinter(client).catch(() => {});
+    pendingClientRef.current = null;
   }, []);
 
   useEffect(() => {
@@ -253,7 +263,7 @@ export function BridgeProvider({
   const locationId = booth?.locationId ?? null;
 
   useEffect(() => {
-    if (!locationId) return;
+    if (!locationId || !connected) return;
     const beat = () => {
       bridgeHeartbeat(locationId, clientRef.current !== null).catch(
         (err: unknown) => {
@@ -267,14 +277,15 @@ export function BridgeProvider({
     // reporting online and printing, which a hidden-tab pause would stop.
     const timer = setInterval(beat, HEARTBEAT_MS);
     return () => clearInterval(timer);
-  }, [locationId, printJob]);
+  }, [locationId, connected, printJob]);
 
-  useJobDelivery(vendorId, locationId, printJob);
+  useJobDelivery(vendorId, connected ? locationId : null, printJob);
 
   const connect = useCallback(
     async (targetId: string, label: string | null = null) => {
       // One booth per tab: another booth must be disconnected first.
-      if (state === "connecting" || state === "connected") return;
+      if (connectingRef.current || state === "connected") return;
+      connectingRef.current = true;
       const generation = generationRef.current;
       const isCurrent = () =>
         mountedRef.current && generationRef.current === generation;
@@ -288,10 +299,14 @@ export function BridgeProvider({
           await disconnectPrinter(client);
           return;
         }
-        clientRef.current = client;
+        pendingClientRef.current = client;
         unsubscribeRef.current?.();
         unsubscribeRef.current = onPrinterDisconnect(client, () => {
-          if (clientRef.current !== client) return;
+          if (
+            clientRef.current !== client &&
+            pendingClientRef.current !== client
+          )
+            return;
           drop();
           setState("lost");
           toast.error("Printer disconnected.");
@@ -302,8 +317,15 @@ export function BridgeProvider({
           drop();
           toast.error(registration.error);
           setState("error");
+          if (registration.error.startsWith(OTHER_PRINTER_ERROR)) {
+            writeLastBooth(null);
+            setLastBooth(null);
+          }
           return;
         }
+        clientRef.current = client;
+        pendingClientRef.current = null;
+        connectingRef.current = false;
         setState("connected");
         writeLastBooth(target);
         setLastBooth(target);
@@ -319,6 +341,8 @@ export function BridgeProvider({
         console.error("Pairing failed", err);
         toast.error("Could not pair with the printer.");
         setState("error");
+      } finally {
+        if (generationRef.current === generation) connectingRef.current = false;
       }
     },
     [state, drop, printJob],

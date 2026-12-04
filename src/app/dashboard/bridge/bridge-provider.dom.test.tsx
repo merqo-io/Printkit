@@ -49,6 +49,7 @@ import {
 import { useJobDelivery } from "./use-job-delivery";
 import { BridgeProvider } from "./bridge-provider";
 import { BridgePanel } from "./bridge-panel";
+import { BridgeConnect } from "./bridge-connect";
 import { BridgeHeaderStatus } from "./bridge-header-status";
 
 function Tree({ locationId = "loc-1" }: { locationId?: string }) {
@@ -129,6 +130,59 @@ describe("BridgeProvider with BridgePanel", () => {
     await waitFor(() => expect(disconnectPrinter).toHaveBeenCalled());
     expect(claimBridgeJob).not.toHaveBeenCalled();
     expect(printLabel).not.toHaveBeenCalled();
+  });
+
+  it("never delivers or claims jobs while the booth's printer is still being checked", async () => {
+    let resolveRegistration!: (v: { success: true }) => void;
+    vi.mocked(ensureBridgePrinter).mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveRegistration = resolve;
+      }),
+    );
+    renderPanel();
+    fireEvent.click(screen.getByRole("button", { name: /^connect printer$/i }));
+    await waitFor(() => expect(ensureBridgePrinter).toHaveBeenCalled());
+    expect(vi.mocked(useJobDelivery).mock.calls.at(-1)?.[1]).toBeNull();
+    expect(bridgeHeartbeat).not.toHaveBeenCalled();
+    await act(async () => deliveredJob()("job-1"));
+    expect(claimBridgeJob).not.toHaveBeenCalled();
+    await act(async () => resolveRegistration({ success: true }));
+    await waitFor(() =>
+      expect(screen.getByText("Connected")).toBeInTheDocument(),
+    );
+  });
+
+  it("opens one chooser however fast Connect is clicked", async () => {
+    renderPanel();
+    const button = screen.getByRole("button", { name: /^connect printer$/i });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(screen.getByText("Connected")).toBeInTheDocument(),
+    );
+    expect(connectPrinter).toHaveBeenCalledTimes(1);
+  });
+
+  it("forgets the remembered booth when it now uses another printer", async () => {
+    window.localStorage.setItem(
+      "printkit:bridge-last-booth",
+      JSON.stringify({ locationId: "loc-1", label: "Booth One" }),
+    );
+    vi.mocked(ensureBridgePrinter).mockResolvedValueOnce({
+      success: false,
+      error:
+        "This booth has another printer configured. Change its printer before pairing a B1.",
+    });
+    renderPanel();
+    fireEvent.click(
+      within(await screen.findByRole("status")).getByRole("button", {
+        name: "Reconnect printer",
+      }),
+    );
+    await waitFor(() => expect(disconnectPrinter).toHaveBeenCalled());
+    expect(
+      window.localStorage.getItem("printkit:bridge-last-booth"),
+    ).toBeNull();
   });
 
   it("offers the pair button again after a failed pairing", async () => {
@@ -677,6 +731,19 @@ describe("BridgeProvider with BridgePanel", () => {
       ).toBeInTheDocument();
       expect(screen.queryByRole("button")).not.toBeInTheDocument();
       expect(connectPrinter).not.toHaveBeenCalled();
+    });
+
+    it("shows only a one-line message in compact rows", () => {
+      vi.mocked(getBluetoothSupport).mockReturnValue("ios");
+      render(
+        <BridgeProvider vendorId="vendor-1">
+          <BridgeConnect locationId="loc-1" size="sm" />
+        </BridgeProvider>,
+      );
+      expect(
+        screen.getByText("Not available on iPhone or iPad."),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
 
     it("asks an unsupported desktop browser to switch to Chrome or Edge", () => {

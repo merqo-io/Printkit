@@ -24,6 +24,15 @@ const UNSUPPORTED_COPY: Record<
   },
 };
 
+const SHORT_UNSUPPORTED: Record<
+  Exclude<BluetoothSupport, "supported">,
+  string
+> = {
+  ios: "Not available on iPhone or iPad.",
+  "unsupported-browser": "Open in Chrome or Edge to connect.",
+  "insecure-context": "Open over https to connect.",
+};
+
 function UnsupportedAlert({
   support,
 }: {
@@ -55,7 +64,16 @@ export function BridgeConnect({
   const { support } = useBridge();
 
   if (support === null) return null;
-  if (support !== "supported") return <UnsupportedAlert support={support} />;
+  if (support !== "supported") {
+    if (size === "sm") {
+      return (
+        <p className="text-muted-foreground text-sm">
+          {SHORT_UNSUPPORTED[support]}
+        </p>
+      );
+    }
+    return <UnsupportedAlert support={support} />;
+  }
   return <BoothControl locationId={locationId} label={label} size={size} />;
 }
 
