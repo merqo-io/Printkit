@@ -16,3 +16,13 @@ export function payloadField(
   const value = payload[key];
   return typeof value === "string" ? value : fallback;
 }
+
+/** A positive whole number from the payload, else null. */
+export function payloadPositiveInt(payload: Json, key: string): number | null {
+  if (typeof payload !== "object" || payload === null || Array.isArray(payload))
+    return null;
+  const value = payload[key];
+  return typeof value === "number" && Number.isInteger(value) && value >= 1
+    ? value
+    : null;
+}

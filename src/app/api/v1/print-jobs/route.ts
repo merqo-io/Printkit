@@ -12,11 +12,16 @@ import {
 } from "@/lib/rate-limit";
 
 const SOURCE_REF_MAX = 128;
+// Receipts carry up to 100 items; label payloads are a few fields.
+const LABEL_PAYLOAD_MAX_BYTES = 4096;
 
 const bodySchema = z
   .object({
     vendor_id: z.uuid(),
-    payload: z.record(z.string(), z.unknown()),
+    payload: z.looseObject({
+      // Open orders ahead at creation plus one; printed on the label.
+      queue_position: z.number().int().min(1).max(9999).optional(),
+    }),
     source_ref: z.string().trim().min(1).max(SOURCE_REF_MAX),
     location_ref: z.string().trim().max(128).optional(),
     // Mirrors the DB check on print_jobs.job_type plus the API-only
@@ -29,6 +34,13 @@ const bodySchema = z
     {
       message: "label_batch requires labels and labels require label_batch",
     },
+  )
+  .refine(
+    (body) =>
+      body.job_type === "receipt" ||
+      new TextEncoder().encode(JSON.stringify(body.payload)).length <=
+        LABEL_PAYLOAD_MAX_BYTES,
+    { message: "payload is too large" },
   )
   .refine(
     (body) =>
