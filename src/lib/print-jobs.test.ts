@@ -984,6 +984,79 @@ describe("label batches", () => {
     ).toMatchObject({ ok: false, status: 422 });
     expect(dispatchJobMock).not.toHaveBeenCalled();
   });
+  it("logs the database error code and message on a 500, never the payload", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    rpcMock.mockResolvedValue({
+      data: null,
+      error: {
+        code: "42883",
+        message: "function missing",
+        details: "d",
+        hint: "h",
+      },
+    });
+    expect(
+      await createPrintJob({
+        vendorId: "vendor-secret-id",
+        sourceKit: "qkit",
+        sourceRef: "order",
+        payload: { customer: "Alice" },
+        labels: [{ item_name: "Tea" }],
+      }),
+    ).toMatchObject({ ok: false, status: 500 });
+    expect(spy).toHaveBeenCalledWith("create_label_batch failed", {
+      code: "42883",
+      message: "function missing",
+      details: "d",
+      hint: "h",
+    });
+    const logged = JSON.stringify(spy.mock.calls);
+    expect(logged).not.toContain("Alice");
+    expect(logged).not.toContain("Tea");
+    expect(logged).not.toContain("vendor-secret-id");
+    spy.mockRestore();
+  });
+  it("logs and returns 400 for an invalid label batch without calling the RPC", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    rpcMock.mockClear();
+    expect(
+      await createPrintJob({
+        vendorId: "v",
+        sourceKit: "qkit",
+        sourceRef: "order",
+        payload: {},
+        jobType: "label_batch",
+        labels: [],
+      }),
+    ).toMatchObject({ ok: false, status: 400 });
+    expect(spy).toHaveBeenCalledWith(
+      "create_label_batch failed",
+      "invalid label batch",
+    );
+    expect(rpcMock).not.toHaveBeenCalledWith(
+      "create_label_batch",
+      expect.anything(),
+    );
+    spy.mockRestore();
+  });
+  it("logs when the batch RPC returns no row", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    rpcMock.mockResolvedValue({ data: [], error: null });
+    expect(
+      await createPrintJob({
+        vendorId: "v",
+        sourceKit: "qkit",
+        sourceRef: "order",
+        payload: {},
+        labels: [{ item_name: "Tea" }],
+      }),
+    ).toMatchObject({ ok: false, status: 500 });
+    expect(spy).toHaveBeenCalledWith(
+      "create_label_batch failed",
+      "no row returned",
+    );
+    spy.mockRestore();
+  });
   it.each(["queued", "failed", "printed"])(
     "uses aggregate %s rather than the individual label status",
     async (status) => {
