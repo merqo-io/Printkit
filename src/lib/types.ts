@@ -175,6 +175,7 @@ export type Database = {
           id: string;
           job_type: string;
           location_id: string | null;
+          location_ref: string | null;
           payload: Json;
           printed_at: string | null;
           requeued_at: string | null;
@@ -192,6 +193,7 @@ export type Database = {
           id?: string;
           job_type?: string;
           location_id?: string | null;
+          location_ref?: string | null;
           payload: Json;
           printed_at?: string | null;
           requeued_at?: string | null;
@@ -209,6 +211,7 @@ export type Database = {
           id?: string;
           job_type?: string;
           location_id?: string | null;
+          location_ref?: string | null;
           payload?: Json;
           printed_at?: string | null;
           requeued_at?: string | null;
@@ -342,6 +345,28 @@ export type Database = {
           },
         ];
       };
+      location_aliases: {
+        Row: {
+          created_at: string;
+          external_ref: string;
+          id: string;
+          location_id: string;
+          source_kit: string;
+          vendor_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          external_ref: string;
+          id?: string;
+          location_id: string;
+          source_kit: string;
+          vendor_id: string;
+        };
+        Update: Partial<
+          Database["printkit"]["Tables"]["location_aliases"]["Insert"]
+        >;
+        Relationships: [];
+      };
       print_locations: {
         Row: {
           active: boolean;
@@ -428,6 +453,7 @@ export type Database = {
           p_payload: Json;
           p_labels: Json;
           p_location_id: string | null;
+          p_location_ref?: string | null;
         };
         Returns: { id: string; job_ids: string[] }[];
       };

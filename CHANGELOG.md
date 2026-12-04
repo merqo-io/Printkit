@@ -11,6 +11,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Label orders can carry `payload.queue_position` (integer 1 to 9999); the default label prints it as "Queue #n" under the ticket number. Non-production only: `/dashboard/bridge?dryrun=1` runs the bridge without a printer (after a confirmation, since it marks claimed orders printed) and shows the rendered labels. Label payloads over 4 KB are rejected.
 - Saved label designs gain a Queue position field; a design without one shows the position small in the bottom-right corner.
 
+### Fixed
+
+- A QKit label that cannot print now says why: a booth with no printer or a label that fails to draw is marked failed instead of returning an unknown-job error or a crash, and a failed print reported by the browser always carries a reason. Overview shows "N labels waiting. Your printer isn't connected." with a Connect your printer button while labels are queued for a booth whose printer is offline.
+
 ### Security
 
 - Resolved the open Dependabot alerts: pnpm overrides `minimatch` copies in the vulnerable range to 11.0.8, and bridge-agent overrides the transitive `zod` to 4.6.6.
@@ -25,6 +29,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Orders that arrived without a matching booth no longer sit waiting forever. Choosing a booth for one now teaches printkit that booth, so the vendor's other waiting orders from it move to the booth straight away and later orders go there on their own (migration 0020 adds `location_aliases` and `print_jobs.location_ref`). A job still without a booth after 30 minutes is marked failed with the reason `unrouted`, QKit is told, and History explains in plain words what to do. Failure messages for every reason now say what to do next.
 - Undo in the sticker designer keeps the selected field instead of jumping to the first one, and a typed number edit is now one Undo step instead of one per keystroke.
 - Onboarding copy: the printer picker starts with every printer shown (the iPad-only filter is off), says "second device" instead of "helper device" and links the guide's "why" section; first-run and booth setup steps link to the printer picker and name the "Print test label" button; the picker, login and no-booth messages link to QKit; the landing title no longer says Bluetooth only; About links the guides; the assign-booth toast says the label is being sent to the booth's printer.
 - Printer setup: reopening the cloud setup for a booth that already has an address now says "Your printer is set up" instead of offering "Create the address", which silently broke the working printer. "Make a new address" is a warning-styled button behind a confirm. The steps use plain wording (no CloudPRNT or iPad), an unknown booth link redirects to the add-printer page, and the connected state links to Back to printers and Design label (not for Feie printers).

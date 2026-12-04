@@ -44,15 +44,28 @@ export async function GET(_request: Request, context: RouteContext) {
   if (!job?.location_id) return notFound();
 
   const printer = await getPrinterByLocation(job.location_id);
-  if (!printer) return notFound();
+  if (!printer) {
+    console.error("bridge label: booth has no printer", job.id);
+    await updatePrintJobStatus(job.id, "failed", "driver_error");
+    return NextResponse.json(
+      { error: "This booth has no printer set up" },
+      { status: 422 },
+    );
+  }
 
   let png: Buffer;
   try {
     png = await renderJobForPrinter(job.payload as Json, printer);
   } catch (err) {
-    if (!(err instanceof ReceiptJobError)) throw err;
+    console.error("bridge label: render failed", job.id, err);
     await updatePrintJobStatus(job.id, "failed", "driver_error");
-    return NextResponse.json({ error: err.message }, { status: 422 });
+    // Only ReceiptJobError text is written for vendors; other errors may carry internals.
+    return err instanceof ReceiptJobError
+      ? NextResponse.json({ error: err.message }, { status: 422 })
+      : NextResponse.json(
+          { error: "Could not draw the label" },
+          { status: 500 },
+        );
   }
 
   return new Response(new Uint8Array(png), {

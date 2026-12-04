@@ -73,7 +73,12 @@ everything else sits flat here.
   or cross-vendor), `listActiveLocations` is checked as a fallback: a
   vendor with exactly one active location has no routing ambiguity, so
   the job auto-delivers there; zero or 2+ active locations leaves it
-  truly unrouted (`location_id: null`). Both the resolve and the fallback
+  truly unrouted (`location_id: null`). Between the direct match and that
+  fallback, `resolveLocationAlias` (print-locations.ts) looks up a booth the
+  vendor chose earlier in `location_aliases`; the job's original
+  `location_ref` is stored on the row so a later assignment can teach that
+  alias. Before inserting, `sweepUnroutedJobs` fails the vendor's expired
+  unrouted jobs. Both the resolve and the fallback
   are best-effort — a missing ref, an unresolved/cross-vendor match, or
   either lookup throwing is a no-op, never a rejection.
   `updatePrintJobStatus(jobId, status)`: the single choke point for
@@ -98,6 +103,7 @@ everything else sits flat here.
   (`[]`/`null`/a `{ok:false}` result plus a logged error) on a query error,
   never throwing.
 - `print-history.ts` — `listPrintHistoryPage`: 50 jobs per page behind a validated `created_at`/`id` cursor; throws on query errors and on a cursor that does not advance. `isHistoryCursor` lets the history page drop a malformed cursor instead of throwing.
+- `waiting-jobs.ts` / `waiting-jobs.test.ts` — `countWaitingJobs(supabase, vendorId, offlineLocationIds)`: queued routed jobs at booths whose printer is not online, read with the vendor session client.
 - `print-jobs-list.ts` — `listPrintJobs(supabase, vendorId)`: the vendor's
   own job history, newest first, narrowed to the `PrintJob` type (`status`/
   `job_type` as real literal unions instead of the generated `string`),
@@ -237,7 +243,11 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   idempotent timeout pass (expiry and unconfirmed sends) run at the start of
   every pull and status read instead of a cron. `dispatchJob` pushes to the
   maker's cloud for `vendor_cloud` printers and is a no-op for the pull
-  connectors, which wait for the device to ask.
+  connectors, which wait for the device to ask. `sweepUnroutedJobs(vendorId)`
+  fails queued jobs with no booth once they pass `JOB_EXPIRY_MS` (reason
+  `unrouted`, kit callback fired through the normal status path); it never
+  throws and runs from job creation, the Overview's unrouted count and the
+  History page. `sweepVendorJobs` adds `sweepLocation` for each active booth.
 - `brand-icon.tsx` — `brandIcon(size)` + `BRAND_INK`/`BRAND_PAPER`/`BRAND_MAGENTA`: the
   PrintKit "P" mark (paper letter on ink, magenta dot) as a `ReactElement` for
   `ImageResponse`-generated icons (favicon, apple-touch). Hex literals, not

@@ -53,6 +53,7 @@ function jobReturns(job: unknown, error: unknown = null) {
 beforeEach(() => {
   getUserMock.mockReset().mockResolvedValue({ data: { user: { id: "v1" } } });
   selectMock.mockReset();
+  updatePrintJobStatusMock.mockClear();
   getPrinterByLocationMock.mockReset().mockResolvedValue(printer);
   rasterizeLayoutMock.mockReset().mockResolvedValue(Buffer.from([1, 2, 3]));
   jobReturns({
@@ -131,9 +132,32 @@ describe("GET /api/bridge/jobs/[id]/label", () => {
     expect((await GET(request, context)).status).toBe(404);
   });
 
-  it("404s when the booth has no printer", async () => {
+  it("fails the job when the booth has no printer", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
     getPrinterByLocationMock.mockResolvedValue(null);
-    expect((await GET(request, context)).status).toBe(404);
+    const res = await GET(request, context);
+    expect(res.status).toBe(422);
+    expect(await res.json()).toEqual({
+      error: "This booth has no printer set up",
+    });
+    expect(updatePrintJobStatusMock).toHaveBeenCalledWith(
+      "11111111-1111-4111-8111-111111111111",
+      "failed",
+      "driver_error",
+    );
+  });
+
+  it("fails the job on an unexpected render error without throwing", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    rasterizeLayoutMock.mockRejectedValue(new Error("sharp exploded"));
+    const res = await GET(request, context);
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: "Could not draw the label" });
+    expect(updatePrintJobStatusMock).toHaveBeenCalledWith(
+      "11111111-1111-4111-8111-111111111111",
+      "failed",
+      "driver_error",
+    );
   });
 
   it("404s on a read error rather than leaking it", async () => {

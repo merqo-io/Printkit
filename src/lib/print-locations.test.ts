@@ -9,6 +9,8 @@ import {
   createOrUpdatePrintLocation,
   resolveActiveLocation,
   listActiveLocations,
+  resolveLocationAlias,
+  saveLocationAlias,
 } from "./print-locations";
 
 describe("createOrUpdatePrintLocation", () => {
@@ -162,5 +164,96 @@ describe("listActiveLocations", () => {
 
     const result = await listActiveLocations("vendor-1");
     expect(result).toEqual([]);
+  });
+});
+
+function eqChain(result: unknown, depth: number) {
+  const maybeSingle = vi.fn().mockResolvedValue(result);
+  let node: unknown = { maybeSingle };
+  for (let i = 0; i < depth; i++) {
+    const inner = node;
+    node = { eq: vi.fn().mockReturnValue(inner) };
+  }
+  return node;
+}
+
+describe("resolveLocationAlias", () => {
+  it("returns the aliased location when it is still active", async () => {
+    fromMock
+      .mockReturnValueOnce({
+        select: () =>
+          eqChain({ data: { location_id: "loc-1" }, error: null }, 3),
+      })
+      .mockReturnValueOnce({
+        select: () => eqChain({ data: { id: "loc-1" }, error: null }, 3),
+      });
+    expect(await resolveLocationAlias("vendor-1", "qkit", "booth-9")).toBe(
+      "loc-1",
+    );
+  });
+
+  it("returns null when no alias exists", async () => {
+    fromMock.mockReturnValueOnce({
+      select: () => eqChain({ data: null, error: null }, 3),
+    });
+    expect(
+      await resolveLocationAlias("vendor-1", "qkit", "booth-9"),
+    ).toBeNull();
+  });
+
+  it("returns null when the aliased location is inactive or gone", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    fromMock
+      .mockReturnValueOnce({
+        select: () =>
+          eqChain(
+            { data: { location_id: "loc-1" }, error: { message: "x" } },
+            3,
+          ),
+      })
+      .mockReturnValueOnce({
+        select: () => eqChain({ data: null, error: null }, 3),
+      });
+    expect(
+      await resolveLocationAlias("vendor-1", "qkit", "booth-9"),
+    ).toBeNull();
+  });
+});
+
+describe("saveLocationAlias", () => {
+  it("upserts on the vendor, kit and external ref", async () => {
+    const upsert = vi.fn().mockResolvedValue({ error: null });
+    fromMock.mockReturnValue({ upsert });
+    const ok = await saveLocationAlias({
+      vendorId: "vendor-1",
+      sourceKit: "qkit",
+      externalRef: "booth-9",
+      locationId: "loc-1",
+    });
+    expect(ok).toBe(true);
+    expect(upsert).toHaveBeenCalledWith(
+      {
+        vendor_id: "vendor-1",
+        source_kit: "qkit",
+        external_ref: "booth-9",
+        location_id: "loc-1",
+      },
+      { onConflict: "vendor_id,source_kit,external_ref" },
+    );
+  });
+
+  it("reports failure without throwing", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    fromMock.mockReturnValue({
+      upsert: vi.fn().mockResolvedValue({ error: { message: "boom" } }),
+    });
+    expect(
+      await saveLocationAlias({
+        vendorId: "v",
+        sourceKit: "qkit",
+        externalRef: "r",
+        locationId: "l",
+      }),
+    ).toBe(false);
   });
 });

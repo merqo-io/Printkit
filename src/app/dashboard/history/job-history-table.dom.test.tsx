@@ -18,6 +18,7 @@ vi.mock("./actions", () => ({
 
 const JOB: PrintJob = {
   batch_id: null,
+  location_ref: null,
   id: "job-1",
   vendor_id: "vendor-1",
   job_type: "label",
@@ -108,10 +109,11 @@ describe("JobHistoryTable", () => {
   });
 
   it.each([
-    ["expired", /did not pick this label up in time/i],
+    ["expired", /did not pick this label up within 30 minutes/i],
     ["printer_offline", /printer was offline/i],
     ["driver_error", /could not take this label/i],
     ["device_reported_error", /no paper or an open lid/i],
+    ["unrouted", /No booth matched this order/i],
     [null, /did not print\. Check the printer/i],
     ["something_new", /did not print\. Check the printer/i],
   ])("explains a failed job with reason %s in plain words", (reason, text) => {
@@ -265,7 +267,7 @@ describe("JobHistoryCards", () => {
       />,
     );
     expect(
-      screen.getByText(/did not pick this label up in time/i),
+      screen.getByText(/did not pick this label up within 30 minutes/i),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /reprint/i }),
