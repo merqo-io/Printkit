@@ -18,9 +18,11 @@ export const metadata: Metadata = {
 function BridgeBody({
   locations,
   preselectedLocationId,
+  dryRun,
 }: {
   locations: { id: string; label: string }[];
   preselectedLocationId: string | null;
+  dryRun: boolean;
 }) {
   if (locations.length === 0) {
     return (
@@ -34,7 +36,9 @@ function BridgeBody({
     preselectedLocationId ?? (locations.length === 1 ? locations[0].id : null);
   if (resolvedId) {
     const label = locations.find((loc) => loc.id === resolvedId)?.label ?? null;
-    return <BridgePanel locationId={resolvedId} label={label} />;
+    return (
+      <BridgePanel locationId={resolvedId} label={label} dryRun={dryRun} />
+    );
   }
   return <BridgeLocationGate locations={locations} />;
 }
@@ -43,10 +47,11 @@ export default async function BridgePage({
   searchParams,
 }: {
   // booth = a location's source_ref; skips the picker when it matches.
-  searchParams: Promise<{ booth?: string }>;
+  // dryrun=1 is a non-production check: it marks real orders printed.
+  searchParams: Promise<{ booth?: string; dryrun?: string }>;
 }) {
   const { user } = await getVendorSession();
-  const [locations, { booth }] = await Promise.all([
+  const [locations, { booth, dryrun }] = await Promise.all([
     listActiveLocations(user.id),
     searchParams,
   ]);
@@ -67,6 +72,7 @@ export default async function BridgePage({
         <BridgeBody
           locations={locations}
           preselectedLocationId={preselectedLocationId}
+          dryRun={dryrun === "1" && process.env.VERCEL_ENV !== "production"}
         />
       </Panel>
     </div>

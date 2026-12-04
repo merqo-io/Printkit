@@ -224,3 +224,5 @@ The printer picker at `/dashboard/printers/new` starts with every printer shown,
 Receipt and kitchen-ticket printing (58 and 80 mm paper): `POST /api/v1/print-jobs` with `job_type: "receipt"` stores one order as a customer job and a kitchen job (`<source_ref>:customer`, `<source_ref>:kitchen`). `src/lib/receipt-*.ts` builds the layout and PNG; the cloud-poll and Virtual printers get the PNG, and the Feie driver prints it through `Open_printMsg`. Printkit only prints Paid or Unpaid text and never handles payment.
 
 `/guides` also holds a plain-words glossary (booth, printer, label, order). Overview and Printers share one offline hint (`PrinterOfflineHint`), and Design label is hidden for Feie receipt printers.
+
+Label orders can carry an optional `queue_position` (printed as "Queue #n"), and `/dashboard/bridge?dryrun=1` runs the bridge without a printer outside production; details are in the changelog and the folder READMEs under `src/app/api/v1/print-jobs/` and `src/app/dashboard/bridge/`.
