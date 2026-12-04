@@ -53,8 +53,13 @@ vi.mock("@/lib/supabase/server", () => ({
               select: () => ({
                 eq: () => ({
                   eq: () => ({
-                    maybeSingle: () =>
-                      Promise.resolve({ data: { id: LOC }, error: null }),
+                    eq: (column: string, value: unknown) => {
+                      eqCalls.push([column, value]);
+                      return {
+                        maybeSingle: () =>
+                          Promise.resolve({ data: { id: LOC }, error: null }),
+                      };
+                    },
                   }),
                 }),
               }),
@@ -108,6 +113,12 @@ describe("assignPrintLocation learns the booth", () => {
     expect(dispatchJobMock).toHaveBeenCalledWith(JOB);
     expect(dispatchJobMock).toHaveBeenCalledWith("other-1");
     expect(dispatchJobMock).toHaveBeenCalledWith("other-2");
+  });
+
+  it("only accepts an active booth", async () => {
+    mockAssign({ id: JOB, source_kit: "qkit", location_ref: null });
+    await assignPrintLocation(JOB, LOC);
+    expect(eqCalls).toContainEqual(["active", true]);
   });
 
   it("learns nothing for a job that has no location_ref", async () => {

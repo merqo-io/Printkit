@@ -1,5 +1,5 @@
 begin;
-select plan(5);
+select plan(11);
 
 select has_table('printkit', 'location_aliases', 'location_aliases table exists');
 
@@ -38,6 +38,40 @@ select throws_ok(
   '42501',
   null,
   'authenticated cannot insert aliases'
+);
+
+select throws_ok(
+  $$ update printkit.location_aliases set external_ref = 'y' $$,
+  '42501',
+  null,
+  'authenticated cannot update aliases'
+);
+
+select throws_ok(
+  $$ delete from printkit.location_aliases $$,
+  '42501',
+  null,
+  'authenticated cannot delete aliases'
+);
+
+reset role;
+
+select ok(
+  has_function_privilege('service_role', 'printkit.create_label_batch(uuid, text, text, jsonb, jsonb, uuid, text)', 'execute'),
+  'service_role can execute the 7-arg create_label_batch'
+);
+select ok(
+  not has_function_privilege('anon', 'printkit.create_label_batch(uuid, text, text, jsonb, jsonb, uuid, text)', 'execute'),
+  'anon cannot execute the 7-arg create_label_batch'
+);
+select ok(
+  not has_function_privilege('authenticated', 'printkit.create_label_batch(uuid, text, text, jsonb, jsonb, uuid, text)', 'execute'),
+  'authenticated cannot execute the 7-arg create_label_batch'
+);
+select is(
+  (select count(*) from pg_proc where proname = 'create_label_batch' and pronamespace = 'printkit'::regnamespace),
+  1::bigint,
+  'only one create_label_batch overload remains'
 );
 
 select * from finish();

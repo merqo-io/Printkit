@@ -100,6 +100,21 @@ describe("sweepUnroutedJobs", () => {
 });
 
 describe("sweepVendorJobs", () => {
+  it("does not throw when listing locations fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    listActiveLocationsMock.mockRejectedValue(new Error("down"));
+    await expect(sweepVendorJobs("vendor-1")).resolves.toBeUndefined();
+  });
+
+  it("does not throw when the client throws", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    listActiveLocationsMock.mockResolvedValue([{ id: "loc-1" }]);
+    fromMock.mockImplementation(() => {
+      throw new Error("down");
+    });
+    await expect(sweepVendorJobs("vendor-1")).resolves.toBeUndefined();
+  });
+
   it("sweeps unrouted jobs and each active location", async () => {
     listActiveLocationsMock.mockResolvedValue([{ id: "loc-1" }]);
     unroutedRows([]);

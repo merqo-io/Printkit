@@ -223,11 +223,15 @@ export async function sweepUnroutedJobs(vendorId: string): Promise<void> {
 
 /** Unrouted sweep plus the timeout pass for each of the vendor's booths. */
 export async function sweepVendorJobs(vendorId: string): Promise<void> {
-  const locations = await listActiveLocations(vendorId);
-  await Promise.allSettled([
-    sweepUnroutedJobs(vendorId),
-    ...locations.map((l) => sweepLocation(l.id)),
-  ]);
+  try {
+    const locations = await listActiveLocations(vendorId);
+    await Promise.allSettled([
+      sweepUnroutedJobs(vendorId),
+      ...locations.map((l) => sweepLocation(l.id)),
+    ]);
+  } catch (err) {
+    console.error("sweepVendorJobs failed", err);
+  }
 }
 
 /**

@@ -126,6 +126,7 @@ export async function assignPrintLocation(
     .select("id")
     .eq("id", locationId)
     .eq("vendor_id", user.id)
+    .eq("active", true)
     .maybeSingle();
 
   if (!location) {
