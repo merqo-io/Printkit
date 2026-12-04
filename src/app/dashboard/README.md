@@ -12,7 +12,7 @@ The authenticated vendor area (`/dashboard/*`).
   the vendor's stall name via `getOrCreateVendorProfile`
   (`@/lib/merqo-vendor-profile`) and turns it into the account label with
   `@merqo/ui`'s `accountLabel` (stall name, else name, else email local part),
-  passed to the nav as `accountName`, then wraps `children` in
+  passed to the nav as `accountName`, then wraps everything in `bridge/bridge-provider.tsx`'s `BridgeProvider` (so a Bluetooth connection survives navigation between dashboard pages) and wraps `children` in
   `dashboard-nav.tsx`'s `DashboardNav` and a `max-w-7xl` `<main>`, followed by
   `components/site-footer.tsx`'s `SiteFooter` (the compact `@merqo/ui`
   `Footer`, which carries the Terms/Privacy links; sign-in link off).
