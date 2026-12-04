@@ -64,3 +64,5 @@ Shared components import shadcn primitives and `cn` from `@merqo/ui/primitives`;
 `site-nav.tsx`'s header Sign in button is `h-11` (44px) to match the shared `LandingNav` tap targets.
 
 Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.
+
+oothPrintingSteps links its printer step to the printer picker and tells the vendor to use the "Print test label" button on the Printers page.
