@@ -99,7 +99,7 @@ export default async function PrintersPage() {
                     />
                   </>
                 ) : (
-                  <Button asChild size="sm">
+                  <Button asChild size="sm" className="min-h-11 md:min-h-0">
                     <Link
                       href={`/dashboard/printers/new?location=${encodeURIComponent(
                         location.id,
