@@ -6,7 +6,7 @@ Hardware print connector for merqo vendors. Prints a label for every
 order, through one of three connectors (`src/lib/connectors/`):
 `cloud_poll` for printers that fetch their own jobs (Star CloudPRNT; the setup page stops polling once the printer is online, and reopening setup for a working printer asks before making a new address),
 `vendor_cloud` for printers reached through their maker's cloud (Feie 4G, and the Feie FP-N80WC 80 mm receipt printer, listed but not yet hardware-verified; each catalog entry is a label or a receipt printer),
-and `bridge` for Bluetooth printers (NIIMBOT B1) through the Connect a Bluetooth printer page in
+and `bridge` for Bluetooth printers (NIIMBOT B1, the only hardware-verified model) through the Connect a Bluetooth printer page in
 Chrome on an Android phone, a Windows laptop or a Mac, or the Raspberry Pi
 agent in `bridge-agent/`. An iPad cannot drive a Bluetooth printer at all
 (no Web Bluetooth, WebUSB or Web Serial on iOS), verified on a B1 on

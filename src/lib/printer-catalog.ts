@@ -129,7 +129,7 @@ export const PRINTER_CATALOG: readonly CatalogEntry[] = [
     setupEffort: 3,
     priceBand: "low",
 
-    hardwareVerified: false,
+    hardwareVerified: true,
     devOnly: false,
     image: "/printers/niimbot-b1.jpg",
     notes: [
