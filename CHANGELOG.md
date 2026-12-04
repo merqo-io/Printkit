@@ -10,9 +10,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Resolved the open Dependabot alerts: pnpm overrides `minimatch` copies in the vulnerable range to 11.0.8, and bridge-agent overrides the transitive `zod` to 4.6.6.
 
+### Fixed
+
+- Saving a label design now sets the booth printer's label size to the design size, so a design that differs from the catalog default no longer prints shrunken.
+
 ### Added
 
 - Printer catalog: each model is a label or receipt printer, the add-printer cards show a Label or Receipt badge, and the Feie FP-N80WC (80 mm receipt and kitchen-ticket printer) is listed, untested on real hardware.
+- Designer: the selected element has eight drag handles to resize it (clamped to the margins, one Undo step), and Alt/Ctrl+Arrow resizes from the keyboard. Field inputs accept half-typed numbers and clamp on blur or Enter instead of showing an error, and the message area no longer shifts the page.
 - Designer: fields can be removed from an X on each chip in the Fields list or with Delete/Backspace on the sticker, as well as from the panel; removal is undoable and the last element stays.
 - The first-run panel shows the signed-in account under the qkit step ("Signed in as ... Use the same account in qkit."), so a vendor who sees no booths can tell they are signed in to printkit and qkit as different accounts.
 

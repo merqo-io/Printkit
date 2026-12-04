@@ -13,7 +13,15 @@ import { saveStickerDesign } from "./actions";
 import { StickerSize } from "./sticker-size";
 import { PrinterFitNotice, type DesignerPrinter } from "./printer-fit-notice";
 import { AddFieldButtons } from "./add-field-buttons";
-import { arrowDelta, clampPosition, type DragState } from "./sticker-move";
+import {
+  arrowDelta,
+  clampPosition,
+  clampEdit,
+  arrowChange,
+  withValues,
+  type DragState,
+} from "./sticker-move";
+import { useResizeDrag } from "./use-resize-drag";
 import { fitTemplateToSize } from "@/lib/sticker-fit";
 import { startTemplateFor } from "@/lib/sticker-start";
 import { PreviewDialog } from "./preview-dialog";
@@ -229,13 +237,16 @@ export function StickerDesigner({
   const printBlocker = printBlockReason();
 
   function updateElement(id: string, values: Partial<Element>) {
-    update({
-      ...template,
-      elements: template.elements.map((element) =>
-        element.id === id ? ({ ...element, ...values } as Element) : element,
-      ),
-    });
+    update(withValues(template, id, values));
   }
+
+  const resizing = useResizeDrag(template, (next, undoTo) => {
+    invalidate();
+    setRendering(false);
+    setError("");
+    if (undoTo) setHistory((items) => [...items.slice(-19), undoTo]);
+    setTemplate(next);
+  });
 
   const logo = template.elements.find(
     (element): element is Extract<Element, { kind: "logo" }> =>
@@ -316,7 +327,7 @@ export function StickerDesigner({
   }
 
   // Arrow keys give keyboard users the same movement as dragging, clamped to
-  // the same printable area.
+  // the same printable area. Alt or Ctrl with an arrow resizes instead.
   function nudge(event: KeyboardEvent<HTMLButtonElement>, element: Element) {
     if (event.key === "Delete" || event.key === "Backspace") {
       event.preventDefault();
@@ -327,14 +338,13 @@ export function StickerDesigner({
     if (!dx && !dy) return;
     event.preventDefault();
     setSelectedId(element.id);
-    const { xMm, yMm } = clampPosition(
+    const change = arrowChange(
       template,
       element,
-      element.xMm + dx,
-      element.yMm + dy,
+      [dx, dy],
+      event.altKey || event.ctrlKey,
     );
-    if (xMm === element.xMm && yMm === element.yMm) return;
-    updateElement(element.id, { xMm, yMm });
+    if (change) updateElement(element.id, change);
   }
 
   return (
@@ -375,6 +385,7 @@ export function StickerDesigner({
         >
           <div
             aria-label={`Sticker preview, ${template.widthMm} by ${template.heightMm} millimetres`}
+            data-sticker-canvas
             className="relative w-full max-w-[320px] bg-white text-black shadow-md"
             style={{
               aspectRatio: `${template.widthMm} / ${template.heightMm}`,
@@ -383,7 +394,9 @@ export function StickerDesigner({
           >
             <p id="designer-move-hint" className="sr-only">
               Press the arrow keys to move this field by 1 millimetre, or hold
-              Shift to move it by 10.
+              Shift to move it by 10. Hold Alt or Ctrl with the arrow keys to
+              resize it instead: Right and Down grow it, Left and Up shrink it.
+              You can also drag the handles around the selected field.
             </p>
             {template.elements.map((element) => (
               <CanvasElement
@@ -398,6 +411,11 @@ export function StickerDesigner({
                 onPointerMove={moveDrag}
                 onPointerEnd={endDrag}
                 onSelect={() => setSelectedId(element.id)}
+                onResizeStart={(event, handle) =>
+                  resizing.start(event, element, handle)
+                }
+                onResizeMove={resizing.move}
+                onResizeEnd={resizing.end}
               />
             ))}
           </div>
@@ -434,7 +452,16 @@ export function StickerDesigner({
             <PositionPanel
               selected={selected}
               canRemove={template.elements.length > 1}
-              onChange={(values) => updateElement(selected.id, values)}
+              accepts={(key, value) =>
+                // Finished when clamping would not change what was typed.
+                clampEdit(template, selected, { [key]: value })[key] === value
+              }
+              onChange={(values) =>
+                updateElement(
+                  selected.id,
+                  clampEdit(template, selected, values),
+                )
+              }
               onRemove={() => removeElement(selected)}
             />
           ) : (
@@ -459,7 +486,10 @@ export function StickerDesigner({
               onFile={(file) => void chooseLogo(file)}
             />
           )}
-          {!previewOpen && <FormError message={error} />}
+          {/* Space is always reserved so a message never pushes the page taller. */}
+          <div className="h-[4.5rem] overflow-y-auto">
+            {!previewOpen && <FormError message={error} />}
+          </div>
           <Button
             type="button"
             variant="outline"

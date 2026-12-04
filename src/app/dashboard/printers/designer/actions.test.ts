@@ -7,7 +7,10 @@ const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
   limit: vi.fn(),
   render: vi.fn(),
+  update: vi.fn(),
+  updateValues: vi.fn(),
 }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/vendor-session", () => ({ getVendorSession: mocks.session }));
 vi.mock("@/lib/supabase/server", () => ({
   createServiceClient: mocks.service,
@@ -37,7 +40,20 @@ beforeEach(() => {
   mocks.maybeSingle
     .mockResolvedValueOnce({ data: { id: location }, error: null })
     .mockResolvedValue({ data: null, error: null });
-  mocks.service.mockResolvedValue({ rpc: mocks.rpc });
+  const updateQuery = {
+    eq: () => updateQuery,
+    then: (resolve: (value: unknown) => unknown) => resolve(mocks.update()),
+  };
+  mocks.update.mockReset().mockReturnValue({ error: null });
+  mocks.service.mockResolvedValue({
+    rpc: mocks.rpc,
+    from: () => ({
+      update: (values: unknown) => {
+        mocks.updateValues(values);
+        return updateQuery;
+      },
+    }),
+  });
   mocks.rpc.mockResolvedValue({ data: "template", error: null });
   mocks.limit.mockResolvedValue(true);
   mocks.render.mockReturnValue({ ok: true, png: Buffer.from([1]) });
@@ -113,5 +129,47 @@ describe("saveStickerDesign", () => {
       error: expect.stringContaining("20 to 50 mm"),
     });
     expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+  it("sets the booth printer label size to the saved design", async () => {
+    mocks.maybeSingle
+      .mockReset()
+      .mockResolvedValueOnce({ data: { id: location }, error: null })
+      .mockResolvedValueOnce({
+        data: { id: "printer", catalog_id: "niimbot-b1" },
+        error: null,
+      });
+    expect(
+      await saveStickerDesign(location, {
+        ...defaultStickerTemplate,
+        widthMm: 40,
+        heightMm: 60,
+      }),
+    ).toEqual({ ok: true });
+    expect(mocks.updateValues).toHaveBeenCalledWith({
+      label_width_mm: 40,
+      label_height_mm: 60,
+    });
+  });
+  it("skips the printer update when the booth has no printer", async () => {
+    expect(await saveStickerDesign(location, defaultStickerTemplate)).toEqual({
+      ok: true,
+    });
+    expect(mocks.updateValues).not.toHaveBeenCalled();
+  });
+  it("reports a failed printer size update", async () => {
+    mocks.maybeSingle
+      .mockReset()
+      .mockResolvedValueOnce({ data: { id: location }, error: null })
+      .mockResolvedValueOnce({
+        data: { id: "printer", catalog_id: "niimbot-b1" },
+        error: null,
+      });
+    mocks.update.mockReturnValue({ error: { message: "unavailable" } });
+    expect(
+      await saveStickerDesign(location, defaultStickerTemplate),
+    ).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("label size"),
+    });
   });
 });

@@ -1,6 +1,6 @@
 # Label design
 
-The authenticated, booth-scoped editor supports sticker dimensions, field positioning, typography, and a thermal-rendered sample preview. Vendors can save versioned designs after the owner applies the migration. The save action checks ownership, geometry, printer width, and sample overflow.
+The authenticated, booth-scoped editor supports sticker dimensions, field positioning, typography, and a thermal-rendered sample preview. Vendors can save versioned designs after the owner applies the migration. The save action checks ownership, geometry, printer width, and sample overflow, then sets the booth printer's label size to the design size so printing no longer rescales it.
 
 Saved designs print on live orders, scaled to the paired printer's label size. The designer shows a note when that size differs from the design, and, for a Feie printer, that it prints the standard label. The sample preview never sends a print job. The "Print test label" button saves a changed design first, then reuses `sendTestPrint` (so its 15-second cooldown and label-access check apply; a refused re-print shows as a neutral "Printer is busy, try again in Ns"); it is off with a stated reason when the booth has no printer or the printer is offline. While the printer is offline and the tab is visible the page asks the server again every 15 seconds, and a "Check again" button does the same on demand. A change made during the save triggers one more save before sending, then asks the vendor to press again. When the saved design could not be used it says the default label printed, and a Feie printer is told it prints the standard label.
 
@@ -9,6 +9,12 @@ Without `?location` the page opens the first booth and shows a booth picker when
 ## Moving fields
 
 Each field on the preview is a focusable button named "Select <field>" and described by the arrow-key instructions. Dragging and the arrow keys (1 mm, Shift 10 mm) share `clampPosition` in `sticker-move.ts`, so both stay inside the printable margins.
+
+## Resizing
+
+The selected element shows eight handles (corners and edges) in a pointer-transparent frame next to its button, so they never take the body's move-drag. Dragging one runs `resizeBox` in `sticker-move.ts`: the opposite edge stays fixed, the moving edge stops at the printable margin and at a 2 mm minimum, and a logo keeps its aspect ratio on corner handles. A drag is clamped, never rejected, and is one Undo entry (the pre-drag template is stored on the first change). Alt or Ctrl with an arrow key resizes by 1 mm (Shift 10 mm), Right and Down growing; the sr-only hint describes it. Only corner handles lock a logo's aspect ratio; the edge handles and the arrow keys resize one axis freely. A text field never shrinks below one line of its font size (1.25 x, plus a small allowance), so a resize cannot produce a design that fails the save-time fit check; this is clamped silently. A box that starts outside the margins is pulled back inside them when a resize begins.
+
+The panel's number inputs (`number-field.tsx`) keep the typed text as a draft. A value that clamping would not change is applied at once; anything else (empty, below the minimum, past the margins) waits for blur or Enter and is then clamped (`clampSize`, `clampPosition`) rather than refused. The message area under the settings has a fixed height so an error never makes the page taller.
 
 ## Editing and removing
 

@@ -193,7 +193,7 @@ The `label_batch` API creates one ordinary job per item unit and reports termina
 
 The Bluetooth bridge provides an optional 40 by 60 mm calibration preview and an explicitly initiated single-label sample print.
 
-The sticker designer prototype supports configurable label geometry and a non-printing renderer preview; saved designs now print on live label jobs. Long text fits its box (wrap, shrink, then ellipsis), and a job falls back to the default label if the design cannot render. A vendor can upload one PNG or JPEG logo (up to 512 KB and 1024 by 1024 pixels) into the private `sticker-logos` storage bucket and place it on the sticker; the logo prints as a dithered 1-bit image and is drawn in the designer print preview, and a missing or unreadable logo is skipped without failing the job. A design is scaled to the printer's label size (contain, centered), the designer warns when the sizes differ, and Feie printers keep the standard label.
+The sticker designer prototype supports configurable label geometry and a non-printing renderer preview; saved designs now print on live label jobs. Long text fits its box (wrap, shrink, then ellipsis), and a job falls back to the default label if the design cannot render. A vendor can upload one PNG or JPEG logo (up to 512 KB and 1024 by 1024 pixels) into the private `sticker-logos` storage bucket and place it on the sticker; the logo prints as a dithered 1-bit image and is drawn in the designer print preview, and a missing or unreadable logo is skipped without failing the job. A design is scaled to the printer's label size (contain, centered), the designer warns when the sizes differ, and Feie printers keep the standard label. Saving a design sets the booth printer's label size to the design size.
 
 `printkit-test` is a reserved kit slug: test labels use it as their `source_kit` and never call a kit back, so `create-kit-key` refuses to mint a key with it.
 
@@ -213,7 +213,7 @@ Each dashboard route has its own `loading.tsx` skeleton (Printers, History, Labe
 
 The label designer has a "Print test label" button that saves unsaved changes first, then prints the saved design with a sample order; it is disabled with a reason when the booth has no printer or the printer is offline.
 
-The printers "More" menu uses `@merqo/ui/primitives`' `DropdownMenu`, and the label designer's fields are keyboard-movable (see `src/app/dashboard/printers/designer/README.md`). The designer also shows an "Editing" panel for the selected field, removes fields from a chip, the panel or the Delete key (undoable), and opens the print preview in a dialog.
+The printers "More" menu uses `@merqo/ui/primitives`' `DropdownMenu`, and the label designer's fields are keyboard-movable (see `src/app/dashboard/printers/designer/README.md`). The designer also shows an "Editing" panel for the selected field, removes fields from a chip, the panel or the Delete key (undoable), and opens the print preview in a dialog. The selected field also has eight resize handles (drag to resize, clamped to the margins, one Undo step).
 
 The in-browser virtual printer (`/dashboard/printers/virtual`) keeps polling in a background tab by running its timer in a Web Worker, resumes after a reload, and counts as online for 5 minutes after its last poll.
 
