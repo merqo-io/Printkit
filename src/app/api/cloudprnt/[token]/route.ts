@@ -17,6 +17,7 @@ import {
 import { sweepLocation } from "@/lib/job-dispatch";
 import { cloudPollJobToken } from "@/lib/connectors/cloud-poll/job-token";
 import { updatePrintJobStatus } from "@/lib/print-jobs";
+import { ReceiptJobError } from "@/lib/receipt-job";
 import type { CloudPollDriver } from "@/lib/connectors/types";
 import { deviceTokenSchema } from "@/lib/schemas";
 import { hashDeviceToken } from "@/lib/device-credentials";
@@ -141,7 +142,16 @@ export async function GET(request: Request, context: RouteContext) {
     return NextResponse.json({ error: "Unknown job" }, { status: 404 });
   }
 
-  const png = await renderJobPng(job, device.printer);
+  let png: Buffer;
+  try {
+    png = await renderJobPng(job, device.printer);
+  } catch (err) {
+    if (!(err instanceof ReceiptJobError)) throw err;
+    await updatePrintJobStatus(job.id, "failed", "driver_error", {
+      expectedStatus: "sent",
+    });
+    return NextResponse.json({ error: err.message }, { status: 422 });
+  }
   return device.driver.jobResponse(png, "image/png");
 }
 

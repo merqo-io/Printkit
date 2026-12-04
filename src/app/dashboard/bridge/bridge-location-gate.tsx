@@ -11,10 +11,8 @@ import { BridgePanel } from "./bridge-panel";
  * from — the zero/one cases are resolved directly in page.tsx.
  */
 export function BridgeLocationGate({
-  vendorId,
   locations,
 }: {
-  vendorId: string;
   locations: { id: string; label: string }[];
 }) {
   const [locationId, setLocationId] = useState<string | null>(null);
@@ -23,5 +21,10 @@ export function BridgeLocationGate({
     return <LocationPicker locations={locations} onSelect={setLocationId} />;
   }
 
-  return <BridgePanel vendorId={vendorId} locationId={locationId} />;
+  return (
+    <BridgePanel
+      locationId={locationId}
+      label={locations.find((loc) => loc.id === locationId)?.label ?? null}
+    />
+  );
 }

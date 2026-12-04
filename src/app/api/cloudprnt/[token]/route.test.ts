@@ -39,6 +39,7 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 import { POST, GET, DELETE } from "./route";
+import { ReceiptJobError } from "@/lib/receipt-job";
 import { cloudPollJobToken } from "@/lib/connectors/cloud-poll/job-token";
 
 const printer = {
@@ -192,6 +193,23 @@ describe("cloudprnt route: job fetch", () => {
     expect(res.headers.get("content-type")).toBe("image/png");
     expect(new Uint8Array(await res.arrayBuffer())).toEqual(
       new Uint8Array([1, 2, 3]),
+    );
+  });
+
+  it("fails a receipt job the printer cannot print instead of drawing it", async () => {
+    readCloudPollJobMock.mockResolvedValue({ ...JOB, status: "queued" });
+    renderJobPngMock.mockRejectedValue(
+      new ReceiptJobError("No receipts here."),
+    );
+
+    const res = await GET(getRequest(), context);
+
+    expect(res.status).toBe(422);
+    expect(updatePrintJobStatusMock).toHaveBeenCalledWith(
+      JOB.id,
+      "failed",
+      "driver_error",
+      { expectedStatus: "sent" },
     );
   });
 

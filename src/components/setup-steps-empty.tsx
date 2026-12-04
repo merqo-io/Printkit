@@ -98,7 +98,20 @@ export function boothPrintingSteps(qkitUrl: string | undefined): SetupStep[] {
         </>
       ),
     },
-    { body: "Add your printer here." },
-    { body: "Print a test label." },
+    {
+      body: (
+        <TextLink href="/dashboard/printers/new">
+          Add your printer here.
+        </TextLink>
+      ),
+    },
+    {
+      body: (
+        <>
+          Print a test label. Use the <strong>Print test label</strong> button
+          on the Printers page.
+        </>
+      ),
+    },
   ];
 }

@@ -100,7 +100,7 @@ export function StoryDashboardScreen({
             paired ? "bg-success/15 text-success-text" : "bg-muted",
           )}
         >
-          {paired ? CONNECTED : "Not paired"}
+          {paired ? CONNECTED : "Not connected"}
         </span>
       </div>
 

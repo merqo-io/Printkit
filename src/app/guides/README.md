@@ -26,3 +26,5 @@ comprehension, not a dashboard screen.
 [app](../README.md)
 
 Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.
+
+The index also holds a "Words we use" glossary (`#glossary`): booth, printer, label and order in plain words for stall vendors. The Bluetooth guide links to it.

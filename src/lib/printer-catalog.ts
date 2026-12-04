@@ -11,6 +11,10 @@ export type CatalogEntry = {
   model: string;
   connector: ConnectorId;
   driver: string;
+  /** Label printers take die-cut stickers; receipt printers take roll paper. */
+  kind: "label" | "receipt";
+  /** Roll width of a receipt printer. Labels leave it unset. */
+  paperWidthMm?: 58 | 80;
   connectivity: Array<"4g" | "wifi" | "ethernet" | "bluetooth" | "usb">;
   helperDevice: "none" | "android_or_pi";
   /**
@@ -37,6 +41,7 @@ export const PRINTER_CATALOG: readonly CatalogEntry[] = [
     model: "FP-N20W",
     connector: "vendor_cloud",
     driver: "feie",
+    kind: "label",
     connectivity: ["wifi", "usb"],
     helperDevice: "none",
     monthlyCost: "none",
@@ -61,6 +66,7 @@ export const PRINTER_CATALOG: readonly CatalogEntry[] = [
     model: "FP-N20H",
     connector: "vendor_cloud",
     driver: "feie",
+    kind: "label",
     connectivity: ["4g", "usb"],
     helperDevice: "none",
     monthlyCost: "data_plan",
@@ -86,6 +92,7 @@ export const PRINTER_CATALOG: readonly CatalogEntry[] = [
     model: "mC-Label2",
     connector: "cloud_poll",
     driver: "star-cloudprnt",
+    kind: "label",
     connectivity: ["wifi", "ethernet", "bluetooth", "usb"],
     helperDevice: "none",
     monthlyCost: "none",
@@ -111,6 +118,7 @@ export const PRINTER_CATALOG: readonly CatalogEntry[] = [
     model: "B1",
     connector: "bridge",
     driver: "niimbot",
+    kind: "label",
     connectivity: ["bluetooth"],
     helperDevice: "android_or_pi",
     monthlyCost: "none",
@@ -130,11 +138,39 @@ export const PRINTER_CATALOG: readonly CatalogEntry[] = [
     ],
   },
   {
+    id: "feie-fp-n80wc",
+    brand: "Feie",
+    model: "FP-N80WC",
+    connector: "vendor_cloud",
+    driver: "feie",
+    kind: "receipt",
+    paperWidthMm: 80,
+    connectivity: ["wifi", "usb"],
+    helperDevice: "none",
+    monthlyCost: "none",
+    // 72 mm printable on 80 mm paper; the height is nominal for continuous roll.
+    labelWidthMm: { min: 72, max: 72 },
+    defaultLabelMm: { width: 72, height: 100 },
+    dpi: 203,
+    power: "mains",
+    setupEffort: 2,
+    priceBand: "low",
+    hardwareVerified: false,
+    devOnly: false,
+    image: "/printers/feie-fp-n80wc.jpg",
+    notes: [
+      "Receipts and kitchen tickets, with an automatic cutter.",
+      "Chinese text uses the printer's built-in font.",
+      "Not yet tested on real hardware.",
+    ],
+  },
+  {
     id: "virtual",
     brand: "",
     model: "Virtual printer",
     connector: "cloud_poll",
     driver: "star-cloudprnt",
+    kind: "label",
     connectivity: ["wifi"],
     helperDevice: "none",
     monthlyCost: "none",
@@ -217,4 +253,8 @@ export function compareRecommended(a: CatalogEntry, b: CatalogEntry): number {
  */
 export function worksWithIpadAlone(entry: CatalogEntry): boolean {
   return entry.helperDevice === "none";
+}
+
+export function isReceiptPrinter(entry: CatalogEntry): boolean {
+  return entry.kind === "receipt";
 }

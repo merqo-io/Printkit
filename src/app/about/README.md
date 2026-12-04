@@ -9,12 +9,12 @@ PrintKit, the same way QKit and LoopKit do, so that link never lands on the
 
 ## Contents
 
-- `page.tsx` — `AboutPage`: `SiteNav` (shared `LandingNav`, with Dashboard and the account menu when signed in, resolved by `getNavUser()`), `AboutMerqo kitName="printkit"`
-  with a "Read the Bluetooth printer guide" text link to the public
+- `page.tsx` â€” `AboutPage`: `SiteNav` (shared `LandingNav`, with Dashboard and the account menu when signed in, resolved by `getNavUser()`), `AboutMerqo kitName="printkit"`
+  with a "See which printers work" link to `/guides` and a "Read the Bluetooth printer guide" text link to the public
   `/guides/bluetooth-printers` (a signed-out visitor is not sent into the
   dashboard), and `SiteFooter`
   with the sign-in link shown. Its tab title is "About".
-- `page.dom.test.tsx` — renders the real `AboutMerqo` copy: it names PrintKit, the call to action links to the public printer guide, and it has no `$`, em dash or banned words.
+- `page.dom.test.tsx` â€” renders the real `AboutMerqo` copy: it names PrintKit, the call to action links to the public printer guide, and it has no `$`, em dash or banned words.
 
 The Bluetooth printer guide link is at least 44px tall (`min-h-11`) so it is finger-sized on a phone.
 

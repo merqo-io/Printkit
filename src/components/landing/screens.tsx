@@ -3,25 +3,10 @@ import { examples } from "@/app/dashboard/printers/designer/sticker-content";
 import type { PrintJobStatus } from "@/lib/print-jobs";
 
 /** Strings lifted from the Bridge panel (`dashboard/bridge/bridge-panel.tsx`). */
-export const PAIR_BUTTON = "Pair printer";
+export const PAIR_BUTTON = "Connect printer";
 export const CONNECTED = "Connected";
-export const PRINTING_SWITCH = "Printing";
 
 const SCREEN = "flex h-full flex-col gap-3 p-3 text-left text-xs";
-
-function PrintingRow() {
-  return (
-    <div className="flex items-center gap-2">
-      <span
-        aria-hidden
-        className="flex h-4 w-7 items-center rounded-full bg-primary p-0.5"
-      >
-        <span className="ml-auto size-3 rounded-full bg-primary-foreground" />
-      </span>
-      <span className="font-medium">{PRINTING_SWITCH}</span>
-    </div>
-  );
-}
 
 /** One print job as the order lands, with the status the dashboard shows. */
 export function JobScreen({
@@ -33,7 +18,6 @@ export function JobScreen({
 }) {
   return (
     <div className={SCREEN}>
-      <PrintingRow />
       <p className="text-success-text font-medium">{CONNECTED}</p>
       {showJob ? (
         <div className="rounded-lg border p-2">

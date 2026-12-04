@@ -10,6 +10,7 @@ import {
   SetupStepsEmpty,
   boothPrintingSteps,
 } from "@/components/setup-steps-empty";
+import { PrinterOfflineHint } from "@/components/printer-offline-hint";
 import { PrinterStatusRow } from "@/components/printer-status-row";
 import { Badge } from "@merqo/ui/primitives";
 import { Button } from "@merqo/ui/primitives";
@@ -24,18 +25,6 @@ const CONNECTOR_LABEL: Record<string, string> = {
   cloud_poll: "Cloud printer",
   vendor_cloud: "4G printer",
   bridge: "Bluetooth printer with a helper device",
-};
-
-const OFFLINE_HINT: Record<string, string> = {
-  cloud_poll: "Check it is on and connected to WiFi.",
-  vendor_cloud: "Check it is on and has signal.",
-  bridge: "Open the Bluetooth printer page on the helper device.",
-};
-
-// The virtual printer shares the cloud_poll connector but runs in a browser
-// tab, so the WiFi advice would mislead.
-const OFFLINE_HINT_BY_CATALOG: Record<string, string> = {
-  virtual: "Open the virtual printer page and press Start for this booth.",
 };
 
 function setupStepsHref(locationId: string, catalogId: string): string {
@@ -61,7 +50,7 @@ export default async function PrintersPage() {
 
       {rows.length === 0 ? (
         <SetupStepsEmpty
-          heading="No booths have printing turned on yet."
+          heading="No booths are ready to print yet."
           steps={boothPrintingSteps(qkitUrl ?? undefined)}
         />
       ) : (
@@ -81,17 +70,12 @@ export default async function PrintersPage() {
               />
 
               {state === "offline" && printer && (
-                <p className="text-muted-foreground mt-3 text-sm">
-                  {OFFLINE_HINT_BY_CATALOG[printer.catalog_id] ??
-                    OFFLINE_HINT[printer.connector] ??
-                    "Check the printer is on."}{" "}
-                  <Link
-                    href={setupStepsHref(location.id, printer.catalog_id)}
-                    className="text-foreground underline"
-                  >
-                    View setup steps
-                  </Link>
-                </p>
+                <PrinterOfflineHint
+                  className="text-muted-foreground mt-3 text-sm"
+                  printer={printer}
+                  href={setupStepsHref(location.id, printer.catalog_id)}
+                  linkLabel="View setup steps"
+                />
               )}
 
               <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t pt-4">
@@ -102,13 +86,12 @@ export default async function PrintersPage() {
                     </span>
                     {!getCatalogEntry(printer.catalog_id)?.hardwareVerified && (
                       <Badge variant="outline">
-                        Untested with real hardware
+                        New model, still being checked
                       </Badge>
                     )}
                     <span className="grow" />
                     <PrinterActions
                       locationId={location.id}
-                      boothRef={location.source_ref}
                       boothLabel={location.label}
                       catalogId={printer.catalog_id}
                       connector={printer.connector}

@@ -6,23 +6,23 @@ The printer picker: choose a model for a booth from the catalog.
 
 ## Contents
 
-- `page.tsx` — loads the booth and the catalog (dev-only entries only in
+- `page.tsx` â€” loads the booth and the catalog (dev-only entries only in
   development). With `?location=` it opens that booth or, when the vendor
   has no such active location, no picker at all; without it, the vendor's
   first booth.
 - `page.tsx` renders a `PageHeader` with a way back to Printers, and sets the tab title "Choose a printer".
-- `page.dom.test.tsx` — the named booth, the no-parameter default, and that
+- `page.dom.test.tsx` â€” the named booth, the no-parameter default, and that
   an unknown booth never opens another booth's picker.
-- `printer-picker.tsx` — filters (works with iPad alone, connection, label
-  width), sort, and cards. A card shows only the essentials (recommended mark, iPad-alone or helper-device badge, price, how it connects, label width) with at most one `InfoButton`, on the iPad badge; setup, monthly cost, testing status and notes sit behind one "Details" disclosure. The default
+- `printer-picker.tsx` â€” filters (works with iPad alone, connection, label
+  width), sort, and cards. A card shows only the essentials (recommended mark, a Label or Receipt badge, iPad-alone or second-device badge, price, how it connects, label width; the label-width filter hides receipt printers) with at most one `InfoButton`, on the iPad badge; setup, monthly cost, testing status and notes sit behind one "Details" disclosure. The default
   sort and the "Recommended" badge come from `compareRecommended` and
   `isRecommended` in the catalog: printers that work with an iPad alone and
   cost nothing more first (cheapest first), 4G printers second, Bluetooth
   last. The recommended card gets a stronger border.
-  Above the filters it shows `PRINTER_CHOICE_ADVICE` and a "Read why" link
-  to the Bluetooth guide.
+  The "Works with iPad alone" filter starts off so Bluetooth printers are visible. Above the filters it shows `PRINTER_CHOICE_ADVICE` and a "Read why" link
+  to the guide's `#why` section.
   Cards are `Panel`s. Sort stays a native `<select>` on purpose, so iPadOS opens its own touch picker; it is styled to match the shared select. Filter chips grow to 44px on touch screens, and so does the sort select (`pointer-coarse:h-11`). The iPad badge sits in an `inline-flex` group with its `InfoButton`, so the two wrap as one.
-- `printer-picker.dom.test.tsx` — filtering, sorting, the opening advice,
+- `printer-picker.dom.test.tsx` â€” filtering, sorting, the opening advice,
   the Bluetooth warning, and each badge sharing a group with its `InfoButton`.
 
 The page header (the shared `@merqo/ui` `PageHeader`) sets the "Printers" eyebrow and links back to Printers.
@@ -37,6 +37,6 @@ The printer picker takes its primitives and `cn` from `@merqo/ui/primitives`.
 
 The page column is `max-w-2xl` (form/flow tier).
 
-When the vendor has no booth with printing turned on, the page shows a shared `EmptyState` whose one action goes back to printers.
+When the vendor has no booth with printing turned on, the page shows a shared `EmptyState` whose one action goes back to printers; its text and the header description link to QKit through `safeQkitUrl`.
 
 Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.

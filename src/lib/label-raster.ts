@@ -1,5 +1,5 @@
 import path from "node:path";
-import { createCanvas, GlobalFonts } from "@napi-rs/canvas";
+import { createCanvas, GlobalFonts, type SKRSContext2D } from "@napi-rs/canvas";
 import type { LabelLayout } from "@/lib/label-layout";
 import { mmToPx } from "@/lib/mm";
 
@@ -15,7 +15,7 @@ let fontsRegistered = false;
  * bundled and registered explicitly. The CJK face is listed after the Latin
  * one in every font string, so a Chinese name still prints.
  */
-function registerFonts(): void {
+export function registerFonts(): void {
   if (fontsRegistered) return;
   GlobalFonts.registerFromPath(
     path.join(FONT_DIR, "NotoSans-Regular.ttf"),
@@ -32,6 +32,11 @@ function registerFonts(): void {
   fontsRegistered = true;
 }
 
+export function fontStack(px: number, bold: boolean): string {
+  const family = bold ? FONT_FAMILY_BOLD : FONT_FAMILY;
+  return `${px}px "${family}", "${FONT_FAMILY_CJK}"`;
+}
+
 const SIZE_SCALE: Record<"sm" | "md" | "lg" | "xl", number> = {
   sm: 0.08,
   md: 0.12,
@@ -40,6 +45,27 @@ const SIZE_SCALE: Record<"sm" | "md" | "lg" | "xl", number> = {
 };
 
 export { mmToPx };
+
+/** Forces every pixel to pure black or white in place. */
+export function binarize(
+  ctx: SKRSContext2D,
+  width: number,
+  height: number,
+): void {
+  const image = ctx.getImageData(0, 0, width, height);
+  for (let i = 0; i < image.data.length; i += 4) {
+    const luminance =
+      0.299 * image.data[i] +
+      0.587 * image.data[i + 1] +
+      0.114 * image.data[i + 2];
+    const value = luminance < 128 ? 0 : 255;
+    image.data[i] = value;
+    image.data[i + 1] = value;
+    image.data[i + 2] = value;
+    image.data[i + 3] = 255;
+  }
+  ctx.putImageData(image, 0, 0);
+}
 
 /**
  * Draws a layout to a monochrome PNG. Every pixel ends pure black or pure
@@ -65,8 +91,7 @@ export async function rasterizeLayout(
   for (const element of layout.elements) {
     if (element.kind !== "text") continue;
     const fontPx = Math.round(height * SIZE_SCALE[element.size]);
-    const family = element.bold ? FONT_FAMILY_BOLD : FONT_FAMILY;
-    ctx.font = `${fontPx}px "${family}", "${FONT_FAMILY_CJK}"`;
+    ctx.font = fontStack(fontPx, element.bold);
     ctx.textAlign = element.align;
     ctx.fillText(
       element.text,
@@ -75,19 +100,7 @@ export async function rasterizeLayout(
     );
   }
 
-  const image = ctx.getImageData(0, 0, width, height);
-  for (let i = 0; i < image.data.length; i += 4) {
-    const luminance =
-      0.299 * image.data[i] +
-      0.587 * image.data[i + 1] +
-      0.114 * image.data[i + 2];
-    const value = luminance < 128 ? 0 : 255;
-    image.data[i] = value;
-    image.data[i + 1] = value;
-    image.data[i + 2] = value;
-    image.data[i + 3] = 255;
-  }
-  ctx.putImageData(image, 0, 0);
+  binarize(ctx, width, height);
 
   return canvas.toBuffer("image/png");
 }

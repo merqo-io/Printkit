@@ -32,7 +32,13 @@ stall, which is what suits an outdoor cart.
   becomes an x offset (Feie has no alignment attribute), markup-breaking
   characters are escaped, and elements are dropped whole rather than
   letting the content exceed Feie's 5000 byte limit.
-- `service.ts` — `sendVendorCloudJob` (render, send, record `driver_ref`,
+- `toFeieReceiptMarkup(receipt)` (also in `feie-markup.ts`) — receipt and
+  kitchen tickets as Feie text tags (`<C>`, `<CB>`, `<B>`, `<BOLD>`, `<BR>`,
+  `<QR>`, `<CUT>`), padded to the paper's column count. Whole lines are
+  dropped at the 5000 byte limit, but the final feed and cut are kept. A job
+  carrying a `receipt` is sent through `Open_printMsg`; labels still use
+  `Open_printLabelMsg`.
+- `service.ts` — `sendVendorCloudJob` (render a label, or a receipt for receipt jobs, send, record `driver_ref`,
   or fail the job with a reason) and `reconcileVendorCloudJob` (ask the
   maker what happened to a job, the fallback for a lost callback).
 - `drivers.ts` — the drivers built for this connector.

@@ -12,7 +12,7 @@ The authenticated vendor area (`/dashboard/*`).
   the vendor's stall name via `getOrCreateVendorProfile`
   (`@/lib/merqo-vendor-profile`) and turns it into the account label with
   `@merqo/ui`'s `accountLabel` (stall name, else name, else email local part),
-  passed to the nav as `accountName`, then wraps `children` in
+  passed to the nav as `accountName`, then wraps everything in `bridge/bridge-provider.tsx`'s `BridgeProvider` (so a Bluetooth connection survives navigation between dashboard pages) and wraps `children` in
   `dashboard-nav.tsx`'s `DashboardNav` and a `max-w-7xl` `<main>`, followed by
   `components/site-footer.tsx`'s `SiteFooter` (the compact `@merqo/ui`
   `Footer`, which carries the Terms/Privacy links; sign-in link off).
@@ -102,3 +102,7 @@ Sub-pages use two tiers inside the `max-w-7xl` layout: list pages (`printers`, `
 - `design-label-card.tsx` — `DesignLabelCard`, the Overview next-step card shown when a booth has a printer but no active label design (`hasStickerDesign` in `@/lib/sticker-design-status`). It links to the designer with the first printer booth's `?location=`, since the designer 404s without one when a vendor has several booths.
 
 Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.
+
+Overview shows the shared offline hint, with a "Go to Printers" link, under any booth whose printer is offline.
+
+The first-run panel's printer step links to the printer picker (/dashboard/printers/new), and its last step links to the Printers page and names the "Print test label" button there.

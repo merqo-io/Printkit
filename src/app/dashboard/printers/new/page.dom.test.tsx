@@ -51,4 +51,15 @@ describe("NewPrinterPage", () => {
       screen.getByRole("link", { name: "Back to printers" }),
     ).toHaveAttribute("href", "/dashboard/printers");
   });
+
+  it("links QKit when no booth has printing turned on", async () => {
+    listActiveLocations.mockResolvedValue([]);
+    render(await page());
+
+    const links = screen.getAllByRole("link", { name: "QKit" });
+    expect(links).toHaveLength(2);
+    for (const link of links) {
+      expect(link).toHaveAttribute("href", "https://qkit.merqo.io/");
+    }
+  });
 });

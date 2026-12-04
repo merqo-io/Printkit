@@ -41,6 +41,7 @@ describe("FirstRunPanel", () => {
     expect(
       screen.getByRole("link", { name: "Print a test label." }),
     ).toHaveAttribute("href", "/dashboard/printers");
+    expect(screen.getByText("Print test label")).toBeVisible();
   });
 
   it("links step 1 to QKit, defaulting to production", () => {

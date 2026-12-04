@@ -16,6 +16,9 @@ it("renders the real about copy for PrintKit and points at the public printer gu
     screen.getByRole("link", { name: "Read the Bluetooth printer guide" }),
   ).toHaveAttribute("href", "/guides/bluetooth-printers");
   expect(
+    screen.getByRole("link", { name: "See which printers work" }),
+  ).toHaveAttribute("href", "/guides");
+  expect(
     screen.queryByRole("link", { name: "Set up a printer" }),
   ).not.toBeInTheDocument();
   expect(copy).not.toMatch(/\$/);

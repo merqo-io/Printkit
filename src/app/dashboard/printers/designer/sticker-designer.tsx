@@ -1,7 +1,6 @@
 "use client";
 
 import { FormError } from "@merqo/ui";
-import { Button } from "@merqo/ui/primitives";
 import { CanvasElement } from "./canvas-element";
 import { DesignerToolbar } from "./designer-toolbar";
 import { PositionPanel } from "./position-panel";
@@ -21,6 +20,7 @@ import {
   withValues,
   type DragState,
 } from "./sticker-move";
+import { HistoryButtons, selectionAfterUndo } from "./history-buttons";
 import { useResizeDrag } from "./use-resize-drag";
 import { fitTemplateToSize } from "@/lib/sticker-fit";
 import { startTemplateFor } from "@/lib/sticker-start";
@@ -91,7 +91,13 @@ export function StickerDesigner({
     (element) => element.id === selectedId,
   );
 
-  function update(next: StickerTemplate) {
+  // True while typed edits in one number field fold into a single Undo entry.
+  const foldTyping = useRef(false);
+
+  // `continuing` is undefined for edits that are not typed into a number field.
+  function update(next: StickerTemplate, continuing?: boolean) {
+    const fold = continuing === true && foldTyping.current;
+    foldTyping.current = false;
     const result = stickerTemplateSchema.safeParse(next);
     if (!result.success) {
       const resized =
@@ -109,8 +115,28 @@ export function StickerDesigner({
     invalidate();
     setRendering(false);
     setError("");
-    setHistory((items) => [...items.slice(-19), template]);
+    if (!fold) setHistory((items) => [...items.slice(-19), template]);
+    foldTyping.current = continuing !== undefined;
     setTemplate(result.data);
+  }
+
+  function undoEdit() {
+    const previous = history[history.length - 1];
+    if (!previous) return;
+    invalidate();
+    setTemplate(previous);
+    setSelectedId(selectionAfterUndo(previous, selectedId));
+    setHistory((items) => items.slice(0, -1));
+    setError("");
+  }
+
+  function resetEdits() {
+    invalidate();
+    setRendering(false);
+    setHistory((items) => [...items.slice(-19), template]);
+    setTemplate(start);
+    setSelectedId(start.elements[0].id);
+    setError("");
   }
 
   // Any edit makes an in-flight or finished preview and the saved status stale.
@@ -236,8 +262,12 @@ export function StickerDesigner({
   }
   const printBlocker = printBlockReason();
 
-  function updateElement(id: string, values: Partial<Element>) {
-    update(withValues(template, id, values));
+  function updateElement(
+    id: string,
+    values: Partial<Element>,
+    continuing?: boolean,
+  ) {
+    update(withValues(template, id, values), continuing);
   }
 
   const resizing = useResizeDrag(template, (next, undoTo) => {
@@ -456,10 +486,11 @@ export function StickerDesigner({
                 // Finished when clamping would not change what was typed.
                 clampEdit(template, selected, { [key]: value })[key] === value
               }
-              onChange={(values) =>
+              onChange={(values, continuing) =>
                 updateElement(
                   selected.id,
                   clampEdit(template, selected, values),
+                  continuing,
                 )
               }
               onRemove={() => removeElement(selected)}
@@ -490,38 +521,11 @@ export function StickerDesigner({
           <div className="h-[4.5rem] overflow-y-auto">
             {!previewOpen && <FormError message={error} />}
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={!history.length}
-            className="mr-2"
-            onClick={() => {
-              const previous = history[history.length - 1];
-              if (previous) {
-                invalidate();
-                setTemplate(previous);
-                setSelectedId(previous.elements[0].id);
-                setHistory((items) => items.slice(0, -1));
-                setError("");
-              }
-            }}
-          >
-            Undo
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              invalidate();
-              setRendering(false);
-              setHistory((items) => [...items.slice(-19), template]);
-              setTemplate(start);
-              setSelectedId(start.elements[0].id);
-              setError("");
-            }}
-          >
-            Reset preview
-          </Button>
+          <HistoryButtons
+            canUndo={history.length > 0}
+            onUndo={undoEdit}
+            onReset={resetEdits}
+          />
         </section>
       </div>
     </div>

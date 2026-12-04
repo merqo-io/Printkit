@@ -15,6 +15,13 @@ The setup wizard for the chosen printer, one flow per kind of printer.
 - `cloud-poll-setup.tsx` also keeps a "Make a new address" button after the
   address is shown. It asks first, because the old address stops working at
   once, and the prompt takes focus and returns it on Escape or cancel.
+- `page.tsx` reads whether the booth's cloud printer already has an address
+  (`hasDeviceCredential`) and passes `addressMade` to `CloudPollSetup`. The
+  address is stored hashed, so that state says "Your printer is set up" with
+  no Create button and only the confirmed, warning-styled "Make a new
+  address". An unknown or inactive booth redirects to `/dashboard/printers/new`.
+- `WaitingForPrinter` shows "Back to printers" and "Design label" once connected;
+  `canDesign={false}` (Feie) hides the design link.
 - `cloud-poll-setup.tsx` shows three steps of its own for the `virtual`
   catalog entry (open the virtual printer page, start it for the booth, wait).
   That page mints the token, so no address is made here.
@@ -44,7 +51,7 @@ The page header (the shared `@merqo/ui` `PageHeader`) sets the "Printers" eyebro
 
 The virtual printer step links to `/dashboard/printers/virtual`.
 
-`bridge-setup.tsx` names the Bluetooth page "Connect a Bluetooth printer" and its switch "Printing", matching the page itself.
+`bridge-setup.tsx` names the Bluetooth page "Connect a Bluetooth printer" and tells the vendor to press Connect printer (the one control that replaced the old Printing switch and Pair button) on the device in the booth.
 
 The setup forms take `Button`, `Input`, `Label` and `cn` from `@merqo/ui/primitives`.
 
@@ -59,3 +66,5 @@ The cloud printer address copy button is `@merqo/ui`'s `CopyButton`.
 The CloudPRNT step explains the term in plain words, and an unknown model, a missing model or a booth the vendor does not own all end in `notFound()` (covered by `page.dom.test.tsx`).
 
 Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.
+
+`BridgeSetup` (Raspberry Pi) offers "Show a new code" once a pairing code is shown, reusing `createBridgePairingCode`, and links to the Raspberry Pi section (`#pi`) of the Bluetooth guide.

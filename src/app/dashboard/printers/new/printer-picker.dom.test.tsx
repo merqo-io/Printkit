@@ -30,50 +30,50 @@ describe("PrinterPicker", () => {
 
     expect(screen.getByText(/works with just your iPad/i)).toBeInTheDocument();
     expect(
-      screen.getByText(/A Bluetooth-only printer needs a helper device/),
+      screen.getByText(/A Bluetooth-only printer needs a second device/),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Read why" })).toHaveAttribute(
       "href",
-      "/guides/bluetooth-printers",
+      "/guides/bluetooth-printers#why",
     );
   });
 
-  it("starts by showing only printers that need no helper device", () => {
+  it("starts with every printer shown, Bluetooth included", () => {
     renderPicker();
+
+    expect(cardNames()).toContain("FP-N20H");
+    expect(cardNames()).toContain("B1");
+    expect(
+      screen.getByRole("button", { name: "Works with iPad alone" }),
+    ).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("hides printers that need a second device once the iPad filter is turned on", () => {
+    renderPicker();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Works with iPad alone" }),
+    );
 
     expect(cardNames()).toContain("FP-N20H");
     expect(cardNames()).not.toContain("B1");
   });
 
-  it("shows Bluetooth printers once the iPad filter is turned off", () => {
+  it("marks a Bluetooth printer as harder to set up and links to the guide", () => {
     renderPicker();
-
-    fireEvent.click(
-      screen.getByRole("button", { name: "Works with iPad alone" }),
-    );
-
-    expect(cardNames()).toContain("B1");
-  });
-
-  it("marks a Bluetooth printer as the most setup and links to the guide", () => {
-    renderPicker();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Works with iPad alone" }),
-    );
 
     const bluetooth = card("niimbot-b1");
 
-    expect(within(bluetooth).getByText(/not recommended/i)).toBeInTheDocument();
     expect(
-      within(bluetooth).getByRole("link", { name: /read what this/i }),
-    ).toHaveAttribute("href", "/guides/bluetooth-printers");
+      within(bluetooth).getByText(/harder to set up/i),
+    ).toBeInTheDocument();
+    expect(
+      within(bluetooth).getByRole("link", { name: /why a second device/i }),
+    ).toHaveAttribute("href", "/guides/bluetooth-printers#why");
   });
 
   it("filters by connection", () => {
     renderPicker();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Works with iPad alone" }),
-    );
     fireEvent.click(screen.getByRole("button", { name: "4G" }));
 
     expect(cardNames()).toEqual(["FP-N20H"]);
@@ -116,11 +116,18 @@ describe("PrinterPicker", () => {
 
   it("puts the cheapest printer with no monthly cost first by default", () => {
     renderPicker();
-    expect(cardNames().slice(0, 3)).toEqual([
+    expect(cardNames().slice(0, 4)).toEqual([
       "FP-N20W",
+      "FP-N80WC",
       "mC-Label2",
       "FP-N20H",
     ]);
+  });
+
+  it("tells receipt printers from label printers", () => {
+    renderPicker();
+    expect(screen.getAllByText("Receipt")).toHaveLength(1);
+    expect(screen.getAllByText("Label").length).toBeGreaterThan(1);
   });
 
   it("states each printer's monthly cost", () => {
@@ -158,9 +165,6 @@ describe("PrinterPicker", () => {
 
   it("puts at most one info button on each card", () => {
     renderPicker();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Works with iPad alone" }),
-    );
 
     const cards = document.querySelectorAll<HTMLElement>("[data-printer]");
     expect(cards.length).toBeGreaterThan(1);
@@ -204,13 +208,10 @@ describe("PrinterPicker", () => {
     expect(document.body.textContent).not.toMatch(/connector|brand-cloud/i);
   });
 
-  it.each([["Works with iPad alone"], ["Needs a helper device"]])(
+  it.each([["Works with iPad alone"], ["Needs a second device"]])(
     "keeps the %s badge and its info button on one line",
     (badge) => {
       renderPicker();
-      fireEvent.click(
-        screen.getByRole("button", { name: "Works with iPad alone" }),
-      );
 
       const cards = Array.from(
         document.querySelectorAll<HTMLElement>("[data-printer]"),

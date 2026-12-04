@@ -87,10 +87,10 @@ export function BridgeSetup({
         {helper === "android" && (
           <Step number={2} title="Set that device up next to the printer">
             <p className="text-muted-foreground text-sm">
-              Open PrintKit on it in Chrome, turn Printing on and pair the
-              printer. Keep the screen on and Battery Saver off. A Windows
-              laptop or a Mac works here too. An iPad does not: Apple does not
-              let websites use Bluetooth.
+              Open PrintKit on it in Chrome and press Connect printer. Keep the
+              screen on and Battery Saver off. A Windows laptop or a Mac works
+              here too. An iPad does not: Apple does not let websites use
+              Bluetooth.
             </p>
             <Button asChild size="sm">
               <Link
@@ -115,6 +115,17 @@ export function BridgeSetup({
                 <code className="bg-muted block rounded-md px-3 py-2 font-mono text-xs">
                   printkit-bridge pair {code}
                 </code>
+                <p className="text-muted-foreground text-sm">
+                  Code expired or already used?
+                </p>
+                <Button
+                  onClick={onPairingCode}
+                  disabled={busy}
+                  size="sm"
+                  variant="outline"
+                >
+                  {busy ? "Working…" : "Show a new code"}
+                </Button>
               </div>
             ) : (
               <Button onClick={onPairingCode} disabled={busy} size="sm">
@@ -122,7 +133,11 @@ export function BridgeSetup({
               </Button>
             )}
             <p className="text-muted-foreground text-sm">
-              The guide has the install steps for the Pi.
+              The{" "}
+              <TextLink href="/guides/bluetooth-printers#pi">
+                Raspberry Pi steps in the guide
+              </TextLink>{" "}
+              cover the install.
             </p>
           </Step>
         )}

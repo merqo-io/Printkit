@@ -16,12 +16,14 @@ is online or it is not.
   the shared `last_seen_at` signal), loaded through one vendor-scoped printer summary query, what kind it is in plain words, and the
   one action that makes sense next. A booth with no printer offers only
   "Choose a printer". A booth with a printer shows its main action (Printer
-  address, Edit serial and key, or Connect a Bluetooth printer) and a "More" group with View
+  address, Edit serial and key, or, for a Bluetooth printer, the inline Connect printer / Disconnect control from the dashboard-wide bridge provider) and a "More" group with View
   setup steps, Design label, Use a different printer and Remove printer
   (`printer-actions.tsx`; the confirm is the shared `ConfirmDialog`, Escape or Cancel closes it; the More menu is the shared `DropdownMenu` and focus returns to More, and a failed removal shows its message in the dialog, and "Make a new address" in cloud setup asks the same way). An offline printer also shows
   a one-line check for its type (the virtual printer is told to press Start on its page instead of checking WiFi). With no booths the page lists three numbered
   steps, linking to QKit (`NEXT_PUBLIC_QKIT_URL`, default `https://qkit.merqo.io`).
 - `actions.ts` `sendTestPrint` refuses a second test within 15 seconds and returns `retryAfterSeconds`; the online check uses the printer's catalog id, so a virtual printer gets its longer window.
+- `actions.ts` `sendTestReceipt` queues a sample order (CJK item, long name, notes, Unpaid) as the customer and kitchen pair through `insertReceiptPair`, sharing the test-print cooldown.
+- `test-receipt-button.tsx` - the "Send test receipt" button, shown for receipt printers and the virtual printer.
 - `test-print-button.tsx` - the "Print test label" button on each printer row and the setup wizard's connected state; takes an `offline` prop (from `last_seen_at` health) that disables it with a plain note; shows sent, queued and error messages inline and disables itself while sending.
 - `actions.ts` — `removePrinter`: vendor session, Zod-checked booth id, delete
   scoped to the vendor, `admin_audit` entry `printer_removed` (detail: booth,
@@ -34,7 +36,7 @@ is online or it is not.
   printer" link lands on the right row, which is outlined while it is the
   link's target.
   The tab title is "Printers"; the picker's is "Choose a printer" and setup's is "Set up a printer".
-  Each booth is a `Panel` list item; "Untested with real hardware" is an outline `Badge`.
+  Each booth is a `Panel` list item; "New model, still being checked" is an outline `Badge`.
 - `new/page.tsx` and `new/printer-picker.tsx` — the picker. Cards come from
   the static catalog, filtered by "works with iPad alone" (on by default,
   because that is the recommendation), connection, and the label width a
@@ -94,3 +96,5 @@ The Upgrade link uses `merqoUpgradeUrl` from `@/lib/upgrade-url`.
 The list page column is `max-w-lg md:max-w-4xl` (list tier).
 
 Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.
+
+Design label is hidden for `vendor_cloud` (receipt) printers. The offline hint comes from the shared `PrinterOfflineHint` in `src/components`, which Overview also uses. `PrinterActions` no longer takes a `boothRef`.

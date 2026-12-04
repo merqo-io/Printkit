@@ -2,13 +2,13 @@
 
 ## Purpose
 
-The sign-in page (`/login`) — email+password and Google
-OAuth, plus password reset. There is no sign-up: the tagline says "New to PrintKit? Start in QKit." `/reset-password` completes emailed recovery links.
+The sign-in page (`/login`) â€” email+password and Google
+OAuth, plus password reset. There is no sign-up: the tagline says "New to PrintKit? Start in QKit." with QKit linked (`safeQkitUrl`) `/reset-password` completes emailed recovery links.
 
 ## Contents
 
-- `layout.tsx` — a pass-through server layout that sets the tab title "Sign in"; `page.tsx` is a client component and cannot export `metadata`.
-- `page.tsx` — `LoginPage()` wraps `LoginScreen` in `<Suspense>` (it reads
+- `layout.tsx` â€” a pass-through server layout that sets the tab title "Sign in"; `page.tsx` is a client component and cannot export `metadata`.
+- `page.tsx` â€” `LoginPage()` wraps `LoginScreen` in `<Suspense>` (it reads
   `useSearchParams()` for `?error=oauth` and `?error=link`, shown through
   `initialError`). `LoginScreen` renders the shared `AuthShell` and `LoginForm`
   from `@merqo/ui` and supplies the Supabase calls:
@@ -38,14 +38,14 @@ OAuth, plus password reset. There is no sign-up: the tagline says "New to PrintK
     the cookie is cleared. A fragment on the login URL
     (`#booth-<id>`) is put back on a valid `next`: the server never sees a
     fragment, but the browser keeps it across the proxy's redirect here.
-- `page.test.tsx` — RTL/jsdom tests: the `?error=oauth` banner, the
+- `page.test.tsx` â€” RTL/jsdom tests: the `?error=oauth` banner, the
   QKit pointer replacing sign-up, a rejected password sign-in showing its error, and the Forgot password flow (sends a
   reset email, toasts an error on an empty email or a failed reset call).
   Also the return path: a valid `next` is honoured by password sign-in and
   saved in the cookie for Google sign-in, every flow (reset included) sends
   the bare callback URL, an unsafe `next` falls back to `/dashboard` and
   saves nothing, and a fragment is kept.
-- `login-page.dom.test.tsx` — RTL/jsdom test asserting the page renders a
+- `login-page.dom.test.tsx` â€” RTL/jsdom test asserting the page renders a
   single top-level heading alongside the Google and email/password form.
 
 ## Connectivity

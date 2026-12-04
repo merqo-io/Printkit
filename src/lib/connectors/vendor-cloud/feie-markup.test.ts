@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { buildLabelLayout } from "@/lib/label-layout";
+import { buildReceipt, type Receipt } from "@/lib/receipt-layout";
 import {
+  toFeieReceiptMarkup,
   toFeieMarkup,
   FEIE_DOTS_PER_MM,
   FEIE_CONTENT_LIMIT,
@@ -142,5 +144,112 @@ describe("toFeieMarkup", () => {
       FEIE_CONTENT_LIMIT,
     );
     expect(markup.endsWith("</TEXT>")).toBe(true);
+  });
+});
+
+const receiptPayload = {
+  _printkit_receipt: "v1" as const,
+  order_number: "42",
+  customer_name: "Ada",
+  vendor_name: "Ah Seng",
+  items: [
+    { name: "Chicken rice", qty: 2, price: 4, options: "No <cucumber>" },
+    { name: "鸡饭", qty: 1, price: 3.5 },
+  ],
+  total: 7.5,
+  paid: true,
+};
+
+describe("toFeieReceiptMarkup", () => {
+  it("renders the customer copy with tags and a right-aligned price", () => {
+    const markup = toFeieReceiptMarkup(
+      buildReceipt(receiptPayload, { variant: "customer", paperWidthMm: 58 }),
+    );
+    expect(markup).toContain("<CB>Ah Seng</CB><BR>");
+    expect(markup).toContain("<CB>#42</CB><BR>");
+    expect(markup).toContain(`2 x Chicken rice${" ".repeat(12)}4.00<BR>`);
+    expect(markup).toContain("<BOLD>Paid</BOLD><BR>");
+    expect(markup).toContain("No &lt;cucumber&gt;");
+    expect(markup).toContain("-".repeat(32));
+    expect(markup.endsWith("<CUT>")).toBe(true);
+  });
+
+  it("uses the wider column count on 80mm paper", () => {
+    const markup = toFeieReceiptMarkup(
+      buildReceipt(receiptPayload, { variant: "customer", paperWidthMm: 80 }),
+    );
+    expect(markup).toContain("-".repeat(48));
+    expect(markup).not.toContain("-".repeat(49));
+  });
+
+  it("renders the kitchen copy in double size without prices", () => {
+    const markup = toFeieReceiptMarkup(
+      buildReceipt(receiptPayload, { variant: "kitchen", paperWidthMm: 58 }),
+    );
+    expect(markup).toContain("<CB>KITCHEN</CB><BR>");
+    expect(markup).toContain("<B>2 x Chicken rice</B><BR>");
+    expect(markup).not.toContain("4.00");
+  });
+
+  it("right-aligns text and emits qr and feed blocks", () => {
+    const receipt: Receipt = {
+      paperWidthMm: 58,
+      variant: "customer",
+      blocks: [
+        {
+          kind: "text",
+          text: "ab",
+          align: "right",
+          size: "normal",
+          bold: true,
+          indent: 0,
+        },
+        { kind: "qr", value: "https://x.test" },
+        { kind: "feed", lines: 1 },
+        { kind: "cut" },
+      ],
+    };
+    expect(toFeieReceiptMarkup(receipt)).toBe(
+      `<BOLD>${" ".repeat(30)}ab</BOLD><BR><QR>https://x.test</QR><BR><CUT>`,
+    );
+  });
+
+  it("pads huge right-aligned text to the double-size width", () => {
+    const receipt: Receipt = {
+      paperWidthMm: 58,
+      variant: "customer",
+      blocks: [
+        {
+          kind: "text",
+          text: "ab",
+          align: "right",
+          size: "huge",
+          bold: true,
+          indent: 0,
+        },
+        { kind: "cut" },
+      ],
+    };
+    expect(toFeieReceiptMarkup(receipt)).toBe(
+      `<B>${" ".repeat(14)}ab</B><BR><CUT>`,
+    );
+  });
+
+  it("drops whole lines over the content limit but keeps the cut", () => {
+    const many = {
+      ...receiptPayload,
+      items: Array.from({ length: 100 }, () => ({
+        name: "Roasted chicken rice with extra everything",
+        qty: 1,
+        price: 5,
+      })),
+    };
+    const markup = toFeieReceiptMarkup(
+      buildReceipt(many, { variant: "customer", paperWidthMm: 80 }),
+    );
+    expect(Buffer.byteLength(markup, "utf8")).toBeLessThanOrEqual(
+      FEIE_CONTENT_LIMIT,
+    );
+    expect(markup.endsWith("<CUT>")).toBe(true);
   });
 });
