@@ -8,6 +8,10 @@ everything else sits flat here.
 
 ## Contents
 
+- `device-credentials.ts` — mints a printer's device credential and
+  `hasDeviceCredential(printerId)`, which reports whether one is stored. Only
+  the digest is kept, so setup uses it to tell "address already made" from
+  "never made one" rather than trying to show the address again.
 - `types.ts` — the `Database` interface, generated via
   `supabase gen types typescript --local --schema printkit` (see the
   `supabase-migrate` skill) and regenerated after any schema change. Satisfies

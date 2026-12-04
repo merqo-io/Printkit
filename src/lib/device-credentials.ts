@@ -47,3 +47,22 @@ export async function revokeDeviceCredential(printerId: string): Promise<void> {
 
   if (error) console.error("revokeDeviceCredential failed", error.message);
 }
+
+/**
+ * Only the digest is stored, so the address can never be shown again. Setup
+ * uses this to tell "already has an address" from "never made one".
+ */
+export async function hasDeviceCredential(printerId: string): Promise<boolean> {
+  const supabase = await createServiceClient();
+  const { data, error } = await supabase
+    .from("device_credentials")
+    .select("printer_id")
+    .eq("printer_id", printerId)
+    .maybeSingle();
+
+  if (error) {
+    console.error("hasDeviceCredential failed", error.message);
+    return false;
+  }
+  return data !== null;
+}
