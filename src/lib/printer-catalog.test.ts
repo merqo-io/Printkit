@@ -109,10 +109,11 @@ describe("printer catalog", () => {
     }
   });
 
-  it("ships no entry claiming hardware verification yet", () => {
-    expect(PRINTER_CATALOG.every((entry) => !entry.hardwareVerified)).toBe(
-      true,
+  it("marks only the NIIMBOT B1 as hardware verified", () => {
+    const verified = PRINTER_CATALOG.filter((e) => e.hardwareVerified).map(
+      (e) => e.id,
     );
+    expect(verified).toEqual(["niimbot-b1"]);
   });
 });
 

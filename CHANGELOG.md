@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The NIIMBOT B1 no longer shows the "New model, still being checked" badge: labels were tested on real hardware at 40x60 with a logo, from the printer page and the designer, with no duplicate labels after a power-off mid-queue.
 - The landing page mock shows the dashboard's Connect printer button and Connected status instead of a Printing switch and Pair printer, and the empty Printers and Bluetooth pages say "No booths are ready to print yet."
 - Post-Bluetooth-flow sweep: the Raspberry Pi setup can show a new pairing code and links to the guide's Pi section; Design label is hidden for Feie receipt printers; the untested-model badge reads "New model, still being checked"; Overview shows the same offline hint as Printers under an offline booth; /guides gains a plain-words glossary (booth, printer, label, order); and the Bluetooth guide now follows Connect / Reconnect, with the Pi steps under Advanced.
 
