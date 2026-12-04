@@ -158,6 +158,7 @@ function sampleFits(design: StickerTemplate): boolean {
     item_name: "Kopi",
     item_options: "O (black)\nHot\nNormal sugar",
     unit_position: "1 / 3",
+    queue_position: "Queue #4",
     booth_name: "Kopitiam Cart",
   }).ok;
 }

@@ -14,12 +14,15 @@ vi.mock("./bridge-panel", () => ({
   BridgePanel: ({
     locationId,
     label,
+    dryRun,
   }: {
     locationId: string;
     label: string | null;
+    dryRun?: boolean;
   }) => (
     <div>
       bridge panel for {label} at {locationId}
+      {dryRun ? " dryrun" : ""}
     </div>
   ),
 }));
@@ -96,5 +99,22 @@ describe("BridgePage", () => {
 
     expect(screen.queryByText(/bridge panel for/)).not.toBeInTheDocument();
     expect(screen.getByText("Ice Cream Cart")).toBeInTheDocument();
+  });
+
+  it("honours ?dryrun=1 outside production and ignores it in production", async () => {
+    vi.mocked(listActiveLocations).mockResolvedValue([
+      { id: "loc-1", label: "Kopitiam Cart", source_ref: "booth-1" },
+    ]);
+    const params = Promise.resolve({ dryrun: "1" });
+    vi.stubEnv("VERCEL_ENV", "preview");
+    const { unmount } = render(await BridgePage({ searchParams: params }));
+    expect(screen.getByText(/at loc-1 dryrun/)).toBeInTheDocument();
+    unmount();
+
+    vi.stubEnv("VERCEL_ENV", "production");
+    render(await BridgePage({ searchParams: params }));
+    expect(screen.getByText(/at loc-1/)).toBeInTheDocument();
+    expect(screen.queryByText(/dryrun/)).not.toBeInTheDocument();
+    vi.unstubAllEnvs();
   });
 });
