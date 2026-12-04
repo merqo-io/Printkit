@@ -4,6 +4,7 @@ import {
   catalogName,
   compareRecommended,
   getCatalogEntry,
+  isReceiptPrinter,
   isRecommended,
   listCatalog,
   recommendationTier,
@@ -80,6 +81,7 @@ describe("printer catalog", () => {
     const order = [...listCatalog()].sort(compareRecommended).map((e) => e.id);
     expect(order).toEqual([
       "feie-fp-n20w",
+      "feie-fp-n80wc",
       "star-mc-label2",
       "feie-fp-n20h",
       "niimbot-b1",
@@ -121,5 +123,23 @@ describe("catalogName", () => {
 
   it("names the virtual printer without a brand", () => {
     expect(catalogName(entryOf("virtual"))).toBe("Virtual printer");
+  });
+
+  it("marks every entry as label or receipt, with a paper width only on receipts", () => {
+    for (const entry of PRINTER_CATALOG) {
+      expect(["label", "receipt"]).toContain(entry.kind);
+      expect(entry.paperWidthMm !== undefined).toBe(isReceiptPrinter(entry));
+    }
+    expect(isReceiptPrinter(entryOf("niimbot-b1"))).toBe(false);
+  });
+
+  it("lists the Feie FP-N80WC as an 80 mm cloud receipt printer", () => {
+    const entry = entryOf("feie-fp-n80wc");
+    expect(entry.kind).toBe("receipt");
+    expect(entry.paperWidthMm).toBe(80);
+    expect(entry.connector).toBe("vendor_cloud");
+    expect(entry.driver).toBe(entryOf("feie-fp-n20w").driver);
+    expect(entry.labelWidthMm.max).toBe(72);
+    expect(entry.hardwareVerified).toBe(false);
   });
 });
