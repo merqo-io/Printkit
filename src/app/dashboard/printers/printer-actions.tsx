@@ -14,6 +14,7 @@ import {
 import { toast } from "sonner";
 import { removePrinter } from "./actions";
 import { getCatalogEntry, isReceiptPrinter } from "@/lib/printer-catalog";
+import { BridgeConnect } from "../bridge/bridge-connect";
 import { TestPrintButton } from "./test-print-button";
 import { TestReceiptButton } from "./test-receipt-button";
 
@@ -40,7 +41,6 @@ function handlesReceipts(catalogId: string): boolean {
 const PRIMARY: Record<string, string> = {
   cloud_poll: "Printer address",
   vendor_cloud: "Edit serial and key",
-  bridge: "Connect a Bluetooth printer",
 };
 
 /**
@@ -53,10 +53,6 @@ export function PrinterActions(props: PrinterActionsProps) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const location = encodeURIComponent(props.locationId);
   const setupHref = `/dashboard/printers/setup?location=${location}&model=${encodeURIComponent(props.catalogId)}`;
-  const primaryHref =
-    props.connector === "bridge"
-      ? `/dashboard/bridge?booth=${encodeURIComponent(props.boothRef)}`
-      : setupHref;
   const primaryLabel = PRIMARY[props.connector];
 
   const ask = (kind: Exclude<Pending, null>) => {
@@ -98,9 +94,16 @@ export function PrinterActions(props: PrinterActionsProps) {
 
   return (
     <div className="flex flex-wrap items-center gap-2">
+      {props.connector === "bridge" && (
+        <BridgeConnect
+          locationId={props.locationId}
+          label={props.boothLabel}
+          size="sm"
+        />
+      )}
       {primaryLabel && (
         <Button asChild variant="outline" size="sm">
-          <Link href={primaryHref}>{primaryLabel}</Link>
+          <Link href={setupHref}>{primaryLabel}</Link>
         </Button>
       )}
       <TestPrintButton locationId={props.locationId} offline={props.offline} />

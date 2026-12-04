@@ -1,314 +1,32 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
-import { Label, Switch } from "@merqo/ui/primitives";
 import { Button } from "@merqo/ui/primitives";
-import { Alert, AlertDescription, AlertTitle } from "@merqo/ui/primitives";
-import { isBridgeModeEnabled, setBridgeModeEnabled } from "@/lib/bridge-mode";
-import {
-  getBluetoothSupport,
-  type BluetoothSupport,
-} from "@/lib/bluetooth-support";
-import {
-  connectPrinter,
-  printLabel,
-  disconnectPrinter,
-  onPrinterDisconnect,
-} from "@/lib/niimbot-print";
-import { fetchLabelCanvas, fetchSampleLabelCanvas } from "@/lib/label-image";
-import { useJobDelivery } from "./use-job-delivery";
-import { useWakeLock } from "./use-wake-lock";
-import { FormError, useLeaveGuard } from "@merqo/ui";
-import {
-  reportPrintResult,
-  logBridgeEvent,
-  claimBridgeJob,
-  bridgeHeartbeat,
-  ensureBridgePrinter,
-} from "./actions";
-import type { NiimbotBluetoothClient } from "@mmote/niimbluelib";
-
-type PairState = "unpaired" | "connecting" | "connected" | "error" | "lost";
-
-const HEARTBEAT_MS = 20_000;
-const LEAVE_BRIDGE_MESSAGE =
-  "Leave this page? This device stops printing orders until you come back and pair the printer again.";
-
-const UNSUPPORTED_COPY: Record<
-  Exclude<BluetoothSupport, "supported">,
-  { title: string; body: string }
-> = {
-  ios: {
-    title: "Bluetooth printing does not work on iPhone or iPad",
-    body: "Apple blocks Web Bluetooth in every iOS browser. Use the Bridge on an Android phone, or a Windows, Mac or ChromeOS computer with Chrome or Edge, or switch this location to a cloud printer.",
-  },
-  "unsupported-browser": {
-    title: "This browser cannot use Bluetooth printers",
-    body: "Open this page in Chrome or Edge on an Android phone, or on a Windows, Mac or ChromeOS computer.",
-  },
-  "insecure-context": {
-    title: "Bluetooth needs a secure connection",
-    body: "Open this page over https in Chrome or Edge.",
-  },
-};
+import { BridgeConnect } from "./bridge-connect";
+import { useBridge } from "./bridge-provider";
 
 /**
- * The Bridge-mode state machine: local toggle -> pair (Web Bluetooth user
- * gesture) -> claim a delivered job -> print the label printkit rendered ->
- * report the outcome. The bridge draws nothing itself, and a realtime event
- * is only a hint: the claim is what decides this device may print.
+ * A booth's Bluetooth printer on the dedicated page: the shared connect
+ * control plus the test and calibration prints that only make sense while
+ * this booth is connected.
  */
 export function BridgePanel({
-  vendorId,
   locationId,
+  label = null,
 }: {
-  vendorId: string;
   locationId: string;
+  label?: string | null;
 }) {
-  const [enabled, setEnabled] = useState(false);
-  const [support, setSupport] = useState<BluetoothSupport | null>(null);
-  const [pairState, setPairState] = useState<PairState>("unpaired");
-  const clientRef = useRef<NiimbotBluetoothClient | null>(null);
-  const queueRef = useRef<Promise<void>>(Promise.resolve());
-  const generationRef = useRef(0);
-  const mountedRef = useRef(false);
-  const drainingRef = useRef(false);
-  const unsubscribeRef = useRef<(() => void) | null>(null);
-  // A ref, not only state, so clicks in the same frame see it at once.
-  const testPrintingRef = useRef(false);
-  const [testPrinting, setTestPrinting] = useState(false);
-
-  const disconnect = useCallback(() => {
-    generationRef.current += 1;
-    // A queued test print from the old connection is skipped, not run.
-    testPrintingRef.current = false;
-    if (mountedRef.current) setTestPrinting(false);
-    unsubscribeRef.current?.();
-    unsubscribeRef.current = null;
-    const client = clientRef.current;
-    clientRef.current = null;
-    if (client) disconnectPrinter(client).catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- browser storage is only readable after hydration
-    setEnabled(isBridgeModeEnabled());
-    setSupport(getBluetoothSupport(navigator, navigator.userAgent));
-    return () => {
-      mountedRef.current = false;
-      disconnect();
-    };
-  }, [disconnect]);
-
-  useWakeLock(enabled);
-  useLeaveGuard(enabled && pairState === "connected", LEAVE_BRIDGE_MESSAGE);
-
-  const enqueue = useCallback(
-    (task: (isCurrent: () => boolean) => Promise<void>) => {
-      const generation = generationRef.current;
-      const isCurrent = () =>
-        mountedRef.current && generationRef.current === generation;
-      queueRef.current = queueRef.current
-        .then(async () => {
-          if (isCurrent()) await task(isCurrent);
-        })
-        .catch((err: unknown) => {
-          console.error("Unexpected error in print queue", err);
-        });
-    },
-    [],
-  );
-
-  const doPrintJob = useCallback(
-    async (isCurrent: () => boolean, jobId?: string) => {
-      const client = clientRef.current;
-      if (!client || !isCurrent()) return false;
-      const claim = await claimBridgeJob(locationId, jobId);
-      if (!claim.ok || !isCurrent()) return false;
-      let result: "printed" | "failed" = "printed";
-      try {
-        const canvas = await fetchLabelCanvas(claim.jobId);
-        if (!isCurrent()) return false;
-        await printLabel(client, canvas);
-      } catch (err) {
-        console.error("Print failed", err);
-        toast.error("Print failed. Check the printer and try again.");
-        result = "failed";
-      }
-      // A failed acknowledgement must not turn a physically printed label into a failure.
-      try {
-        const outcome = await reportPrintResult(
-          claim.jobId,
-          result,
-          claim.sentAt,
-        );
-        if (!outcome.success) throw new Error(outcome.error);
-      } catch (err) {
-        console.error("Print result could not be saved", err);
-        toast.error(
-          "Print status could not be saved. Check the label before reprinting.",
-        );
-      }
-      return isCurrent();
-    },
-    [locationId],
-  );
-
-  const printJob = useCallback(
-    (jobId?: string) => {
-      if (!clientRef.current) return;
-      if (jobId) {
-        enqueue(async (isCurrent) => {
-          await doPrintJob(isCurrent, jobId);
-        });
-        return;
-      }
-      if (drainingRef.current) return;
-      drainingRef.current = true;
-      enqueue(async (isCurrent) => {
-        for (let count = 0; count < 10 && isCurrent(); count += 1) {
-          if (!(await doPrintJob(isCurrent))) break;
-        }
-      });
-      queueRef.current = queueRef.current.finally(() => {
-        drainingRef.current = false;
-      });
-    },
-    [doPrintJob, enqueue],
-  );
-
-  useEffect(() => {
-    if (!enabled) return;
-    const beat = () => {
-      bridgeHeartbeat(locationId, clientRef.current !== null).catch(
-        (err: unknown) => {
-          console.error("Heartbeat failed", err);
-        },
-      );
-      printJob();
-    };
-    beat();
-    // Not usePolling: a bridge tablet left with its screen off must keep
-    // reporting online and printing, which a hidden-tab pause would stop.
-    const timer = setInterval(beat, HEARTBEAT_MS);
-    return () => clearInterval(timer);
-  }, [enabled, locationId, printJob]);
-
-  useJobDelivery(vendorId, locationId, printJob);
-
-  const handleToggle = (next: boolean) => {
-    setEnabled(next);
-    setBridgeModeEnabled(next);
-    if (!next) {
-      disconnect();
-      setPairState("unpaired");
-      logBridgeEvent("bridge_disconnected").catch(() => {});
-    }
-  };
-
-  const handlePair = async () => {
-    const generation = generationRef.current;
-    const isCurrent = () =>
-      mountedRef.current && generationRef.current === generation;
-    setPairState("connecting");
-    try {
-      const client = await connectPrinter();
-      if (!isCurrent()) {
-        await disconnectPrinter(client);
-        return;
-      }
-      clientRef.current = client;
-      unsubscribeRef.current?.();
-      unsubscribeRef.current = onPrinterDisconnect(client, () => {
-        if (clientRef.current !== client) return;
-        disconnect();
-        setPairState("lost");
-        toast.error("Printer disconnected.");
-      });
-      const registration = await ensureBridgePrinter(locationId);
-      if (!isCurrent()) return;
-      if (!registration.success) {
-        disconnect();
-        toast.error(registration.error);
-        setPairState("error");
-        return;
-      }
-      setPairState("connected");
-      logBridgeEvent("printer_paired").catch(() => {});
-      // Show the booth online now, not at the next 20-second beat.
-      bridgeHeartbeat(locationId, true).catch((err: unknown) => {
-        console.error("Heartbeat failed", err);
-      });
-      printJob();
-    } catch (err) {
-      if (!isCurrent()) return;
-      disconnect();
-      console.error("Pairing failed", err);
-      toast.error("Could not pair with the printer.");
-      setPairState("error");
-    }
-  };
-
-  const handleTestPrint = (sample?: "b1-40x60") => {
-    if (testPrintingRef.current) return;
-    testPrintingRef.current = true;
-    setTestPrinting(true);
-    enqueue(async (isCurrent) => {
-      const client = clientRef.current;
-      try {
-        if (!client) return;
-        const canvas = sample
-          ? await fetchSampleLabelCanvas(locationId, sample)
-          : await fetchSampleLabelCanvas(locationId);
-        if (!isCurrent()) return;
-        await printLabel(client, canvas);
-        toast.success("Test label sent.");
-      } catch (err) {
-        console.error("Test print failed", err);
-        toast.error("Test print failed.");
-      } finally {
-        testPrintingRef.current = false;
-        if (mountedRef.current) setTestPrinting(false);
-      }
-    });
-  };
-
-  if (support === null) return null;
-  if (support !== "supported") {
-    const copy = UNSUPPORTED_COPY[support];
-    return (
-      <Alert>
-        <AlertTitle>{copy.title}</AlertTitle>
-        <AlertDescription>{copy.body}</AlertDescription>
-      </Alert>
-    );
-  }
+  const { state, booth, testPrinting, testPrint } = useBridge();
+  const connected = booth?.locationId === locationId && state === "connected";
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <Switch
-          id="bridge-printing"
-          checked={enabled}
-          onCheckedChange={handleToggle}
-        />
-        <Label htmlFor="bridge-printing">Printing</Label>
-      </div>
-
-      {enabled && pairState === "unpaired" && (
-        <Button onClick={handlePair}>Pair printer</Button>
-      )}
-      {pairState === "connecting" && (
-        <p className="text-muted-foreground text-sm">Connecting…</p>
-      )}
-      {pairState === "connected" && (
+      <BridgeConnect locationId={locationId} label={label} />
+      {connected && (
         <div className="space-y-3">
-          <p className="text-success-text text-sm font-medium">Connected</p>
           <Button
             variant="outline"
-            onClick={() => handleTestPrint()}
+            onClick={() => testPrint()}
             disabled={testPrinting}
           >
             {testPrinting ? "Printing test…" : "Print test"}
@@ -330,25 +48,13 @@ export function BridgePanel({
             <div>
               <Button
                 variant="outline"
-                onClick={() => handleTestPrint("b1-40x60")}
+                onClick={() => testPrint("b1-40x60")}
                 disabled={testPrinting}
               >
                 Print one 40 × 60 mm sample
               </Button>
             </div>
           </div>
-        </div>
-      )}
-      {enabled && pairState === "lost" && (
-        <div className="space-y-3">
-          <FormError message="Printer disconnected. Check it is switched on and within a few metres of this device. Orders wait until it is back." />
-          <Button onClick={handlePair}>Reconnect</Button>
-        </div>
-      )}
-      {enabled && pairState === "error" && (
-        <div className="space-y-3">
-          <FormError message="Could not pair with the printer. Check it is on and nearby." />
-          <Button onClick={handlePair}>Try again</Button>
         </div>
       )}
     </div>

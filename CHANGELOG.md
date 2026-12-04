@@ -10,8 +10,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Resolved the open Dependabot alerts: pnpm overrides `minimatch` copies in the vulnerable range to 11.0.8, and bridge-agent overrides the transitive `zod` to 4.6.6.
 
+### Changed
+
+- Bluetooth printers connect from anywhere in the dashboard: the connection, auto-print and heartbeat now live above every page, so moving between Overview, Printers and History keeps the printer connected. A single Connect printer / Disconnect button replaces the Printing switch and Pair button, and the Printers page shows it inline on a Bluetooth printer's row. A header strip shows when the printer is connected or has dropped, and after a reload it offers Reconnect printer for the last booth. Only a reload or closing the tab asks for confirmation; in-app links no longer do.
+
 ### Fixed
 
+- Printer setup: reopening the cloud setup for a booth that already has an address now says "Your printer is set up" instead of offering "Create the address", which silently broke the working printer. "Make a new address" is a warning-styled button behind a confirm. The steps use plain wording (no CloudPRNT or iPad), an unknown booth link redirects to the add-printer page, and the connected state links to Back to printers and Design label (not for Feie printers).
 - Saving a label design now sets the booth printer's label size to the design size, so a design that differs from the catalog default no longer prints shrunken.
 
 ### Added

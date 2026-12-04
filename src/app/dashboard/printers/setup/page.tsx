@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { getPrinterByLocation } from "@/lib/printers";
+import { hasDeviceCredential } from "@/lib/device-credentials";
 import { getVendorSession } from "@/lib/vendor-session";
 import { listActiveLocations } from "@/lib/print-locations";
 import { catalogName, getCatalogEntry } from "@/lib/printer-catalog";
@@ -24,7 +26,18 @@ export default async function PrinterSetupPage({
 
   const booth = locations.find((item) => item.id === location);
   const entry = model ? getCatalogEntry(model) : null;
-  if (!booth || !entry) notFound();
+  // A stale or mistyped booth link is a dead end for a vendor on a phone;
+  // the add-printer page lists the booths they can actually use.
+  if (!booth) redirect("/dashboard/printers/new");
+  if (!entry) notFound();
+
+  let addressMade = false;
+  if (entry.connector === "cloud_poll" && entry.id !== "virtual") {
+    const printer = await getPrinterByLocation(booth.id);
+    addressMade =
+      printer?.catalog_id === entry.id &&
+      (await hasDeviceCredential(printer.id));
+  }
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -38,7 +51,11 @@ export default async function PrinterSetupPage({
 
       <div>
         {entry.connector === "cloud_poll" && (
-          <CloudPollSetup entry={entry} locationId={booth.id} />
+          <CloudPollSetup
+            entry={entry}
+            locationId={booth.id}
+            addressMade={addressMade}
+          />
         )}
         {entry.connector === "vendor_cloud" && (
           <VendorCloudSetup entry={entry} locationId={booth.id} />
