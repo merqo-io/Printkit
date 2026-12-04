@@ -78,3 +78,5 @@ Pages here import the shadcn primitives (`Button`, `Input`, `Label`, `Select`, `
 Shared pieces (`useAsyncAction`, `ElevatedCard`, `safeRedirectPath`, `themeProps`) are imported from `@merqo/ui` rather than kept as local copies.
 
 Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.
+
+The landing page title reads "Print QKit orders on a label printer" and its description no longer carries a build-status sentence. The login tagline and the printer picker's no-booth message link QKit through safeQkitUrl, and About links both the guides index and the Bluetooth guide.

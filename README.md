@@ -219,4 +219,6 @@ The in-browser virtual printer (`/dashboard/printers/virtual`) keeps polling in 
 
 AGENTS.md and DESIGN.md follow the same convention: kit names in PascalCase (QKit, PayKit, PrintKit), merqo in lowercase; code, paths and identifiers keep their literal form.
 
+The printer picker at `/dashboard/printers/new` starts with every printer shown, because the "Works with iPad alone" filter begins off, and a printer that needs a second device points to the guide's "why" section. QKit is a link on the login page, in the no-booth message of the picker and in the first setup step, all through `safeQkitUrl`.
+
 Receipt and kitchen-ticket printing (58 and 80 mm paper): `POST /api/v1/print-jobs` with `job_type: "receipt"` stores one order as a customer job and a kitchen job (`<source_ref>:customer`, `<source_ref>:kitchen`). `src/lib/receipt-*.ts` builds the layout and PNG; the cloud-poll and Virtual printers get the PNG, and the Feie driver prints it through `Open_printMsg`. Printkit only prints Paid or Unpaid text and never handles payment.

@@ -38,5 +38,8 @@ it("links QKit only for an http(s) URL", () => {
     "href",
     "https://qkit.example.com/",
   );
-  expect(screen.getByText("Add your printer here.")).toBeVisible();
+  expect(
+    screen.getByRole("link", { name: "Add your printer here." }),
+  ).toHaveAttribute("href", "/dashboard/printers/new");
+  expect(screen.getByText(/Print test label/)).toBeVisible();
 });
