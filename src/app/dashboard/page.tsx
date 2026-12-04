@@ -5,6 +5,7 @@ import {
   countUnroutedJobs,
   hasPrintedJob,
 } from "@/lib/print-jobs-list";
+import { countWaitingJobs } from "@/lib/waiting-jobs";
 import { hasStickerDesign } from "@/lib/sticker-design-status";
 import { listLocationPrinterSummaries } from "@/lib/location-printer-summaries";
 import { PageHeader } from "@merqo/ui";
@@ -17,6 +18,7 @@ import { AutoRefresh } from "./auto-refresh";
 import { DesignLabelCard } from "./design-label-card";
 import { FirstRunPanel } from "./first-run-panel";
 import { UnroutedJobsNotice } from "./unrouted-jobs-notice";
+import { WaitingJobsNotice } from "./waiting-jobs-notice";
 
 export const metadata: Metadata = {
   title: "Overview",
@@ -34,6 +36,13 @@ export default async function DashboardPage() {
     ]);
 
   const locations = printers.map(({ location }) => location);
+  const waitingCount = await countWaitingJobs(
+    supabase,
+    user.id,
+    printers
+      .filter(({ state }) => state !== "online")
+      .map(({ location }) => location.id),
+  );
   const progress = {
     hasBooth: locations.length > 0,
     hasPrinter: printers.some(({ printer }) => printer !== null),
@@ -55,6 +64,7 @@ export default async function DashboardPage() {
 
       <div className="space-y-8">
         <UnroutedJobsNotice count={unroutedCount} />
+        <WaitingJobsNotice count={waitingCount} />
 
         <FirstRunPanel
           progress={progress}

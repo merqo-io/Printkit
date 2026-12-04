@@ -123,6 +123,12 @@ describe("reportPrintResult", () => {
       success: false,
       error: "Could not update print job status.",
     });
+    expect(updatePrintJobStatusMock).toHaveBeenCalledWith(
+      "job-1",
+      "failed",
+      "driver_error",
+      { expectedStatus: "sent", sentAt: ATTEMPT },
+    );
   });
 
   it("refuses to update a job that doesn't belong to the calling vendor", async () => {

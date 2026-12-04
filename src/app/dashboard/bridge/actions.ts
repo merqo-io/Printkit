@@ -52,7 +52,8 @@ export async function reportPrintResult(
   const outcome = await updatePrintJobStatus(
     jobId,
     parsedResult.data,
-    undefined,
+    // A failed report always carries a reason so history never shows a blank one.
+    parsedResult.data === "failed" ? "driver_error" : undefined,
     {
       expectedStatus: "sent",
       sentAt: parsedAttempt.data,
