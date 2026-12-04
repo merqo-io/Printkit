@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Undo in the sticker designer keeps the selected field instead of jumping to the first one, and a typed number edit is now one Undo step instead of one per keystroke.
 - Saving a label design now sets the booth printer's label size to the design size, so a design that differs from the catalog default no longer prints shrunken.
 
 ### Added

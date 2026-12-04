@@ -53,7 +53,7 @@ function NumberFields({
   ])[];
   selected: Element;
   accepts: BoxAccepts;
-  onChange: (values: Partial<Element>) => void;
+  onChange: (values: Partial<Element>, continuing?: boolean) => void;
 }) {
   return (
     <div className="grid grid-cols-2 gap-3">
@@ -64,7 +64,9 @@ function NumberFields({
             label={aria}
             value={selected[key]}
             accepts={(value) => accepts(key, value)}
-            onCommit={(value) => onChange({ [key]: value })}
+            onCommit={(value, continuing) =>
+              onChange({ [key]: value }, continuing)
+            }
           />
         </label>
       ))}
@@ -77,7 +79,7 @@ function TextOptions({
   onChange,
 }: {
   element: FieldElement;
-  onChange: (values: Partial<Element>) => void;
+  onChange: (values: Partial<Element>, continuing?: boolean) => void;
 }) {
   return (
     <Section title="Text">
@@ -88,7 +90,9 @@ function TextOptions({
           min="1.5"
           accepts={(value) => value >= 1.5 && value <= 30}
           value={element.fontSizeMm}
-          onCommit={(value) => onChange({ fontSizeMm: value })}
+          onCommit={(value, continuing) =>
+            onChange({ fontSizeMm: value }, continuing)
+          }
         />
       </label>
       <div className="flex flex-wrap items-center gap-3">
@@ -138,7 +142,7 @@ export function PositionPanel({
   selected: Element;
   canRemove: boolean;
   accepts: BoxAccepts;
-  onChange: (values: Partial<Element>) => void;
+  onChange: (values: Partial<Element>, continuing?: boolean) => void;
   onRemove: () => void;
 }) {
   const name = elementName(selected);
