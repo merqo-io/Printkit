@@ -172,10 +172,16 @@ describe("createPrintJob receipts", () => {
   });
 
   it("fails when the inserted rows do not include both copies", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     state.insert.mockResolvedValue({ data: [pair[0]], error: null });
     expect(await createPrintJob(input)).toMatchObject({
       ok: false,
       status: 500,
     });
+    expect(spy).toHaveBeenCalledWith(
+      "insertReceiptPair result incomplete",
+      "rows=1 customer=true kitchen=false",
+    );
+    spy.mockRestore();
   });
 });

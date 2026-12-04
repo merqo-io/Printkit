@@ -278,7 +278,7 @@ records a `print_failed` ops event.
 
 `nonce-routes.ts` holds the route prefixes that render per request and so carry a CSP nonce (the CSP itself, `themeProps` and `safeRedirectPath` come from `@merqo/ui`); `columns.ts` lists the columns each table read selects.
 
-`label-batch.ts` validates bounded label batches; `print-jobs.ts` creates and reconciles their individual jobs. Batch callbacks report the aggregate order status.
+`label-batch.ts` validates bounded label batches; `print-jobs.ts` creates and reconciles their individual jobs. Batch callbacks report the aggregate order status. Every failing return of the batch create (and an incomplete receipt pair) logs one `create_label_batch failed` / `insertReceiptPair result incomplete` line with the database error code, message, details and hint, never the payload or vendor id.
 
 The B1 calibration sample uses the shared label renderer at 40 mm across by 60 mm along the feed; it is independent of saved order labels.
 

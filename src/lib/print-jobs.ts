@@ -115,6 +115,7 @@ async function createLabelBatch(
 ): Promise<CreatePrintJobResult> {
   const labels = labelBatchSchema.safeParse(input.labels);
   if (!labels.success || (input.jobType ?? "label_batch") !== "label_batch") {
+    console.error("create_label_batch failed", "invalid label batch");
     return { ok: false, status: 400, error: "Invalid label batch." };
   }
   const supabase = await createServiceClient();
@@ -128,6 +129,17 @@ async function createLabelBatch(
     p_location_ref: input.locationRef ?? null,
   });
   if (error || !data?.[0]) {
+    console.error(
+      "create_label_batch failed",
+      error
+        ? {
+            code: error.code,
+            message: error.message,
+            details: error.details,
+            hint: error.hint,
+          }
+        : "no row returned",
+    );
     return {
       ok: false,
       status: batchErrorStatus(error?.code),
@@ -226,6 +238,10 @@ function pairResult(
   const customer = idFor(refs[0]);
   const kitchen = idFor(refs[1]);
   if (!customer || !kitchen) {
+    console.error(
+      "insertReceiptPair result incomplete",
+      `rows=${rows.length} customer=${Boolean(customer)} kitchen=${Boolean(kitchen)}`,
+    );
     return { ok: false, status: 500, error: "Could not create print job." };
   }
   return { ok: true, jobIds: { customer, kitchen }, replayed };
