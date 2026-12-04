@@ -2,13 +2,11 @@ import type { ReactNode } from "react";
 import { AlignCenter, AlignLeft, AlignRight, Trash2 } from "lucide-react";
 import { Button, cn } from "@merqo/ui/primitives";
 import type { StickerTemplate } from "@/lib/sticker-template";
+import { NumberField } from "./number-field";
 import { elementName, removeBlockedReason } from "./element-name";
 
 type Element = StickerTemplate["elements"][number];
 type FieldElement = Extract<Element, { kind: "field" }>;
-
-const inputClass =
-  "border-input bg-background mt-1 w-full rounded-md border px-3 py-2 pointer-coarse:min-h-11";
 
 const position = [
   ["xMm", "X", "Left (mm)"],
@@ -26,6 +24,11 @@ const alignments = [
   ["right", "Align right", AlignRight],
 ] as const;
 
+export type BoxAccepts = (
+  key: "xMm" | "yMm" | "widthMm" | "heightMm",
+  value: number,
+) => boolean;
+
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="space-y-2">
@@ -40,6 +43,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function NumberFields({
   rows,
   selected,
+  accepts,
   onChange,
 }: {
   rows: readonly (readonly [
@@ -48,6 +52,7 @@ function NumberFields({
     string,
   ])[];
   selected: Element;
+  accepts: BoxAccepts;
   onChange: (values: Partial<Element>) => void;
 }) {
   return (
@@ -55,15 +60,11 @@ function NumberFields({
       {rows.map(([key, label, aria]) => (
         <label key={key} className="text-muted-foreground text-sm font-medium">
           {label}
-          <input
-            aria-label={aria}
-            type="number"
-            step="0.5"
+          <NumberField
+            label={aria}
             value={selected[key]}
-            onChange={(event) =>
-              onChange({ [key]: Number(event.target.value) })
-            }
-            className={inputClass}
+            accepts={(value) => accepts(key, value)}
+            onCommit={(value) => onChange({ [key]: value })}
           />
         </label>
       ))}
@@ -82,16 +83,12 @@ function TextOptions({
     <Section title="Text">
       <label className="text-muted-foreground block text-sm font-medium">
         Text size (mm)
-        <input
-          aria-label="Text size (mm)"
-          type="number"
+        <NumberField
+          label="Text size (mm)"
           min="1.5"
-          step="0.5"
+          accepts={(value) => value >= 1.5 && value <= 30}
           value={element.fontSizeMm}
-          onChange={(event) =>
-            onChange({ fontSizeMm: Number(event.target.value) })
-          }
-          className={inputClass}
+          onCommit={(value) => onChange({ fontSizeMm: value })}
         />
       </label>
       <div className="flex flex-wrap items-center gap-3">
@@ -134,11 +131,13 @@ function TextOptions({
 export function PositionPanel({
   selected,
   canRemove,
+  accepts,
   onChange,
   onRemove,
 }: {
   selected: Element;
   canRemove: boolean;
+  accepts: BoxAccepts;
   onChange: (values: Partial<Element>) => void;
   onRemove: () => void;
 }) {
@@ -173,10 +172,20 @@ export function PositionPanel({
         <p className="text-muted-foreground text-xs">
           Distance from the top-left corner of the sticker, in mm.
         </p>
-        <NumberFields rows={position} selected={selected} onChange={onChange} />
+        <NumberFields
+          rows={position}
+          selected={selected}
+          accepts={accepts}
+          onChange={onChange}
+        />
       </Section>
       <Section title="Size">
-        <NumberFields rows={size} selected={selected} onChange={onChange} />
+        <NumberFields
+          rows={size}
+          selected={selected}
+          accepts={accepts}
+          onChange={onChange}
+        />
       </Section>
       {selected.kind === "field" && (
         <TextOptions element={selected} onChange={onChange} />
