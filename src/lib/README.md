@@ -190,7 +190,7 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   "Recommended" badge. The catalog is the static list of supported printer models and what
   each needs (connector, driver, connectivity, whether a helper device is
   required, label width range, setup effort, price band, and a
-  `hardwareVerified` flag that stays `false` until a real unit passes the
+  `hardwareVerified` flag (`true` only for the NIIMBOT B1; others stay `false` until a real unit passes the
   hardware gate). Code, not a table: a model is only selectable once its
   driver exists. `devOnly` hides the `virtual` test printer outside
   development. `worksWithIpadAlone` is the single rule behind that badge and
