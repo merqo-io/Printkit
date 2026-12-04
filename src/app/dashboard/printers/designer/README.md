@@ -44,3 +44,5 @@ The printer size note offers "Match printer size" (not for Feie), which calls `f
 Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.
 
 Undo keeps the current selection when that element still exists in the restored template, and falls back to the first element only when it does not. A typed number edit is one Undo entry however many keystrokes it took: `NumberField` tells `onCommit` whether it already reported during the current focus session, and the designer's `update()` folds those continuing reports into the entry the first one pushed. A blur or Enter with an unchanged value adds nothing.
+
+The Queue position field (`queue_position`, shown as "Queue #n") is one of the addable fields (`add-field-buttons.tsx`, `sticker-content.ts` example and name); the save action accepts it (`actions.ts`). A design without it still gets a small queue line on live orders when there is room, see `withQueueFallback` in `src/lib/README.md`.
