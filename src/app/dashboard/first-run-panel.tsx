@@ -53,7 +53,12 @@ export function FirstRunPanel({
     },
     {
       done: progress.hasPrintedJob,
-      body: <TextLink href="/dashboard/printers">Print a test label.</TextLink>,
+      body: (
+        <>
+          <TextLink href="/dashboard/printers">Print a test label.</TextLink>{" "}
+          Tap <strong>Print test label</strong> next to your printer.
+        </>
+      ),
     },
   ];
   // A step only counts once every earlier step is done, so the marks stay in
