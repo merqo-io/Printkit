@@ -1,6 +1,9 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { toFeieMarkup } from "@/lib/connectors/vendor-cloud/feie-markup";
+import {
+  toFeieMarkup,
+  toFeieReceiptMarkup,
+} from "@/lib/connectors/vendor-cloud/feie-markup";
 import { publicSiteUrl } from "@/lib/site-url";
 import type {
   RegisterResult,
@@ -161,7 +164,9 @@ export const feieDriver: VendorCloudDriver = {
   async send(deviceRef: string, job: RenderedJob): Promise<SendResult> {
     const params: Record<string, string> = {
       sn: deviceRef,
-      content: toFeieMarkup(job.layout),
+      content: job.receipt
+        ? toFeieReceiptMarkup(job.receipt)
+        : toFeieMarkup(job.layout),
       times: "1",
     };
     // Without a reachable callback the sweep's status query still settles
@@ -169,7 +174,10 @@ export const feieDriver: VendorCloudDriver = {
     const site = publicSiteUrl();
     if (site) params.backurl = `${site}/api/feie/callback`;
 
-    const result = await call("Open_printLabelMsg", params);
+    const result = await call(
+      job.receipt ? "Open_printMsg" : "Open_printLabelMsg",
+      params,
+    );
 
     if (!result.ok) return result;
     if (typeof result.data !== "string" || result.data === "") {
