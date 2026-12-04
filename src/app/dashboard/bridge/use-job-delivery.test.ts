@@ -53,6 +53,12 @@ describe("useJobDelivery", () => {
     );
   });
 
+  it("opens no channel while no booth is connected", () => {
+    renderHook(() => useJobDelivery("vendor-1", null, vi.fn()));
+
+    expect(channelFactory).not.toHaveBeenCalled();
+  });
+
   it("calls onJobQueued with the job id, payload, and job_type when a row arrives with status 'queued'", () => {
     const onJobQueued = vi.fn();
     renderHook(() => useJobDelivery("vendor-1", "loc-1", onJobQueued));

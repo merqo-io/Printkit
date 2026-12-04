@@ -5,6 +5,7 @@ import { signOutAction } from "@/app/actions/auth";
 import { SiteFooter } from "@/components/site-footer";
 import { accountLabel } from "@merqo/ui";
 import { DashboardNav } from "./dashboard-nav";
+import { BridgeProvider } from "./bridge/bridge-provider";
 
 export default async function DashboardLayout({
   children,
@@ -18,20 +19,22 @@ export default async function DashboardLayout({
   const avatarUrl = typeof rawAvatar === "string" ? rawAvatar : null;
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <div className="contents print:hidden">
-        <DashboardNav
-          signOut={signOutAction}
-          accountName={accountLabel(user, profile.stall_name)}
-          avatarUrl={avatarUrl}
-        />
+    <BridgeProvider vendorId={user.id}>
+      <div className="flex min-h-screen flex-col">
+        <div className="contents print:hidden">
+          <DashboardNav
+            signOut={signOutAction}
+            accountName={accountLabel(user, profile.stall_name)}
+            avatarUrl={avatarUrl}
+          />
+        </div>
+        <main className="mx-auto w-full max-w-7xl flex-1 px-5 py-7">
+          {children}
+        </main>
+        <div className="contents print:hidden">
+          <SiteFooter />
+        </div>
       </div>
-      <main className="mx-auto w-full max-w-7xl flex-1 px-5 py-7">
-        {children}
-      </main>
-      <div className="contents print:hidden">
-        <SiteFooter />
-      </div>
-    </div>
+    </BridgeProvider>
   );
 }
