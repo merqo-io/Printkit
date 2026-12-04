@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import {
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+  within,
+} from "@testing-library/react";
 
 vi.mock("@/lib/bluetooth-support", () => ({
   getBluetoothSupport: vi.fn().mockReturnValue("unsupported-browser"),
@@ -64,6 +70,12 @@ describe("bridge dry run", () => {
     expect(screen.getByText("Dry run is on")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Start dry run" }));
+    expect(claimBridgeJob).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent(/marked printed/);
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Start dry run" }),
+    );
 
     const image = await screen.findByAltText("Rendered label");
     expect(image).toHaveAttribute("src", "data:image/png;base64,AAAA");

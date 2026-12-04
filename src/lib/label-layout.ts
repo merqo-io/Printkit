@@ -77,7 +77,7 @@ export function buildLabelLayout(
               kind: "text" as const,
               text: `Queue #${queue}`,
               xMm: size.widthMm / 2,
-              yMm: size.heightMm * (item ? 0.31 : 0.62),
+              yMm: size.heightMm * (item ? 0.31 : 0.63),
               size: "sm" as const,
               bold: false,
               align: "center" as const,

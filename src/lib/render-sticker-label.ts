@@ -8,8 +8,7 @@ import type { StickerTemplate } from "@/lib/sticker-template";
 import type { Json } from "@/lib/types";
 
 export const STICKER_SNAPSHOT_KEY = "_printkit_sticker_template";
-// A design without a queue slot still shows the position, small in the bottom-right corner.
-const QUEUE_FALLBACK_ID = "10000000-0000-4000-8000-0000000000f1";
+const QUEUE_SLOT_ELEMENT_ID = "10000000-0000-4000-8000-0000000000f1";
 
 function snapshotOf(payload: Json): Json | null {
   if (typeof payload !== "object" || payload === null || Array.isArray(payload))
@@ -26,39 +25,87 @@ export function needsBoothFallback(payload: Json): boolean {
   );
 }
 
-function withQueueFallback(
-  snapshot: Json,
-  template: StickerTemplate | null,
+type Box = { xMm: number; yMm: number; widthMm: number; heightMm: number };
+
+const QUEUE_BOX = { widthMm: 14, heightMm: 3.5 };
+const QUEUE_MIN_TRIMMED_WIDTH_MM = 10;
+const SCAN_STEP_MM = 0.25;
+
+function overlaps(a: Box, b: Box): boolean {
+  return (
+    a.xMm < b.xMm + b.widthMm &&
+    b.xMm < a.xMm + a.widthMm &&
+    a.yMm < b.yMm + b.heightMm &&
+    b.yMm < a.yMm + a.heightMm
+  );
+}
+
+function freeQueueSlot(template: StickerTemplate): Box | null {
+  const x = template.widthMm - template.marginMm - QUEUE_BOX.widthMm;
+  const bottom = template.heightMm - template.marginMm - QUEUE_BOX.heightMm;
+  if (x < 0 || bottom < 0) return null;
+  for (let y = bottom; y >= template.marginMm; y -= SCAN_STEP_MM) {
+    const slot = { xMm: x, yMm: y, ...QUEUE_BOX };
+    if (!template.elements.some((e) => overlaps(slot, e))) return slot;
+  }
+  return null;
+}
+
+/** Bottom-right slot made free by narrowing text fields that reach into it; null if a logo or a too-narrow field is in the way. */
+function trimmedQueueSlot(
+  template: StickerTemplate,
+): { slot: Box; elements: StickerTemplate["elements"] } | null {
+  const slot = {
+    xMm: template.widthMm - template.marginMm - QUEUE_BOX.widthMm,
+    yMm: template.heightMm - template.marginMm - QUEUE_BOX.heightMm,
+    ...QUEUE_BOX,
+  };
+  const elements: StickerTemplate["elements"] = [];
+  for (const element of template.elements) {
+    if (!overlaps(slot, element)) {
+      elements.push(element);
+      continue;
+    }
+    const widthMm = slot.xMm - element.xMm - 0.5;
+    if (element.kind !== "field" || widthMm < QUEUE_MIN_TRIMMED_WIDTH_MM)
+      return null;
+    elements.push({ ...element, widthMm });
+  }
+  return { slot, elements };
+}
+
+/** Adds a small queue line to a design that has no queue_position slot, without overlapping anything else. */
+export function withQueueFallback(
+  template: StickerTemplate,
   queue: number | null,
-): Json {
-  if (!template || queue === null) return snapshot;
+): StickerTemplate {
+  if (queue === null) return template;
   if (
     template.elements.some(
       (e) => e.kind === "field" && e.field === "queue_position",
     )
   )
-    return snapshot;
-  const widthMm = 14;
-  const heightMm = 3.5;
-  const placed: StickerTemplate = {
+    return template;
+  const free = freeQueueSlot(template);
+  const placement = free
+    ? { slot: free, elements: template.elements }
+    : trimmedQueueSlot(template);
+  if (!placement) return template;
+  return {
     ...template,
     elements: [
-      ...template.elements,
+      ...placement.elements,
       {
-        id: QUEUE_FALLBACK_ID,
+        id: QUEUE_SLOT_ELEMENT_ID,
         kind: "field",
         field: "queue_position",
-        xMm: Math.max(0, template.widthMm - template.marginMm - widthMm),
-        yMm: Math.max(0, template.heightMm - template.marginMm - heightMm),
-        widthMm,
-        heightMm,
+        ...placement.slot,
         fontSizeMm: 2.5,
         bold: false,
         align: "right",
       },
     ],
   };
-  return placed;
 }
 
 function valuesFrom(payload: Json, boothFallback: string): StickerValues {
@@ -110,11 +157,12 @@ export async function renderSnapshotLabel(
       ? await loadStickerLogos(template, options.owner, undefined, ref)
       : undefined;
     const result = renderStickerTemplate(
-      withQueueFallback(
-        snapshot,
-        template,
-        payloadPositiveInt(payload, "queue_position"),
-      ),
+      template
+        ? withQueueFallback(
+            template,
+            payloadPositiveInt(payload, "queue_position"),
+          )
+        : snapshot,
       valuesFrom(payload, options.boothFallback ?? ""),
       options.dpi,
       { overflow: "fit", logos, fitTo: options.fitTo },

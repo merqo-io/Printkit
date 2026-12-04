@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- Label orders can carry `payload.queue_position` (integer 1 to 9999); the default label prints it as "Queue #n" under the ticket number. `/dashboard/bridge?dryrun=1` runs the bridge without a printer and shows the rendered labels.
+- Label orders can carry `payload.queue_position` (integer 1 to 9999); the default label prints it as "Queue #n" under the ticket number. Non-production only: `/dashboard/bridge?dryrun=1` runs the bridge without a printer (after a confirmation, since it marks claimed orders printed) and shows the rendered labels. Label payloads over 4 KB are rejected.
 - Saved label designs gain a Queue position field; a design without one shows the position small in the bottom-right corner.
 
 ### Security

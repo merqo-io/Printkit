@@ -47,7 +47,7 @@ export default async function BridgePage({
   searchParams,
 }: {
   // booth = a location's source_ref; skips the picker when it matches.
-  // dryrun=1 is an operator check: no printer, labels shown not printed.
+  // dryrun=1 is a non-production check: it marks real orders printed.
   searchParams: Promise<{ booth?: string; dryrun?: string }>;
 }) {
   const { user } = await getVendorSession();
@@ -72,7 +72,7 @@ export default async function BridgePage({
         <BridgeBody
           locations={locations}
           preselectedLocationId={preselectedLocationId}
-          dryRun={dryrun === "1"}
+          dryRun={dryrun === "1" && process.env.VERCEL_ENV !== "production"}
         />
       </Panel>
     </div>

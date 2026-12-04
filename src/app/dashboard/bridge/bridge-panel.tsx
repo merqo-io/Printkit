@@ -1,7 +1,20 @@
 "use client";
 
-import { Alert, AlertDescription, AlertTitle } from "@merqo/ui/primitives";
-import { Button } from "@merqo/ui/primitives";
+import {
+  Alert,
+  AlertDescription,
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+  AlertTitle,
+  Button,
+} from "@merqo/ui/primitives";
 import { BridgeConnect } from "./bridge-connect";
 import { useBridge } from "./bridge-provider";
 
@@ -89,8 +102,8 @@ function DryRunPanel({
       <Alert>
         <AlertTitle>Dry run is on</AlertTitle>
         <AlertDescription>
-          Orders are claimed and rendered as normal but nothing is sent to a
-          printer. No Bluetooth printer is needed.
+          This works on real orders. Each order it claims is marked printed and
+          the kit is notified, but no label comes out of a printer.
         </AlertDescription>
       </Alert>
       {active ? (
@@ -98,12 +111,30 @@ function DryRunPanel({
           Stop dry run
         </Button>
       ) : (
-        <Button
-          disabled={mine && state === "connecting"}
-          onClick={() => connectDryRun(locationId, label)}
-        >
-          Start dry run
-        </Button>
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button disabled={mine && state === "connecting"}>
+              Start dry run
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Start a dry run?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Real orders waiting at this booth will be marked printed and the
+                kit will be told they were printed, but nothing is printed.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => connectDryRun(locationId, label)}
+              >
+                Start dry run
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       )}
       {dryRunLabels.length > 0 && (
         <ul className="flex flex-wrap gap-4">

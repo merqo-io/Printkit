@@ -12,6 +12,8 @@ import {
 } from "@/lib/rate-limit";
 
 const SOURCE_REF_MAX = 128;
+// Receipts carry up to 100 items; label payloads are a few fields.
+const LABEL_PAYLOAD_MAX_BYTES = 4096;
 
 const bodySchema = z
   .object({
@@ -32,6 +34,13 @@ const bodySchema = z
     {
       message: "label_batch requires labels and labels require label_batch",
     },
+  )
+  .refine(
+    (body) =>
+      body.job_type === "receipt" ||
+      new TextEncoder().encode(JSON.stringify(body.payload)).length <=
+        LABEL_PAYLOAD_MAX_BYTES,
+    { message: "payload is too large" },
   )
   .refine(
     (body) =>

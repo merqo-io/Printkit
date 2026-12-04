@@ -3,6 +3,8 @@ import { buildLabelLayout } from "./label-layout";
 import type { Json } from "@/lib/types";
 
 const size = { widthMm: 40, heightMm: 60 };
+const FONT_SCALE = { sm: 0.08, md: 0.12, lg: 0.18, xl: 0.3 };
+const MIN_GAP_MM = 0.5;
 const base = {
   customer_name: "Aisha",
   order_number: "42",
@@ -45,5 +47,32 @@ describe("buildLabelLayout queue position", () => {
     const y = (text: string) => elements.find((e) => e.text === text)?.yMm ?? 0;
     expect(y("Queue #12")).toBeGreaterThan(y("#1"));
     expect(y("Queue #12")).toBeLessThan(y("A"));
+  });
+
+  it.each([
+    ["40x60 batch", { widthMm: 40, heightMm: 60 }, base],
+    ["50x30 batch", { widthMm: 50, heightMm: 30 }, base],
+    [
+      "40x60 single",
+      { widthMm: 40, heightMm: 60 },
+      { customer_name: "A", order_number: "1" },
+    ],
+    [
+      "50x30 single",
+      { widthMm: 50, heightMm: 30 },
+      { customer_name: "A", order_number: "1" },
+    ],
+  ])("keeps text lines apart on %s", (_name, dims, rest) => {
+    const rows = buildLabelLayout({ ...rest, queue_position: 9 }, dims)
+      .elements.flatMap((e) =>
+        e.kind === "text"
+          ? [{ half: (dims.heightMm * FONT_SCALE[e.size]) / 2, y: e.yMm }]
+          : [],
+      )
+      .sort((a, b) => a.y - b.y);
+    for (let i = 1; i < rows.length; i++) {
+      const gap = rows[i].y - rows[i].half - (rows[i - 1].y + rows[i - 1].half);
+      expect(gap).toBeGreaterThanOrEqual(MIN_GAP_MM);
+    }
   });
 });

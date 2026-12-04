@@ -320,4 +320,14 @@ describe("qkit label order through the print chain (dry run, no printer)", () =>
       expect(res.status).toBe(400);
     },
   );
+
+  it("rejects a label payload over 4 KB", async () => {
+    const res = await POST(
+      qkitRequest({
+        ...fixture.body,
+        payload: { ...fixture.body.payload, junk: "x".repeat(4100) },
+      }),
+    );
+    expect(res.status).toBe(400);
+  });
 });
