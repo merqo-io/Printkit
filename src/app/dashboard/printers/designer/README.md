@@ -42,3 +42,5 @@ A booth with no saved design starts from `startTemplateFor(printer)` (`src/lib/s
 The printer size note offers "Match printer size" (not for Feie), which calls `fitTemplateToSize` from `src/lib/sticker-fit.ts` through the designer's `update()` so undo and saved status keep working. A Width or Length change that would push fields past the margins is refused with a message that names the cause and suggests Match printer size when a printer is paired.
 
 Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.
+
+Undo keeps the current selection when that element still exists in the restored template, and falls back to the first element only when it does not. A typed number edit is one Undo entry however many keystrokes it took: `NumberField` tells `onCommit` whether it already reported during the current focus session, and the designer's `update()` folds those continuing reports into the entry the first one pushed. A blur or Enter with an unchanged value adds nothing.
