@@ -218,3 +218,5 @@ The printers "More" menu uses `@merqo/ui/primitives`' `DropdownMenu`, and the la
 The in-browser virtual printer (`/dashboard/printers/virtual`) keeps polling in a background tab by running its timer in a Web Worker, resumes after a reload, and counts as online for 5 minutes after its last poll.
 
 AGENTS.md and DESIGN.md follow the same convention: kit names in PascalCase (QKit, PayKit, PrintKit), merqo in lowercase; code, paths and identifiers keep their literal form.
+
+The printer picker at `/dashboard/printers/new` starts with every printer shown, because the "Works with iPad alone" filter begins off, and a printer that needs a second device points to the guide's "why" section. QKit is a link on the login page, in the no-booth message of the picker and in the first setup step, all through `safeQkitUrl`.
