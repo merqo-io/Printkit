@@ -1,0 +1,49 @@
+import { describe, it, expect } from "vitest";
+import { buildLabelLayout } from "./label-layout";
+import type { Json } from "@/lib/types";
+
+const size = { widthMm: 40, heightMm: 60 };
+const base = {
+  customer_name: "Aisha",
+  order_number: "42",
+  _printkit_label_batch: "v1",
+  item_name: "Kopi",
+  label_index: "1",
+  label_total: "2",
+};
+
+function textElements(payload: Json) {
+  return buildLabelLayout(payload, size).elements.flatMap((e) =>
+    e.kind === "text" ? [e] : [],
+  );
+}
+
+describe("buildLabelLayout queue position", () => {
+  it("adds a queue line smaller than the ticket number", () => {
+    const elements = textElements({ ...base, queue_position: 4 });
+    const ticket = elements.find((e) => e.text === "#42");
+    const queue = elements.find((e) => e.text === "Queue #4");
+    expect(queue?.size).toBe("sm");
+    expect(ticket).toMatchObject({ size: "lg", bold: true });
+  });
+
+  it("adds no queue line when absent or invalid", () => {
+    for (const queue_position of [0, "3", 2.5, null]) {
+      const elements = textElements({ ...base, queue_position });
+      expect(elements.some((e) => e.text.startsWith("Queue"))).toBe(false);
+    }
+    const absent = textElements(base);
+    expect(absent.some((e) => e.text.startsWith("Queue"))).toBe(false);
+  });
+
+  it("places the queue line between ticket and name on a single label", () => {
+    const elements = textElements({
+      customer_name: "A",
+      order_number: "1",
+      queue_position: 12,
+    });
+    const y = (text: string) => elements.find((e) => e.text === text)?.yMm ?? 0;
+    expect(y("Queue #12")).toBeGreaterThan(y("#1"));
+    expect(y("Queue #12")).toBeLessThan(y("A"));
+  });
+});

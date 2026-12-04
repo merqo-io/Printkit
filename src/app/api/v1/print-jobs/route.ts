@@ -16,7 +16,10 @@ const SOURCE_REF_MAX = 128;
 const bodySchema = z
   .object({
     vendor_id: z.uuid(),
-    payload: z.record(z.string(), z.unknown()),
+    payload: z.looseObject({
+      // Open orders ahead at creation plus one; printed on the label.
+      queue_position: z.number().int().min(1).max(9999).optional(),
+    }),
     source_ref: z.string().trim().min(1).max(SOURCE_REF_MAX),
     location_ref: z.string().trim().max(128).optional(),
     // Mirrors the DB check on print_jobs.job_type plus the API-only

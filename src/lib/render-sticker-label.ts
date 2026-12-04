@@ -1,12 +1,15 @@
-import { payloadField } from "@/lib/print-job-payload";
+import { payloadField, payloadPositiveInt } from "@/lib/print-job-payload";
 import {
   renderStickerTemplate,
   type StickerValues,
 } from "@/lib/render-sticker-template";
 import { loadStickerLogos, parseStickerTemplate } from "@/lib/sticker-logos";
+import type { StickerTemplate } from "@/lib/sticker-template";
 import type { Json } from "@/lib/types";
 
 export const STICKER_SNAPSHOT_KEY = "_printkit_sticker_template";
+// A design without a queue slot still shows the position, small in the bottom-right corner.
+const QUEUE_FALLBACK_ID = "10000000-0000-4000-8000-0000000000f1";
 
 function snapshotOf(payload: Json): Json | null {
   if (typeof payload !== "object" || payload === null || Array.isArray(payload))
@@ -23,13 +26,50 @@ export function needsBoothFallback(payload: Json): boolean {
   );
 }
 
+function withQueueFallback(
+  snapshot: Json,
+  template: StickerTemplate | null,
+  queue: number | null,
+): Json {
+  if (!template || queue === null) return snapshot;
+  if (
+    template.elements.some(
+      (e) => e.kind === "field" && e.field === "queue_position",
+    )
+  )
+    return snapshot;
+  const widthMm = 14;
+  const heightMm = 3.5;
+  const placed: StickerTemplate = {
+    ...template,
+    elements: [
+      ...template.elements,
+      {
+        id: QUEUE_FALLBACK_ID,
+        kind: "field",
+        field: "queue_position",
+        xMm: Math.max(0, template.widthMm - template.marginMm - widthMm),
+        yMm: Math.max(0, template.heightMm - template.marginMm - heightMm),
+        widthMm,
+        heightMm,
+        fontSizeMm: 2.5,
+        bold: false,
+        align: "right",
+      },
+    ],
+  };
+  return placed;
+}
+
 function valuesFrom(payload: Json, boothFallback: string): StickerValues {
   const orderNumber = payloadField(payload, "order_number", "").trim();
   const index = payloadField(payload, "label_index", "");
   const total = payloadField(payload, "label_total", "");
+  const queue = payloadPositiveInt(payload, "queue_position");
   return {
     order_number: orderNumber ? `#${orderNumber}` : "?",
     customer_name: payloadField(payload, "customer_name", "").trim(),
+    queue_position: queue ? `Queue #${queue}` : "",
     item_name: payloadField(payload, "item_name", "").trim(),
     item_options: payloadField(payload, "item_options", "").trim(),
     unit_position: index && total ? `${index} / ${total}` : "",
@@ -70,7 +110,11 @@ export async function renderSnapshotLabel(
       ? await loadStickerLogos(template, options.owner, undefined, ref)
       : undefined;
     const result = renderStickerTemplate(
-      snapshot,
+      withQueueFallback(
+        snapshot,
+        template,
+        payloadPositiveInt(payload, "queue_position"),
+      ),
       valuesFrom(payload, options.boothFallback ?? ""),
       options.dpi,
       { overflow: "fit", logos, fitTo: options.fitTo },

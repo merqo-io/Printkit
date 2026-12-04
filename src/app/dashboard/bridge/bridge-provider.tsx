@@ -38,6 +38,11 @@ export type PairState =
 
 export type Booth = { locationId: string; label: string | null };
 
+export type DryRunLabel = { jobId: string; url: string };
+
+const DRY_RUN = "dry-run";
+const DRY_RUN_KEEP = 5;
+
 export type BridgeContextValue = {
   /** null until the browser has been inspected after hydration. */
   support: BluetoothSupport | null;
@@ -47,6 +52,10 @@ export type BridgeContextValue = {
   /** The booth connected before a reload; reopening Bluetooth needs a tap. */
   lastBooth: Booth | null;
   testPrinting: boolean;
+  /** True while this tab claims and renders labels without a printer. */
+  dryRun: boolean;
+  dryRunLabels: DryRunLabel[];
+  connectDryRun: (locationId: string, label?: string | null) => Promise<void>;
   connect: (locationId: string, label?: string | null) => Promise<void>;
   disconnect: () => void;
   testPrint: (sample?: "b1-40x60") => void;
@@ -98,6 +107,9 @@ const INERT: BridgeContextValue = {
   booth: null,
   lastBooth: null,
   testPrinting: false,
+  dryRun: false,
+  dryRunLabels: [],
+  connectDryRun: async () => {},
   connect: async () => {},
   disconnect: () => {},
   testPrint: () => {},
@@ -127,7 +139,11 @@ export function BridgeProvider({
   const [state, setState] = useState<PairState>("unpaired");
   const [booth, setBooth] = useState<Booth | null>(null);
   const [lastBooth, setLastBooth] = useState<Booth | null>(null);
-  const clientRef = useRef<NiimbotBluetoothClient | null>(null);
+  const clientRef = useRef<NiimbotBluetoothClient | typeof DRY_RUN | null>(
+    null,
+  );
+  const [dryRun, setDryRun] = useState(false);
+  const [dryRunLabels, setDryRunLabels] = useState<DryRunLabel[]>([]);
   const locationRef = useRef<string | null>(null);
   const queueRef = useRef<Promise<void>>(Promise.resolve());
   const generationRef = useRef(0);
@@ -152,7 +168,8 @@ export function BridgeProvider({
     unsubscribeRef.current = null;
     connectingRef.current = false;
     for (const client of [clientRef.current, pendingClientRef.current]) {
-      if (client) disconnectPrinter(client).catch(() => {});
+      if (client && client !== DRY_RUN)
+        disconnectPrinter(client).catch(() => {});
     }
     clientRef.current = null;
     pendingClientRef.current = null;
@@ -212,7 +229,14 @@ export function BridgeProvider({
       try {
         const canvas = await fetchLabelCanvas(claim.jobId);
         if (!isCurrent()) return false;
-        await printLabel(client, canvas);
+        if (client === DRY_RUN) {
+          const url = canvas.toDataURL("image/png");
+          setDryRunLabels((prev) =>
+            [{ jobId: claim.jobId, url }, ...prev].slice(0, DRY_RUN_KEEP),
+          );
+        } else {
+          await printLabel(client, canvas);
+        }
       } catch (err) {
         console.error("Print failed", err);
         toast.error("Print failed. Check the printer and try again.");
@@ -265,11 +289,12 @@ export function BridgeProvider({
   useEffect(() => {
     if (!locationId || !connected) return;
     const beat = () => {
-      bridgeHeartbeat(locationId, clientRef.current !== null).catch(
-        (err: unknown) => {
-          console.error("Heartbeat failed", err);
-        },
-      );
+      bridgeHeartbeat(
+        locationId,
+        clientRef.current !== null && clientRef.current !== DRY_RUN,
+      ).catch((err: unknown) => {
+        console.error("Heartbeat failed", err);
+      });
       printJob();
     };
     beat();
@@ -348,7 +373,45 @@ export function BridgeProvider({
     [state, drop, printJob],
   );
 
+  const connectDryRun = useCallback(
+    async (targetId: string, label: string | null = null) => {
+      if (connectingRef.current || state === "connected") return;
+      connectingRef.current = true;
+      const generation = generationRef.current;
+      const isCurrent = () =>
+        mountedRef.current && generationRef.current === generation;
+      locationRef.current = targetId;
+      setBooth({ locationId: targetId, label });
+      setState("connecting");
+      try {
+        const registration = await ensureBridgePrinter(targetId);
+        if (!isCurrent()) return;
+        if (!registration.success) {
+          drop();
+          toast.error(registration.error);
+          setState("error");
+          return;
+        }
+        clientRef.current = DRY_RUN;
+        connectingRef.current = false;
+        setDryRun(true);
+        setDryRunLabels([]);
+        setState("connected");
+        printJob();
+      } catch (err) {
+        if (!isCurrent()) return;
+        drop();
+        console.error("Dry run start failed", err);
+        setState("error");
+      } finally {
+        if (generationRef.current === generation) connectingRef.current = false;
+      }
+    },
+    [state, drop, printJob],
+  );
+
   const disconnect = useCallback(() => {
+    setDryRun(false);
     drop();
     locationRef.current = null;
     setBooth(null);
@@ -367,7 +430,7 @@ export function BridgeProvider({
         const client = clientRef.current;
         const target = locationRef.current;
         try {
-          if (!client || !target) return;
+          if (!client || client === DRY_RUN || !target) return;
           const canvas = sample
             ? await fetchSampleLabelCanvas(target, sample)
             : await fetchSampleLabelCanvas(target);
@@ -393,6 +456,9 @@ export function BridgeProvider({
       booth,
       lastBooth,
       testPrinting,
+      dryRun,
+      dryRunLabels,
+      connectDryRun,
       connect,
       disconnect,
       testPrint,
@@ -403,6 +469,9 @@ export function BridgeProvider({
       booth,
       lastBooth,
       testPrinting,
+      dryRun,
+      dryRunLabels,
+      connectDryRun,
       connect,
       disconnect,
       testPrint,

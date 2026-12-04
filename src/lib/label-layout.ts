@@ -1,4 +1,4 @@
-import { payloadField } from "@/lib/print-job-payload";
+import { payloadField, payloadPositiveInt } from "@/lib/print-job-payload";
 import type { Json } from "@/lib/types";
 
 export const MAX_LABEL_CHARS = 22;
@@ -47,6 +47,7 @@ export function buildLabelLayout(
   const options = payloadField(payload, "item_options", "").trim();
   const index = payloadField(payload, "label_index", "");
   const total = payloadField(payload, "label_total", "");
+  const queue = payloadPositiveInt(payload, "queue_position");
 
   return {
     widthMm: size.widthMm,
@@ -70,6 +71,19 @@ export function buildLabelLayout(
         bold: false,
         align: "center",
       },
+      ...(queue
+        ? [
+            {
+              kind: "text" as const,
+              text: `Queue #${queue}`,
+              xMm: size.widthMm / 2,
+              yMm: size.heightMm * (item ? 0.31 : 0.62),
+              size: "sm" as const,
+              bold: false,
+              align: "center" as const,
+            },
+          ]
+        : []),
       ...(item
         ? [
             {

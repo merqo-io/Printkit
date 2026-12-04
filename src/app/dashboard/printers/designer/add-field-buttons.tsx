@@ -14,6 +14,7 @@ const fields: FieldName[] = [
   "item_name",
   "item_options",
   "unit_position",
+  "queue_position",
   "booth_name",
 ];
 
