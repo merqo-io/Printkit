@@ -25,7 +25,7 @@ function BridgeBody({
   if (locations.length === 0) {
     return (
       <SetupStepsEmpty
-        heading="No booths have printing turned on yet."
+        heading="No booths are ready to print yet."
         steps={boothPrintingSteps(process.env.NEXT_PUBLIC_QKIT_URL)}
       />
     );

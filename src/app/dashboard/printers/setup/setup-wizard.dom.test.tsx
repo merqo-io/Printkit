@@ -271,3 +271,21 @@ it("hides the test label button until the printer connects", async () => {
   await screen.findByText(/Waiting for your printer/);
   expect(screen.queryByRole("button", { name: "Print test label" })).toBeNull();
 });
+
+it("offers a fresh pairing code and links to the Pi guide", async () => {
+  const user = userEvent.setup();
+  m.pair
+    .mockResolvedValueOnce({ ok: true, code: "AAAA-1111" })
+    .mockResolvedValueOnce({ ok: true, code: "BBBB-2222" });
+  render(<BridgeSetup locationId="location" boothRef="booth" />);
+  await user.click(screen.getByRole("button", { name: "Raspberry Pi" }));
+  expect(
+    screen.getByRole("link", { name: "Raspberry Pi steps in the guide" }),
+  ).toHaveAttribute("href", "/guides/bluetooth-printers#pi");
+  await user.click(screen.getByRole("button", { name: "Show a pairing code" }));
+  expect(await screen.findByText("AAAA-1111")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Show a new code" }));
+  expect(await screen.findByText("BBBB-2222")).toBeInTheDocument();
+  expect(screen.queryByText("AAAA-1111")).toBeNull();
+  expect(m.pair).toHaveBeenCalledTimes(2);
+});

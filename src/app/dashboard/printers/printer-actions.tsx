@@ -20,7 +20,6 @@ import { TestReceiptButton } from "./test-receipt-button";
 
 export type PrinterActionsProps = {
   locationId: string;
-  boothRef: string;
   boothLabel: string;
   catalogId: string;
   connector: string;
@@ -128,11 +127,13 @@ export function PrinterActions(props: PrinterActionsProps) {
           <DropdownMenuItem asChild className={ITEM}>
             <Link href={setupHref}>View setup steps</Link>
           </DropdownMenuItem>
-          <DropdownMenuItem asChild className={ITEM}>
-            <Link href={`/dashboard/printers/designer?location=${location}`}>
-              Design label
-            </Link>
-          </DropdownMenuItem>
+          {props.connector !== "vendor_cloud" && (
+            <DropdownMenuItem asChild className={ITEM}>
+              <Link href={`/dashboard/printers/designer?location=${location}`}>
+                Design label
+              </Link>
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem className={ITEM} onSelect={() => ask("change")}>
             Use a different printer
           </DropdownMenuItem>

@@ -21,7 +21,7 @@ least recommended way to print, then gives complete steps.
 
 [guides](../README.md)
 
-The guide names the on/off switch on the Connect a Bluetooth printer page "Printing", matching the page.
+The phone and laptop steps follow the Printers page: press Connect, pick the printer, keep the tab open (a reload or closing it stops printing; press Reconnect after a reload). The Raspberry Pi steps sit under an "Advanced" heading with `id="pi"`, which the setup page links to. The `#why` anchor is linked from the add-printer picker.
 
 It links back to the `/guides` index, and its section headings use the shared card-title recipe (`text-2xl font-bold tracking-tight`).
 
