@@ -260,11 +260,11 @@ describe("DashboardPage", () => {
   it.each([
     [
       1,
-      "Needs a booth (1) This order has no booth yet, so it did not print. Choose a booth for it.",
+      "Needs a booth (1) This order has no booth yet, so it did not print. Choose a booth for it. You only need to do this once for each booth: printkit remembers your choice for later orders.",
     ],
     [
       3,
-      "Needs a booth (3) These orders have no booth yet, so they did not print. Choose a booth for each.",
+      "Needs a booth (3) These orders have no booth yet, so they did not print. Choose a booth for each. You only need to do this once for each booth: printkit remembers your choice for later orders.",
     ],
   ])("agrees the callout with a count of %i", async (count, sentence) => {
     vi.mocked(countUnroutedJobs).mockResolvedValue(count);

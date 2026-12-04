@@ -24,7 +24,10 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 const dispatchJobMock = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
-vi.mock("@/lib/job-dispatch", () => ({ dispatchJob: dispatchJobMock }));
+vi.mock("@/lib/job-dispatch", () => ({
+  dispatchJob: dispatchJobMock,
+  sweepUnroutedJobs: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("@/lib/kit-callback", () => ({ notifyKitPrintStatus: vi.fn() }));
 vi.mock("@/lib/ops-events", () => ({ recordOpsEvent: vi.fn() }));
 vi.mock("@/lib/print-locations", () => ({
@@ -169,10 +172,16 @@ describe("createPrintJob receipts", () => {
   });
 
   it("fails when the inserted rows do not include both copies", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     state.insert.mockResolvedValue({ data: [pair[0]], error: null });
     expect(await createPrintJob(input)).toMatchObject({
       ok: false,
       status: 500,
     });
+    expect(spy).toHaveBeenCalledWith(
+      "insertReceiptPair result incomplete",
+      "rows=1 customer=true kitchen=false",
+    );
+    spy.mockRestore();
   });
 });

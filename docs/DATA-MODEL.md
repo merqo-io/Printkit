@@ -13,6 +13,11 @@ Moved out of `AGENTS.md` to keep the always-loaded context small.
   bridge to each location instead of one shared bridge per vendor.
   `print_jobs.location_id` (nullable) references it; RLS: vendor
   read-only own rows, writes service-role + bearer-secret.
+- `location_aliases`: `(vendor_id, source_kit, external_ref)` to a
+  `print_locations` row, learned when a vendor assigns an unrouted job to a
+  booth. `print_jobs.location_ref` keeps the ref the kit sent so the alias
+  can be learned and applied. RLS: vendor read-only own rows, writes
+  service-role.
 - `printers` (one per location, connector + driver + catalog id +
   `last_seen_at`), `device_credentials` (SHA-256 hashes only: CloudPRNT URL
   tokens, Pi agent tokens) and `bridge_pairing_codes` (8 chars, 10 minutes,

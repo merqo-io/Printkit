@@ -5,13 +5,15 @@
  */
 const FAILURE_COPY: Record<string, string> = {
   expired:
-    "The printer did not pick this label up in time. Check it is on and online, then print again.",
+    "The printer did not pick this label up within 30 minutes. Check that it is switched on and online, then use Print again.",
   printer_offline:
-    "The printer was offline. Switch it on and check its connection, then print again.",
+    "The printer was offline. Switch it on, check its Wi-Fi or Bluetooth connection, then use Print again.",
   driver_error:
-    "The printer could not take this label. Check the paper and the lid, then print again.",
+    "The printer could not take this label. Check the paper and the lid, then use Print again.",
   device_reported_error:
-    "The printer reported a problem, such as no paper or an open lid. Fix it, then print again.",
+    "The printer reported a problem, such as no paper or an open lid. Fix it, then use Print again.",
+  unrouted:
+    "No booth matched this order, so it was never sent to a printer. Choose a booth on a waiting job and later orders from this booth will go there automatically.",
 };
 
 const FAILURE_FALLBACK =

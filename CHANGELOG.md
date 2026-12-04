@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A failed label order creation (`create_label_batch` error or no row returned) and an incomplete receipt pair now write one runtime log line with the database error code, message, details and hint, so a 500 from `POST /api/v1/print-jobs` can be diagnosed. The log never includes the payload, labels, vendor id or secrets.
 - Printers list and virtual printer: buttons are at least 44px tall on phones, and the virtual printer booth picker fits a 390px screen.
 
 ## [0.13.0] - 2026-12-04
@@ -35,6 +36,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Orders that arrived without a matching booth no longer sit waiting forever. Choosing a booth for one now teaches printkit that booth, so the vendor's other waiting orders from it move to the booth straight away and later orders go there on their own (migration 0020 adds `location_aliases` and `print_jobs.location_ref`). A job still without a booth after 30 minutes is marked failed with the reason `unrouted`, QKit is told, and History explains in plain words what to do. Failure messages for every reason now say what to do next.
 - Undo in the sticker designer keeps the selected field instead of jumping to the first one, and a typed number edit is now one Undo step instead of one per keystroke.
 - Onboarding copy: the printer picker starts with every printer shown (the iPad-only filter is off), says "second device" instead of "helper device" and links the guide's "why" section; first-run and booth setup steps link to the printer picker and name the "Print test label" button; the picker, login and no-booth messages link to QKit; the landing title no longer says Bluetooth only; About links the guides; the assign-booth toast says the label is being sent to the booth's printer.
 - Printer setup: reopening the cloud setup for a booth that already has an address now says "Your printer is set up" instead of offering "Create the address", which silently broke the working printer. "Make a new address" is a warning-styled button behind a confirm. The steps use plain wording (no CloudPRNT or iPad), an unknown booth link redirects to the add-printer page, and the connected state links to Back to printers and Design label (not for Feie printers).

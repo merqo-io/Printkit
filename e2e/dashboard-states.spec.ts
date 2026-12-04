@@ -8,7 +8,7 @@ test.describe("dashboard states in a real browser", () => {
 
     const one = page.getByTestId("unrouted-one");
     await expect(one).toHaveText(
-      "Needs a booth (1) This order has no booth yet, so it did not print. Choose a booth for it.",
+      "Needs a booth (1) This order has no booth yet, so it did not print. Choose a booth for it. You only need to do this once for each booth: printkit remembers your choice for later orders.",
     );
     await expect(
       one.getByRole("link", { name: "Needs a booth (1)" }),
@@ -16,7 +16,7 @@ test.describe("dashboard states in a real browser", () => {
 
     const many = page.getByTestId("unrouted-many");
     await expect(many).toHaveText(
-      "Needs a booth (3) These orders have no booth yet, so they did not print. Choose a booth for each.",
+      "Needs a booth (3) These orders have no booth yet, so they did not print. Choose a booth for each. You only need to do this once for each booth: printkit remembers your choice for later orders.",
     );
     await expect(
       many.getByRole("link", { name: "Needs a booth (3)" }),

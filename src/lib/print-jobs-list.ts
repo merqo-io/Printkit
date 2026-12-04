@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/types";
 import type { PrintJobStatus } from "@/lib/print-jobs";
 import { createServerClient } from "@/lib/supabase/server";
+import { sweepUnroutedJobs } from "@/lib/job-dispatch";
 
 /**
  * `print_jobs.status`/`job_type` come back as plain `string` from the
@@ -48,8 +49,11 @@ export async function listPrintJobs(
 /**
  * Count of the vendor's queued jobs that never resolved to a print
  * location — surfaced on the Overview page as a callout pointing at History.
+ * Expired ones are failed first so the callout never counts jobs that are
+ * already past help.
  */
 export async function countUnroutedJobs(vendorId: string): Promise<number> {
+  await sweepUnroutedJobs(vendorId);
   const supabase = await createServerClient();
   const { count, error } = await supabase
     .from("print_jobs")
