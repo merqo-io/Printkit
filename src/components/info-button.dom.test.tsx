@@ -21,7 +21,7 @@ it("opens printer explanations on tap with the preserved touch target", async ()
 it("opens with the keyboard, dismisses on Escape and restores trigger focus", async () => {
   const user = userEvent.setup();
   render(<InfoButton topic="helper_device" />);
-  const trigger = screen.getByRole("button", { name: /Needs a helper device/ });
+  const trigger = screen.getByRole("button", { name: /Needs a second device/ });
   await user.tab();
   await user.keyboard("{Enter}");
   expect(

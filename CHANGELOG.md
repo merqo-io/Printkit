@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Onboarding copy: the printer picker starts with every printer shown (the iPad-only filter is off), says "second device" instead of "helper device" and links the guide's "why" section; first-run and booth setup steps link to the printer picker and name the "Print test label" button; the picker, login and no-booth messages link to QKit; the landing title no longer says Bluetooth only; About links the guides; the assign-booth toast says the label is being sent to the booth's printer.
 - Printer setup: reopening the cloud setup for a booth that already has an address now says "Your printer is set up" instead of offering "Create the address", which silently broke the working printer. "Make a new address" is a warning-styled button behind a confirm. The steps use plain wording (no CloudPRNT or iPad), an unknown booth link redirects to the add-printer page, and the connected state links to Back to printers and Design label (not for Feie printers).
 - Saving a label design now sets the booth printer's label size to the design size, so a design that differs from the catalog default no longer prints shrunken.
 
@@ -45,7 +46,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- Updated `@merqo/ui` to 0.68.0: the account menu's Text size is now a submenu ("Text size · 100%") with a preset list, under a new Preferences group.
+- Updated `@merqo/ui` to 0.68.0: the account menu's Text size is now a submenu ("Text size Â· 100%") with a preset list, under a new Preferences group.
 
 ## [0.11.2] - 2026-12-01
 
@@ -82,7 +83,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- Bridge sample label and README text showed replacement-character boxes instead of "×" and "—"; a test now rejects U+FFFD in `src`.
+- Bridge sample label and README text showed replacement-character boxes instead of "Ã—" and "â€”"; a test now rejects U+FFFD in `src`.
 
 ## [0.11.0] - 2026-12-01
 
@@ -189,7 +190,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `@merqo/ui` moves to 0.42.1. Dashboard pages use its shared `PageHeader` (the local copy is gone; a small `PrintersBackLink` fills its back slot) and the remove-printer confirm uses its `ConfirmDialog`: a failed removal now shows its message inside the dialog, which stays open for a retry, instead of a toast. The page title is slightly tighter and the description is no longer capped at a reading width. The link-based `SegmentedControl` and the printer picker chips stay local.
 - The virtual printer page moved from `/dashboard/dev/virtual-printer` to `/dashboard/printers/virtual` (the old path redirects permanently, query string kept) and uses the shared page header. When label printing is blocked, the test print and reprint messages now link "Upgrade in your Merqo account" to the Merqo dashboard; API and kit responses keep the plain message and error code. The Merqo base URL lives in one helper (`src/lib/merqo-url.ts`).
 - The label designer is now called "Label design" and the Bluetooth page "Connect a Bluetooth printer" (was "Sticker designer" and "Bridge mode"). The on/off switch there reads "Printing", and the printer links, setup steps, leave warning and Bluetooth guide use the same names. Wording only; nothing works differently.
-- Printer copy: "Serial number" and "Key" replace SN and KEY, setup errors say what to do next, booths without a printer read "No printer yet", and the virtual printer is named "Virtual printer" without a brand. New virtual printers get that name; existing rows keep their stored name. Removing a printer opens a modal dialog (Escape or Cancel closes it, focus returns to More) with "Remove printer" and "Removing…". Picker chips are 44px tall on touch screens.
+- Printer copy: "Serial number" and "Key" replace SN and KEY, setup errors say what to do next, booths without a printer read "No printer yet", and the virtual printer is named "Virtual printer" without a brand. New virtual printers get that name; existing rows keep their stored name. Removing a printer opens a modal dialog (Escape or Cancel closes it, focus returns to More) with "Remove printer" and "Removingâ€¦". Picker chips are 44px tall on touch screens.
 - Dashboard pages share one header: every page has an eyebrow, and the child pages of Printers link back to it. The per-booth Design label link is gone from the Overview booth list.
 - Release flow is now `feat/*` | `fix/*` -> `staging` -> `main`. Vercel's git integration deploys `staging` (`vercel.json` `git.deploymentEnabled`) and CI also runs on pushes to `staging`. `staging-sync` only fast-forwards `staging` after a promotion; the `VERCEL_STAGING_DEPLOY_HOOK` deploy hook is retired.
 - A signed-in visitor who opens `/login` is sent to the dashboard (or a safe `next` path). A failed-callback `?error=` and an open password-reset window still show the form.
@@ -353,7 +354,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - Staging: Vercel `Preview` deployments use the shared staging Supabase project, and the `staging` branch is served at `printkit-staging.merqo.io`. `docs/DEPLOY.md` gains a Staging section (printkit's `Preview` values including `PRINTKIT_PUBLIC_URL`, Deployment Protection off, the staging-first gate for PRs that add a migration) and no longer says printkit has its own Supabase project. New `scripts/staging-migrate.sh` loads migrations into staging with psql (the kits share one migration history table with overlapping version numbers, so `supabase db push` cannot). `supabase/seed/staging-kit-keys.sql` registers qkit's staging key and callback. The `staging sync` workflow keeps `staging` on `main` and triggers the Vercel deploy hook. Full setup: merqo's `docs/STAGING.md`.
-- The family footer (`@merqo/ui` `Footer`: wordmark, tagline, copyright, About and legal links) on the dashboard, the Bluetooth guide and a new public `/about` page, replacing the bare "Terms · Privacy" line. The dashboard footer sits at the bottom of short pages.
+- The family footer (`@merqo/ui` `Footer`: wordmark, tagline, copyright, About and legal links) on the dashboard, the Bluetooth guide and a new public `/about` page, replacing the bare "Terms Â· Privacy" line. The dashboard footer sits at the bottom of short pages.
 - A branded "Page not found" page and a loading placeholder for dashboard pages, so a stale setup link no longer lands on Next's default 404 and a slow page no longer shows nothing.
 - Shared page parts in `src/components/` (`PageHeader`, `Panel`, `Notice`, `Steps`, `TextLink`) so every dashboard page has the same header, containers, callouts, numbered steps and link style.
 - The history page says when it is showing only unrouted jobs and offers "Show all jobs".
@@ -376,8 +377,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- Pin `@merqo/ui` to commit `7b386558af36a1cbf008a9b4c4073c07ffc105ba` (tag `v0.34.2`). Signing out no longer flashes a "NEXT_REDIRECT" error under the Sign out item: the shared `useAsyncAction` now treats a Next.js `redirect()` as navigation. The bump also brings v0.33.0–v0.34.1 (`DataCollectionNotice`, a BackButton styling fix), none of which printkit uses.
-- Bridge mode's "Print test" prints one label per press. Tapping it repeatedly used to queue and print one label per tap; the button now reads "Printing test…" and is disabled until the label is done.
+- Pin `@merqo/ui` to commit `7b386558af36a1cbf008a9b4c4073c07ffc105ba` (tag `v0.34.2`). Signing out no longer flashes a "NEXT_REDIRECT" error under the Sign out item: the shared `useAsyncAction` now treats a Next.js `redirect()` as navigation. The bump also brings v0.33.0â€“v0.34.1 (`DataCollectionNotice`, a BackButton styling fix), none of which printkit uses.
+- Bridge mode's "Print test" prints one label per press. Tapping it repeatedly used to queue and print one label per tap; the button now reads "Printing testâ€¦" and is disabled until the label is done.
 - Every page has its own browser-tab title, named after its heading ("Printers | printkit", "Sign in | printkit"), instead of "Printkit | Vendor Label Printing" on every route. "printkit" stays lowercase.
 - The overview's unrouted-jobs note agrees with its count: "1 unrouted print job needs a booth assigned before it can print."
 - In the printer picker, each card badge and its "i" button wrap onto the next line together, instead of the button landing alone on a new line.
@@ -478,7 +479,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     accounts) was reported as connected, because Feie answers `ret: 0` and
     lists refusals in `data.no`. Now surfaced with a plain reason.
   - Feie: an offline printer on the Asia-Pacific station was reported
-    online, because that station answers in Chinese (`离线。`).
+    online, because that station answers in Chinese (`ç¦»çº¿ã€‚`).
   - Feie: print jobs never asked Feie to call back (no `backurl`), and the
     callback route verified the wrong signing string and answered JSON
     instead of the literal `SUCCESS`. Callbacks now follow Feie's documented
@@ -606,7 +607,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   printer switched on the next morning does not print the previous day's
   labels.
 - `reprintJob` now also accepts an already-`printed` job, not just a
-  `failed` one — a vendor who lost or peeled off a good label had no way to
+  `failed` one â€” a vendor who lost or peeled off a good label had no way to
   print another copy.
 - Bumped `@merqo/ui` to `v0.30.0`.
 
@@ -631,7 +632,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 actions.ts` to import `LEGAL_VERSIONS`/`getLegalDocSource`/`isLegalCurrent`
   from its new `@merqo/ui/legal` subpath instead of the package root. Those
   are plain non-React functions, but the root export is bundled under a
-  package-wide `"use client"` banner — calling them from server code (a
+  package-wide `"use client"` banner â€” calling them from server code (a
   Server Action, the server-only legal gate) threw "Attempted to call X()
   from the server but X is on the client". The gate's own fail-closed
   try/catch silently swallowed this, redirecting every vendor to
@@ -639,7 +640,7 @@ actions.ts` to import `LEGAL_VERSIONS`/`getLegalDocSource`/`isLegalCurrent`
 
 ### Security
 
-- Bound streamed pairing, printer-poll and signed callback bodies before parsing; require revision-bound CloudPRNT results and scope administrator membership (migrations 0009–0010). SQL and physical-printer validation remain pending.
+- Bound streamed pairing, printer-poll and signed callback bodies before parsing; require revision-bound CloudPRNT results and scope administrator membership (migrations 0009â€“0010). SQL and physical-printer validation remain pending.
 - Read kit callback secrets through bounded stdin and install the bridge from its lockfile with only named native builds as an unprivileged service user.
 
 - Bumped `next` to `16.3.4` (`eslint-config-next` to match), which pulls
@@ -661,14 +662,14 @@ actions.ts` to import `LEGAL_VERSIONS`/`getLegalDocSource`/`isLegalCurrent`
 
 ### Changed
 
-- `@merqo/ui` bumped to `v0.25.0`: a "← Back" button on `/legal/terms`
+- `@merqo/ui` bumped to `v0.25.0`: a "â† Back" button on `/legal/terms`
   and `/legal/privacy`, and a pre-lawyer-review legal-wording pass (no em
   dashes, PDPA-accurate rights language, added missing no-warranty/IP
   clauses to the standard Terms). No `/about` page here (printkit has no
-  public landing surface — a vendor only reaches it from qkit's booth
+  public landing surface â€” a vendor only reaches it from qkit's booth
   settings).
 - Dropped the required typed legal-name field from terms/privacy
-  acceptance — a plain ToS/Privacy clickwrap doesn't need a signatory
+  acceptance â€” a plain ToS/Privacy clickwrap doesn't need a signatory
   name for evidentiary strength beyond the existing (vendor_email,
   auth_uid, doc_type, doc_version, ip, user_agent, timestamp) record kept
   by merqo. `@merqo/ui` bumped to `v0.24.0` (`TermsAcceptanceCheckbox` no
@@ -678,7 +679,7 @@ actions.ts` to import `LEGAL_VERSIONS`/`getLegalDocSource`/`isLegalCurrent`
 
 - Legal-acceptance gate: `/legal/terms` + `/legal/privacy` pages (rendered
   from `@merqo/ui`'s shared content) and the `/legal/accept` interstitial,
-  wired into `getVendorSession()` — a signed-in vendor whose terms/privacy
+  wired into `getVendorSession()` â€” a signed-in vendor whose terms/privacy
   acceptance falls behind `@merqo/ui`'s `LEGAL_VERSIONS` is bounced there
   before reaching any dashboard page. printkit owns no acceptance record
   itself (merqo does); currency is checked via a bearer-authed `GET
@@ -687,8 +688,8 @@ actions.ts` to import `LEGAL_VERSIONS`/`getLegalDocSource`/`isLegalCurrent`
   error. Acceptance is recorded via `POST /api/merqo/legal-accept`
   (`src/app/legal/accept/actions.ts`), terms and privacy posted as two
   independent calls. New `MERQO_BASE_URL`/`MERQO_CUSTOMER_SECRET` env vars
-  (printkit's first kit→merqo outbound call). The dashboard shell's footer
-  now links to Terms/Privacy (`@merqo/ui`'s `LegalFooterLinks`) — printkit
+  (printkit's first kitâ†’merqo outbound call). The dashboard shell's footer
+  now links to Terms/Privacy (`@merqo/ui`'s `LegalFooterLinks`) â€” printkit
   has no public landing page for a marketing footer to live on instead.
 
 ### Changed
@@ -699,29 +700,29 @@ actions.ts` to import `LEGAL_VERSIONS`/`getLegalDocSource`/`isLegalCurrent`
   (`secondary`/`flow`/`mint`/`destructive`) instead of the previous
   raw-literal/token mix).
 
-- `@merqo/ui` bumped to v0.23.1 — `acceptLegalTerms` now forwards the
+- `@merqo/ui` bumped to v0.23.1 â€” `acceptLegalTerms` now forwards the
   vendor's submitted `legal_name` and their real `ip`/`user_agent` (read
   via `headers()`) in both `legal-accept` POST bodies, matching merqo's
   now-required `legal_name` field.
 
 ### Added
 
-- Per-NIIMBOT-model print config (`src/lib/niimbot-model.ts`), replacing the hardcoded `"B1"`/`"top"` literals in `niimbot-print.ts` — `niimbluelib` already supports other NIIMBOT models (B18, D110), so this was purely an app-side hardcode. `printLabel` gains an optional `model` param, defaulting to today's only supported model. No behavior change.
+- Per-NIIMBOT-model print config (`src/lib/niimbot-model.ts`), replacing the hardcoded `"B1"`/`"top"` literals in `niimbot-print.ts` â€” `niimbluelib` already supports other NIIMBOT models (B18, D110), so this was purely an app-side hardcode. `printLabel` gains an optional `model` param, defaulting to today's only supported model. No behavior change.
 
-- Job-type-keyed render dispatch in the bridge (`src/lib/print-job-renderers.ts`), replacing `bridge-panel.tsx`'s two hardcoded `renderLabelCanvas` calls — one entry today (`'label'`), a real seam for a second job type. A job whose type has no renderer is now reported `failed` with a clear log line instead of silently doing nothing.
+- Job-type-keyed render dispatch in the bridge (`src/lib/print-job-renderers.ts`), replacing `bridge-panel.tsx`'s two hardcoded `renderLabelCanvas` calls â€” one entry today (`'label'`), a real seam for a second job type. A job whose type has no renderer is now reported `failed` with a clear log line instead of silently doing nothing.
 
-- `POST /api/v1/print-jobs` accepts an optional `job_type` field, threaded through to `createPrintJob` — the DB still only allows `'label'` today, this just decouples the API shape from that constraint ahead of a second job type.
+- `POST /api/v1/print-jobs` accepts an optional `job_type` field, threaded through to `createPrintJob` â€” the DB still only allows `'label'` today, this just decouples the API shape from that constraint ahead of a second job type.
 - `kit_api_keys` gains optional `callback_url`/`callback_secret` columns (plaintext, service-role only) so a calling kit's print-status callback is configured per-row instead of hardcoded to qkit's own env vars. New `src/lib/kit-callback.ts` (`notifyKitPrintStatus`) replaces the qkit-only `qkit-client.ts`; `updatePrintJobStatus` now notifies whichever kit created the job, not just qkit. `scripts/create-kit-key.mjs` gains optional trailing `callback_url`/`callback_secret` args to populate them.
 
 - Per-location print routing: a new `print_locations` table lets a vendor pair a separate physical bridge/printer to each of their booths instead of one shared bridge per vendor, closing the multi-simultaneous-location gap in the v0.1 design. New `POST /api/v1/print-locations` registration endpoint; `POST /api/v1/print-jobs` gains an optional `location_ref` field. Presence and job-delivery Realtime channels are now location-scoped. Bridge pairing gains a location picker; the Overview page shows per-location bridge status plus an "unrouted jobs" callout; History gets a location column and a manual location-assign action for unrouted jobs.
 
 ### Changed
 
-- Root page (`/`) now redirects to `/dashboard` instead of showing a placeholder — printkit has no cold-acquisition funnel, so it needs no marketing landing page.
-- Bumped `@merqo/ui` to v0.19.0: the account menu's theme control now sits behind a collapsed "Theme · {current}" submenu instead of three always-expanded radio options.
+- Root page (`/`) now redirects to `/dashboard` instead of showing a placeholder â€” printkit has no cold-acquisition funnel, so it needs no marketing landing page.
+- Bumped `@merqo/ui` to v0.19.0: the account menu's theme control now sits behind a collapsed "Theme Â· {current}" submenu instead of three always-expanded radio options.
 - Trimmed a couple of over-long code comments down to one line each; no behavior change.
-- The bridge page (`/dashboard/bridge`) now accepts a `?booth=<id>` search param (matched against a location's `source_ref`) that skips straight to that booth's pairing panel — deep-linked from qkit's booth settings "Choose the printer for this booth" link, instead of making the vendor find it in a list.
-- "Banknote Engrave" theme's secondary color is now a warm grey instead of steel-blue — it read too close to the primary's own teal-green hue at a glance.
+- The bridge page (`/dashboard/bridge`) now accepts a `?booth=<id>` search param (matched against a location's `source_ref`) that skips straight to that booth's pairing panel â€” deep-linked from qkit's booth settings "Choose the printer for this booth" link, instead of making the vendor find it in a list.
+- "Banknote Engrave" theme's secondary color is now a warm grey instead of steel-blue â€” it read too close to the primary's own teal-green hue at a glance.
 
 ## [0.1.0] - 2026-08-21
 

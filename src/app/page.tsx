@@ -14,9 +14,9 @@ import { createServerClient } from "@/lib/supabase/server";
 
 // The one indexable page: the root layout's noindex stays for every other route.
 export const metadata: Metadata = {
-  title: { absolute: "PrintKit | Print QKit orders on a Bluetooth printer" },
+  title: { absolute: "PrintKit | Print QKit orders on a label printer" },
   description:
-    "PrintKit turns each order from a QKit booth into a label for your printer. In build, not yet tried with vendors.",
+    "PrintKit turns each order from a QKit booth into a label for your printer.",
   robots: { index: true, follow: true },
 };
 

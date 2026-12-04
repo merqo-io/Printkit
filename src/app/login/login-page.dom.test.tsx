@@ -36,6 +36,14 @@ describe("LoginPage", () => {
     expect(screen.getByLabelText("Password")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
   });
+
+  it("links QKit from the new-vendor tagline", () => {
+    render(<LoginPage />);
+    expect(screen.getByRole("link", { name: "QKit" })).toHaveAttribute(
+      "href",
+      "https://qkit.merqo.io/",
+    );
+  });
 });
 
 function fillCredentials() {
