@@ -38,6 +38,7 @@ export type StickerValues = Partial<
     | "item_name"
     | "item_options"
     | "unit_position"
+    | "queue_position"
     | "booth_name",
     string
   >

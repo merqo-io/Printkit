@@ -303,3 +303,5 @@ Limits and windows that nothing outside their module reads (`KIT_LIMIT`, `STUCK_
 Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.
 
 printer-info-copy.ts calls a Bluetooth printer's extra requirement a "second device" everywhere, in the badge title and in PRINTER_CHOICE_ADVICE.
+
+`label-layout.ts` adds a "Queue #n" line from `payload.queue_position` (read by `payloadPositiveInt` in `print-job-payload.ts`) between the ticket number and the name with at least 0.5 mm of clear space; absent or invalid values add nothing. Saved designs without a queue field get one through `withQueueFallback` (`render-sticker-label.ts`). Covered by `label-layout-queue.test.ts` and `queue-fallback.test.ts`.
