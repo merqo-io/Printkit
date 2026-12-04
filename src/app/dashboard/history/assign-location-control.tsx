@@ -32,8 +32,11 @@ export function AssignLocationControl({
   const assign = (locationId: string) =>
     run(async () => {
       const result = await assignPrintLocation(jobId, locationId);
-      if (result.ok) toast.success("Booth assigned.");
-      else toast.error(result.error);
+      if (result.ok) {
+        toast.success(
+          "Booth assigned. The label is being sent to that booth's printer.",
+        );
+      } else toast.error(result.error);
     }).catch(() =>
       toast.error("Could not assign the booth. Please try again."),
     );

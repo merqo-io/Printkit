@@ -4,6 +4,8 @@ import { listActiveLocations } from "@/lib/print-locations";
 import Link from "next/link";
 import { EmptyState, PageHeader } from "@merqo/ui";
 import { Button } from "@merqo/ui/primitives";
+import { safeQkitUrl } from "@/components/setup-steps-empty";
+import { TextLink } from "@/components/text-link";
 import { PrintersBackLink } from "@/components/printers-back-link";
 import { PrinterPicker } from "./printer-picker";
 
@@ -36,9 +38,17 @@ export default async function NewPrinterPage({
         title="Choose a printer"
         back={<PrintersBackLink />}
         description={
-          booth
-            ? `Which printer will print labels at ${booth.label}?`
-            : "Turn printing on for a booth in QKit first."
+          booth ? (
+            `Which printer will print labels at ${booth.label}?`
+          ) : (
+            <>
+              Turn printing on for a booth in{" "}
+              <TextLink href={safeQkitUrl(process.env.NEXT_PUBLIC_QKIT_URL)}>
+                QKit
+              </TextLink>{" "}
+              first.
+            </>
+          )
         }
       />
 
@@ -50,7 +60,15 @@ export default async function NewPrinterPage({
       ) : (
         <EmptyState
           title="No booth is ready for a printer"
-          description="Turn on printing for a booth in QKit first, then come back to choose its printer."
+          description={
+            <>
+              Turn on printing for a booth in{" "}
+              <TextLink href={safeQkitUrl(process.env.NEXT_PUBLIC_QKIT_URL)}>
+                QKit
+              </TextLink>{" "}
+              first, then come back to choose its printer.
+            </>
+          }
           primaryAction={
             <Button asChild>
               <Link href="/dashboard/printers">Back to printers</Link>

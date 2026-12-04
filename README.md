@@ -4,7 +4,7 @@ Public page rules (radius, shadow, hover and motion) are recorded in `DESIGN.md`
 
 Hardware print connector for merqo vendors. Prints a label for every
 order, through one of three connectors (`src/lib/connectors/`):
-`cloud_poll` for printers that fetch their own jobs (Star CloudPRNT; the setup page stops polling once the printer is online),
+`cloud_poll` for printers that fetch their own jobs (Star CloudPRNT; the setup page stops polling once the printer is online, and reopening setup for a working printer asks before making a new address),
 `vendor_cloud` for printers reached through their maker's cloud (Feie 4G, and the Feie FP-N80WC 80 mm receipt printer, listed but not yet hardware-verified; each catalog entry is a label or a receipt printer),
 and `bridge` for Bluetooth printers (NIIMBOT B1) through the Connect a Bluetooth printer page in
 Chrome on an Android phone, a Windows laptop or a Mac, or the Raspberry Pi
@@ -75,7 +75,7 @@ payloads 90 days after printing and deletes expired bridge pairing codes.
 for the security context). The Vercel build does not use
 `output: "standalone"`; that config was dropped.
 
-Dashboard form errors use the shared `FormError` from `@merqo/ui`. The Bridge mode flag in `src/lib/bridge-mode.ts` persists through the shared `readStored` / `writeStored`. Shared shadcn primitives (`Badge`, `Button`, `Input`, `Label`, `Select`, `Switch`, `Tooltip`, `Alert`, `cn`) come from `@merqo/ui/primitives`.
+Dashboard form errors use the shared `FormError` from `@merqo/ui`. Shared shadcn primitives (`Badge`, `Button`, `Input`, `Label`, `Select`, `Tooltip`, `Alert`, `cn`) come from `@merqo/ui/primitives`.
 
 The Overview fills the dashboard layout's full `max-w-7xl` width, shows three first-run steps (booth, printer, first label) until a label has printed (a step shows done only when every earlier step is done), refreshes itself on tab focus and every 30 seconds while visible, and every dashboard page header carries a short eyebrow (Overview: "Your booths"); the designer is reached from Printers, and a "Design your label" card appears once a booth has a printer but no label design. The first step always links to QKit: set the optional `NEXT_PUBLIC_QKIT_URL` (see `.env.example`) before building to point it elsewhere than `https://qkit.merqo.io`. The "Your booths" eyebrow appears only once a booth exists, and the label designer shows an empty state (not a 404) for a vendor with no booth printing.
 
@@ -218,3 +218,9 @@ The printers "More" menu uses `@merqo/ui/primitives`' `DropdownMenu`, and the la
 The in-browser virtual printer (`/dashboard/printers/virtual`) keeps polling in a background tab by running its timer in a Web Worker, resumes after a reload, and counts as online for 5 minutes after its last poll.
 
 AGENTS.md and DESIGN.md follow the same convention: kit names in PascalCase (QKit, PayKit, PrintKit), merqo in lowercase; code, paths and identifiers keep their literal form.
+
+The printer picker at `/dashboard/printers/new` starts with every printer shown, because the "Works with iPad alone" filter begins off, and a printer that needs a second device points to the guide's "why" section. QKit is a link on the login page, in the no-booth message of the picker and in the first setup step, all through `safeQkitUrl`.
+
+Receipt and kitchen-ticket printing (58 and 80 mm paper): `POST /api/v1/print-jobs` with `job_type: "receipt"` stores one order as a customer job and a kitchen job (`<source_ref>:customer`, `<source_ref>:kitchen`). `src/lib/receipt-*.ts` builds the layout and PNG; the cloud-poll and Virtual printers get the PNG, and the Feie driver prints it through `Open_printMsg`. Printkit only prints Paid or Unpaid text and never handles payment.
+
+`/guides` also holds a plain-words glossary (booth, printer, label, order). Overview and Printers share one offline hint (`PrinterOfflineHint`), and Design label is hidden for Feie receipt printers.

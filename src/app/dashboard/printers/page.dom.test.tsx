@@ -16,6 +16,11 @@ vi.mock("@/lib/vendor-session", () => ({
 vi.mock("@/lib/location-printer-summaries", () => ({
   listLocationPrinterSummaries: summaries,
 }));
+vi.mock("../bridge/bridge-connect", () => ({
+  BridgeConnect: ({ locationId }: { locationId: string }) => (
+    <button>Connect printer for {locationId}</button>
+  ),
+}));
 import PrintersPage from "./page";
 it("shows setup links and live status from the scoped summaries", async () => {
   summaries.mockResolvedValue([
@@ -41,8 +46,11 @@ it("shows setup links and live status from the scoped summaries", async () => {
     screen.getByRole("link", { name: "Choose a printer" }),
   ).toHaveAttribute("href", "/dashboard/printers/new?location=a");
   expect(
-    screen.getByRole("link", { name: "Connect a Bluetooth printer" }),
-  ).toHaveAttribute("href", "/dashboard/bridge?booth=booth-b");
+    screen.getByRole("button", { name: "Connect printer for loc-b" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("link", { name: "Connect a Bluetooth printer" }),
+  ).toBeNull();
   expect(screen.getByText("Printer B")).toBeInTheDocument();
   expect(screen.getByText("Offline")).toBeInTheDocument();
   const linkedRow = document.getElementById("booth-loc-b");
@@ -52,7 +60,7 @@ it("shows setup links and live status from the scoped summaries", async () => {
 it("directs vendors without active booths to QKit", async () => {
   summaries.mockResolvedValue([]);
   render(await PrintersPage());
-  expect(screen.getByText(/No booths have printing turned on/)).toBeVisible();
+  expect(screen.getByText(/No booths are ready to print yet/)).toBeVisible();
   expect(screen.getByText(/Add your printer here/)).toBeVisible();
   expect(screen.getByText(/Print a test label/)).toBeVisible();
   expect(screen.getByRole("link", { name: "QKit" })).toHaveAttribute(
@@ -83,7 +91,6 @@ const row = (connector: string, catalog: string, state: string) => ({
 it.each([
   ["cloud_poll", "star-mc-label2", "Printer address", "setup?location"],
   ["vendor_cloud", "feie-fp-n20w", "Edit serial and key", "setup?location"],
-  ["bridge", "niimbot-b1", "Connect a Bluetooth printer", "/dashboard/bridge"],
 ])("shows the %s primary action", async (connector, catalog, label, href) => {
   summaries.mockResolvedValue([row(connector, catalog, "online")]);
   render(await PrintersPage());
@@ -94,18 +101,29 @@ it.each([
   expect(
     await screen.findByRole("menuitem", { name: "View setup steps" }),
   ).toBeTruthy();
-  expect(
-    screen.getByRole("menuitem", { name: "Design label" }),
-  ).toHaveAttribute("href", "/dashboard/printers/designer?location=loc-1");
+  if (connector === "vendor_cloud") {
+    expect(screen.queryByRole("menuitem", { name: "Design label" })).toBeNull();
+  } else {
+    expect(
+      screen.getByRole("menuitem", { name: "Design label" }),
+    ).toHaveAttribute("href", "/dashboard/printers/designer?location=loc-1");
+  }
   expect(screen.getByRole("menuitem", { name: "Remove printer" })).toBeTruthy();
   expect(
     screen.getByRole("menuitem", { name: "Use a different printer" }),
   ).toBeTruthy();
 });
+it("shows the connect control inline for a bridge printer, not a link", async () => {
+  summaries.mockResolvedValue([row("bridge", "niimbot-b1", "online")]);
+  render(await PrintersPage());
+  expect(
+    screen.getByRole("button", { name: "Connect printer for loc-1" }),
+  ).toBeInTheDocument();
+});
 it.each([
   ["cloud_poll", "star-mc-label2", /connected to WiFi/],
   ["vendor_cloud", "feie-fp-n20w", /has signal/],
-  ["bridge", "niimbot-b1", /on the helper device/],
+  ["bridge", "niimbot-b1", /Connect it from this page/],
 ])("shows an offline hint for %s", async (connector, catalog, hint) => {
   summaries.mockResolvedValue([row(connector, catalog, "offline")]);
   render(await PrintersPage());
@@ -121,4 +139,10 @@ it("shows no offline hint for an online printer", async () => {
   summaries.mockResolvedValue([row("cloud_poll", "star-mc-label2", "online")]);
   render(await PrintersPage());
   expect(screen.queryByText(/connected to WiFi/)).toBeNull();
+});
+it("words the untested-model badge plainly", async () => {
+  summaries.mockResolvedValue([row("cloud_poll", "star-mc-label2", "online")]);
+  render(await PrintersPage());
+  expect(screen.getByText("New model, still being checked")).toBeTruthy();
+  expect(screen.queryByText(/Untested/)).toBeNull();
 });

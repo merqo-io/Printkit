@@ -30,7 +30,6 @@ import { PrinterActions } from "./printer-actions";
 
 const props = {
   locationId: "loc-1",
-  boothRef: "stall",
   boothLabel: "Stall",
   catalogId: "star-mc-label2",
   connector: "cloud_poll",
@@ -225,4 +224,12 @@ it("lists the menu links with their destinations", async () => {
   expect(
     await screen.findByRole("menuitem", { name: "Design label" }),
   ).toHaveAttribute("href", "/dashboard/printers/designer?location=loc-1");
+});
+
+it("hides Design label for a vendor_cloud receipt printer", async () => {
+  const user = userEvent.setup();
+  render(<PrinterActions {...props} connector="vendor_cloud" />);
+  await user.click(screen.getByRole("button", { name: "More" }));
+  await screen.findByRole("menuitem", { name: "View setup steps" });
+  expect(screen.queryByRole("menuitem", { name: "Design label" })).toBeNull();
 });

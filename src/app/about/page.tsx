@@ -17,12 +17,20 @@ export default async function AboutPage() {
       <SiteNav user={user} />
       <main className="flex-1">
         <AboutMerqo kitName="printkit">
-          <TextLink
-            href="/guides/bluetooth-printers"
-            className="inline-flex min-h-11 items-center"
-          >
-            Read the Bluetooth printer guide
-          </TextLink>
+          <div className="flex flex-col">
+            <TextLink
+              href="/guides"
+              className="inline-flex min-h-11 items-center"
+            >
+              See which printers work
+            </TextLink>
+            <TextLink
+              href="/guides/bluetooth-printers"
+              className="inline-flex min-h-11 items-center"
+            >
+              Read the Bluetooth printer guide
+            </TextLink>
+          </div>
         </AboutMerqo>
       </main>
       <SiteFooter showSignIn />

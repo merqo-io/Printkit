@@ -8,6 +8,10 @@ everything else sits flat here.
 
 ## Contents
 
+- `device-credentials.ts` — mints a printer's device credential and
+  `hasDeviceCredential(printerId)`, which reports whether one is stored. Only
+  the digest is kept, so setup uses it to tell "address already made" from
+  "never made one" rather than trying to show the address again.
 - `types.ts` — the `Database` interface, generated via
   `supabase gen types typescript --local --schema printkit` (see the
   `supabase-migrate` skill) and regenerated after any schema change. Satisfies
@@ -197,6 +201,20 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   Pure, so it is unit-testable without a canvas, and it is the one place
   label content changes: raster drivers render it through `label-raster.ts`,
   markup drivers translate it into their own tags.
+- `receipt-payload.ts` — zod schema and `parseReceiptPayload` for the receipt
+  v1 payload (`_printkit_receipt: "v1"`, order number, 1 to 100 items,
+  optional customer, vendor, notes, display-only total and paid flag).
+  PrintKit only prints the Paid/Unpaid text; it never handles funds.
+- `receipt-job.ts` — receipt job helpers: the `:customer`/`:kitchen` source refs, the stored payload with its `variant`, and `buildJobReceipt`, which `render-job.ts` and the Feie service use (paper width from the catalog, 80 mm for the virtual printer). `print-jobs.ts` `insertReceiptPair` stores the pair idempotently. `buildJobReceipt` throws `ReceiptJobError` for an unparseable receipt or a label-only printer (the virtual printer is allowed), and `kit-callback.ts` sends the order ref with a `variant` for receipt jobs.
+- `receipt-layout.ts` — `buildReceipt(payload, { variant, paperWidthMm })`:
+  renderer-neutral blocks (text, two-column row, divider, qr, feed, cut) for
+  a `customer` copy or a price-free `kitchen` copy on 58 or 80 mm paper.
+  Wraps to 32 or 48 columns (fewer at larger sizes, CJK counts double) and
+  height is whatever the blocks add up to.
+- `receipt-raster.ts` — `rasterizeReceipt(receipt)`: monochrome PNG at 203 dpi
+  as tall as its content, 48 mm wide for 58 mm paper and 72 mm for 80 mm.
+  Reuses the fonts and thresholding of `label-raster.ts`, so CJK renders; QR
+  blocks are not drawn (no encoder bundled).
 - `label-raster.ts` — `rasterizeLayout(layout, dpi)`/`mmToPx(mm, dpi)`:
   draws a layout to a monochrome PNG with `@napi-rs/canvas`, thresholding
   every pixel to pure black or white because a thermal head has no grey.
@@ -229,7 +247,6 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   time if unset, instead of silently reading `undefined`.
 - `location-printer-summaries.ts` — reads active locations and batches minimal printer summaries, scoped by vendor and location IDs, for overview and printers pages.
 - `bluetooth-support.ts`: `getBluetoothSupport(nav, ua)`: `supported`, `ios` (iPhone, iPad including the Mac-UA iPad, Chrome for iOS), `unsupported-browser` or `insecure-context`, for the Bridge page.
-- `bridge-mode.ts`: `isBridgeModeEnabled()` / `setBridgeModeEnabled(enabled)`, the persisted Bridge mode flag (`printkit:bridge-mode`) via the shared `readStored` / `writeStored` from `@merqo/ui`.
 - `rate-limit.ts`: `clientIp(headers)` picks `x-vercel-forwarded-for`, then `x-real-ip`, then the LAST `x-forwarded-for` hop (the first is client-spoofable) and returns null when none is set. `rateLimit(supabase, key, limit, windowSeconds)` runs the `check_rate_limit` RPC and fails open; `rateLimitStrict` is the same but fails closed (used for pairing). `tooManyRequests()` builds the 429 with `Retry-After: 60`; `enforceIpLimit` (pre-auth, `kit-ip`/`agent-ip` buckets, skipped when no IP) and `enforceKitLimit` (post-auth, `kit:<slug>`) wrap it for routes. Limits per 60 seconds: pairing 10 per IP (shared `pair:noip` bucket when no IP), CloudPRNT 120 per token, kit routes 300 per IP and 600 per kit, agent routes 240 per IP.
 
 ## Connectivity
@@ -284,3 +301,5 @@ Limits and windows that nothing outside their module reads (`KIT_LIMIT`, `STUCK_
 - `sticker-fit.ts` — `fitTemplateToSize`: rescales a sticker template to a new width and length (positions and boxes by the printable-area ratios, text by the smaller ratio, logos keep their aspect), rounded to 0.1 mm so the result still passes `stickerTemplateSchema`.
 
 Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.
+
+printer-info-copy.ts calls a Bluetooth printer's extra requirement a "second device" everywhere, in the badge title and in PRINTER_CHOICE_ADVICE.

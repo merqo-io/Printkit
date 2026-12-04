@@ -24,7 +24,7 @@ export const INFO_COPY: Record<InfoTopic, { title: string; body: string }> = {
     body: "This printer connects to the internet itself. You do not need an extra phone or computer next to it.",
   },
   helper_device: {
-    title: "Needs a helper device",
+    title: "Needs a second device",
     body: "Bluetooth printers cannot reach the internet. Something has to stay switched on next to the printer and pass jobs to it: an Android phone, a Windows laptop, a Mac (all using Chrome), or a Raspberry Pi. An iPad or iPhone cannot do this job, because Apple does not let websites use Bluetooth.",
   },
   "4g": {
@@ -72,4 +72,4 @@ export const BLUETOOTH_WARNING =
  *  picker. It says the same thing as the `ipad_alone` and `helper_device`
  *  topics, for a vendor who has not opened either. */
 export const PRINTER_CHOICE_ADVICE =
-  "A printer that connects to the internet by itself works with just your iPad. A Bluetooth-only printer needs a helper device next to it all day: an Android phone, a laptop or a Raspberry Pi.";
+  "A printer that connects to the internet by itself works with just your iPad. A Bluetooth-only printer needs a second device next to it all day: an Android phone, a laptop or a Raspberry Pi.";

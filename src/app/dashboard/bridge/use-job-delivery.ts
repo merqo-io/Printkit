@@ -17,10 +17,11 @@ import type { Json } from "@/lib/types";
  */
 export function useJobDelivery(
   vendorId: string,
-  locationId: string,
+  locationId: string | null,
   onJobQueued: (jobId: string, payload: Json, jobType: string) => void,
 ): void {
   useEffect(() => {
+    if (locationId === null) return;
     const supabase = createClient();
     const channel = supabase.channel(
       `printkit:job-delivery:${vendorId}:${locationId}`,

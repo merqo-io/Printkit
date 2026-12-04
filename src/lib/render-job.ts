@@ -4,6 +4,8 @@ import {
   needsBoothFallback,
   renderSnapshotLabel,
 } from "@/lib/render-sticker-label";
+import { rasterizeReceipt } from "@/lib/receipt-raster";
+import { buildJobReceipt } from "@/lib/receipt-job";
 import { getCatalogEntry } from "@/lib/printer-catalog";
 import type { PrinterRow } from "@/lib/printers";
 import { createServiceClient } from "@/lib/supabase/server";
@@ -44,6 +46,8 @@ export async function renderJobForPrinter(
     | "vendor_id"
   >,
 ): Promise<Buffer> {
+  const receipt = buildJobReceipt(payload, printer.catalog_id);
+  if (receipt) return rasterizeReceipt(receipt);
   const dpi = getCatalogEntry(printer.catalog_id)?.dpi ?? 203;
   const widthMm = Number(printer.label_width_mm);
   const heightMm = Number(printer.label_height_mm);

@@ -17,3 +17,5 @@ browser.
 [bridge](../../../README.md)
 
 A job id that is not a UUID is a 404 without a database read.
+
+A receipt job is never drawn on label media: it fails with `driver_error` and the route returns 422.

@@ -9,6 +9,7 @@ import { hasStickerDesign } from "@/lib/sticker-design-status";
 import { listLocationPrinterSummaries } from "@/lib/location-printer-summaries";
 import { PageHeader } from "@merqo/ui";
 import { Panel } from "@/components/panel";
+import { PrinterOfflineHint } from "@/components/printer-offline-hint";
 import { PrinterStatusRow } from "@/components/printer-status-row";
 import { TextLink } from "@/components/text-link";
 import { JobHistoryTable } from "./history/job-history-table";
@@ -80,16 +81,20 @@ export default async function DashboardPage() {
             </div>
             <Panel className="mt-3 divide-y p-0">
               {printers.map(({ location: loc, printer, state }) => (
-                <div
-                  key={loc.id}
-                  className="flex items-center justify-between gap-4 px-5 py-4"
-                >
+                <div key={loc.id} className="space-y-2 px-5 py-4">
                   <PrinterStatusRow
                     label={loc.label}
                     printerName={printer?.display_name ?? null}
                     state={state}
                     lastSeenAt={printer?.last_seen_at ?? null}
                   />
+                  {state === "offline" && printer && (
+                    <PrinterOfflineHint
+                      printer={printer}
+                      href="/dashboard/printers"
+                      linkLabel="Go to Printers"
+                    />
+                  )}
                 </div>
               ))}
             </Panel>

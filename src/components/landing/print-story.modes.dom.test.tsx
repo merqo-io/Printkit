@@ -55,7 +55,7 @@ describe("PrintStory on a wide page", () => {
   it("follows each act with the page and lets scrolling drive the screens", () => {
     mocks.wide = true;
     render(<PrintStory />);
-    fireEvent.click(screen.getByRole("button", { name: "Pair printer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect printer" }));
     expect(mocks.followStep).toHaveBeenCalledWith(2);
 
     act(() => mocks.scrollStep?.(4));
@@ -70,7 +70,7 @@ describe("PrintStory on a wide page", () => {
     vi.useFakeTimers();
     mocks.wide = true;
     const { rerender } = render(<PrintStory />);
-    fireEvent.click(screen.getByRole("button", { name: "Pair printer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect printer" }));
     fireEvent.click(screen.getByRole("button", { name: "Place order" }));
     act(() => {
       vi.advanceTimersByTime(PRINT_DELAY_MS - 300);
@@ -94,7 +94,7 @@ describe("PrintStory with reduced motion", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "1 Pair" }));
     expect(
-      screen.getByRole("button", { name: "Pair printer" }),
+      screen.getByRole("button", { name: "Connect printer" }),
     ).toBeInTheDocument();
   });
 
@@ -103,7 +103,7 @@ describe("PrintStory with reduced motion", () => {
     mocks.wide = true;
     render(<PrintStory />);
     fireEvent.click(screen.getByRole("button", { name: "1 Pair" }));
-    fireEvent.click(screen.getByRole("button", { name: "Pair printer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect printer" }));
     expect(mocks.followStep).not.toHaveBeenCalled();
   });
 });
@@ -112,14 +112,14 @@ describe("PrintStory while the print is pending", () => {
   it("rewinds and cancels the print when a step is tapped", () => {
     vi.useFakeTimers();
     render(<PrintStory />);
-    fireEvent.click(screen.getByRole("button", { name: "Pair printer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect printer" }));
     fireEvent.click(screen.getByRole("button", { name: "Place order" }));
     fireEvent.click(screen.getByRole("button", { name: "1 Pair" }));
     act(() => {
       vi.advanceTimersByTime(PRINT_DELAY_MS * 2);
     });
     expect(
-      screen.getByRole("button", { name: "Pair printer" }),
+      screen.getByRole("button", { name: "Connect printer" }),
     ).toBeInTheDocument();
     expect(screen.queryByText("Printed")).not.toBeInTheDocument();
   });

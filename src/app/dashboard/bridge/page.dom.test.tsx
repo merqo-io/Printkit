@@ -12,14 +12,14 @@ vi.mock("@/lib/print-locations", () => ({
 }));
 vi.mock("./bridge-panel", () => ({
   BridgePanel: ({
-    vendorId,
     locationId,
+    label,
   }: {
-    vendorId: string;
     locationId: string;
+    label: string | null;
   }) => (
     <div>
-      bridge panel for {vendorId} at {locationId}
+      bridge panel for {label} at {locationId}
     </div>
   ),
 }));
@@ -38,7 +38,7 @@ describe("BridgePage", () => {
     ]);
     render(await BridgePage({ searchParams: Promise.resolve({}) }));
     expect(
-      screen.getByText("bridge panel for vendor-1 at loc-1"),
+      screen.getByText("bridge panel for Kopitiam Cart at loc-1"),
     ).toBeInTheDocument();
   });
 
@@ -46,7 +46,7 @@ describe("BridgePage", () => {
     vi.mocked(listActiveLocations).mockResolvedValue([]);
     render(await BridgePage({ searchParams: Promise.resolve({}) }));
     expect(
-      screen.getByText(/no booths have printing turned on yet/i),
+      screen.getByText(/no booths are ready to print yet/i),
     ).toBeInTheDocument();
     expect(screen.queryByText(/bridge panel for/)).not.toBeInTheDocument();
   });
@@ -64,7 +64,7 @@ describe("BridgePage", () => {
     fireEvent.click(screen.getByText("Ice Cream Cart"));
 
     expect(
-      screen.getByText("bridge panel for vendor-1 at loc-2"),
+      screen.getByText("bridge panel for Ice Cream Cart at loc-2"),
     ).toBeInTheDocument();
   });
 
@@ -78,7 +78,7 @@ describe("BridgePage", () => {
     );
 
     expect(
-      screen.getByText("bridge panel for vendor-1 at loc-2"),
+      screen.getByText("bridge panel for Ice Cream Cart at loc-2"),
     ).toBeInTheDocument();
     expect(screen.queryByText("Ice Cream Cart")).not.toBeInTheDocument();
   });

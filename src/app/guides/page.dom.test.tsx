@@ -21,3 +21,13 @@ it("lists the Bluetooth guide under the shared nav", async () => {
     "/login",
   );
 });
+
+it("explains booth, printer, label and order in plain words", async () => {
+  render(await GuidesIndex());
+  expect(
+    screen.getByRole("heading", { level: 2, name: "Words we use" }),
+  ).toBeInTheDocument();
+  for (const term of ["Booth", "Printer", "Label", "Order"]) {
+    expect(screen.getByText(term, { selector: "dt" })).toBeInTheDocument();
+  }
+});

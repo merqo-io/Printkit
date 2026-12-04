@@ -9,6 +9,17 @@ import {
 import type { Json } from "@/lib/types";
 import { labelBatchSchema, type LabelBatch } from "@/lib/label-batch";
 import {
+  RECEIPT_VARIANTS,
+  readReceiptJob,
+  receiptJobPayload,
+  receiptSourceRef,
+  splitReceiptRef,
+} from "@/lib/receipt-job";
+import {
+  parseReceiptPayload,
+  type ReceiptPayload,
+} from "@/lib/receipt-payload";
+import {
   LABELS_NOT_ENTITLED,
   vendorHasLabelAccess,
 } from "@/lib/vendor-entitlement";
@@ -26,8 +37,11 @@ export type CreatePrintJobInput = {
   labels?: LabelBatch;
 };
 
+export type ReceiptJobIds = { customer: string; kitchen: string };
+
 export type CreatePrintJobResult =
-  { ok: true; id: string } | { ok: false; status: number; error: string };
+  | { ok: true; id: string; jobIds?: ReceiptJobIds; replayed?: boolean }
+  | { ok: false; status: number; error: string };
 
 async function notifyBatchStatus(batchId: string): Promise<boolean> {
   const supabase = await createServiceClient();
@@ -125,6 +139,120 @@ async function createLabelBatch(
   return { ok: true, id: data[0].id };
 }
 
+export type InsertReceiptPairInput = {
+  vendorId: string;
+  payload: ReceiptPayload;
+  sourceKit: string;
+  sourceRef: string;
+  locationId: string | null;
+};
+
+export type InsertReceiptPairResult =
+  | { ok: true; jobIds: ReceiptJobIds; replayed: boolean }
+  | { ok: false; status: number; error: string };
+
+/**
+ * Stores one order as a customer and a kitchen job. The unique
+ * (source_kit, source_ref) pair makes a retry find the existing rows; it is
+ * only a replay when they still hold the same order.
+ */
+export async function insertReceiptPair(
+  input: InsertReceiptPairInput,
+): Promise<InsertReceiptPairResult> {
+  const supabase = await createServiceClient();
+  const refs = RECEIPT_VARIANTS.map((v) =>
+    receiptSourceRef(input.sourceRef, v),
+  );
+  const { data, error } = await supabase
+    .from("print_jobs")
+    .insert(
+      RECEIPT_VARIANTS.map((variant, i) => ({
+        vendor_id: input.vendorId,
+        job_type: "receipt",
+        payload: receiptJobPayload(input.payload, variant) as unknown as Json,
+        source_kit: input.sourceKit,
+        source_ref: refs[i],
+        location_id: input.locationId,
+      })),
+    )
+    .select("id, source_ref");
+  if (!error && data) return pairResult(data, refs, false);
+  if (error?.code === "23503") {
+    return { ok: false, status: 400, error: "Unknown vendor_id." };
+  }
+  if (error?.code !== "23505") {
+    console.error("insertReceiptPair failed", error?.message);
+    return { ok: false, status: 500, error: "Could not create print job." };
+  }
+  const { data: existing, error: readError } = await supabase
+    .from("print_jobs")
+    .select("id, source_ref, payload")
+    .eq("source_kit", input.sourceKit)
+    .eq("vendor_id", input.vendorId)
+    .in("source_ref", refs);
+  const sameOrder = (existing ?? []).every(
+    (row) =>
+      JSON.stringify(readReceiptJob(row.payload)?.payload) ===
+      JSON.stringify(input.payload),
+  );
+  if (readError || !existing || existing.length !== refs.length) {
+    return {
+      ok: false,
+      status: 409,
+      error: "A print job already exists for this order.",
+    };
+  }
+  if (!sameOrder) {
+    return {
+      ok: false,
+      status: 422,
+      error: "A different receipt already exists for this order.",
+    };
+  }
+  return pairResult(existing, refs, true);
+}
+
+function pairResult(
+  rows: { id: string; source_ref: string }[],
+  refs: string[],
+  replayed: boolean,
+): InsertReceiptPairResult {
+  const idFor = (ref: string) => rows.find((r) => r.source_ref === ref)?.id;
+  const customer = idFor(refs[0]);
+  const kitchen = idFor(refs[1]);
+  if (!customer || !kitchen) {
+    return { ok: false, status: 500, error: "Could not create print job." };
+  }
+  return { ok: true, jobIds: { customer, kitchen }, replayed };
+}
+
+async function createReceiptJobs(
+  input: CreatePrintJobInput,
+  locationId: string | null,
+): Promise<CreatePrintJobResult> {
+  const parsed = parseReceiptPayload(input.payload);
+  if (!parsed.ok) return { ok: false, status: 422, error: parsed.error };
+  const result = await insertReceiptPair({
+    vendorId: input.vendorId,
+    payload: parsed.payload,
+    sourceKit: input.sourceKit,
+    sourceRef: input.sourceRef,
+    locationId,
+  });
+  if (!result.ok) return result;
+  await Promise.allSettled(
+    [result.jobIds.customer, result.jobIds.kitchen].map((id) =>
+      dispatchJob(id),
+    ),
+  );
+  return {
+    ok: true,
+    id: result.jobIds.customer,
+    jobIds: result.jobIds,
+    replayed: result.replayed,
+  };
+}
+
 /**
  * Creates a queued print_jobs row. `(source_kit, source_ref)` is unique
  * (0003_printkit_print_jobs_idempotency.sql) — a retried call for the same
@@ -156,6 +284,7 @@ export async function createPrintJob(
   }
 
   if (input.labels !== undefined) return createLabelBatch(input, locationId);
+  if (input.jobType === "receipt") return createReceiptJobs(input, locationId);
   const supabase = await createServiceClient();
   const { data, error } = await supabase
     .from("print_jobs")
@@ -250,6 +379,7 @@ function applyConditions<Q extends Filterable<Q>>(
 }
 
 type StatusChangedRow = {
+  job_type: string;
   batch_id: string | null;
   source_kit: string;
   source_ref: string;
@@ -267,11 +397,15 @@ async function propagateStatus(
   if (status === "printed" || status === "failed") {
     // Fire-and-forget: never throws, and must not add the callback's own
     // timeout to this call. Kits without a callback configured are no-ops.
+    const attemptAt = data.sent_at ?? data.requeued_at ?? data.created_at;
+    // The kit created one order; it never saw the :customer/:kitchen refs.
+    const receipt =
+      data.job_type === "receipt" ? splitReceiptRef(data.source_ref) : null;
     void notifyKitPrintStatus(
       data.source_kit,
-      data.source_ref,
+      receipt ?? data.source_ref,
       status,
-      data.sent_at ?? data.requeued_at ?? data.created_at,
+      attemptAt,
     );
   }
   return true;
@@ -309,7 +443,7 @@ export async function updatePrintJobStatus(
   query = applyConditions(query, conditions);
   const { data, error } = await query
     .select(
-      "vendor_id, source_kit, source_ref, sent_at, requeued_at, created_at, batch_id",
+      "vendor_id, source_kit, source_ref, sent_at, requeued_at, created_at, batch_id, job_type",
     )
     .single();
 

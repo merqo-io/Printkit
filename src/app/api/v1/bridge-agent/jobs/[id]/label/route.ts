@@ -3,6 +3,8 @@ import { resolveAgent } from "@/lib/agent-auth";
 import { enforceIpLimit, AGENT_IP_LIMIT } from "@/lib/rate-limit";
 import { renderJobForPrinter } from "@/lib/render-job";
 import { createServiceClient } from "@/lib/supabase/server";
+import { updatePrintJobStatus } from "@/lib/print-jobs";
+import { ReceiptJobError } from "@/lib/receipt-job";
 import type { Json } from "@/lib/types";
 import { uuidSchema } from "@/lib/schemas";
 
@@ -42,7 +44,17 @@ export async function GET(request: Request, context: RouteContext) {
     return NextResponse.json({ error: "Unknown job" }, { status: 404 });
   }
 
-  const png = await renderJobForPrinter(job.payload as Json, printer);
+  let png: Buffer;
+  try {
+    png = await renderJobForPrinter(job.payload as Json, printer);
+  } catch (err) {
+    if (!(err instanceof ReceiptJobError)) throw err;
+    await updatePrintJobStatus(job.id, "failed", "driver_error", {
+      locationId: printer.location_id,
+      expectedStatus: "sent",
+    });
+    return NextResponse.json({ error: err.message }, { status: 422 });
+  }
   return new Response(new Uint8Array(png), {
     status: 200,
     headers: { "content-type": "image/png", "cache-control": "no-store" },

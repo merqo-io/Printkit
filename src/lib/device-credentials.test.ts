@@ -2,12 +2,16 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const upsertMock = vi.fn();
 const deleteMock = vi.fn();
+const maybeSingleMock = vi.fn();
 vi.mock("@/lib/supabase/server", () => ({
   createServiceClient: () =>
     Promise.resolve({
       from: () => ({
         upsert: upsertMock,
         delete: deleteMock,
+        select: () => ({
+          eq: () => ({ maybeSingle: maybeSingleMock }),
+        }),
       }),
     }),
 }));
@@ -16,6 +20,7 @@ import {
   mintDeviceCredential,
   hashDeviceToken,
   revokeDeviceCredential,
+  hasDeviceCredential,
 } from "./device-credentials";
 
 beforeEach(() => {
@@ -77,6 +82,29 @@ describe("mintDeviceCredential", () => {
     expect(
       await mintDeviceCredential("printer-1", "cloudprnt_url_token"),
     ).toBeNull();
+  });
+});
+
+describe("hasDeviceCredential", () => {
+  it("is true when a credential row exists", async () => {
+    maybeSingleMock.mockResolvedValue({
+      data: { printer_id: "printer-1" },
+      error: null,
+    });
+    expect(await hasDeviceCredential("printer-1")).toBe(true);
+  });
+
+  it("is false when there is none", async () => {
+    maybeSingleMock.mockResolvedValue({ data: null, error: null });
+    expect(await hasDeviceCredential("printer-1")).toBe(false);
+  });
+
+  it("is false when the read fails", async () => {
+    maybeSingleMock.mockResolvedValue({
+      data: null,
+      error: { message: "boom" },
+    });
+    expect(await hasDeviceCredential("printer-1")).toBe(false);
   });
 });
 

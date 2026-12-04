@@ -25,7 +25,7 @@ describe("PrintStory", () => {
     stubMedia(false);
     render(<PrintStory />);
     expect(
-      screen.getByRole("button", { name: "Pair printer" }),
+      screen.getByRole("button", { name: "Connect printer" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Place order" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "1 Pair" })).toHaveAttribute(
@@ -39,7 +39,7 @@ describe("PrintStory", () => {
     vi.useFakeTimers();
     render(<PrintStory />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Pair printer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect printer" }));
     expect(
       screen.getByText("Waiting for the next order from qkit."),
     ).toBeInTheDocument();
@@ -60,7 +60,7 @@ describe("PrintStory", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Play it again" }));
     expect(
-      screen.getByRole("button", { name: "Pair printer" }),
+      screen.getByRole("button", { name: "Connect printer" }),
     ).toBeInTheDocument();
   });
 
@@ -87,6 +87,8 @@ describe("PrintStory", () => {
     stubMedia(true);
     render(<PrintStory />);
     expect(screen.getByText("History")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Pair printer" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Connect printer" }),
+    ).toBeNull();
   });
 });
