@@ -57,6 +57,7 @@ export function TestReceiptButton({
       <Button
         variant="outline"
         size="sm"
+        className="min-h-11 md:min-h-0"
         onClick={send}
         disabled={busy || offline}
       >

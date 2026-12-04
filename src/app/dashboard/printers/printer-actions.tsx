@@ -94,14 +94,21 @@ export function PrinterActions(props: PrinterActionsProps) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       {props.connector === "bridge" && (
-        <BridgeConnect
-          locationId={props.locationId}
-          label={props.boothLabel}
-          size="sm"
-        />
+        <div className="contents max-md:[&_button]:min-h-11">
+          <BridgeConnect
+            locationId={props.locationId}
+            label={props.boothLabel}
+            size="sm"
+          />
+        </div>
       )}
       {primaryLabel && (
-        <Button asChild variant="outline" size="sm">
+        <Button
+          asChild
+          variant="outline"
+          size="sm"
+          className="min-h-11 md:min-h-0"
+        >
           <Link href={setupHref}>{primaryLabel}</Link>
         </Button>
       )}
@@ -118,7 +125,7 @@ export function PrinterActions(props: PrinterActionsProps) {
             ref={triggerRef}
             variant="outline"
             size="sm"
-            className="pointer-coarse:h-11"
+            className="min-h-11 md:min-h-0"
           >
             More
           </Button>

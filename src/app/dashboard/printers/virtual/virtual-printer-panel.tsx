@@ -175,7 +175,7 @@ export function VirtualPrinterPanel({
     <div className="space-y-6">
       {!token && (
         <div className="flex flex-wrap items-end gap-3">
-          <div className="space-y-1">
+          <div className="w-full space-y-1 sm:w-auto">
             <label
               htmlFor="virtual-booth"
               className="text-muted-foreground text-sm font-medium"
@@ -183,7 +183,7 @@ export function VirtualPrinterPanel({
               Booth
             </label>
             <Select value={locationId} onValueChange={setLocationId}>
-              <SelectTrigger id="virtual-booth" className="w-64">
+              <SelectTrigger id="virtual-booth" className="w-full sm:w-64">
                 <SelectValue placeholder="Choose a booth" />
               </SelectTrigger>
               <SelectContent>
@@ -195,7 +195,11 @@ export function VirtualPrinterPanel({
               </SelectContent>
             </Select>
           </div>
-          <Button onClick={onStart} disabled={!locationId || starting}>
+          <Button
+            className="min-h-11 md:min-h-0"
+            onClick={onStart}
+            disabled={!locationId || starting}
+          >
             {starting ? "Starting…" : "Start virtual printer"}
           </Button>
         </div>
@@ -219,7 +223,11 @@ export function VirtualPrinterPanel({
               {printedCount === 1 ? "1 label" : `${printedCount} labels`}
             </p>
           </div>
-          <Button variant="outline" onClick={stop}>
+          <Button
+            variant="outline"
+            className="min-h-11 md:min-h-0"
+            onClick={stop}
+          >
             Stop
           </Button>
         </div>
