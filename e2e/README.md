@@ -21,7 +21,7 @@ Playwright end-to-end smoke tests. They need only `pnpm dev` and
   through the development-only `/dev/ui-states/` routes
   (`src/app/dev/ui-states/`), which render the real components without one.
   The "Needs a booth" note reads as one sentence for one and for three
-  orders, with only the "Needs a booth (N)" phrase linked. The dashboard error page renders inside
+  orders, with only the "Needs a booth (N)" phrase linked, and ends by saying printkit remembers the booth choice. The dashboard error page renders inside
   its layout, and "Try again" re-fetches the Server Component that threw: a
   cookie makes the page throw, the test clears it and clicks "Try again".
   Each test saves a screenshot (`unrouted-notice.png`,
