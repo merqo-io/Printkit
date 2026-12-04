@@ -74,7 +74,9 @@ export default async function BluetoothPrintersGuide() {
           PrintKit is the print companion for QKit booths. This page is for
           vendors who already own a Bluetooth label printer and want to keep
           using it. Everything below is the extra work that printer needs. A
-          printer that reaches PrintKit by itself needs none of it.
+          printer that reaches PrintKit by itself needs none of it. Not sure
+          what a booth or a label means here? See the{" "}
+          <TextLink href="/guides#glossary">short word list</TextLink>.
         </p>
 
         <Section id="why" title="Why a second device is needed">
@@ -119,24 +121,87 @@ export default async function BluetoothPrintersGuide() {
                 Open PrintKit in Chrome on that phone and sign in.
               </p>,
               <p key="4" className="text-sm">
-                Go to Printers, open your booth, and turn <b>Printing</b> on.
+                Open <b>Printers</b> and press <b>Connect</b> next to your
+                booth.
               </p>,
               <p key="5" className="text-sm">
-                Tap <b>Pair printer</b> and choose your printer from the list
-                Chrome shows.
+                Choose your printer from the list Chrome shows.
               </p>,
               <p key="6" className="text-sm">
-                Tap <b>Print test</b>. A test label should come out.
+                Press <b>Print test</b>. A test label should come out.
               </p>,
               <p key="7" className="text-sm">
-                Leave that screen open during service. PrintKit keeps the screen
-                awake by itself.
+                Keep the tab open during service. You can move around the
+                dashboard as much as you like. Closing or reloading the tab
+                stops printing. After a reload, press <b>Reconnect</b>. PrintKit
+                keeps the screen awake by itself.
               </p>,
             ]}
           />
         </Section>
 
-        <Section id="pi" title="Using a Raspberry Pi">
+        <Section id="faq" title="When something goes wrong">
+          <dl className="space-y-4">
+            <div>
+              <dt className="text-sm font-medium">
+                The printer is not in the pairing list
+              </dt>
+              <dd className="text-muted-foreground mt-1 text-sm">
+                Switch the printer off and on, keep it within a couple of metres
+                of the helper device, and make sure no other phone is already
+                connected to it. A printer can only talk to one device at a
+                time.
+              </dd>
+            </div>
+            <div>
+              <dt className="text-sm font-medium">
+                Orders come in but nothing prints
+              </dt>
+              <dd className="text-muted-foreground mt-1 text-sm">
+                Check the Printers page. If the booth shows offline, the helper
+                device has gone to sleep or lost the printer. On a phone or
+                laptop, check the tab is still open and press Reconnect on
+                Printers. On a Pi, run the status command in the Advanced
+                section below.
+              </dd>
+            </div>
+            <div>
+              <dt className="text-sm font-medium">Labels come out blank</dt>
+              <dd className="text-muted-foreground mt-1 text-sm">
+                Thermal labels only print on one side. Reload the roll the other
+                way round.
+              </dd>
+            </div>
+            <div>
+              <dt className="text-sm font-medium">
+                A label printed but the order says it failed
+              </dt>
+              <dd className="text-muted-foreground mt-1 text-sm">
+                The confirmation did not get back to PrintKit in time. The label
+                is fine. You can ignore it, or reprint from History.
+              </dd>
+            </div>
+            <div>
+              <dt className="text-sm font-medium">
+                I want to move the printer to another booth
+              </dt>
+              <dd className="text-muted-foreground mt-1 text-sm">
+                Remove the printer from the old booth first, then set it up on
+                the new one. Pairing it twice leaves the old booth waiting for a
+                printer that is no longer there.
+              </dd>
+            </div>
+            <div>
+              <dt className="text-sm font-medium">I am giving the Pi away</dt>
+              <dd className="text-muted-foreground mt-1 text-sm">
+                Remove the printer in printkit. That cancels the Pi&apos;s
+                access straight away, and the Pi stops asking for jobs.
+              </dd>
+            </div>
+          </dl>
+        </Section>
+
+        <Section id="pi" title="Advanced: using a Raspberry Pi">
           <p className="text-muted-foreground text-sm leading-relaxed">
             A Pi has no screen to leave on, so it suits a stall with no spare
             phone. It is more setup, and you need to be comfortable typing
@@ -178,12 +243,14 @@ export default async function BluetoothPrintersGuide() {
               </div>,
               <div key="4" className="space-y-2">
                 <p className="text-sm">
-                  In PrintKit, open your booth, choose the Bluetooth printer and
-                  pick Raspberry Pi. It shows a pairing code. On the Pi:
+                  In PrintKit, open Printers, choose your booth&apos;s setup
+                  steps and pick Raspberry Pi. It shows a pairing code. On the
+                  Pi:
                 </p>
                 <Command>printkit-bridge pair ABCD-2345</Command>
                 <p className="text-muted-foreground text-sm">
-                  The code lasts 10 minutes and works once.
+                  The code lasts 10 minutes and works once. If it ran out, press{" "}
+                  <b>Show a new code</b> in PrintKit.
                 </p>
               </div>,
               <div key="5" className="space-y-2">
@@ -209,66 +276,6 @@ export default async function BluetoothPrintersGuide() {
               </div>,
             ]}
           />
-        </Section>
-
-        <Section id="faq" title="When something goes wrong">
-          <dl className="space-y-4">
-            <div>
-              <dt className="text-sm font-medium">
-                The printer is not in the pairing list
-              </dt>
-              <dd className="text-muted-foreground mt-1 text-sm">
-                Switch the printer off and on, keep it within a couple of metres
-                of the helper device, and make sure no other phone is already
-                connected to it. A printer can only talk to one device at a
-                time.
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm font-medium">
-                Orders come in but nothing prints
-              </dt>
-              <dd className="text-muted-foreground mt-1 text-sm">
-                Check the Printers page. If the booth shows offline, the helper
-                device has gone to sleep or lost the printer. On a phone, reopen
-                the Connect a Bluetooth printer page. On a Pi, run the status
-                command above.
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm font-medium">Labels come out blank</dt>
-              <dd className="text-muted-foreground mt-1 text-sm">
-                Thermal labels only print on one side. Reload the roll the other
-                way round.
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm font-medium">
-                A label printed but the order says it failed
-              </dt>
-              <dd className="text-muted-foreground mt-1 text-sm">
-                The confirmation did not get back to PrintKit in time. The label
-                is fine. You can ignore it, or reprint from History.
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm font-medium">
-                I want to move the printer to another booth
-              </dt>
-              <dd className="text-muted-foreground mt-1 text-sm">
-                Remove the printer from the old booth first, then set it up on
-                the new one. Pairing it twice leaves the old booth waiting for a
-                printer that is no longer there.
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm font-medium">I am giving the Pi away</dt>
-              <dd className="text-muted-foreground mt-1 text-sm">
-                Remove the printer in printkit. That cancels the Pi&apos;s
-                access straight away, and the Pi stops asking for jobs.
-              </dd>
-            </div>
-          </dl>
         </Section>
 
         <p className="text-muted-foreground mt-12 text-sm">

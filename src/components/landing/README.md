@@ -26,3 +26,5 @@ Buttons, the guide link and the story's in-screen buttons have a minimum height 
 [components](../README.md)
 
 Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.
+
+The mock dashboard screens use the real wording: a "Connect printer" button and a "Connected" / "Not connected" status, with no Printing switch.

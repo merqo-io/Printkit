@@ -43,3 +43,18 @@ it("presents PrintKit as the print companion for QKit booths in plain copy", asy
     );
   expect(lowercaseBrand).toEqual([]);
 });
+
+it("describes the Connect flow and keeps the why and pi anchors", async () => {
+  const { container } = render(await BluetoothPrintersGuide());
+  const copy = (container.textContent ?? "").replace(/\s+/g, " ");
+  expect(copy).toContain("press Connect");
+  expect(copy).not.toMatch(/Pair printer|Connect a Bluetooth printer page/);
+  expect(copy).not.toContain("turn Printing on");
+  expect(container.querySelector("#why")).not.toBeNull();
+  expect(screen.getByRole("link", { name: "short word list" })).toHaveAttribute(
+    "href",
+    "/guides#glossary",
+  );
+  const pi = container.querySelector("#pi");
+  expect(pi?.querySelector("h2")?.textContent).toMatch(/^Advanced/);
+});

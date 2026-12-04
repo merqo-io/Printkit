@@ -19,6 +19,29 @@ const GUIDES = [
   },
 ] as const;
 
+const GLOSSARY = [
+  {
+    term: "Booth",
+    meaning:
+      "Your stall or shop counter, as it is set up in QKit. Each booth has its own printer.",
+  },
+  {
+    term: "Printer",
+    meaning:
+      "The machine that prints for a booth. One booth uses one printer at a time.",
+  },
+  {
+    term: "Label",
+    meaning:
+      "The sticker or slip that comes out of the printer for one item in an order, such as a cup of kopi.",
+  },
+  {
+    term: "Order",
+    meaning:
+      "What a customer buys from your booth in QKit. Each order prints its labels by itself.",
+  },
+] as const;
+
 export default async function GuidesIndex() {
   const user = await getNavUser();
   return (
@@ -46,6 +69,29 @@ export default async function GuidesIndex() {
             </li>
           ))}
         </ul>
+
+        <section
+          id="glossary"
+          aria-labelledby="glossary-heading"
+          className="mt-12"
+        >
+          <h2
+            id="glossary-heading"
+            className="font-display text-2xl font-bold tracking-tight"
+          >
+            Words we use
+          </h2>
+          <dl className="mt-4 space-y-4">
+            {GLOSSARY.map((item) => (
+              <div key={item.term}>
+                <dt className="text-sm font-medium">{item.term}</dt>
+                <dd className="text-muted-foreground mt-1 text-sm">
+                  {item.meaning}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
       </main>
       <SiteFooter showSignIn />
     </div>

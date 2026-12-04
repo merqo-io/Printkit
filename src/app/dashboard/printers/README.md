@@ -34,7 +34,7 @@ is online or it is not.
   printer" link lands on the right row, which is outlined while it is the
   link's target.
   The tab title is "Printers"; the picker's is "Choose a printer" and setup's is "Set up a printer".
-  Each booth is a `Panel` list item; "Untested with real hardware" is an outline `Badge`.
+  Each booth is a `Panel` list item; "New model, still being checked" is an outline `Badge`.
 - `new/page.tsx` and `new/printer-picker.tsx` — the picker. Cards come from
   the static catalog, filtered by "works with iPad alone" (on by default,
   because that is the recommendation), connection, and the label width a
@@ -94,3 +94,5 @@ The Upgrade link uses `merqoUpgradeUrl` from `@/lib/upgrade-url`.
 The list page column is `max-w-lg md:max-w-4xl` (list tier).
 
 Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.
+
+Design label is hidden for `vendor_cloud` (receipt) printers. The offline hint comes from the shared `PrinterOfflineHint` in `src/components`, which Overview also uses. `PrinterActions` no longer takes a `boothRef`.
