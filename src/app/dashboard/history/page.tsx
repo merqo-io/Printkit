@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getVendorSession } from "@/lib/vendor-session";
 import { isHistoryCursor, listPrintHistoryPage } from "@/lib/print-history";
 import { listActiveLocations } from "@/lib/print-locations";
+import { sweepVendorJobs } from "@/lib/job-dispatch";
 import { PageHeader } from "@merqo/ui";
 import { Button } from "@merqo/ui/primitives";
 import { HistoryFilter } from "./history-filter";
@@ -24,6 +25,8 @@ export default async function HistoryPage({
   const unrouted = params.unrouted === "1";
   const cursor =
     params.cursor && isHistoryCursor(params.cursor) ? params.cursor : undefined;
+  // Settle timeouts before reading so the list shows current statuses.
+  await sweepVendorJobs(user.id);
   const [{ jobs, nextCursor }, locations] = await Promise.all([
     listPrintHistoryPage(supabase, user.id, {
       unrouted,

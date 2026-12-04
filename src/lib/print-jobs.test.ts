@@ -15,8 +15,10 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 const dispatchJobMock = vi.fn().mockResolvedValue(undefined);
+const sweepUnroutedJobsMock = vi.fn().mockResolvedValue(undefined);
 vi.mock("@/lib/job-dispatch", () => ({
   dispatchJob: (...args: unknown[]) => dispatchJobMock(...args),
+  sweepUnroutedJobs: (...args: unknown[]) => sweepUnroutedJobsMock(...args),
 }));
 
 const notifyKitPrintStatusMock = vi.fn().mockResolvedValue(undefined);
@@ -32,7 +34,10 @@ vi.mock("@/lib/ops-events", () => ({
 
 const resolveActiveLocationMock = vi.fn();
 const listActiveLocationsMock = vi.fn().mockResolvedValue([]);
+const resolveLocationAliasMock = vi.fn().mockResolvedValue(null);
 vi.mock("@/lib/print-locations", () => ({
+  resolveLocationAlias: (...args: unknown[]) =>
+    resolveLocationAliasMock(...args),
   resolveActiveLocation: (...args: unknown[]) =>
     resolveActiveLocationMock(...args),
   listActiveLocations: (...args: unknown[]) => listActiveLocationsMock(...args),
@@ -50,6 +55,8 @@ describe("createPrintJob", () => {
   beforeEach(() => {
     insertMock.mockReset();
     resolveActiveLocationMock.mockReset();
+    resolveLocationAliasMock.mockReset().mockResolvedValue(null);
+    sweepUnroutedJobsMock.mockClear();
     listActiveLocationsMock.mockReset().mockResolvedValue([]);
     hasLabelAccessMock.mockReset().mockResolvedValue(true);
   });
@@ -121,6 +128,7 @@ describe("createPrintJob", () => {
       source_kit: "qkit",
       source_ref: "order-uuid-1",
       location_id: null,
+      location_ref: null,
     });
   });
 
@@ -227,6 +235,7 @@ describe("createPrintJob", () => {
       source_kit: "qkit",
       source_ref: "order-uuid-1",
       location_id: "loc-1",
+      location_ref: "booth-1",
     });
   });
 
@@ -254,6 +263,7 @@ describe("createPrintJob", () => {
       source_kit: "qkit",
       source_ref: "order-uuid-1",
       location_id: null,
+      location_ref: "unknown-booth",
     });
   });
 
@@ -281,6 +291,7 @@ describe("createPrintJob", () => {
       source_kit: "qkit",
       source_ref: "order-uuid-1",
       location_id: null,
+      location_ref: "booth-1",
     });
   });
 
@@ -302,6 +313,91 @@ describe("createPrintJob", () => {
     expect(result).toEqual({ ok: true, id: "job-1" });
     expect(insertMock).toHaveBeenCalledWith(
       expect.objectContaining({ job_type: "label" }),
+    );
+  });
+});
+
+describe("learned booth aliases", () => {
+  beforeEach(() => {
+    insertMock.mockReset();
+    resolveActiveLocationMock.mockReset().mockResolvedValue(null);
+    resolveLocationAliasMock.mockReset().mockResolvedValue(null);
+    sweepUnroutedJobsMock.mockClear();
+    listActiveLocationsMock
+      .mockReset()
+      .mockResolvedValue([{ id: "a" }, { id: "b" }]);
+    hasLabelAccessMock.mockReset().mockResolvedValue(true);
+    insertMock.mockReturnValue({
+      select: () => ({
+        single: () => Promise.resolve({ data: { id: "job-1" }, error: null }),
+      }),
+    });
+  });
+
+  it("routes by a learned alias when the vendor has several locations", async () => {
+    resolveLocationAliasMock.mockResolvedValue("loc-learned");
+    await createPrintJob({
+      vendorId: "vendor-1",
+      payload: {},
+      sourceKit: "qkit",
+      sourceRef: "order-1",
+      locationRef: "booth-9",
+    });
+    expect(resolveLocationAliasMock).toHaveBeenCalledWith(
+      "vendor-1",
+      "qkit",
+      "booth-9",
+    );
+    expect(insertMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        location_id: "loc-learned",
+        location_ref: "booth-9",
+      }),
+    );
+  });
+
+  it("keeps the original location_ref on a job that stays unrouted", async () => {
+    await createPrintJob({
+      vendorId: "vendor-1",
+      payload: {},
+      sourceKit: "qkit",
+      sourceRef: "order-2",
+      locationRef: "booth-9",
+    });
+    expect(insertMock).toHaveBeenCalledWith(
+      expect.objectContaining({ location_id: null, location_ref: "booth-9" }),
+    );
+  });
+
+  it("sweeps the vendor's expired unrouted jobs before inserting", async () => {
+    await createPrintJob({
+      vendorId: "vendor-1",
+      payload: {},
+      sourceKit: "qkit",
+      sourceRef: "order-3",
+    });
+    expect(sweepUnroutedJobsMock).toHaveBeenCalledWith("vendor-1");
+    expect(sweepUnroutedJobsMock.mock.invocationCallOrder[0]).toBeLessThan(
+      insertMock.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("passes location_ref to create_label_batch", async () => {
+    rpcMock.mockResolvedValue({
+      data: [{ id: "batch-1", job_ids: ["j1"] }],
+      error: null,
+    });
+    await createPrintJob({
+      vendorId: "vendor-1",
+      payload: {},
+      sourceKit: "qkit",
+      sourceRef: "order-4",
+      locationRef: "booth-9",
+      labels: [{ item_name: "Kopi" }],
+    });
+    expect(rpcMock).toHaveBeenCalledWith(
+      "create_label_batch",
+      expect.objectContaining({ p_location_ref: "booth-9" }),
     );
   });
 });

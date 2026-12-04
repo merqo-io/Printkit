@@ -57,6 +57,59 @@ export async function resolveActiveLocation(
   return { id: data.id, vendorId: data.vendor_id };
 }
 
+/**
+ * Kits send their own booth id as location_ref while printkit locations carry
+ * a generated source_ref, so the vendor's one-time choice is stored as an
+ * alias. An alias pointing at an inactive or foreign location resolves to
+ * nothing, leaving the job unrouted instead of stranding it.
+ */
+export async function resolveLocationAlias(
+  vendorId: string,
+  sourceKit: string,
+  externalRef: string,
+): Promise<string | null> {
+  const service = await createServiceClient();
+  const { data: alias, error } = await service
+    .from("location_aliases")
+    .select("location_id")
+    .eq("vendor_id", vendorId)
+    .eq("source_kit", sourceKit)
+    .eq("external_ref", externalRef)
+    .maybeSingle();
+  if (error) console.error("resolveLocationAlias failed", error.message);
+  if (!alias) return null;
+
+  const { data: location } = await service
+    .from("print_locations")
+    .select("id")
+    .eq("id", alias.location_id)
+    .eq("vendor_id", vendorId)
+    .eq("active", true)
+    .maybeSingle();
+  return location?.id ?? null;
+}
+
+/** Remembers which booth a kit's location_ref means; the latest choice wins. */
+export async function saveLocationAlias(args: {
+  vendorId: string;
+  sourceKit: string;
+  externalRef: string;
+  locationId: string;
+}): Promise<boolean> {
+  const service = await createServiceClient();
+  const { error } = await service.from("location_aliases").upsert(
+    {
+      vendor_id: args.vendorId,
+      source_kit: args.sourceKit,
+      external_ref: args.externalRef,
+      location_id: args.locationId,
+    },
+    { onConflict: "vendor_id,source_kit,external_ref" },
+  );
+  if (error) console.error("saveLocationAlias failed", error.message);
+  return !error;
+}
+
 export async function listActiveLocations(
   vendorId: string,
 ): Promise<{ id: string; label: string; source_ref: string }[]> {

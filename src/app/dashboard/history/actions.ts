@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { getVendorSession } from "@/lib/vendor-session";
 import { updatePrintJobStatus } from "@/lib/print-jobs";
 import { dispatchJob } from "@/lib/job-dispatch";
+import { saveLocationAlias } from "@/lib/print-locations";
 import {
   LABELS_UPGRADE_MESSAGE,
   vendorHasLabelAccess,
@@ -141,7 +142,7 @@ export async function assignPrintLocation(
     .eq("vendor_id", user.id)
     .eq("status", "queued")
     .is("location_id", null)
-    .select("id")
+    .select("id, source_kit, location_ref")
     .maybeSingle();
 
   if (error) {
@@ -157,6 +158,60 @@ export async function assignPrintLocation(
     console.error("assignPrintLocation: dispatchJob failed", err);
   });
 
+  if (assigned.location_ref) {
+    await learnBooth(
+      user.id,
+      assigned.source_kit,
+      assigned.location_ref,
+      locationId,
+    );
+  }
+
   revalidatePath("/dashboard/history");
   return { ok: true };
+}
+
+/**
+ * Remembers the vendor's choice for this booth and moves its other waiting
+ * jobs too. Best effort: the chosen job is already assigned, so a failure here
+ * only means the vendor is asked again, never that the assignment is lost.
+ */
+async function learnBooth(
+  vendorId: string,
+  sourceKit: string,
+  locationRef: string,
+  locationId: string,
+): Promise<void> {
+  const saved = await saveLocationAlias({
+    vendorId,
+    sourceKit,
+    externalRef: locationRef,
+    locationId,
+  });
+  if (!saved) return;
+
+  const service = await createServiceClient();
+  const { data: moved, error } = await service
+    .from("print_jobs")
+    .update({
+      location_id: locationId,
+      requeued_at: new Date().toISOString(),
+    })
+    .eq("vendor_id", vendorId)
+    .eq("source_kit", sourceKit)
+    .eq("location_ref", locationRef)
+    .eq("status", "queued")
+    .is("location_id", null)
+    .select("id");
+  if (error) {
+    console.error("assignPrintLocation: reroute failed", error.message);
+    return;
+  }
+  await Promise.allSettled(
+    (moved ?? []).map((row) =>
+      dispatchJob(row.id).catch((err: unknown) => {
+        console.error("assignPrintLocation: dispatchJob failed", err);
+      }),
+    ),
+  );
 }

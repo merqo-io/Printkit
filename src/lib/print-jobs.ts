@@ -1,10 +1,11 @@
 import { createServiceClient } from "@/lib/supabase/server";
 import { notifyKitPrintStatus } from "@/lib/kit-callback";
 import { recordOpsEvent } from "@/lib/ops-events";
-import { dispatchJob } from "@/lib/job-dispatch";
+import { dispatchJob, sweepUnroutedJobs } from "@/lib/job-dispatch";
 import {
   resolveActiveLocation,
   listActiveLocations,
+  resolveLocationAlias,
 } from "@/lib/print-locations";
 import type { Json } from "@/lib/types";
 import { labelBatchSchema, type LabelBatch } from "@/lib/label-batch";
@@ -77,6 +78,7 @@ async function resolveLocationRef(
   try {
     const location = await resolveActiveLocation(sourceKit, locationRef);
     if (location && location.vendorId === vendorId) return location.id;
+    return await resolveLocationAlias(vendorId, sourceKit, locationRef);
   } catch (err) {
     console.error("resolveActiveLocation failed", err);
   }
@@ -123,6 +125,7 @@ async function createLabelBatch(
     p_payload: input.payload as Json,
     p_labels: labels.data as Json,
     p_location_id: locationId,
+    p_location_ref: input.locationRef ?? null,
   });
   if (error || !data?.[0]) {
     return {
@@ -145,6 +148,7 @@ export type InsertReceiptPairInput = {
   sourceKit: string;
   sourceRef: string;
   locationId: string | null;
+  locationRef?: string;
 };
 
 export type InsertReceiptPairResult =
@@ -173,6 +177,7 @@ export async function insertReceiptPair(
         source_kit: input.sourceKit,
         source_ref: refs[i],
         location_id: input.locationId,
+        location_ref: input.locationRef ?? null,
       })),
     )
     .select("id, source_ref");
@@ -238,6 +243,7 @@ async function createReceiptJobs(
     sourceKit: input.sourceKit,
     sourceRef: input.sourceRef,
     locationId,
+    locationRef: input.locationRef,
   });
   if (!result.ok) return result;
   await Promise.allSettled(
@@ -271,6 +277,10 @@ export async function createPrintJob(
     return { ok: false, status: 403, error: LABELS_NOT_ENTITLED };
   }
 
+  // Orders that waited too long for a booth are failed now, so a long-stale
+  // unrouted job never lingers just because nobody opened the dashboard.
+  await sweepUnroutedJobs(input.vendorId);
+
   let locationId = input.locationRef
     ? await resolveLocationRef(
         input.sourceKit,
@@ -295,6 +305,7 @@ export async function createPrintJob(
       source_kit: input.sourceKit,
       source_ref: input.sourceRef,
       location_id: locationId,
+      location_ref: input.locationRef ?? null,
     })
     .select("id")
     .single();
@@ -329,16 +340,21 @@ export type PrintJobStatus = "queued" | "sent" | "printed" | "failed";
 
 /**
  * Why a job failed, in a form the dashboard and qkit can both branch on.
- * `expired` means it waited too long for a printer that never asked for it.
+ * `expired` means it waited too long for a printer that never asked for it;
+ * `unrouted` means no booth was ever chosen for it.
  */
 export type PrintJobFailureReason =
-  "expired" | "printer_offline" | "driver_error" | "device_reported_error";
+  | "expired"
+  | "printer_offline"
+  | "driver_error"
+  | "device_reported_error"
+  | "unrouted";
 
 export type UpdatePrintJobStatusResult =
   { ok: true } | { ok: false; error: string };
 
 type Conditions = {
-  locationId?: string;
+  locationId?: string | null;
   expectedStatus?: PrintJobStatus;
   driverRef?: string;
   sentAt?: string | null;
@@ -365,7 +381,7 @@ function applyConditions<Q extends Filterable<Q>>(
 ): Q {
   let q = query;
   if (conditions?.locationId !== undefined)
-    q = q.eq("location_id", conditions.locationId);
+    q = matchNullable(q, "location_id", conditions.locationId);
   if (conditions?.expectedStatus !== undefined)
     q = q.eq("status", conditions.expectedStatus);
   if (conditions?.driverRef !== undefined)
