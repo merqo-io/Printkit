@@ -13,6 +13,8 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { authNextCookie } from "@/lib/auth-return";
 import { Wordmark } from "@/components/wordmark";
+import { safeQkitUrl } from "@/components/setup-steps-empty";
+import { TextLink } from "@/components/text-link";
 
 const DEFAULT_RETURN_PATH = "/dashboard";
 
@@ -90,7 +92,15 @@ function LoginScreen() {
   return (
     <AuthShell
       wordmark={<Wordmark className="text-3xl" />}
-      tagline="New to PrintKit? Start in QKit."
+      tagline={
+        <>
+          New to PrintKit? Start in{" "}
+          <TextLink href={safeQkitUrl(process.env.NEXT_PUBLIC_QKIT_URL)}>
+            QKit
+          </TextLink>
+          .
+        </>
+      }
       title="Welcome back"
       subtitle="Sign in to manage your printers and print jobs."
       footer="PrintKit is the print companion for QKit booths."

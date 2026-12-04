@@ -41,7 +41,7 @@ const WIDTHS = [40, 50, 60] as const;
 function setupWords(effort: CatalogEntry["setupEffort"]): string {
   if (effort === 1) return "Plug in and go";
   if (effort === 2) return "A few setup steps";
-  return "Needs a helper device";
+  return "Needs a second device";
 }
 
 function Chip({
@@ -78,7 +78,7 @@ export function PrinterPicker({
   locationId: string;
   includeDev: boolean;
 }) {
-  const [ipadOnly, setIpadOnly] = useState(true);
+  const [ipadOnly, setIpadOnly] = useState(false);
   const [connections, setConnections] = useState<Connection[]>([]);
   const [width, setWidth] = useState<number | null>(null);
   const [sort, setSort] = useState<Sort>("recommended");
@@ -123,7 +123,7 @@ export function PrinterPicker({
     <div className="space-y-6">
       <p className="text-muted-foreground text-sm">
         {PRINTER_CHOICE_ADVICE}{" "}
-        <TextLink href="/guides/bluetooth-printers">Read why</TextLink>
+        <TextLink href="/guides/bluetooth-printers#why">Read why</TextLink>
       </p>
 
       <div className="space-y-3">
@@ -237,7 +237,7 @@ function PrinterCard({
         {/* The one info button on the card: the iPad question decides the buy. */}
         {needsHelper ? (
           <span className="inline-flex items-center gap-1">
-            <Badge variant="outline">Needs a helper device</Badge>
+            <Badge variant="outline">Needs a second device</Badge>
             <InfoButton topic="helper_device" />
           </span>
         ) : (
@@ -279,9 +279,9 @@ function PrinterCard({
 
       {needsHelper && (
         <p className="border-border text-muted-foreground mt-4 border-t pt-3 text-sm">
-          Not recommended: most setup.{" "}
-          <TextLink href="/guides/bluetooth-printers">
-            Read what this needs first
+          Harder to set up. Read why first.{" "}
+          <TextLink href="/guides/bluetooth-printers#why">
+            Why a second device is needed
           </TextLink>
         </p>
       )}
@@ -312,7 +312,7 @@ function PrinterCard({
               <div className="flex justify-between gap-3">
                 <dt>Testing</dt>
                 <dd className="text-foreground">
-                  Not yet tested on a real unit
+                  New model, still being checked
                 </dd>
               </div>
             )}
