@@ -10,6 +10,7 @@ import { Panel } from "@/components/panel";
 import { TextLink } from "@/components/text-link";
 import {
   compareRecommended,
+  isReceiptPrinter,
   isRecommended,
   listCatalog,
   worksWithIpadAlone,
@@ -96,7 +97,11 @@ export function PrinterPicker({
             entry.connectivity.includes(connection),
           ),
       )
-      .filter((entry) => width === null || entry.labelWidthMm.max >= width)
+      .filter(
+        (entry) =>
+          width === null ||
+          (!isReceiptPrinter(entry) && entry.labelWidthMm.max >= width),
+      )
       .sort((a, b) => {
         if (sort === "price") {
           return priceOrder[a.priceBand] - priceOrder[b.priceBand];
@@ -226,6 +231,9 @@ function PrinterCard({
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {recommended && <Badge>Recommended</Badge>}
+        <Badge variant="outline">
+          {isReceiptPrinter(entry) ? "Receipt" : "Label"}
+        </Badge>
         {/* The one info button on the card: the iPad question decides the buy. */}
         {needsHelper ? (
           <span className="inline-flex items-center gap-1">
