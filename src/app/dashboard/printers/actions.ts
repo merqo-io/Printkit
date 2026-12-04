@@ -6,6 +6,7 @@ import { getVendorCloudDriver } from "@/lib/connectors/vendor-cloud/drivers";
 import { createServiceClient } from "@/lib/supabase/server";
 import { uuidSchema } from "@/lib/schemas";
 import { dispatchJob } from "@/lib/job-dispatch";
+import { insertReceiptPair } from "@/lib/print-jobs";
 import { printerState } from "@/lib/printers";
 import { merqoUpgradeUrl } from "@/lib/upgrade-url";
 import { TEST_PRINT_SOURCE_KIT } from "@/lib/test-print";
@@ -129,6 +130,52 @@ async function labelAccessError(
   return null;
 }
 
+type TestRefusal = { ok: false; error: string; retryAfterSeconds?: number };
+
+/** Refuses a second test send inside the cooldown, or when it cannot be checked. */
+async function testCooldownRefusal(
+  service: Awaited<ReturnType<typeof createServiceClient>>,
+  vendorId: string,
+  locationId: string,
+  noun: "label" | "receipt",
+): Promise<TestRefusal | null> {
+  const since = new Date(Date.now() - TEST_PRINT_COOLDOWN_MS).toISOString();
+  const { data: recent, error: recentError } = await service
+    .from("print_jobs")
+    .select("id, created_at")
+    .eq("vendor_id", vendorId)
+    .eq("location_id", locationId)
+    .eq("source_kit", TEST_PRINT_SOURCE_KIT)
+    .gte("created_at", since)
+    .order("created_at", { ascending: false })
+    .limit(1);
+  if (recentError) {
+    console.error(
+      "testCooldownRefusal: recent read failed",
+      recentError.message,
+    );
+    return { ok: false, error: `Could not send the test ${noun}.` };
+  }
+  if (recent && recent.length > 0) {
+    const sentAt = recent[0].created_at
+      ? new Date(recent[0].created_at).getTime()
+      : Date.now();
+    const retryAfterSeconds = Math.min(
+      TEST_PRINT_COOLDOWN_MS / 1000,
+      Math.max(
+        1,
+        Math.ceil((sentAt + TEST_PRINT_COOLDOWN_MS - Date.now()) / 1000),
+      ),
+    );
+    return {
+      ok: false,
+      error: `A test ${noun} was just sent. Try again in ${retryAfterSeconds}s.`,
+      retryAfterSeconds,
+    };
+  }
+  return null;
+}
+
 /**
  * Queues one sample label for a booth's printer, drawn from the booth's saved
  * design when it has one. It goes through the same
@@ -164,37 +211,13 @@ export async function sendTestPrint(
   const denied = await labelAccessError(user.id);
   if (denied) return denied;
 
-  const since = new Date(Date.now() - TEST_PRINT_COOLDOWN_MS).toISOString();
-  const { data: recent, error: recentError } = await service
-    .from("print_jobs")
-    .select("id, created_at")
-    .eq("vendor_id", user.id)
-    .eq("location_id", parsed.data)
-    .eq("source_kit", TEST_PRINT_SOURCE_KIT)
-    .gte("created_at", since)
-    .order("created_at", { ascending: false })
-    .limit(1);
-  if (recentError) {
-    console.error("sendTestPrint: recent read failed", recentError.message);
-    return { ok: false, error: "Could not send the test label." };
-  }
-  if (recent && recent.length > 0) {
-    const sentAt = recent[0].created_at
-      ? new Date(recent[0].created_at).getTime()
-      : Date.now();
-    const retryAfterSeconds = Math.min(
-      TEST_PRINT_COOLDOWN_MS / 1000,
-      Math.max(
-        1,
-        Math.ceil((sentAt + TEST_PRINT_COOLDOWN_MS - Date.now()) / 1000),
-      ),
-    );
-    return {
-      ok: false,
-      error: `A test label was just sent. Try again in ${retryAfterSeconds}s.`,
-      retryAfterSeconds,
-    };
-  }
+  const refused = await testCooldownRefusal(
+    service,
+    user.id,
+    parsed.data,
+    "label",
+  );
+  if (refused) return refused;
 
   const { payload, designIgnored } = await buildTestPrintPayload(
     service,
@@ -250,5 +273,107 @@ export async function sendTestPrint(
       printerState(printer.last_seen_at, new Date(), printer.catalog_id) !==
       "online",
     designIgnored,
+  };
+}
+
+export type SendTestReceiptResult =
+  | { ok: true; offline: boolean }
+  | {
+      ok: false;
+      error: string;
+      upgradeUrl?: string;
+      retryAfterSeconds?: number;
+    };
+
+const SAMPLE_RECEIPT_ITEMS = [
+  {
+    name: "鸡饭 Chicken rice",
+    qty: 2,
+    options: "No cucumber, extra chilli",
+    price: 7,
+  },
+  {
+    name: "Iced lemon tea with less sugar and extra lemon slices",
+    qty: 1,
+    price: 3.5,
+  },
+];
+
+/**
+ * Queues a sample order as the customer and kitchen copies a real receipt
+ * order produces, so a demo shows both on the booth's printer.
+ */
+export async function sendTestReceipt(
+  locationInput: string,
+): Promise<SendTestReceiptResult> {
+  const parsed = uuidSchema.safeParse(locationInput);
+  if (!parsed.success) {
+    return { ok: false, error: "Check the details and try again." };
+  }
+  const { user } = await getVendorSession();
+  const service = await createServiceClient();
+
+  const { data: printer, error: readError } = await service
+    .from("printers")
+    .select("id, display_name, last_seen_at, catalog_id")
+    .eq("location_id", parsed.data)
+    .eq("vendor_id", user.id)
+    .maybeSingle();
+  if (readError) {
+    console.error("sendTestReceipt: printer read failed", readError.message);
+    return { ok: false, error: "Could not send the test receipt." };
+  }
+  if (!printer) {
+    return { ok: false, error: "That booth has no printer to test." };
+  }
+
+  const denied = await labelAccessError(user.id);
+  if (denied) {
+    return denied.upgradeUrl
+      ? denied
+      : { ok: false, error: "Could not send the test receipt." };
+  }
+
+  const refused = await testCooldownRefusal(
+    service,
+    user.id,
+    parsed.data,
+    "receipt",
+  );
+  if (refused) return refused;
+
+  const result = await insertReceiptPair({
+    vendorId: user.id,
+    sourceKit: TEST_PRINT_SOURCE_KIT,
+    sourceRef: crypto.randomUUID(),
+    locationId: parsed.data,
+    payload: {
+      _printkit_receipt: "v1",
+      order_number: "A042",
+      vendor_name: printer.display_name,
+      customer_name: "Sample customer",
+      items: SAMPLE_RECEIPT_ITEMS,
+      notes: "Please pack the chilli separately",
+      total: 17.5,
+      paid: false,
+      created_at: new Date().toISOString(),
+    },
+  });
+  if (!result.ok) {
+    return { ok: false, error: "Could not send the test receipt." };
+  }
+
+  await Promise.allSettled(
+    [result.jobIds.customer, result.jobIds.kitchen].map((id) =>
+      dispatchJob(id),
+    ),
+  );
+
+  revalidatePath("/dashboard/history");
+  return {
+    ok: true,
+    offline:
+      printerState(printer.last_seen_at, new Date(), printer.catalog_id) !==
+      "online",
   };
 }

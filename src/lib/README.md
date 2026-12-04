@@ -201,6 +201,7 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   v1 payload (`_printkit_receipt: "v1"`, order number, 1 to 100 items,
   optional customer, vendor, notes, display-only total and paid flag).
   PrintKit only prints the Paid/Unpaid text; it never handles funds.
+- `receipt-job.ts` — receipt job helpers: the `:customer`/`:kitchen` source refs, the stored payload with its `variant`, and `buildJobReceipt`, which `render-job.ts` and the Feie service use (paper width from the catalog, 80 mm for the virtual printer). `print-jobs.ts` `insertReceiptPair` stores the pair idempotently.
 - `receipt-layout.ts` — `buildReceipt(payload, { variant, paperWidthMm })`:
   renderer-neutral blocks (text, two-column row, divider, qr, feed, cut) for
   a `customer` copy or a price-free `kitchen` copy on 58 or 80 mm paper.

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { verifyKitAuth } from "@/lib/kit-auth";
 import { createPrintJob } from "@/lib/print-jobs";
+import { RECEIPT_REF_SUFFIX_MAX } from "@/lib/receipt-job";
 import { labelBatchSchema } from "@/lib/label-batch";
 import { readBoundedJson, RequestBodyError } from "@/lib/bounded-json";
 import {
@@ -18,13 +19,21 @@ const bodySchema = z
     location_ref: z.string().trim().max(128).optional(),
     // Mirrors the DB check on print_jobs.job_type plus the API-only
     // label_batch mode; a new job type widens both together.
-    job_type: z.enum(["label", "label_batch"]).optional(),
+    job_type: z.enum(["label", "label_batch", "receipt"]).optional(),
     labels: labelBatchSchema.optional(),
   })
   .refine(
     (body) => (body.job_type === "label_batch") === (body.labels !== undefined),
     {
       message: "label_batch requires labels and labels require label_batch",
+    },
+  )
+  .refine(
+    (body) =>
+      body.job_type !== "receipt" ||
+      body.source_ref.length <= 128 - RECEIPT_REF_SUFFIX_MAX,
+    {
+      message: `receipt source_ref must be at most ${128 - RECEIPT_REF_SUFFIX_MAX} characters`,
     },
   );
 
@@ -69,6 +78,12 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: result.error },
       { status: result.status },
+    );
+  }
+  if (result.jobIds) {
+    return NextResponse.json(
+      { id: result.id, jobs: result.jobIds },
+      { status: result.replayed ? 200 : 201 },
     );
   }
   return NextResponse.json({ id: result.id }, { status: 201 });

@@ -13,7 +13,9 @@ import {
 } from "@merqo/ui/primitives";
 import { toast } from "sonner";
 import { removePrinter } from "./actions";
+import { getCatalogEntry, isReceiptPrinter } from "@/lib/printer-catalog";
 import { TestPrintButton } from "./test-print-button";
+import { TestReceiptButton } from "./test-receipt-button";
 
 export type PrinterActionsProps = {
   locationId: string;
@@ -28,6 +30,12 @@ type Pending = "remove" | "change" | null;
 
 // Coarse pointers get the 44px touch target the rest of the page uses.
 const ITEM = "pointer-coarse:h-11";
+
+// The virtual printer previews receipts at 80mm, so it takes them too.
+function handlesReceipts(catalogId: string): boolean {
+  const entry = getCatalogEntry(catalogId);
+  return !!entry && (isReceiptPrinter(entry) || entry.id === "virtual");
+}
 
 const PRIMARY: Record<string, string> = {
   cloud_poll: "Printer address",
@@ -96,6 +104,12 @@ export function PrinterActions(props: PrinterActionsProps) {
         </Button>
       )}
       <TestPrintButton locationId={props.locationId} offline={props.offline} />
+      {handlesReceipts(props.catalogId) && (
+        <TestReceiptButton
+          locationId={props.locationId}
+          offline={props.offline}
+        />
+      )}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button

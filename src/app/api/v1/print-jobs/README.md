@@ -13,7 +13,7 @@ order-placed.
   `location_ref` — the calling kit's own opaque location id, e.g. QKit's
   `booths.id`, used to route the job to a specific paired bridge instead
   of just the vendor as a whole — and an optional `job_type`, limited
-  to `label` or `label_batch`; anything else is a 400. The set mirrors the
+  to `label`, `label_batch` or `receipt`; anything else is a 400. The set mirrors the
   DB check plus the API-only batch mode, and a new job type widens both),
   then delegates to `createPrintJob`
   (`@/lib/print-jobs`). Returns 401 unauthenticated, 400 invalid body, 201
@@ -42,6 +42,33 @@ Request parsing rejects oversized bodies before privileged creation. Connector p
 ## Label batches
 
 Set `job_type` to `label_batch` and send `labels: [{ item_name, item_options? }, ...]` (1–100 units). Common `payload` still holds `customer_name` and `order_number`. The response `id` is a batch UUID. Identical retries return the same batch without duplicating children. Changed snapshots return 422; a pre-existing legacy job returns 409. Callback `source_ref` remains the original order reference and reports printed only after all children succeed. Migration 0011 is required; legacy bodies retain their original behavior. Request bodies are bounded at 64 KiB.
+
+## Receipts
+
+Set `job_type` to `receipt` and send `payload` as receipt payload v1:
+
+```json
+{
+  "_printkit_receipt": "v1",
+  "order_number": "A042",
+  "vendor_name": "Ah Seng Chicken Rice",
+  "customer_name": "Ada",
+  "items": [
+    {
+      "name": "鸡饭 Chicken rice",
+      "qty": 2,
+      "options": "No cucumber",
+      "price": 7
+    }
+  ],
+  "notes": "Pack chilli separately",
+  "total": 14,
+  "paid": false,
+  "created_at": "2026-12-04T10:00:00+08:00"
+}
+```
+
+Required: `_printkit_receipt` (`"v1"`), `order_number` (1-40 chars) and 1-100 `items` (`name` 1-120, `qty` 1-999, optional `options` and `price`). Optional: `vendor_name`, `customer_name`, `notes`, `total`, `paid` (printed as Paid or Unpaid; printkit never touches funds) and an ISO `created_at`. One request creates two jobs, `<source_ref>:customer` and `<source_ref>:kitchen`; the kitchen copy has no prices. `source_ref` can be at most 119 characters so the suffix fits. The response is `201 {"id": <customer job id>, "jobs": {"customer", "kitchen"}}`. An identical retry returns the same ids with 200 and creates nothing; a retry with a changed order returns 422, and a bad payload returns 422. Requires migration 0019.
 
 ## Rate limits
 
