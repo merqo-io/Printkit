@@ -15,7 +15,7 @@ export type PrintJob = Omit<
   "status" | "job_type"
 > & {
   status: PrintJobStatus;
-  job_type: "label";
+  job_type: "label" | "receipt";
   print_locations: { label: string } | null;
 };
 

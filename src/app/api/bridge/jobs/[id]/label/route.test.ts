@@ -21,7 +21,14 @@ vi.mock("@/lib/label-raster", () => ({
   rasterizeLayout: (...args: unknown[]) => rasterizeLayoutMock(...args),
 }));
 
+const updatePrintJobStatusMock = vi.fn().mockResolvedValue({ ok: true });
+vi.mock("@/lib/print-jobs", () => ({
+  updatePrintJobStatus: (...args: unknown[]) =>
+    updatePrintJobStatusMock(...args),
+}));
+
 import { GET } from "./route";
+import { receiptJobPayload } from "@/lib/receipt-job";
 
 const context = {
   params: Promise.resolve({ id: "11111111-1111-4111-8111-111111111111" }),
@@ -76,6 +83,30 @@ describe("GET /api/bridge/jobs/[id]/label", () => {
     expect(res.headers.get("content-type")).toBe("image/png");
     expect(new Uint8Array(await res.arrayBuffer())).toEqual(
       new Uint8Array([1, 2, 3]),
+    );
+  });
+
+  it("fails a receipt job rather than drawing it on label media", async () => {
+    jobReturns({
+      id: "11111111-1111-4111-8111-111111111111",
+      payload: receiptJobPayload(
+        {
+          _printkit_receipt: "v1",
+          order_number: "A1",
+          items: [{ name: "Rice", qty: 1 }],
+        },
+        "customer",
+      ),
+      location_id: "22222222-2222-4222-8222-222222222222",
+    });
+
+    const res = await GET(request, context);
+
+    expect(res.status).toBe(422);
+    expect(updatePrintJobStatusMock).toHaveBeenCalledWith(
+      "11111111-1111-4111-8111-111111111111",
+      "failed",
+      "driver_error",
     );
   });
 

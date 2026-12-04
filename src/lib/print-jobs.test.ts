@@ -450,6 +450,34 @@ describe("updatePrintJobStatus", () => {
     updateMock.mockReset();
   });
 
+  it("reports a receipt copy under the kit's own order ref with its variant", async () => {
+    updateMock.mockReturnValue({
+      eq: () => ({
+        select: () => ({
+          single: () =>
+            Promise.resolve({
+              data: {
+                job_type: "receipt",
+                source_kit: "qkit",
+                source_ref: "order-1:kitchen",
+                created_at: "2026-10-08T01:00:00.123456+00:00",
+              },
+              error: null,
+            }),
+        }),
+      }),
+    });
+
+    await updatePrintJobStatus("job-1", "printed");
+
+    expect(notifyKitPrintStatusMock).toHaveBeenCalledWith(
+      "qkit",
+      { ref: "order-1", variant: "kitchen" },
+      "printed",
+      "2026-10-08T01:00:00.123456+00:00",
+    );
+  });
+
   it("updates the row and notifies the calling kit when status is failed", async () => {
     updateMock.mockReturnValue({
       eq: () => ({

@@ -221,6 +221,6 @@ AGENTS.md and DESIGN.md follow the same convention: kit names in PascalCase (QKi
 
 The printer picker at `/dashboard/printers/new` starts with every printer shown, because the "Works with iPad alone" filter begins off, and a printer that needs a second device points to the guide's "why" section. QKit is a link on the login page, in the no-booth message of the picker and in the first setup step, all through `safeQkitUrl`.
 
-Receipt and kitchen-ticket rendering (58 and 80 mm paper, customer and kitchen copies) is a library for now: `src/lib/receipt-*.ts` builds the layout and PNG, and the Feie driver prints it through `Open_printMsg`.
+Receipt and kitchen-ticket printing (58 and 80 mm paper): `POST /api/v1/print-jobs` with `job_type: "receipt"` stores one order as a customer job and a kitchen job (`<source_ref>:customer`, `<source_ref>:kitchen`). `src/lib/receipt-*.ts` builds the layout and PNG; the cloud-poll and Virtual printers get the PNG, and the Feie driver prints it through `Open_printMsg`. Printkit only prints Paid or Unpaid text and never handles payment.
 
 `/guides` also holds a plain-words glossary (booth, printer, label, order). Overview and Printers share one offline hint (`PrinterOfflineHint`), and Design label is hidden for Feie receipt printers.

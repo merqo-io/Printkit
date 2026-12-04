@@ -246,7 +246,7 @@ describe("batch API boundary", () => {
     expect((await POST(requestWith({ ...body, ...invalid }))).status).toBe(400);
     expect(createPrintJobMock).not.toHaveBeenCalled();
   });
-  it.each(["receipt", "a".repeat(10_000)])(
+  it.each(["invoice", "a".repeat(10_000)])(
     "rejects an unknown or oversized job_type",
     async (jobType) => {
       expect(
@@ -255,6 +255,64 @@ describe("batch API boundary", () => {
       expect(createPrintJobMock).not.toHaveBeenCalled();
     },
   );
+  describe("receipt jobs", () => {
+    const receipt = {
+      vendor_id: "11111111-1111-1111-8111-111111111111",
+      job_type: "receipt",
+      source_ref: "order-1",
+      payload: {
+        _printkit_receipt: "v1",
+        order_number: "A1",
+        items: [{ name: "Chicken rice", qty: 1 }],
+      },
+    };
+
+    it("returns both job ids with 201, and 200 on a replay", async () => {
+      verifyKitAuthMock.mockResolvedValue({ kitSlug: "qkit" });
+      const jobIds = { customer: "job-c", kitchen: "job-k" };
+      createPrintJobMock.mockResolvedValueOnce({
+        ok: true,
+        id: "job-c",
+        jobIds,
+      });
+      createPrintJobMock.mockResolvedValueOnce({
+        ok: true,
+        id: "job-c",
+        jobIds,
+        replayed: true,
+      });
+
+      const first = await POST(requestWith(receipt));
+      const retry = await POST(requestWith(receipt));
+
+      expect(first.status).toBe(201);
+      expect(await first.json()).toEqual({ id: "job-c", jobs: jobIds });
+      expect(retry.status).toBe(200);
+    });
+
+    it("passes the receipt job type through", async () => {
+      verifyKitAuthMock.mockResolvedValue({ kitSlug: "qkit" });
+      createPrintJobMock.mockResolvedValue({ ok: true, id: "job-c" });
+
+      await POST(requestWith(receipt));
+
+      expect(createPrintJobMock).toHaveBeenCalledWith(
+        expect.objectContaining({ jobType: "receipt", sourceRef: "order-1" }),
+      );
+    });
+
+    it("rejects a source_ref that cannot take the copy suffix", async () => {
+      verifyKitAuthMock.mockResolvedValue({ kitSlug: "qkit" });
+
+      const res = await POST(
+        requestWith({ ...receipt, source_ref: "x".repeat(120) }),
+      );
+
+      expect(res.status).toBe(400);
+      expect(createPrintJobMock).not.toHaveBeenCalled();
+    });
+  });
+
   it("bounds the full request body before parsing", async () => {
     expect(
       (

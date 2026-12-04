@@ -1,5 +1,6 @@
 import { getVendorCloudDriver } from "@/lib/connectors/vendor-cloud/drivers";
 import { buildLabelLayout } from "@/lib/label-layout";
+import { buildJobReceipt, ReceiptJobError } from "@/lib/receipt-job";
 import { getCatalogEntry } from "@/lib/printer-catalog";
 import { updatePrintJobStatus } from "@/lib/print-jobs";
 import { createServiceClient } from "@/lib/supabase/server";
@@ -37,17 +38,29 @@ export async function sendVendorCloudJob(
     return;
   }
 
-  const layout = buildLabelLayout(job.payload, {
-    widthMm: Number(printer.label_width_mm),
-    heightMm: Number(printer.label_height_mm),
-  });
   const dpi = getCatalogEntry(printer.catalog_id)?.dpi ?? 203;
-
-  const result = await driver.send(printer.device_ref, {
-    jobId: job.id,
-    layout,
-    dpi,
-  });
+  let receipt;
+  try {
+    receipt = buildJobReceipt(job.payload, printer.catalog_id);
+  } catch (err) {
+    if (!(err instanceof ReceiptJobError)) throw err;
+    console.error("vendor-cloud: receipt job refused", err.message);
+    await updatePrintJobStatus(job.id, "failed", "driver_error", conditions);
+    return;
+  }
+  const result = await driver.send(
+    printer.device_ref,
+    receipt
+      ? { jobId: job.id, receipt, dpi }
+      : {
+          jobId: job.id,
+          layout: buildLabelLayout(job.payload, {
+            widthMm: Number(printer.label_width_mm),
+            heightMm: Number(printer.label_height_mm),
+          }),
+          dpi,
+        },
+  );
 
   if (!result.ok) {
     console.error("vendor-cloud: send failed", result.error);
