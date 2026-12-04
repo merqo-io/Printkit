@@ -5,6 +5,8 @@ import {
   readReceiptJob,
   receiptJobPayload,
   receiptSourceRef,
+  ReceiptJobError,
+  splitReceiptRef,
 } from "./receipt-job";
 
 const order = {
@@ -30,6 +32,39 @@ describe("receipt job payload", () => {
   it("rejects labels and unknown variants", () => {
     expect(readReceiptJob({ customer_name: "Ada" })).toBeNull();
     expect(readReceiptJob({ ...order, variant: "other" })).toBeNull();
+  });
+});
+
+describe("splitReceiptRef", () => {
+  it("recovers the kit's order ref and the copy", () => {
+    expect(splitReceiptRef("ord:1:kitchen")).toEqual({
+      ref: "ord:1",
+      variant: "kitchen",
+    });
+    expect(splitReceiptRef("ord-1")).toBeNull();
+  });
+});
+
+describe("receipt jobs that cannot print", () => {
+  it("fails a receipt payload that does not parse instead of treating it as a label", () => {
+    expect(() =>
+      buildJobReceipt(
+        { _printkit_receipt: "v1", variant: "customer", items: [] },
+        "virtual",
+      ),
+    ).toThrow(ReceiptJobError);
+  });
+
+  it("refuses a label-only printer but not the virtual printer", () => {
+    const stored = receiptJobPayload(order, "customer") as never;
+    expect(() => buildJobReceipt(stored, "niimbot-b1")).toThrow(
+      ReceiptJobError,
+    );
+    expect(() => buildJobReceipt(stored, "no-such-model")).toThrow(
+      ReceiptJobError,
+    );
+    expect(buildJobReceipt(stored, "virtual")).not.toBeNull();
+    expect(buildJobReceipt(stored, "feie-fp-n80wc")).not.toBeNull();
   });
 });
 

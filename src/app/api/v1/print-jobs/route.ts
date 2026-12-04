@@ -11,11 +11,13 @@ import {
   KIT_IP_LIMIT,
 } from "@/lib/rate-limit";
 
+const SOURCE_REF_MAX = 128;
+
 const bodySchema = z
   .object({
     vendor_id: z.uuid(),
     payload: z.record(z.string(), z.unknown()),
-    source_ref: z.string().trim().min(1).max(128),
+    source_ref: z.string().trim().min(1).max(SOURCE_REF_MAX),
     location_ref: z.string().trim().max(128).optional(),
     // Mirrors the DB check on print_jobs.job_type plus the API-only
     // label_batch mode; a new job type widens both together.
@@ -31,9 +33,9 @@ const bodySchema = z
   .refine(
     (body) =>
       body.job_type !== "receipt" ||
-      body.source_ref.length <= 128 - RECEIPT_REF_SUFFIX_MAX,
+      body.source_ref.length <= SOURCE_REF_MAX - RECEIPT_REF_SUFFIX_MAX,
     {
-      message: `receipt source_ref must be at most ${128 - RECEIPT_REF_SUFFIX_MAX} characters`,
+      message: `receipt source_ref must be at most ${SOURCE_REF_MAX - RECEIPT_REF_SUFFIX_MAX} characters`,
     },
   );
 

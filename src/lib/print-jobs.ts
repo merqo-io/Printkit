@@ -13,6 +13,7 @@ import {
   readReceiptJob,
   receiptJobPayload,
   receiptSourceRef,
+  splitReceiptRef,
 } from "@/lib/receipt-job";
 import {
   parseReceiptPayload,
@@ -378,6 +379,7 @@ function applyConditions<Q extends Filterable<Q>>(
 }
 
 type StatusChangedRow = {
+  job_type: string;
   batch_id: string | null;
   source_kit: string;
   source_ref: string;
@@ -395,11 +397,15 @@ async function propagateStatus(
   if (status === "printed" || status === "failed") {
     // Fire-and-forget: never throws, and must not add the callback's own
     // timeout to this call. Kits without a callback configured are no-ops.
+    const attemptAt = data.sent_at ?? data.requeued_at ?? data.created_at;
+    // The kit created one order; it never saw the :customer/:kitchen refs.
+    const receipt =
+      data.job_type === "receipt" ? splitReceiptRef(data.source_ref) : null;
     void notifyKitPrintStatus(
       data.source_kit,
-      data.source_ref,
+      receipt ?? data.source_ref,
       status,
-      data.sent_at ?? data.requeued_at ?? data.created_at,
+      attemptAt,
     );
   }
   return true;
@@ -437,7 +443,7 @@ export async function updatePrintJobStatus(
   query = applyConditions(query, conditions);
   const { data, error } = await query
     .select(
-      "vendor_id, source_kit, source_ref, sent_at, requeued_at, created_at, batch_id",
+      "vendor_id, source_kit, source_ref, sent_at, requeued_at, created_at, batch_id, job_type",
     )
     .single();
 

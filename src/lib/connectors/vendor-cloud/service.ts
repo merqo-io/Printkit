@@ -1,6 +1,6 @@
 import { getVendorCloudDriver } from "@/lib/connectors/vendor-cloud/drivers";
 import { buildLabelLayout } from "@/lib/label-layout";
-import { buildJobReceipt } from "@/lib/receipt-job";
+import { buildJobReceipt, ReceiptJobError } from "@/lib/receipt-job";
 import { getCatalogEntry } from "@/lib/printer-catalog";
 import { updatePrintJobStatus } from "@/lib/print-jobs";
 import { createServiceClient } from "@/lib/supabase/server";
@@ -39,7 +39,15 @@ export async function sendVendorCloudJob(
   }
 
   const dpi = getCatalogEntry(printer.catalog_id)?.dpi ?? 203;
-  const receipt = buildJobReceipt(job.payload, printer.catalog_id);
+  let receipt;
+  try {
+    receipt = buildJobReceipt(job.payload, printer.catalog_id);
+  } catch (err) {
+    if (!(err instanceof ReceiptJobError)) throw err;
+    console.error("vendor-cloud: receipt job refused", err.message);
+    await updatePrintJobStatus(job.id, "failed", "driver_error", conditions);
+    return;
+  }
   const result = await driver.send(
     printer.device_ref,
     receipt

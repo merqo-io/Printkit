@@ -51,13 +51,47 @@ export function paperWidthFor(catalogId: string): PaperWidthMm {
   return DEFAULT_PAPER_WIDTH_MM;
 }
 
-/** Null when the payload is not a receipt job, so callers fall back to labels. */
+/** A receipt job that cannot be printed; the job is failed, never drawn as a label. */
+export class ReceiptJobError extends Error {}
+
+export function isReceiptJobPayload(payload: Json): boolean {
+  return (
+    typeof payload === "object" &&
+    payload !== null &&
+    !Array.isArray(payload) &&
+    "_printkit_receipt" in payload
+  );
+}
+
+/** Splits a stored receipt ref back into the kit's order ref and the copy. */
+export function splitReceiptRef(
+  sourceRef: string,
+): { ref: string; variant: ReceiptVariant } | null {
+  for (const variant of RECEIPT_VARIANTS) {
+    const suffix = `:${variant}`;
+    if (sourceRef.endsWith(suffix)) {
+      return { ref: sourceRef.slice(0, -suffix.length), variant };
+    }
+  }
+  return null;
+}
+
+/**
+ * Null for a label job. Throws ReceiptJobError for a receipt job that does
+ * not parse or whose printer takes labels only (the Virtual printer previews
+ * receipts, so it is allowed).
+ */
 export function buildJobReceipt(
   payload: Json,
   catalogId: string,
 ): Receipt | null {
+  if (!isReceiptJobPayload(payload)) return null;
   const job = readReceiptJob(payload);
-  if (!job) return null;
+  if (!job) throw new ReceiptJobError("Receipt job payload is invalid.");
+  const entry = getCatalogEntry(catalogId);
+  if (!entry || (!isReceiptPrinter(entry) && entry.id !== "virtual")) {
+    throw new ReceiptJobError("This printer cannot print receipts.");
+  }
   return buildReceipt(job.payload, {
     variant: job.variant,
     paperWidthMm: paperWidthFor(catalogId),

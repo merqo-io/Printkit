@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { createServerClient } from "@/lib/supabase/server";
 import { getPrinterByLocation } from "@/lib/printers";
 import { renderJobForPrinter } from "@/lib/render-job";
+import { updatePrintJobStatus } from "@/lib/print-jobs";
+import { ReceiptJobError } from "@/lib/receipt-job";
 import type { Json } from "@/lib/types";
 import { uuidSchema } from "@/lib/schemas";
 
@@ -44,7 +46,14 @@ export async function GET(_request: Request, context: RouteContext) {
   const printer = await getPrinterByLocation(job.location_id);
   if (!printer) return notFound();
 
-  const png = await renderJobForPrinter(job.payload as Json, printer);
+  let png: Buffer;
+  try {
+    png = await renderJobForPrinter(job.payload as Json, printer);
+  } catch (err) {
+    if (!(err instanceof ReceiptJobError)) throw err;
+    await updatePrintJobStatus(job.id, "failed", "driver_error");
+    return NextResponse.json({ error: err.message }, { status: 422 });
+  }
 
   return new Response(new Uint8Array(png), {
     status: 200,

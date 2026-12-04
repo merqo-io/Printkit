@@ -16,7 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- Receipt jobs: `POST /api/v1/print-jobs` with `job_type: "receipt"` queues a customer receipt and a kitchen copy (no prices) for one order, idempotent on retry. The cloud-poll and Virtual printers render them as variable-height PNGs, Feie sends them through `Open_printMsg` (not hardware-verified), and the printers page has a "Send test receipt" button. Needs migration 0019.
+- Receipt jobs: `POST /api/v1/print-jobs` with `job_type: "receipt"` queues a customer receipt and a kitchen copy (no prices) for one order, idempotent on retry. The cloud-poll and Virtual printers render them as variable-height PNGs, Feie sends them through `Open_printMsg` (not hardware-verified), and the printers page has a "Send test receipt" button. Status callbacks report the original order ref with a `variant`, and a receipt sent to a label-only printer fails instead of printing as a label. Needs migration 0019.
 - Receipt and kitchen-ticket library: payload schema, 58/80 mm layout, PNG rasteriser and Feie `Open_printMsg` markup (not yet wired into jobs).
 - Printer catalog: each model is a label or receipt printer, the add-printer cards show a Label or Receipt badge, and the Feie FP-N80WC (80 mm receipt and kitchen-ticket printer) is listed, untested on real hardware.
 - Designer: the selected element has eight drag handles to resize it (clamped to the margins, one Undo step), and Alt/Ctrl+Arrow resizes from the keyboard. Field inputs accept half-typed numbers and clamp on blur or Enter instead of showing an error, and the message area no longer shifts the page.

@@ -8,12 +8,17 @@ import { isTestPrint } from "@/lib/test-print";
 // one hardcoded kit's env vars. Fire-and-forget: never throws, and a kit
 // with no callback configured is skipped silently, not an error.
 
+function orderParts(order: string | { ref: string; variant?: string }) {
+  return typeof order === "string" ? { ref: order, variant: undefined } : order;
+}
+
 export async function notifyKitPrintStatus(
   kitSlug: string,
-  sourceRef: string,
+  order: string | { ref: string; variant: "customer" | "kitchen" },
   status: "printed" | "failed",
   attemptAt: string,
 ): Promise<void> {
+  const { ref: sourceRef, variant } = orderParts(order);
   // A dashboard test label belongs to no order, so there is nobody to tell.
   if (isTestPrint(kitSlug)) return;
   try {
@@ -54,6 +59,7 @@ export async function notifyKitPrintStatus(
         order_id: sourceRef,
         status,
         attempt_at: attempt,
+        ...(variant ? { variant } : {}),
       },
     );
     if (!result.ok) {

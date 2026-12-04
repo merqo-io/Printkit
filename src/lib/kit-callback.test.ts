@@ -114,6 +114,30 @@ describe("notifyKitPrintStatus", () => {
     });
   });
 
+  it("adds the copy name for a receipt job", async () => {
+    maybeSingleMock.mockResolvedValue({
+      data: {
+        callback_url: "https://qkit.test/api/printkit/print-status",
+        callback_secret: "shared-secret",
+      },
+      error: null,
+    });
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    await notifyKitPrintStatus(
+      "qkit",
+      { ref: "order-1", variant: "kitchen" },
+      "printed",
+      ATTEMPT_AT,
+    );
+
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({
+      source_ref: "order-1",
+      variant: "kitchen",
+    });
+  });
+
   it("never throws when the fetch itself rejects", async () => {
     maybeSingleMock.mockResolvedValue({
       data: {

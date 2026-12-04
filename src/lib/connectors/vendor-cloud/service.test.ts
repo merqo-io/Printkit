@@ -95,6 +95,29 @@ describe("sendVendorCloudJob", () => {
     });
   });
 
+  it("fails a receipt job sent to a label printer without sending", async () => {
+    await sendVendorCloudJob(
+      {
+        ...job,
+        payload: {
+          _printkit_receipt: "v1",
+          variant: "kitchen",
+          order_number: "A1",
+          items: [{ name: "Chicken rice", qty: 1 }],
+        },
+      },
+      printer,
+    );
+
+    expect(sendMock).not.toHaveBeenCalled();
+    expect(updatePrintJobStatusMock).toHaveBeenCalledWith(
+      "job-1",
+      "failed",
+      "driver_error",
+      expect.objectContaining({ expectedStatus: "sent" }),
+    );
+  });
+
   it("fails the job when the maker rejects the send", async () => {
     sendMock.mockResolvedValue({ ok: false, error: "printer offline" });
 

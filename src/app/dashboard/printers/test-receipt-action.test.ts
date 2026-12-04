@@ -90,6 +90,30 @@ describe("sendTestReceipt", () => {
     expect(dispatch).toHaveBeenCalledWith("job-k");
   });
 
+  it("trims and truncates a long booth name so the sample stays a valid receipt", async () => {
+    state.printer = {
+      display_name: `  ${"B".repeat(80)}  `,
+      last_seen_at: null,
+      catalog_id: "virtual",
+    };
+    await sendTestReceipt(L);
+    expect(insertPair.mock.calls[0][0].payload.vendor_name).toBe(
+      "B".repeat(60),
+    );
+  });
+
+  it("omits a blank booth name", async () => {
+    state.printer = {
+      display_name: "   ",
+      last_seen_at: null,
+      catalog_id: "virtual",
+    };
+    await sendTestReceipt(L);
+    expect(insertPair.mock.calls[0][0].payload).not.toHaveProperty(
+      "vendor_name",
+    );
+  });
+
   it("rejects a malformed location id", async () => {
     expect(await sendTestReceipt("nope")).toMatchObject({ ok: false });
     expect(insertPair).not.toHaveBeenCalled();

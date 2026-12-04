@@ -7,6 +7,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { uuidSchema } from "@/lib/schemas";
 import { dispatchJob } from "@/lib/job-dispatch";
 import { insertReceiptPair } from "@/lib/print-jobs";
+import { parseReceiptPayload } from "@/lib/receipt-payload";
 import { printerState } from "@/lib/printers";
 import { merqoUpgradeUrl } from "@/lib/upgrade-url";
 import { TEST_PRINT_SOURCE_KIT } from "@/lib/test-print";
@@ -132,7 +133,7 @@ async function labelAccessError(
 
 type TestRefusal = { ok: false; error: string; retryAfterSeconds?: number };
 
-/** Refuses a second test send inside the cooldown, or when it cannot be checked. */
+/** One cooldown for test labels and test receipts, so alternating buttons cannot queue a stack. Refuses a second test send inside the cooldown, or when it cannot be checked. */
 async function testCooldownRefusal(
   service: Awaited<ReturnType<typeof createServiceClient>>,
   vendorId: string,
@@ -342,22 +343,29 @@ export async function sendTestReceipt(
   );
   if (refused) return refused;
 
+  const vendorName = printer.display_name.trim().slice(0, 60);
+  const sample = parseReceiptPayload({
+    _printkit_receipt: "v1",
+    order_number: "A042",
+    ...(vendorName ? { vendor_name: vendorName } : {}),
+    customer_name: "Sample customer",
+    items: SAMPLE_RECEIPT_ITEMS,
+    notes: "Please pack the chilli separately",
+    total: 17.5,
+    paid: false,
+    created_at: new Date().toISOString(),
+  });
+  if (!sample.ok) {
+    console.error("sendTestReceipt: sample invalid", sample.error);
+    return { ok: false, error: "Could not send the test receipt." };
+  }
+
   const result = await insertReceiptPair({
     vendorId: user.id,
     sourceKit: TEST_PRINT_SOURCE_KIT,
     sourceRef: crypto.randomUUID(),
     locationId: parsed.data,
-    payload: {
-      _printkit_receipt: "v1",
-      order_number: "A042",
-      vendor_name: printer.display_name,
-      customer_name: "Sample customer",
-      items: SAMPLE_RECEIPT_ITEMS,
-      notes: "Please pack the chilli separately",
-      total: 17.5,
-      paid: false,
-      created_at: new Date().toISOString(),
-    },
+    payload: sample.payload,
   });
   if (!result.ok) {
     return { ok: false, error: "Could not send the test receipt." };

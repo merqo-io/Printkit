@@ -24,6 +24,15 @@ const order = {
 };
 
 describe("renderJobForPrinter receipts", () => {
+  it("refuses a receipt job on a label printer", async () => {
+    await expect(
+      renderJobForPrinter(receiptJobPayload(order, "customer") as never, {
+        ...printer,
+        catalog_id: "niimbot-b1",
+      }),
+    ).rejects.toThrow("cannot print receipts");
+  });
+
   it("renders a receipt at the roll width with a height set by content", async () => {
     const customer = await renderJobForPrinter(
       receiptJobPayload(order, "customer") as never,
