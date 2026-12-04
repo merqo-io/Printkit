@@ -16,3 +16,5 @@
 Living docs here write kit names in PascalCase (QKit, PayKit, PrintKit) and merqo in lowercase; dated specs, plans and audits keep their original wording.
 
 `audits/` records the reviewed application checkpoint and outstanding database, bridge dependency and physical hardware validation.
+
+`DATA-MODEL.md` covers `location_aliases` and `print_jobs.location_ref`, which let a booth the vendor chose once route later orders from the same kit booth id.

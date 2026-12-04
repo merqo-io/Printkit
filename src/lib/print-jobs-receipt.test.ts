@@ -24,7 +24,10 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 const dispatchJobMock = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
-vi.mock("@/lib/job-dispatch", () => ({ dispatchJob: dispatchJobMock }));
+vi.mock("@/lib/job-dispatch", () => ({
+  dispatchJob: dispatchJobMock,
+  sweepUnroutedJobs: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("@/lib/kit-callback", () => ({ notifyKitPrintStatus: vi.fn() }));
 vi.mock("@/lib/ops-events", () => ({ recordOpsEvent: vi.fn() }));
 vi.mock("@/lib/print-locations", () => ({

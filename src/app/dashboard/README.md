@@ -107,3 +107,5 @@ Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowerc
 Overview shows the shared offline hint, with a "Go to Printers" link, under any booth whose printer is offline.
 
 The first-run panel's printer step links to the printer picker (/dashboard/printers/new), and its last step links to the Printers page and names the "Print test label" button there.
+
+Overview's "Needs a booth" count sweeps expired unrouted orders first, and its notice says that choosing a booth once teaches PrintKit that booth.

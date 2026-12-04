@@ -45,9 +45,11 @@ const locationMaybeSingleMock = vi.fn();
 const locationSelectMock = vi.fn();
 const locationEqIdMock = vi.fn();
 const locationEqVendorMock = vi.fn();
+const locationEqActiveMock = vi.fn();
 locationSelectMock.mockImplementation(() => ({ eq: locationEqIdMock }));
 locationEqIdMock.mockImplementation(() => ({ eq: locationEqVendorMock }));
-locationEqVendorMock.mockImplementation(() => ({
+locationEqVendorMock.mockImplementation(() => ({ eq: locationEqActiveMock }));
+locationEqActiveMock.mockImplementation(() => ({
   maybeSingle: locationMaybeSingleMock,
 }));
 
@@ -245,6 +247,7 @@ describe("assignPrintLocation", () => {
     locationSelectMock.mockClear();
     locationEqIdMock.mockClear();
     locationEqVendorMock.mockClear();
+    locationEqActiveMock.mockClear();
     jobUpdateMock.mockClear();
     jobUpdateEqIdMock.mockClear();
     jobUpdateEqVendorMock.mockClear();

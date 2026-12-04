@@ -1,6 +1,7 @@
 import { createServiceClient } from "@/lib/supabase/server";
 import { updatePrintJobStatus } from "@/lib/print-jobs";
 import { getPrinterByLocation, type PrinterRow } from "@/lib/printers";
+import { listActiveLocations } from "@/lib/print-locations";
 import {
   sendVendorCloudJob,
   reconcileVendorCloudJob,
@@ -181,6 +182,55 @@ export async function sweepLocation(locationId: string): Promise<void> {
       locationId,
     });
     if (spent) budget -= 1;
+  }
+}
+
+/**
+ * Fails queued jobs that never got a booth within the expiry window and tells
+ * the calling kit. sweepLocation only sees routed jobs, so without this an
+ * unrouted job would sit queued forever. Never throws: it runs inside page
+ * loads and job creation, where a sweep problem must not break the request.
+ */
+export async function sweepUnroutedJobs(vendorId: string): Promise<void> {
+  try {
+    const supabase = await createServiceClient();
+    const { data, error } = await supabase
+      .from("print_jobs")
+      .select("id, created_at, requeued_at")
+      .eq("vendor_id", vendorId)
+      .eq("status", "queued")
+      .is("location_id", null)
+      .order("created_at", { ascending: true })
+      .limit(500);
+    if (error) {
+      console.error("sweepUnroutedJobs failed", error.message);
+      return;
+    }
+    const now = Date.now();
+    for (const row of data ?? []) {
+      const since = new Date(row.requeued_at ?? row.created_at).getTime();
+      if (now - since <= JOB_EXPIRY_MS) continue;
+      await updatePrintJobStatus(row.id, "failed", "unrouted", {
+        locationId: null,
+        expectedStatus: "queued",
+        requeuedAt: row.requeued_at,
+      });
+    }
+  } catch (err) {
+    console.error("sweepUnroutedJobs failed", err);
+  }
+}
+
+/** Unrouted sweep plus the timeout pass for each of the vendor's booths. */
+export async function sweepVendorJobs(vendorId: string): Promise<void> {
+  try {
+    const locations = await listActiveLocations(vendorId);
+    await Promise.allSettled([
+      sweepUnroutedJobs(vendorId),
+      ...locations.map((l) => sweepLocation(l.id)),
+    ]);
+  } catch (err) {
+    console.error("sweepVendorJobs failed", err);
   }
 }
 
