@@ -1016,6 +1016,29 @@ describe("label batches", () => {
     expect(logged).not.toContain("vendor-secret-id");
     spy.mockRestore();
   });
+  it("logs and returns 400 for an invalid label batch without calling the RPC", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    rpcMock.mockClear();
+    expect(
+      await createPrintJob({
+        vendorId: "v",
+        sourceKit: "qkit",
+        sourceRef: "order",
+        payload: {},
+        jobType: "label_batch",
+        labels: [],
+      }),
+    ).toMatchObject({ ok: false, status: 400 });
+    expect(spy).toHaveBeenCalledWith(
+      "create_label_batch failed",
+      "invalid label batch",
+    );
+    expect(rpcMock).not.toHaveBeenCalledWith(
+      "create_label_batch",
+      expect.anything(),
+    );
+    spy.mockRestore();
+  });
   it("logs when the batch RPC returns no row", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     rpcMock.mockResolvedValue({ data: [], error: null });
