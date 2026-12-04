@@ -64,3 +64,5 @@ Shared components import shadcn primitives and `cn` from `@merqo/ui/primitives`;
 `site-nav.tsx`'s header Sign in button is `h-11` (44px) to match the shared `LandingNav` tap targets.
 
 Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.
+
+`printer-offline-hint.tsx` — `PrinterOfflineHint({ printer, href, linkLabel })`, the one-line offline advice per connector, shared by Overview and Printers.

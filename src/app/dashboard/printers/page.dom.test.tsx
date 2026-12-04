@@ -101,9 +101,13 @@ it.each([
   expect(
     await screen.findByRole("menuitem", { name: "View setup steps" }),
   ).toBeTruthy();
-  expect(
-    screen.getByRole("menuitem", { name: "Design label" }),
-  ).toHaveAttribute("href", "/dashboard/printers/designer?location=loc-1");
+  if (connector === "vendor_cloud") {
+    expect(screen.queryByRole("menuitem", { name: "Design label" })).toBeNull();
+  } else {
+    expect(
+      screen.getByRole("menuitem", { name: "Design label" }),
+    ).toHaveAttribute("href", "/dashboard/printers/designer?location=loc-1");
+  }
   expect(screen.getByRole("menuitem", { name: "Remove printer" })).toBeTruthy();
   expect(
     screen.getByRole("menuitem", { name: "Use a different printer" }),
@@ -135,4 +139,10 @@ it("shows no offline hint for an online printer", async () => {
   summaries.mockResolvedValue([row("cloud_poll", "star-mc-label2", "online")]);
   render(await PrintersPage());
   expect(screen.queryByText(/connected to WiFi/)).toBeNull();
+});
+it("words the untested-model badge plainly", async () => {
+  summaries.mockResolvedValue([row("cloud_poll", "star-mc-label2", "online")]);
+  render(await PrintersPage());
+  expect(screen.getByText("New model, still being checked")).toBeTruthy();
+  expect(screen.queryByText(/Untested/)).toBeNull();
 });

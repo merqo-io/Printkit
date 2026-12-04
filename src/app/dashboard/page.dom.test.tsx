@@ -187,6 +187,25 @@ describe("DashboardPage", () => {
     expect(screen.queryByText("Design label")).toBeNull();
   });
 
+  it("shows the offline hint with a link to Printers for an offline booth", async () => {
+    vi.mocked(listLocationPrinterSummaries).mockResolvedValue([
+      booth("offline"),
+    ]);
+    render(await DashboardPage());
+    expect(screen.getByText(/has signal/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Go to Printers" }),
+    ).toHaveAttribute("href", "/dashboard/printers");
+  });
+
+  it("shows no offline hint for an online booth", async () => {
+    vi.mocked(listLocationPrinterSummaries).mockResolvedValue([
+      booth("online"),
+    ]);
+    render(await DashboardPage());
+    expect(screen.queryByText(/has signal/)).toBeNull();
+  });
+
   it("hides the Your booths eyebrow when there are no booths", async () => {
     vi.mocked(listLocationPrinterSummaries).mockResolvedValue([]);
     render(await DashboardPage());
