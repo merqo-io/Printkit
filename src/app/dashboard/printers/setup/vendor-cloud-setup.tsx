@@ -99,7 +99,7 @@ export function VendorCloudSetup({
 
       <Step number={3} title="Check it is connected">
         {registered ? (
-          <WaitingForPrinter locationId={locationId} />
+          <WaitingForPrinter locationId={locationId} canDesign={false} />
         ) : (
           <p className="text-muted-foreground text-sm">
             Add the printer above first.

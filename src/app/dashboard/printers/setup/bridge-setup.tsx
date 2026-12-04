@@ -87,10 +87,10 @@ export function BridgeSetup({
         {helper === "android" && (
           <Step number={2} title="Set that device up next to the printer">
             <p className="text-muted-foreground text-sm">
-              Open PrintKit on it in Chrome, turn Printing on and pair the
-              printer. Keep the screen on and Battery Saver off. A Windows
-              laptop or a Mac works here too. An iPad does not: Apple does not
-              let websites use Bluetooth.
+              Open PrintKit on it in Chrome and press Connect printer. Keep the
+              screen on and Battery Saver off. A Windows laptop or a Mac works
+              here too. An iPad does not: Apple does not let websites use
+              Bluetooth.
             </p>
             <Button asChild size="sm">
               <Link

@@ -30,6 +30,29 @@ describe("WaitingForPrinter", () => {
     expect(readPrinterStateMock).toHaveBeenCalledTimes(callsWhenOnline);
   });
 
+  it("links back to printers and to the designer once connected", async () => {
+    readPrinterStateMock.mockResolvedValue("online");
+    render(<WaitingForPrinter locationId="loc 1" />);
+    await act(async () => vi.advanceTimersByTimeAsync(4100));
+    expect(
+      await screen.findByRole("link", { name: "Back to printers" }),
+    ).toHaveAttribute("href", "/dashboard/printers");
+    expect(screen.getByRole("link", { name: "Design label" })).toHaveAttribute(
+      "href",
+      "/dashboard/printers/designer?location=loc%201",
+    );
+  });
+
+  it("hides the design link for printers without custom designs", async () => {
+    readPrinterStateMock.mockResolvedValue("online");
+    render(<WaitingForPrinter locationId="loc-1" canDesign={false} />);
+    await act(async () => vi.advanceTimersByTimeAsync(4100));
+    expect(
+      await screen.findByRole("link", { name: "Back to printers" }),
+    ).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Design label" })).toBeNull();
+  });
+
   it("keeps polling while the printer is offline", async () => {
     readPrinterStateMock.mockResolvedValue("offline");
     render(<WaitingForPrinter locationId="loc-1" />);

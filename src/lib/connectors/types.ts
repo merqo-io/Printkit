@@ -1,13 +1,12 @@
 import type { ConnectorId } from "@/lib/printer-catalog";
 import type { LabelLayout } from "@/lib/label-layout";
+import type { Receipt } from "@/lib/receipt-layout";
 
 type OutputFormat = "png" | "markup";
 
-export type RenderedJob = {
-  jobId: string;
-  layout: LabelLayout;
-  dpi: number;
-};
+export type RenderedJob =
+  | { jobId: string; layout: LabelLayout; receipt?: undefined; dpi: number }
+  | { jobId: string; receipt: Receipt; layout?: undefined; dpi: number };
 
 export type DriverMeta = {
   id: string;

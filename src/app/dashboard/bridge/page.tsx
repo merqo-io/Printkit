@@ -16,11 +16,9 @@ export const metadata: Metadata = {
 };
 
 function BridgeBody({
-  vendorId,
   locations,
   preselectedLocationId,
 }: {
-  vendorId: string;
   locations: { id: string; label: string }[];
   preselectedLocationId: string | null;
 }) {
@@ -35,9 +33,10 @@ function BridgeBody({
   const resolvedId =
     preselectedLocationId ?? (locations.length === 1 ? locations[0].id : null);
   if (resolvedId) {
-    return <BridgePanel vendorId={vendorId} locationId={resolvedId} />;
+    const label = locations.find((loc) => loc.id === resolvedId)?.label ?? null;
+    return <BridgePanel locationId={resolvedId} label={label} />;
   }
-  return <BridgeLocationGate vendorId={vendorId} locations={locations} />;
+  return <BridgeLocationGate locations={locations} />;
 }
 
 export default async function BridgePage({
@@ -62,11 +61,10 @@ export default async function BridgePage({
         eyebrow="Printers"
         title="Connect a Bluetooth printer"
         back={<PrintersBackLink />}
-        description="On the phone or tablet next to your printer, turn on printing below, then pair the printer. Keep this page open while you sell."
+        description="On the phone, tablet or computer next to your printer, press Connect printer. You can move around PrintKit while it stays connected; reloading or closing this tab disconnects it."
       />
       <Panel>
         <BridgeBody
-          vendorId={user.id}
           locations={locations}
           preselectedLocationId={preselectedLocationId}
         />

@@ -10,13 +10,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Resolved the open Dependabot alerts: pnpm overrides `minimatch` copies in the vulnerable range to 11.0.8, and bridge-agent overrides the transitive `zod` to 4.6.6.
 
+### Changed
+
+- Bluetooth printers connect from anywhere in the dashboard: the connection, auto-print and heartbeat now live above every page, so moving between Overview, Printers and History keeps the printer connected. A single Connect printer / Disconnect button replaces the Printing switch and Pair button, and the Printers page shows it inline on a Bluetooth printer's row. A header strip shows when the printer is connected or has dropped, and after a reload it offers Reconnect printer for the last booth. Only a reload or closing the tab asks for confirmation; in-app links no longer do.
+
 ### Fixed
 
 - Onboarding copy: the printer picker starts with every printer shown (the iPad-only filter is off), says "second device" instead of "helper device" and links the guide's "why" section; first-run and booth setup steps link to the printer picker and name the "Print test label" button; the picker, login and no-booth messages link to QKit; the landing title no longer says Bluetooth only; About links the guides; the assign-booth toast says the label is being sent to the booth's printer.
+- Printer setup: reopening the cloud setup for a booth that already has an address now says "Your printer is set up" instead of offering "Create the address", which silently broke the working printer. "Make a new address" is a warning-styled button behind a confirm. The steps use plain wording (no CloudPRNT or iPad), an unknown booth link redirects to the add-printer page, and the connected state links to Back to printers and Design label (not for Feie printers).
 - Saving a label design now sets the booth printer's label size to the design size, so a design that differs from the catalog default no longer prints shrunken.
 
 ### Added
 
+- Receipt and kitchen-ticket library: payload schema, 58/80 mm layout, PNG rasteriser and Feie `Open_printMsg` markup (not yet wired into jobs).
 - Printer catalog: each model is a label or receipt printer, the add-printer cards show a Label or Receipt badge, and the Feie FP-N80WC (80 mm receipt and kitchen-ticket printer) is listed, untested on real hardware.
 - Designer: the selected element has eight drag handles to resize it (clamped to the margins, one Undo step), and Alt/Ctrl+Arrow resizes from the keyboard. Field inputs accept half-typed numbers and clamp on blur or Enter instead of showing an error, and the message area no longer shifts the page.
 - Designer: fields can be removed from an X on each chip in the Fields list or with Delete/Backspace on the sticker, as well as from the panel; removal is undoable and the last element stays.
