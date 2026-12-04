@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The landing page mock shows the dashboard's Connect printer button and Connected status instead of a Printing switch and Pair printer, and the empty Printers and Bluetooth pages say "No booths are ready to print yet."
 - Post-Bluetooth-flow sweep: the Raspberry Pi setup can show a new pairing code and links to the guide's Pi section; Design label is hidden for Feie receipt printers; the untested-model badge reads "New model, still being checked"; Overview shows the same offline hint as Printers under an offline booth; /guides gains a plain-words glossary (booth, printer, label, order); and the Bluetooth guide now follows Connect / Reconnect, with the Pi steps under Advanced.
 
 - Bluetooth printers connect from anywhere in the dashboard: the connection, auto-print and heartbeat now live above every page, so moving between Overview, Printers and History keeps the printer connected. A single Connect printer / Disconnect button replaces the Printing switch and Pair button, and the Printers page shows it inline on a Bluetooth printer's row. A header strip shows when the printer is connected or has dropped, and after a reload it offers Reconnect printer for the last booth. Only a reload or closing the tab asks for confirmation; in-app links no longer do.

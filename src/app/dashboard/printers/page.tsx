@@ -50,7 +50,7 @@ export default async function PrintersPage() {
 
       {rows.length === 0 ? (
         <SetupStepsEmpty
-          heading="No booths have printing turned on yet."
+          heading="No booths are ready to print yet."
           steps={boothPrintingSteps(qkitUrl ?? undefined)}
         />
       ) : (

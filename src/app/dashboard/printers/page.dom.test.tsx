@@ -60,7 +60,7 @@ it("shows setup links and live status from the scoped summaries", async () => {
 it("directs vendors without active booths to QKit", async () => {
   summaries.mockResolvedValue([]);
   render(await PrintersPage());
-  expect(screen.getByText(/No booths have printing turned on/)).toBeVisible();
+  expect(screen.getByText(/No booths are ready to print yet/)).toBeVisible();
   expect(screen.getByText(/Add your printer here/)).toBeVisible();
   expect(screen.getByText(/Print a test label/)).toBeVisible();
   expect(screen.getByRole("link", { name: "QKit" })).toHaveAttribute(
