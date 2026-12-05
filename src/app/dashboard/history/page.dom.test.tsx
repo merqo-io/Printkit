@@ -4,7 +4,13 @@ import { render, screen } from "@testing-library/react";
 
 vi.mock("@/lib/vendor-session", () => ({
   getVendorSession: vi.fn().mockResolvedValue({
-    supabase: {},
+    supabase: {
+      from: () => ({
+        select: () => ({
+          eq: () => ({ eq: () => Promise.resolve({ count: 2 }) }),
+        }),
+      }),
+    },
     user: { id: "vendor-1" },
   }),
 }));
@@ -65,6 +71,13 @@ const validCursor = Buffer.from(
 ).toString("base64url");
 
 describe("HistoryPage", () => {
+  it("offers Cancel all queued with the queued count", async () => {
+    render(await HistoryPage({ searchParams: Promise.resolve({}) }));
+    expect(
+      screen.getByRole("button", { name: "Cancel all queued" }),
+    ).toBeInTheDocument();
+  });
+
   it("renders every row when the unrouted filter isn't applied", async () => {
     render(await HistoryPage({ searchParams: Promise.resolve({}) }));
     expect(screen.getAllByText("Ada").length).toBeGreaterThan(0);
@@ -104,10 +117,14 @@ it("offers a return to the newest filtered page", async () => {
     "href",
     "/dashboard/history?unrouted=1",
   );
-  expect(listPrintHistoryPage).toHaveBeenLastCalledWith({}, "vendor-1", {
-    unrouted: true,
-    cursor: validCursor,
-  });
+  expect(listPrintHistoryPage).toHaveBeenLastCalledWith(
+    expect.anything(),
+    "vendor-1",
+    {
+      unrouted: true,
+      cursor: validCursor,
+    },
+  );
 });
 
 it("marks Needs a booth current with ?unrouted=1 and links back to all labels", async () => {
@@ -143,10 +160,14 @@ it.each([{}, { unrouted: "1" }])(
         searchParams: Promise.resolve({ ...filter, cursor: "garbage" }),
       }),
     );
-    expect(listPrintHistoryPage).toHaveBeenLastCalledWith({}, "vendor-1", {
-      unrouted: "unrouted" in filter,
-      cursor: undefined,
-    });
+    expect(listPrintHistoryPage).toHaveBeenLastCalledWith(
+      expect.anything(),
+      "vendor-1",
+      {
+        unrouted: "unrouted" in filter,
+        cursor: undefined,
+      },
+    );
     expect(
       screen.queryByRole("link", { name: "Newest labels" }),
     ).not.toBeInTheDocument();

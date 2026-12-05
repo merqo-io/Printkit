@@ -87,7 +87,12 @@ everything else sits flat here.
   `source_kit`, kit-agnostic — no longer hardcoded to QKit. Called by
   `history/actions.ts`'s `reprintJob` and `bridge/actions.ts`'s
   `reportPrintResult`, both of which check the calling vendor owns the job
-  first. Its optional write conditions are applied by `applyConditions`.
+  first. Its optional write conditions (including `vendorId`, which scopes the
+  write to the owning vendor) are applied by `applyConditions`. A failed
+  result carries `code`: `not_updated` when no row matched (a lost race), or
+  `batch_unread` when the row changed but its batch status could not be read.
+  Failing with reason `cancelled` (a vendor cancel) skips the `print_failed`
+  ops event.
 - `print-locations.ts` — `print_locations` CRUD via the service client
   (RLS is bypassed, so each function's `.eq(...)` vendor/id scoping is the
   real authorization boundary, not defense in depth).

@@ -12,6 +12,7 @@ const FAILURE_COPY: Record<string, string> = {
     "The printer could not take this label. Check the paper and the lid, then use Print again.",
   device_reported_error:
     "The printer reported a problem, such as no paper or an open lid. Fix it, then use Print again.",
+  cancelled: "You cancelled this label. Print it again if you still need it.",
   unrouted:
     "No booth matched this order, so it was never sent to a printer. Choose a booth on a waiting job and later orders from this booth will go there automatically.",
 };

@@ -5,7 +5,13 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/vendor-session", () => ({
   getVendorSession: vi.fn().mockResolvedValue({
-    supabase: {},
+    supabase: {
+      from: () => ({
+        select: () => ({
+          eq: () => ({ eq: () => Promise.resolve({ count: 2 }) }),
+        }),
+      }),
+    },
     user: { id: "vendor-1" },
   }),
 }));
