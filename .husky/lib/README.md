@@ -19,7 +19,11 @@ ignores their `#!/usr/bin/env bash` shebang and doesn't support
   staged files (if gitleaks is installed), then `readme-coupling.sh` and
   `comment-hygiene.sh`.
 - `pre-push.sh` — runs `.claude/verify-harness.sh` from the repository root (integrity check)
-  plus `pnpm run check && pnpm test`.
+  then checks only what the branch changed against the merge-base with
+  `origin/staging` (fallback `origin/main`, then `HEAD~1`):
+  `prettier --check --ignore-unknown` and `eslint --cache` on changed files,
+  `tsc --noEmit`, and `vitest related --run` on changed `src/`, `test/` and
+  `e2e/` sources. CI remains the full gate (`pnpm run check`, `pnpm test`).
 - `readme-coupling.sh` — pre-commit nudge (non-blocking): warns to stderr
   when staged files touch a folder whose `README.md` wasn't also staged;
   the commit still proceeds.
