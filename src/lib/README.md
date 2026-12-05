@@ -163,6 +163,7 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   `LABELS_NOT_ENTITLED` is the stable `labels_not_entitled` error code, and
   `LABELS_UPGRADE_MESSAGE` is the dashboard copy shown by `sendTestPrint` and
   `reprintJob` when access is denied.
+- `platform-admin.ts` — `isPlatformAdmin(userId)`: service-role lookup in `printkit.admins`; fails closed on any error. Gates the virtual printer on production.
 - `list-all-users.ts` — `listAllUsers(supabase)`: every auth user across
   `listUsers()` pages (1000 per page, 50-page ceiling), for the email lookup.
 - `source-encoding.test.ts` - fails the suite when any `src` ts/tsx file contains a U+FFFD replacement character (a mis-saved "×" or "…").

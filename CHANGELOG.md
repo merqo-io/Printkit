@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Printers: platform admins can use the virtual printer on production to prove the print chain without hardware. Everyone else still gets a 404 there.
+
 ### Fixed
 
 - Printers: the offline hint link ("View setup steps" on Printers, "Go to Printers" on Overview) now has a tap-sized hit area on phones.

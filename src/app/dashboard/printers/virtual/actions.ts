@@ -1,4 +1,5 @@
 "use server";
+import { isPlatformAdmin } from "@/lib/platform-admin";
 import { getVendorSession } from "@/lib/vendor-session";
 import { createPrinter, getPrinterByLocation } from "@/lib/printers";
 import { mintDeviceCredential } from "@/lib/device-credentials";
@@ -12,20 +13,23 @@ export type StartVirtualPrinterResult =
 /**
  * Attaches a virtual printer to one of the vendor's own locations and hands
  * back its device token, so the panel can speak the real CloudPRNT
- * protocol against the real endpoint. Dev and preview only: printing to a
+ * protocol against the real endpoint. Dev and preview, plus platform admins in production: printing to a
  * browser tab is a test fixture, not a product.
  */
 export async function startVirtualPrinter(
   locationInput: string,
 ): Promise<StartVirtualPrinterResult> {
-  if (process.env.VERCEL_ENV === "production") {
-    return { ok: false, error: "Not available in production." };
-  }
   const parsedLocation = uuidSchema.safeParse(locationInput);
   if (!parsedLocation.success) return { ok: false, error: "Unknown booth." };
   const locationId = parsedLocation.data;
 
   const { user } = await getVendorSession();
+  if (
+    process.env.VERCEL_ENV === "production" &&
+    !(await isPlatformAdmin(user.id))
+  ) {
+    return { ok: false, error: "Not available in production." };
+  }
   const service = await createServiceClient();
 
   const { data: location } = await service
