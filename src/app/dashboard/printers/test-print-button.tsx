@@ -65,6 +65,7 @@ export function TestPrintButton({
       <Button
         variant="outline"
         size={size}
+        className="min-h-11 md:min-h-0"
         onClick={send}
         disabled={busy || offline}
         aria-describedby={offline ? offlineId : undefined}

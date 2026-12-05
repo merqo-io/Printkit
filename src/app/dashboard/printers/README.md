@@ -25,6 +25,7 @@ is online or it is not.
 - `actions.ts` `sendTestReceipt` queues a sample order (CJK item, long name, notes, Unpaid) as the customer and kitchen pair through `insertReceiptPair`, sharing the test-print cooldown.
 - `test-receipt-button.tsx` - the "Send test receipt" button, shown for receipt printers and the virtual printer.
 - `test-print-button.tsx` - the "Print test label" button on each printer row and the setup wizard's connected state; takes an `offline` prop (from `last_seen_at` health) that disables it with a plain note; shows sent, queued and error messages inline and disables itself while sending.
+- Phone layout: the row buttons (Choose a printer, setup, More, test print, test receipt, Connect printer) are at least 44px tall below `md`.
 - `actions.ts` — `removePrinter`: vendor session, Zod-checked booth id, delete
   scoped to the vendor, `admin_audit` entry `printer_removed` (detail: booth,
   type, model). A 4G printer is first unregistered from the maker's account,

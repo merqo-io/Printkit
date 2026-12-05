@@ -20,6 +20,7 @@ when `VERCEL_ENV === "production"`.
   verifies the booth belongs to the caller, refuses a booth that already
   has a real printer, creates (or reuses) a `virtual` catalog printer for
   it, and returns a freshly minted device token.
+- Phone layout: the booth select is full width below `sm`, and Start and Stop are at least 44px tall below `md`.
 - `virtual-printer-panel.tsx` — the printer itself: polls every 3 seconds,
   downloads the PNG when a job is ready, renders it on screen (large,
   pixelated, newest first, with time and job reference) and confirms
