@@ -21,7 +21,7 @@
     "test:operators": "node --test test/operators/*.test.mjs"
   },
   "dependencies": {
-    "@merqo/ui": "github:merqo-io/merqo-ui#670fdb639b9080f7b9af9e7e252656caf1a7f092",
+    "@merqo/ui": "github:merqo-io/merqo-ui#ab2e6b1d997586ac49cd10eb9d21712463b6db69",
     "@mmote/niimbluelib": "0.0.1-alpha.43",
     "@napi-rs/canvas": "^1.0.9",
     "@supabase/ssr": "^0.10.3",
