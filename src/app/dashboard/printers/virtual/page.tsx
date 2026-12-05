@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@merqo/ui";
 import { PrintersBackLink } from "@/components/printers-back-link";
+import { isPlatformAdmin } from "@/lib/platform-admin";
 import { getVendorSession } from "@/lib/vendor-session";
 import { listActiveLocations } from "@/lib/print-locations";
 import { VirtualPrinterPanel } from "./virtual-printer-panel";
@@ -11,9 +12,13 @@ export const metadata: Metadata = {
 };
 
 export default async function VirtualPrinterPage() {
-  if (process.env.VERCEL_ENV === "production") notFound();
-
   const { user } = await getVendorSession();
+  if (
+    process.env.VERCEL_ENV === "production" &&
+    !(await isPlatformAdmin(user.id))
+  ) {
+    notFound();
+  }
   const locations = await listActiveLocations(user.id);
 
   return (
