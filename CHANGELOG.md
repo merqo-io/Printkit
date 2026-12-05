@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- Printers: the "View setup steps" link under an offline booth now has a tap-sized hit area on phones.
+- Printers: the offline hint link ("View setup steps" on Printers, "Go to Printers" on Overview) now has a tap-sized hit area on phones.
 
 ## [0.14.0] - 2026-12-06
 
