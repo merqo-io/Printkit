@@ -97,17 +97,19 @@ it.each([
   expect(
     screen.getByRole("link", { name: label }).getAttribute("href"),
   ).toContain(href);
+  if (connector === "vendor_cloud") {
+    expect(screen.queryByRole("link", { name: "Design label" })).toBeNull();
+  } else {
+    expect(screen.getByRole("link", { name: "Design label" })).toHaveAttribute(
+      "href",
+      "/dashboard/printers/designer?location=loc-1",
+    );
+  }
   await userEvent.click(screen.getByRole("button", { name: "More" }));
   expect(
     await screen.findByRole("menuitem", { name: "View setup steps" }),
   ).toBeTruthy();
-  if (connector === "vendor_cloud") {
-    expect(screen.queryByRole("menuitem", { name: "Design label" })).toBeNull();
-  } else {
-    expect(
-      screen.getByRole("menuitem", { name: "Design label" }),
-    ).toHaveAttribute("href", "/dashboard/printers/designer?location=loc-1");
-  }
+  expect(screen.queryByRole("menuitem", { name: "Design label" })).toBeNull();
   expect(screen.getByRole("menuitem", { name: "Remove printer" })).toBeTruthy();
   expect(
     screen.getByRole("menuitem", { name: "Use a different printer" }),

@@ -112,6 +112,18 @@ export function PrinterActions(props: PrinterActionsProps) {
           <Link href={setupHref}>{primaryLabel}</Link>
         </Button>
       )}
+      {props.connector !== "vendor_cloud" && (
+        <Button
+          asChild
+          variant="outline"
+          size="sm"
+          className="min-h-11 md:min-h-0"
+        >
+          <Link href={`/dashboard/printers/designer?location=${location}`}>
+            Design label
+          </Link>
+        </Button>
+      )}
       <TestPrintButton locationId={props.locationId} offline={props.offline} />
       {handlesReceipts(props.catalogId) && (
         <TestReceiptButton
@@ -134,13 +146,6 @@ export function PrinterActions(props: PrinterActionsProps) {
           <DropdownMenuItem asChild className={ITEM}>
             <Link href={setupHref}>View setup steps</Link>
           </DropdownMenuItem>
-          {props.connector !== "vendor_cloud" && (
-            <DropdownMenuItem asChild className={ITEM}>
-              <Link href={`/dashboard/printers/designer?location=${location}`}>
-                Design label
-              </Link>
-            </DropdownMenuItem>
-          )}
           <DropdownMenuItem className={ITEM} onSelect={() => ask("change")}>
             Use a different printer
           </DropdownMenuItem>
