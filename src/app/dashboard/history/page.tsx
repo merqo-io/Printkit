@@ -27,12 +27,17 @@ export default async function HistoryPage({
     params.cursor && isHistoryCursor(params.cursor) ? params.cursor : undefined;
   // Settle timeouts before reading so the list shows current statuses.
   await sweepVendorJobs(user.id);
-  const [{ jobs, nextCursor }, locations] = await Promise.all([
+  const [{ jobs, nextCursor }, locations, queued] = await Promise.all([
     listPrintHistoryPage(supabase, user.id, {
       unrouted,
       cursor,
     }),
     listActiveLocations(user.id),
+    supabase
+      .from("print_jobs")
+      .select("id", { count: "exact", head: true })
+      .eq("vendor_id", user.id)
+      .eq("status", "queued"),
   ]);
   const next = new URLSearchParams();
   if (unrouted) next.set("unrouted", "1");
@@ -56,6 +61,7 @@ export default async function HistoryPage({
         jobs={jobs}
         locations={locations}
         emptyMessage={emptyMessage}
+        queuedCount={queued.count ?? 0}
       />
       {(cursor || nextCursor) && (
         <nav

@@ -357,21 +357,26 @@ export type PrintJobStatus = "queued" | "sent" | "printed" | "failed";
 /**
  * Why a job failed, in a form the dashboard and qkit can both branch on.
  * `expired` means it waited too long for a printer that never asked for it;
- * `unrouted` means no booth was ever chosen for it.
+ * `unrouted` means no booth was ever chosen for it; `cancelled` means the
+ * vendor withdrew it while it was still queued.
  */
 export type PrintJobFailureReason =
   | "expired"
   | "printer_offline"
   | "driver_error"
   | "device_reported_error"
-  | "unrouted";
+  | "unrouted"
+  | "cancelled";
 
+/** `code` tells a lost race (`not_updated`) from a row that changed but whose batch status could not be read (`batch_unread`). */
 export type UpdatePrintJobStatusResult =
-  { ok: true } | { ok: false; error: string };
+  | { ok: true }
+  | { ok: false; error: string; code: "not_updated" | "batch_unread" };
 
 type Conditions = {
   locationId?: string | null;
   expectedStatus?: PrintJobStatus;
+  vendorId?: string;
   driverRef?: string;
   sentAt?: string | null;
   requeuedAt?: string | null;
@@ -400,6 +405,8 @@ function applyConditions<Q extends Filterable<Q>>(
     q = matchNullable(q, "location_id", conditions.locationId);
   if (conditions?.expectedStatus !== undefined)
     q = q.eq("status", conditions.expectedStatus);
+  if (conditions?.vendorId !== undefined)
+    q = q.eq("vendor_id", conditions.vendorId);
   if (conditions?.driverRef !== undefined)
     q = q.eq("driver_ref", conditions.driverRef);
   // A status may recur after reprint; match the observed attempt as well.
@@ -481,10 +488,14 @@ export async function updatePrintJobStatus(
 
   if (error || !data) {
     console.error("updatePrintJobStatus failed", error?.message ?? "not found");
-    return { ok: false, error: "Could not update print job status." };
+    return {
+      ok: false,
+      error: "Could not update print job status.",
+      code: "not_updated",
+    };
   }
 
-  if (status === "failed") {
+  if (status === "failed" && failureReason !== "cancelled") {
     await recordOpsEvent(supabase, {
       vendorId: data.vendor_id,
       kind: "print_failed",
@@ -494,7 +505,11 @@ export async function updatePrintJobStatus(
   }
 
   if (!(await propagateStatus(data, status)))
-    return { ok: false, error: "Could not read label batch status." };
+    return {
+      ok: false,
+      error: "Could not read label batch status.",
+      code: "batch_unread",
+    };
 
   return { ok: true };
 }

@@ -7,6 +7,8 @@ import {
 import { JobStatusBadge } from "../job-status-badge";
 import { JobHistoryCards } from "./job-history-cards";
 import { ReprintButton } from "./reprint-button";
+import { CancelJobButton } from "./cancel-job-button";
+import { CancelAllButton } from "./cancel-all-button";
 import { AssignLocationControl } from "./assign-location-control";
 import { failureReasonText } from "./failure-reason-copy";
 import { payloadField } from "@/lib/print-job-payload";
@@ -17,10 +19,12 @@ export function JobHistoryTable({
   jobs,
   locations = [],
   emptyMessage = "Each QKit order shows up here.",
+  queuedCount = 0,
 }: {
   jobs: PrintJob[];
   locations?: { id: string; label: string }[];
   emptyMessage?: string;
+  queuedCount?: number;
 }) {
   if (jobs.length === 0) {
     return <EmptyState title="No labels yet." description={emptyMessage} />;
@@ -75,18 +79,21 @@ export function JobHistoryTable({
     },
     {
       header: "Action",
-      cell: (job) =>
-        !isTestPrint(job.source_kit) &&
-        (job.status === "failed" || job.status === "printed") ? (
+      cell: (job) => {
+        if (job.status === "queued") return <CancelJobButton jobId={job.id} />;
+        return !isTestPrint(job.source_kit) &&
+          (job.status === "failed" || job.status === "printed") ? (
           <ReprintButton
             jobId={job.id}
             boothLabel={job.print_locations?.label}
           />
-        ) : null,
+        ) : null;
+      },
     },
   ];
   return (
     <>
+      <CancelAllButton count={queuedCount} />
       <div className="md:hidden">
         <JobHistoryCards jobs={jobs} locations={locations} />
       </div>
