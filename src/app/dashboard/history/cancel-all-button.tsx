@@ -27,7 +27,9 @@ export function CancelAllButton({ count }: { count: number }) {
       const result = await cancelAllQueuedJobs();
       if (result.success) {
         toast.success(
-          `${result.cancelled} ${labelNoun(result.cancelled)} cancelled.`,
+          result.skipped > 0
+            ? `${result.cancelled} cancelled, ${result.skipped} already sent.`
+            : `${result.cancelled} ${labelNoun(result.cancelled)} cancelled.`,
         );
       } else toast.error(result.error);
     }).catch(() =>

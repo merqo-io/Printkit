@@ -791,6 +791,30 @@ describe("updatePrintJobStatus", () => {
     });
   });
 
+  it("records no ops event when the vendor cancelled the job", async () => {
+    recordOpsEventMock.mockClear();
+    updateMock.mockReturnValue({
+      eq: () => ({
+        select: () => ({
+          single: () =>
+            Promise.resolve({
+              data: {
+                vendor_id: "vendor-1",
+                source_kit: "qkit",
+                source_ref: "order-1",
+                created_at: "2026-10-08T01:00:00.123456+00:00",
+              },
+              error: null,
+            }),
+        }),
+      }),
+    });
+
+    await updatePrintJobStatus("job-1", "failed", "cancelled");
+
+    expect(recordOpsEventMock).not.toHaveBeenCalled();
+  });
+
   it("records no ops event for a non-failed status", async () => {
     recordOpsEventMock.mockClear();
     updateMock.mockReturnValue({
@@ -829,6 +853,7 @@ describe("updatePrintJobStatus", () => {
     expect(result).toEqual({
       ok: false,
       error: "Could not update print job status.",
+      code: "not_updated",
     });
     expect(notifyKitPrintStatusMock).not.toHaveBeenCalled();
   });
@@ -861,12 +886,14 @@ describe("atomic device result predicates", () => {
       const result = await updatePrintJobStatus("job-1", "printed", undefined, {
         locationId: "loc-1",
         expectedStatus: "sent",
+        vendorId: "vendor-1",
         driverRef: "order-9",
       });
       expect(query.eq.mock.calls).toEqual([
         ["id", "job-1"],
         ["location_id", "loc-1"],
         ["status", "sent"],
+        ["vendor_id", "vendor-1"],
         ["driver_ref", "order-9"],
       ]);
       expect(result.ok).toBe(matched);
@@ -1101,6 +1128,7 @@ describe("label batches", () => {
     rpcMock.mockResolvedValue({ data: null, error: { message: "offline" } });
     expect(await updatePrintJobStatus("one", "printed")).toMatchObject({
       ok: false,
+      code: "batch_unread",
     });
     expect(notifyKitPrintStatusMock).not.toHaveBeenCalled();
   });

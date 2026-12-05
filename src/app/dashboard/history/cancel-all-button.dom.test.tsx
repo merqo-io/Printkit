@@ -18,7 +18,11 @@ vi.mock("sonner", () => ({
 import { CancelAllButton } from "./cancel-all-button";
 
 beforeEach(() => {
-  cancelAllMock.mockReset().mockResolvedValue({ success: true, cancelled: 3 });
+  cancelAllMock.mockReset().mockResolvedValue({
+    success: true,
+    cancelled: 3,
+    skipped: 0,
+  });
   toastSuccess.mockReset();
   toastError.mockReset();
 });
@@ -50,6 +54,20 @@ describe("CancelAllButton", () => {
       expect(toastSuccess).toHaveBeenCalledWith("3 labels cancelled."),
     );
     expect(cancelAllMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("mentions labels that were already sent", async () => {
+    cancelAllMock.mockResolvedValue({
+      success: true,
+      cancelled: 3,
+      skipped: 1,
+    });
+    render(<CancelAllButton count={4} />);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel all queued" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel 4 labels" }));
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith("3 cancelled, 1 already sent."),
+    );
   });
 
   it("keeps the labels when the vendor backs out", () => {

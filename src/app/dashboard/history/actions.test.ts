@@ -522,7 +522,7 @@ describe("cancelQueuedJob", () => {
       JOB_ID,
       "failed",
       "cancelled",
-      { expectedStatus: "queued" },
+      { expectedStatus: "queued", vendorId: "vendor-1" },
     );
     expect(revalidatePathMock).toHaveBeenCalledWith("/dashboard/history");
   });
@@ -546,12 +546,27 @@ describe("cancelQueuedJob", () => {
 
   it("reports already sent when the printer claims it first", async () => {
     maybeSingleMock.mockResolvedValue({ data: { status: "queued" } });
-    updatePrintJobStatusMock.mockResolvedValue({ ok: false, error: "x" });
+    updatePrintJobStatusMock.mockResolvedValue({
+      ok: false,
+      error: "x",
+      code: "not_updated",
+    });
     expect(await cancelQueuedJob(JOB_ID)).toEqual({
       success: false,
       error: "This label was already sent to the printer",
     });
     expect(revalidatePathMock).not.toHaveBeenCalled();
+  });
+
+  it("treats a cancelled row whose batch status could not be read as success", async () => {
+    maybeSingleMock.mockResolvedValue({ data: { status: "queued" } });
+    updatePrintJobStatusMock.mockResolvedValue({
+      ok: false,
+      error: "x",
+      code: "batch_unread",
+    });
+    expect(await cancelQueuedJob(JOB_ID)).toEqual({ success: true });
+    expect(revalidatePathMock).toHaveBeenCalledWith("/dashboard/history");
   });
 });
 
@@ -577,18 +592,33 @@ describe("cancelAllQueuedJobs", () => {
     });
     updatePrintJobStatusMock
       .mockResolvedValueOnce({ ok: true })
-      .mockResolvedValueOnce({ ok: false, error: "x" });
+      .mockResolvedValueOnce({ ok: false, error: "x", code: "not_updated" });
     expect(await cancelAllQueuedJobs()).toEqual({
       success: true,
       cancelled: 1,
+      skipped: 1,
     });
     expect(updatePrintJobStatusMock).toHaveBeenCalledTimes(2);
     expect(updatePrintJobStatusMock).toHaveBeenCalledWith(
       JOB_ID_2,
       "failed",
       "cancelled",
-      { expectedStatus: "queued" },
+      { expectedStatus: "queued", vendorId: "vendor-1" },
     );
+  });
+
+  it("counts a cancelled row with an unreadable batch as cancelled", async () => {
+    eqStatusMock.mockResolvedValue({ data: [{ id: JOB_ID }], error: null });
+    updatePrintJobStatusMock.mockResolvedValue({
+      ok: false,
+      error: "x",
+      code: "batch_unread",
+    });
+    expect(await cancelAllQueuedJobs()).toEqual({
+      success: true,
+      cancelled: 1,
+      skipped: 0,
+    });
   });
 
   it("returns an error when the read fails", async () => {

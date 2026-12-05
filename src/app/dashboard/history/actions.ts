@@ -130,15 +130,19 @@ export async function cancelQueuedJob(input: string): Promise<ActionResult> {
 
   const result = await updatePrintJobStatus(jobId, "failed", "cancelled", {
     expectedStatus: "queued",
+    vendorId: user.id,
   });
-  if (!result.ok) return { success: false, error: ALREADY_SENT };
+  if (!result.ok && result.code === "not_updated") {
+    return { success: false, error: ALREADY_SENT };
+  }
 
   revalidatePath("/dashboard/history");
   return { success: true };
 }
 
 export type CancelAllResult =
-  { success: true; cancelled: number } | { success: false; error: string };
+  | { success: true; cancelled: number; skipped: number }
+  | { success: false; error: string };
 
 export async function cancelAllQueuedJobs(): Promise<CancelAllResult> {
   const { supabase, user } = await getVendorSession();
@@ -152,15 +156,21 @@ export async function cancelAllQueuedJobs(): Promise<CancelAllResult> {
   }
 
   let cancelled = 0;
+  let skipped = 0;
   for (const { id } of jobs) {
     const result = await updatePrintJobStatus(id, "failed", "cancelled", {
       expectedStatus: "queued",
+      vendorId: user.id,
     });
-    if (result.ok) cancelled += 1;
+    if (!result.ok && result.code === "not_updated") skipped += 1;
+    else cancelled += 1;
+  }
+  if (skipped > 0) {
+    console.warn("cancelAllQueuedJobs skipped jobs already claimed", skipped);
   }
 
   revalidatePath("/dashboard/history");
-  return { success: true, cancelled };
+  return { success: true, cancelled, skipped };
 }
 
 /**
