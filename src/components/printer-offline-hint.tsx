@@ -41,7 +41,10 @@ export function PrinterOfflineHint({
   return (
     <p className={className ?? "text-muted-foreground text-sm"}>
       {offlineHintText(printer)}{" "}
-      <Link href={href} className="text-foreground underline">
+      <Link
+        href={href}
+        className="text-foreground -my-3 inline-block py-3 underline"
+      >
         {linkLabel}
       </Link>
     </p>
