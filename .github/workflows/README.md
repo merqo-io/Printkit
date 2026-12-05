@@ -42,7 +42,7 @@ secret scan, dependency audit).
 `.claude/harness.json` (see `.claude/README.md`) staying in sync.
 `security.yml` is what husky's `pre-commit` gitleaks step mirrors locally.
 
-The `readme-freshness` gate skips `.claude/.harness-base/`, a snapshot of seeded harness files with no READMEs of its own.
+The `readme-freshness` gate skips `.claude/.harness-base/`, a snapshot of seeded harness files with no READMEs of its own. It also exempts bookkeeping files that are not folder content: root `CHANGELOG.md`, `package.json`, `pnpm-lock.yaml` and `.claude/harness.json`.
 
 ## Timeouts and concurrency
 
