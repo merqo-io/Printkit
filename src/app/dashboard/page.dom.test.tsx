@@ -220,6 +220,10 @@ describe("DashboardPage", () => {
     expect(
       screen.getByRole("link", { name: "Go to Printers" }),
     ).toHaveAttribute("href", "/dashboard/printers");
+    expect(screen.getByRole("link", { name: "Go to Printers" })).toHaveClass(
+      "inline-block",
+      "py-3",
+    );
   });
 
   it("shows no offline hint for an online booth", async () => {

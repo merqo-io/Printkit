@@ -148,3 +148,10 @@ it("words the untested-model badge plainly", async () => {
   expect(screen.getByText("New model, still being checked")).toBeTruthy();
   expect(screen.queryByText(/Untested/)).toBeNull();
 });
+
+it("gives the offline setup link a tap-sized hit area", async () => {
+  summaries.mockResolvedValue([row("bridge", "niimbot-b1", "offline")]);
+  render(await PrintersPage());
+  const link = screen.getByRole("link", { name: "View setup steps" });
+  expect(link).toHaveClass("inline-block", "py-3");
+});

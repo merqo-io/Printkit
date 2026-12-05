@@ -104,7 +104,7 @@ Sub-pages use two tiers inside the `max-w-7xl` layout: list pages (`printers`, `
 
 Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.
 
-Overview shows the shared offline hint, with a "Go to Printers" link, under any booth whose printer is offline.
+Overview shows the shared offline hint, with a "Go to Printers" link, under any booth whose printer is offline. The link has a phone-sized tap area (see `PrinterOfflineHint`).
 
 The first-run panel's printer step links to the printer picker (/dashboard/printers/new), and its last step links to the Printers page and names the "Print test label" button there.
 

@@ -65,6 +65,6 @@ Shared components import shadcn primitives and `cn` from `@merqo/ui/primitives`;
 
 Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.
 
-`printer-offline-hint.tsx` — `PrinterOfflineHint({ printer, href, linkLabel })`, the one-line offline advice per connector, shared by Overview and Printers.
+`printer-offline-hint.tsx` — `PrinterOfflineHint({ printer, href, linkLabel })`, the one-line offline advice per connector, shared by Overview and Printers. Its link is padded to a phone-sized tap area with an equal negative margin, so line spacing is unchanged.
 
 oothPrintingSteps links its printer step to the printer picker and tells the vendor to use the "Print test label" button on the Printers page.
