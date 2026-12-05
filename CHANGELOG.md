@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-06
+
 ### Added
 
 - merqo API: `GET /api/merqo/print-jobs`, a bearer-authenticated read-only print-job feed across vendors (filter by status or vendor email, 24h per-status counts) for the merqo hub's admin triage page.
