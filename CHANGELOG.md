@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Printers: the "View setup steps" link under an offline booth now has a tap-sized hit area on phones.
 
+## [0.14.0] - 2026-12-06
+
 ### Added
 
 - merqo API: `GET /api/merqo/print-jobs`, a bearer-authenticated read-only print-job feed across vendors (filter by status or vendor email, 24h per-status counts) for the merqo hub's admin triage page.
@@ -17,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Dependencies: `@merqo/ui` re-pinned from 0.70.0 (670fdb6) to v0.73.2 (ab2e6b1), which bumps the shared Privacy Policy to version 2026-12-06 (new "Order receipts by email" section, Resend as a sub-processor). Vendors re-accept privacy on their next sign-in.
 - CI: `readme-freshness` no longer asks for a README when only `CHANGELOG.md`, `package.json`, `pnpm-lock.yaml` or `.claude/harness.json` change.
 - CI: the changelog, readme-freshness and comment-hygiene jobs read the PR's current labels at run time, so adding a skip label and rerunning the failed job is enough.
 - Printers: Design label is now a visible button in each printer row instead of sitting inside the More menu.
