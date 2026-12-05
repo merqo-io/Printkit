@@ -9,7 +9,7 @@
   "richReadme": true,
   "seeded_files": {
     "AGENTS.md": {
-      "origin_hash": "24ed8faa626066e1fd782f05e62ca5bd330d07fafb59f75b483756d5b6b1b516",
+      "origin_hash": "21e7c7bd09f89275eeb71ddf77e1ae999e1e2ca2786211b3894c7fc7314b1936",
       "path": "AGENTS.md"
     },
     ".claude/settings.json": {
@@ -93,7 +93,7 @@
       "path": ".husky/lib/pre-commit.sh"
     },
     ".husky/lib/pre-push.sh": {
-      "origin_hash": "41e14be97718ce02e5b39bd63cceaea29d149a7f13b88cc33aa2d75a788992b6",
+      "origin_hash": "75e187e16d91839d979021fef6774232eedaec7678f91698a2f390d23c7e21ae",
       "path": ".husky/lib/pre-push.sh"
     },
     ".gitleaks.toml": {

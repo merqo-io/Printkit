@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - Printers: Design label is now a visible button in each printer row instead of sitting inside the More menu.
+- The pre-push hook now checks only files changed since the merge-base with `origin/staging` (prettier, eslint, related vitest tests) plus `tsc --noEmit`, instead of the full check and test suite. CI still runs everything.
 
 ## [0.13.1] - 2026-12-05
 
@@ -16,6 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - A failed label order creation (`create_label_batch` error or no row returned) and an incomplete receipt pair now write one runtime log line with the database error code, message, details and hint, so a 500 from `POST /api/v1/print-jobs` can be diagnosed. The log never includes the payload, labels, vendor id or secrets.
 - Printers list and virtual printer: buttons are at least 44px tall on phones, and the virtual printer booth picker fits a 390px screen.
+- A QKit label that cannot print now says why: a booth with no printer or a label that fails to draw is marked failed instead of returning an unknown-job error or a crash, and a failed print reported by the browser always carries a reason. Overview shows "N labels waiting. Your printer isn't connected." with a Connect your printer button while labels are queued for a booth whose printer is offline.
+- Orders that arrived without a matching booth no longer sit waiting forever. Choosing a booth for one now teaches printkit that booth, so the vendor's other waiting orders from it move to the booth straight away and later orders go there on their own (migration 0020 adds `location_aliases` and `print_jobs.location_ref`). A job still without a booth after 30 minutes is marked failed with the reason `unrouted`, QKit is told, and History explains in plain words what to do. Failure messages for every reason now say what to do next.
 
 ## [0.13.0] - 2026-12-04
 
@@ -23,10 +26,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Label orders can carry `payload.queue_position` (integer 1 to 9999); the default label prints it as "Queue #n" under the ticket number. Non-production only: `/dashboard/bridge?dryrun=1` runs the bridge without a printer (after a confirmation, since it marks claimed orders printed) and shows the rendered labels. Label payloads over 4 KB are rejected.
 - Saved label designs gain a Queue position field; a design without one shows the position small in the bottom-right corner.
+- Receipt jobs: `POST /api/v1/print-jobs` with `job_type: "receipt"` queues a customer receipt and a kitchen copy (no prices) for one order, idempotent on retry. The cloud-poll and Virtual printers render them as variable-height PNGs, Feie sends them through `Open_printMsg` (not hardware-verified), and the printers page has a "Send test receipt" button. Status callbacks report the original order ref with a `variant`, and a receipt sent to a label-only printer fails instead of printing as a label. Needs migration 0019.
+- Receipt and kitchen-ticket library: payload schema, 58/80 mm layout, PNG rasteriser and Feie `Open_printMsg` markup (not yet wired into jobs).
+- Printer catalog: each model is a label or receipt printer, the add-printer cards show a Label or Receipt badge, and the Feie FP-N80WC (80 mm receipt and kitchen-ticket printer) is listed, untested on real hardware.
+- Designer: the selected element has eight drag handles to resize it (clamped to the margins, one Undo step), and Alt/Ctrl+Arrow resizes from the keyboard. Field inputs accept half-typed numbers and clamp on blur or Enter instead of showing an error, and the message area no longer shifts the page.
+- Designer: fields can be removed from an X on each chip in the Fields list or with Delete/Backspace on the sticker, as well as from the panel; removal is undoable and the last element stays.
+- The first-run panel shows the signed-in account under the qkit step ("Signed in as ... Use the same account in qkit."), so a vendor who sees no booths can tell they are signed in to printkit and qkit as different accounts.
 
 ### Fixed
 
-- A QKit label that cannot print now says why: a booth with no printer or a label that fails to draw is marked failed instead of returning an unknown-job error or a crash, and a failed print reported by the browser always carries a reason. Overview shows "N labels waiting. Your printer isn't connected." with a Connect your printer button while labels are queued for a booth whose printer is offline.
+- Undo in the sticker designer keeps the selected field instead of jumping to the first one, and a typed number edit is now one Undo step instead of one per keystroke.
+- Onboarding copy: the printer picker starts with every printer shown (the iPad-only filter is off), says "second device" instead of "helper device" and links the guide's "why" section; first-run and booth setup steps link to the printer picker and name the "Print test label" button; the picker, login and no-booth messages link to QKit; the landing title no longer says Bluetooth only; About links the guides; the assign-booth toast says the label is being sent to the booth's printer.
+- Printer setup: reopening the cloud setup for a booth that already has an address now says "Your printer is set up" instead of offering "Create the address", which silently broke the working printer. "Make a new address" is a warning-styled button behind a confirm. The steps use plain wording (no CloudPRNT or iPad), an unknown booth link redirects to the add-printer page, and the connected state links to Back to printers and Design label (not for Feie printers).
+- Saving a label design now sets the booth printer's label size to the design size, so a design that differs from the catalog default no longer prints shrunken.
 
 ### Security
 
@@ -37,33 +49,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The NIIMBOT B1 no longer shows the "New model, still being checked" badge: labels were tested on real hardware at 40x60 with a logo, from the printer page and the designer, with no duplicate labels after a power-off mid-queue.
 - The landing page mock shows the dashboard's Connect printer button and Connected status instead of a Printing switch and Pair printer, and the empty Printers and Bluetooth pages say "No booths are ready to print yet."
 - Post-Bluetooth-flow sweep: the Raspberry Pi setup can show a new pairing code and links to the guide's Pi section; Design label is hidden for Feie receipt printers; the untested-model badge reads "New model, still being checked"; Overview shows the same offline hint as Printers under an offline booth; /guides gains a plain-words glossary (booth, printer, label, order); and the Bluetooth guide now follows Connect / Reconnect, with the Pi steps under Advanced.
-
 - Bluetooth printers connect from anywhere in the dashboard: the connection, auto-print and heartbeat now live above every page, so moving between Overview, Printers and History keeps the printer connected. A single Connect printer / Disconnect button replaces the Printing switch and Pair button, and the Printers page shows it inline on a Bluetooth printer's row. A header strip shows when the printer is connected or has dropped, and after a reload it offers Reconnect printer for the last booth. Only a reload or closing the tab asks for confirmation; in-app links no longer do.
-
-### Fixed
-
-- Orders that arrived without a matching booth no longer sit waiting forever. Choosing a booth for one now teaches printkit that booth, so the vendor's other waiting orders from it move to the booth straight away and later orders go there on their own (migration 0020 adds `location_aliases` and `print_jobs.location_ref`). A job still without a booth after 30 minutes is marked failed with the reason `unrouted`, QKit is told, and History explains in plain words what to do. Failure messages for every reason now say what to do next.
-- Undo in the sticker designer keeps the selected field instead of jumping to the first one, and a typed number edit is now one Undo step instead of one per keystroke.
-- Onboarding copy: the printer picker starts with every printer shown (the iPad-only filter is off), says "second device" instead of "helper device" and links the guide's "why" section; first-run and booth setup steps link to the printer picker and name the "Print test label" button; the picker, login and no-booth messages link to QKit; the landing title no longer says Bluetooth only; About links the guides; the assign-booth toast says the label is being sent to the booth's printer.
-- Printer setup: reopening the cloud setup for a booth that already has an address now says "Your printer is set up" instead of offering "Create the address", which silently broke the working printer. "Make a new address" is a warning-styled button behind a confirm. The steps use plain wording (no CloudPRNT or iPad), an unknown booth link redirects to the add-printer page, and the connected state links to Back to printers and Design label (not for Feie printers).
-- Saving a label design now sets the booth printer's label size to the design size, so a design that differs from the catalog default no longer prints shrunken.
-
-### Added
-
-- Receipt jobs: `POST /api/v1/print-jobs` with `job_type: "receipt"` queues a customer receipt and a kitchen copy (no prices) for one order, idempotent on retry. The cloud-poll and Virtual printers render them as variable-height PNGs, Feie sends them through `Open_printMsg` (not hardware-verified), and the printers page has a "Send test receipt" button. Status callbacks report the original order ref with a `variant`, and a receipt sent to a label-only printer fails instead of printing as a label. Needs migration 0019.
-- Receipt and kitchen-ticket library: payload schema, 58/80 mm layout, PNG rasteriser and Feie `Open_printMsg` markup (not yet wired into jobs).
-- Printer catalog: each model is a label or receipt printer, the add-printer cards show a Label or Receipt badge, and the Feie FP-N80WC (80 mm receipt and kitchen-ticket printer) is listed, untested on real hardware.
-- Designer: the selected element has eight drag handles to resize it (clamped to the margins, one Undo step), and Alt/Ctrl+Arrow resizes from the keyboard. Field inputs accept half-typed numbers and clamp on blur or Enter instead of showing an error, and the message area no longer shifts the page.
-- Designer: fields can be removed from an X on each chip in the Fields list or with Delete/Backspace on the sticker, as well as from the panel; removal is undoable and the last element stays.
-- The first-run panel shows the signed-in account under the qkit step ("Signed in as ... Use the same account in qkit."), so a vendor who sees no booths can tell they are signed in to printkit and qkit as different accounts.
-
-### Changed
-
 - Designer: the selected element has a solid outline and name tag on the sticker, and the settings panel is titled "Editing: <name>" with Position, Size and Text sections (Bold toggle, alignment buttons), placed under the Fields list. The logo upload is a styled dropzone with a focus ring and drag-and-drop. "Render print preview" opens in a dialog instead of above the editor.
 - AGENTS.md and DESIGN.md use the brand display casing (PascalCase kit names, lowercase merqo). Documentation only.
-
-### Changed
-
 - Docs: brand display casing in living docs and folder READMEs, with kit names in PascalCase (QKit, PayKit, PrintKit, LoopKit, StockKit) and merqo in lowercase; identifiers, slugs and URLs are unchanged.
 - Brand display casing: kit names read PascalCase (QKit, PrintKit) and merqo is lowercase in visible copy, bridge-agent log lines and tests, and `@merqo/ui` is updated to 0.70.0 (670fdb6), whose `kitDisplayName` does the same in the shared footer, about copy and metadata.
 - A booth with no saved design now starts from a layout that fits its paired printer: a hand-laid 50x30 mm landscape label for the standard size, the portrait default fitted to any other size, and the plain default for Feie or no printer. Text whose printed size is under 26 px (after any scale-to-fit) now uses the bold face, because regular strokes break apart under the 1-bit threshold; existing saved designs and queued job snapshots will therefore print bolder.
@@ -130,7 +118,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - The virtual printer now stays online in a background tab (its poll clock runs in a Web Worker), resumes after a page reload, has a Stop button, shows online status, last poll time and label count, and displays printed labels large and crisp with time and job reference. The dashboard gives virtual printers a five minute online window.
-
 - A public landing at `/` for signed-out visitors: an "In build" badge, a hero that acts out a label printing as a qkit order lands, a three-step journey (pair printer, order in, label prints), three FAQ rows linking the Bluetooth printer guide, and a closing sign-in call. Built from the shared `Journey`, `PhoneFrame`, `FaqRows` and `ClosingCall` in `src/components/landing/`. Signed-in vendors still go straight to `/dashboard`.
 
 ### Changed
@@ -141,10 +128,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Repinned `@merqo/ui` to 0.64.1 (855c2fd). The shared `authErrorMessage` matches rate-limit and network messages on word boundaries; no exports changed.
 - Repinned `@merqo/ui` to 0.64.0 (1de01b1), which fixes the React #441 crash when `Timestamp` is server-rendered and normalises the legacy `starter` tier to `qkit`.
 - Repinned `@merqo/ui` to 0.63.0 (13c3d3f). Added `--gold` and `--gold-foreground` tokens (light and dark, contrast tested) for the shared gold `Badge`. The history filter uses the shared `SegmentedControl` in link mode, the bridge panel uses the shared `useLeaveGuard`, and `AutoRefresh` uses `usePolling` with refetch on focus. The local `SegmentedControl` and `use-leave-guard` are removed. The legal-accept spoofed-first-hop check was already covered by `clientIp`.
-
 - The printer setup "waiting for printer" step stops polling once the printer reports online; a test pins that and the virtual printer's failed-poll handling. The legal README now describes the shared `clientIp`.
 - Legal acceptance records the real client IP through the shared `clientIp` (last forwarded hop, not the client-supplied first one) and posts via `createMerqoClient`; device tokens hash through the shared `digest`; the info "i" button is a 44px target on touch screens; loading skeletons use the shared `ListSkeleton`/`Skeleton`; the Bluetooth guide title uses `PageHeader`.
-
 - Sign-in, reset-password and the shared copy now come from `@merqo/ui` instead of kit-local copies: `/login` renders `AuthShell` and `LoginForm`, `/reset-password` wraps `ResetPasswordForm`, auth errors use `authErrorMessage`, `Alert` comes from `@merqo/ui/primitives`, and the virtual printer shows times with `formatTime` (Singapore time). `src/lib/auth-errors.ts` and `src/components/ui/alert.tsx` are removed. Visible changes: auth error lines are slightly shorter ("Could not sign in. Try again."), a reset-link request and a failed password update show inline instead of as a toast, the email format check is the browser's own, and the footer line sits under the login card. Reset-password still states no length rule of its own.
 - The Printers setup page's "waiting for your printer" check and the virtual printer's poll use the shared `usePolling`: they run at once, then on the interval, and pause while the tab is hidden. The bridge heartbeat keeps its own timer so a tablet with its screen off still reports online, and `AutoRefresh` keeps its own because it must not refresh on mount.
 - Repinned `@merqo/ui` to 0.62.1: new `AboutMerqo` copy (qkit running in a pilot, printkit listed) and 44px tap targets in the shared `Footer` and `LandingNav`. The landing's hero buttons, demo buttons, header Sign in and the Bluetooth guide links are now at least 44px tall too.
@@ -171,13 +156,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Bumped `@merqo/ui` to 0.60.0 (from 0.59.1): the Terms "Fees and billing" section changed and the legal version date moved, so signed-in vendors are asked to accept the new terms. No code changes were needed.
 - History and Overview jobs list switch from table to cards at `md` (768px) instead of `sm`, so portrait tablets get the uncramped card layout.
-
 - Bumped `@merqo/ui` to 0.59.1: the public pages' About link goes through `LandingNav`'s `links` prop, so it collapses into a burger menu on phones.
 - `/legal/terms` and `/legal/privacy` render `@merqo/ui`'s `LegalPage` through a local `"use client"` wrapper (`legal-page-client.tsx`) with the printkit wordmark linking home; `/legal/accept` uses the shared `AuthShell` and `AcceptTermsForm` (the local `accept-form.tsx` is deleted, the "Sign out instead" exit stays). The printer setup "Copy address" button is the shared `CopyButton`.
 - The account menu shows the stall name through the shared `accountLabel` fallback (name, then email local part, then "Account"), so the dashboard and landing nav match and the full email is no longer shown. `@merqo/ui` repinned to v0.58.0.
 - Bumped `@merqo/ui` to 0.56.0 (from 0.54.1). The public pages' account menu is now the shared `LandingAccountNav` with `toNavUser`: the name comes from the merqo vendor profile (stall name) before the sign-in name, and printkit is listed in Switch products. `LandingAccountMenu` and `nav-account.ts` are removed.
 - Bumped `@merqo/ui` to 0.54.1 (from 0.54.0): the legal gate no longer caches a failed legal-status check, and idempotent Supabase and merqo requests retry once on a dropped connection, which fixes the sign-in loop back to `/legal/accept`.
-
 - Bumped `@merqo/ui` to 0.54.0 (from 0.49.1); no code changes were needed.
 - The public About page's call to action now reads "Read the Bluetooth printer guide" and links to `/guides/bluetooth-printers` instead of sending signed-out visitors into `/dashboard/printers`.
 - Bumped `@merqo/ui` to 0.45.1. The root error page and `not-found.tsx` now render the shared `ErrorPage` and `NotFound` with the same copy, and the root page shows a "Reference" line with Next's digest when one is supplied (the dashboard error page stays local because it renders inside the dashboard layout, and the shared page is a full-screen card); the job history empty state is the shared `EmptyState`; the sticker designer's save error is the shared `FormError`.
@@ -285,11 +268,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Add a booth-scoped sticker design prototype and non-printing preview. Order printing integration remains unfinished.
 - Print live label jobs from the booth's saved sticker design, falling back to the default label when none exists or it cannot render. Long item names and options now wrap, shrink to a minimum size, then truncate with an ellipsis instead of failing the job.
 - Let vendors upload and place one PNG or JPEG logo in the sticker designer. Logos live in a private `sticker-logos` bucket, readable only by their owner; writes go through the service role. Logos are not printed yet. Included in migration 0016.
-
 - The designer print preview now draws logos: it sends logo elements with the booth id (`?location=`), and the route loads them only from the signed-in vendor's own folder.
-
 - Print sticker designs on every raster printer: uploaded logos are fitted and dithered to 1-bit (a bad logo is skipped, never fails the job), designs are scaled to the printer label size, `booth_name` falls back to the location name, and the designer notes size mismatches and that Feie printers print the standard label.
-
 - Add atomic bounded label batches with one job and acknowledgement per unit, aggregate order callbacks and idempotent batch retries. Existing single-label integrations remain compatible. Migration 0011 and physical staging acceptance are required.
 
 ## [0.6.2] - 2026-10-31
@@ -373,9 +353,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Security
 
 - `zod` 3.25.76 to 4.6.6 (GHSA-mrhx-c7xc-m3w5, memory exhaustion on oversized constrained collections). `z.string().uuid()` and `z.string().email()` became `z.uuid()` and `z.email()`; test fixture UUIDs are now RFC-valid because Zod 4 checks the version and variant. An override pins any transitive `zod` below 4.6.6.
-
 - Dev tooling advisories: `vitest` and `@vitest/coverage-v8` to `4.1.12` (`@vitest/mocker` GHSA-qxg6-89mg-rqv8, GHSA-xp26-3454-mjgp), `vite` pinned as a direct dev dependency at the first patched version of its major (GHSA-587h-7wmj-h5pm and five more), `undici` override raised to `>=7.30.1`, `fast-uri` override raised to `>=4.2.3`. `@supabase/supabase-js` is now an exact pin instead of a caret range.
-
 - `next` and `eslint-config-next` 16.3.8 to 16.4.2. next `>=16.0.0 <=16.4.0` has two critical unauthenticated remote code execution advisories, GHSA-2464-fhr4-w9xw (Image Optimization API with SVG files) and GHSA-673q-mjm6-r5xr (`use cache` functions returning typed arrays), and a high Server Actions denial of service, GHSA-p3m5-59mp-jv5r. They failed the dependency-audit job on every open PR. `pnpm audit --prod --audit-level=high` is clean again.
 
 ### Added
@@ -386,7 +364,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Shared page parts in `src/components/` (`PageHeader`, `Panel`, `Notice`, `Steps`, `TextLink`) so every dashboard page has the same header, containers, callouts, numbered steps and link style.
 - The history page says when it is showing only unrouted jobs and offers "Show all jobs".
 - A real-browser check (`e2e/dashboard-states.spec.ts`) of the overview's unrouted-jobs note and the dashboard error page, through development-only `/dev/ui-states/` routes that return 404 in production.
-
 - Playwright end-to-end smoke tests (`e2e/`, `pnpm test:e2e`): a public smoke spec and a signed-out auth-guard spec, run in CI as `e2e (public smoke)` against `pnpm dev` with dummy Supabase values. The job name and baseline match qkit, loopkit and merqo, so every kit can require the same check. `@playwright/test` is pinned to `1.61.1`.
 - `GET /api/v1/print-locations/status` returns `manage_url`: the printkit page for that location (the picker when it has no printer, its row on the printers list when it has one). A calling kit links to it and no longer needs to know printkit's routes. The row such a link names is outlined on the printers list.
 - The printer picker opens with a short note on which printers work with an iPad alone and what a Bluetooth-only printer needs, with a link to the guide. qkit drops its own copy of this advice in its matching change. A picker link that names a booth printkit cannot find no longer opens another booth's picker.
@@ -416,7 +393,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The overview no longer shows a fixed "Connected to qkit" card, which was not read from any data. Page titles now match the navigation ("Overview", "History").
 - Colour tokens: neutrals take the warm paper hue, muted text and status colours clear 4.5:1, borders are visible, and status colours come from new `success`, `warning` and `info` tokens instead of raw Tailwind colours. The unused `ink` and `flow` tokens and `fade-rise` animation are removed.
 - On touch screens, buttons, inputs, selects and filter chips are 40 to 48px tall.
-
 - Internal: the AI harness follows templateCentral 6.0.4. Hook commands no
   longer depend on the shell's current directory, the end-of-turn test run
   is skipped when nothing changed, the guard against skipping git hooks
@@ -429,11 +405,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Drop the leftover `allowBuilds` entry for the previous `@merqo/ui` commit, so build permission names only the pinned source URL.
 - Pin `@merqo/ui` to commit `cb9dd39ab56d6bc2030d30edb7474ee8ebf60820` (tag `v0.32.1`) with matching build permission. From this revision, `Section` title tooltips and default-mode `InfoTooltip`s open on a tap as well as on hover and keyboard focus. Nothing changes for vendors here: printer help already opens on a tap.
 - Reuse touch-first shared printer help with preserved target sizing and pin its tested immutable UI commit.
-
 - Batch vendor printer summaries, reuse the shared history table and brand mark, and separate connector setup components for clearer ownership.
-
 - Pin shared UI to audited commit `989d934c1cc8d957ff383934debf8ef083b6b6a4` and reuse its identical Google login icon, removing the local duplicate.
-
 - Pin pnpm 11.10.0 and restrict dependency build permissions to the locked shared-UI commit and required native tooling, replacing placeholder permissions.
 - The repository moved from the `cljiahao` GitHub account to the `merqo-io` organization. `@merqo/ui` now installs from `github:merqo-io/merqo-ui` at the same tag, with the lockfile and tarball URLs updated to match. The Bluetooth guide and the bridge agent README now clone from the new URL.
 - The `secret scan (gitleaks)` CI job runs the pinned gitleaks release binary, verified against the release checksum, instead of `gitleaks-action`. The action is free only for personal-account repos and needs a paid license on organization-owned ones, so every run failed after the move to `merqo-io`. It scans the PR commits, or the pushed range on `main`.
@@ -453,9 +426,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A signed-out vendor who opens a dashboard link, such as the printer picker for one booth, now lands on that page after signing in. Before, sign-in always ended on the dashboard overview. This works for password sign-in, Google sign-in and the sign-up confirmation link. Only a path on printkit itself is honoured; anything else falls back to the overview. A link to one booth's row (`#booth-<id>`) is kept as well.
 - On a phone or tablet, the help icon beside the helper-device buttons on Bluetooth setup no longer takes taps meant for the edge of the "Raspberry Pi" button. Its touch area overlapped that button by about 2px.
 - Restore login controls after unexpected authentication failures and display offline printer timestamps in the Singapore timezone.
-
 - Improve small brand-text and input-boundary contrast in both themes while preserving primary button fills and decorative separators.
-
 - Device result handlers return an error when the result could not be saved.
   Agent and CloudPRNT updates recheck location and sent state atomically;
   Feie updates recheck the signed attempt reference and sent state. Failed
@@ -669,7 +640,6 @@ actions.ts` to import `LEGAL_VERSIONS`/`getLegalDocSource`/`isLegalCurrent`
 
 - Bound streamed pairing, printer-poll and signed callback bodies before parsing; require revision-bound CloudPRNT results and scope administrator membership (migrations 0009â€“0010). SQL and physical-printer validation remain pending.
 - Read kit callback secrets through bounded stdin and install the bridge from its lockfile with only named native builds as an unprivileged service user.
-
 - Bumped `next` to `16.3.4` (`eslint-config-next` to match), which pulls
   `sharp` to `0.35.4`. Clears two critical Next.js RCE advisories
   (GHSA-p293-qw3h-jr36, GHSA-2xp9-vwfh-vxw4) and a high `sharp`/libheif
@@ -735,12 +705,9 @@ actions.ts` to import `LEGAL_VERSIONS`/`getLegalDocSource`/`isLegalCurrent`
 ### Added
 
 - Per-NIIMBOT-model print config (`src/lib/niimbot-model.ts`), replacing the hardcoded `"B1"`/`"top"` literals in `niimbot-print.ts` â€” `niimbluelib` already supports other NIIMBOT models (B18, D110), so this was purely an app-side hardcode. `printLabel` gains an optional `model` param, defaulting to today's only supported model. No behavior change.
-
 - Job-type-keyed render dispatch in the bridge (`src/lib/print-job-renderers.ts`), replacing `bridge-panel.tsx`'s two hardcoded `renderLabelCanvas` calls â€” one entry today (`'label'`), a real seam for a second job type. A job whose type has no renderer is now reported `failed` with a clear log line instead of silently doing nothing.
-
 - `POST /api/v1/print-jobs` accepts an optional `job_type` field, threaded through to `createPrintJob` â€” the DB still only allows `'label'` today, this just decouples the API shape from that constraint ahead of a second job type.
 - `kit_api_keys` gains optional `callback_url`/`callback_secret` columns (plaintext, service-role only) so a calling kit's print-status callback is configured per-row instead of hardcoded to qkit's own env vars. New `src/lib/kit-callback.ts` (`notifyKitPrintStatus`) replaces the qkit-only `qkit-client.ts`; `updatePrintJobStatus` now notifies whichever kit created the job, not just qkit. `scripts/create-kit-key.mjs` gains optional trailing `callback_url`/`callback_secret` args to populate them.
-
 - Per-location print routing: a new `print_locations` table lets a vendor pair a separate physical bridge/printer to each of their booths instead of one shared bridge per vendor, closing the multi-simultaneous-location gap in the v0.1 design. New `POST /api/v1/print-locations` registration endpoint; `POST /api/v1/print-jobs` gains an optional `location_ref` field. Presence and job-delivery Realtime channels are now location-scoped. Bridge pairing gains a location picker; the Overview page shows per-location bridge status plus an "unrouted jobs" callout; History gets a location column and a manual location-assign action for unrouted jobs.
 
 ### Changed
