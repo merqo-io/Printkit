@@ -22,6 +22,7 @@ secret scan, dependency audit).
   (PR-only — hard-fails on change-narration comments in _added_ lines only,
   via the keyword patterns in `.claude/comment-hygiene-patterns.txt`;
   skippable via `skip-comment-check`).
+  The three skip labels are read live from the PR at run time, so adding a label and rerunning the failed job is enough (the job token has `pull-requests: read`).
   Also `e2e` ("e2e (public smoke)": installs Chromium and runs the Playwright specs in `e2e/` against `pnpm dev` with dummy Supabase values).
 - `security.yml` — gitleaks secret scan + the fail-closed `.claude/deps-gate.sh` dependency audit, triggered on push to
   `main`, every PR, and a weekly cron.
