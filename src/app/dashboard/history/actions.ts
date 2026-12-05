@@ -104,6 +104,65 @@ export async function reprintJob(input: string): Promise<ReprintResult> {
   return { success: true };
 }
 
+const ALREADY_SENT = "This label was already sent to the printer";
+
+/**
+ * The write is conditional on status 'queued', so a printer claiming the job
+ * at the same moment wins and the cancel is refused.
+ */
+export async function cancelQueuedJob(input: string): Promise<ActionResult> {
+  const parsedId = uuidSchema.safeParse(input);
+  if (!parsedId.success) return { success: false, error: "Unknown job" };
+  const jobId = parsedId.data;
+  const { supabase, user } = await getVendorSession();
+
+  const { data: job } = await supabase
+    .from("print_jobs")
+    .select("status")
+    .eq("id", jobId)
+    .eq("vendor_id", user.id)
+    .maybeSingle();
+
+  if (!job) return { success: false, error: "Print job not found" };
+  if (job.status !== "queued") {
+    return { success: false, error: "Only a waiting label can be cancelled" };
+  }
+
+  const result = await updatePrintJobStatus(jobId, "failed", "cancelled", {
+    expectedStatus: "queued",
+  });
+  if (!result.ok) return { success: false, error: ALREADY_SENT };
+
+  revalidatePath("/dashboard/history");
+  return { success: true };
+}
+
+export type CancelAllResult =
+  { success: true; cancelled: number } | { success: false; error: string };
+
+export async function cancelAllQueuedJobs(): Promise<CancelAllResult> {
+  const { supabase, user } = await getVendorSession();
+  const { data: jobs, error } = await supabase
+    .from("print_jobs")
+    .select("id")
+    .eq("vendor_id", user.id)
+    .eq("status", "queued");
+  if (error || !jobs) {
+    return { success: false, error: "Could not cancel the waiting labels" };
+  }
+
+  let cancelled = 0;
+  for (const { id } of jobs) {
+    const result = await updatePrintJobStatus(id, "failed", "cancelled", {
+      expectedStatus: "queued",
+    });
+    if (result.ok) cancelled += 1;
+  }
+
+  revalidatePath("/dashboard/history");
+  return { success: true, cancelled };
+}
+
 /**
  * Assigns only an unrouted queued job. The service write checks vendor ownership
  * and the current routing state atomically because authenticated clients cannot

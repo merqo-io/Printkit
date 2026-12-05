@@ -357,14 +357,16 @@ export type PrintJobStatus = "queued" | "sent" | "printed" | "failed";
 /**
  * Why a job failed, in a form the dashboard and qkit can both branch on.
  * `expired` means it waited too long for a printer that never asked for it;
- * `unrouted` means no booth was ever chosen for it.
+ * `unrouted` means no booth was ever chosen for it; `cancelled` means the
+ * vendor withdrew it while it was still queued.
  */
 export type PrintJobFailureReason =
   | "expired"
   | "printer_offline"
   | "driver_error"
   | "device_reported_error"
-  | "unrouted";
+  | "unrouted"
+  | "cancelled";
 
 export type UpdatePrintJobStatusResult =
   { ok: true } | { ok: false; error: string };

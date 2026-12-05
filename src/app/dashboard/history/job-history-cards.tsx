@@ -2,6 +2,7 @@ import { Timestamp } from "@merqo/ui";
 import { JobStatusBadge } from "../job-status-badge";
 import { AssignLocationControl } from "./assign-location-control";
 import { ReprintButton } from "./reprint-button";
+import { CancelJobButton } from "./cancel-job-button";
 import { failureReasonText } from "./failure-reason-copy";
 import { payloadField } from "@/lib/print-job-payload";
 import { isTestPrint } from "@/lib/test-print";
@@ -54,6 +55,7 @@ export function JobHistoryCards({
             {job.location_id === null && job.status === "queued" && (
               <AssignLocationControl jobId={job.id} locations={locations} />
             )}
+            {job.status === "queued" && <CancelJobButton jobId={job.id} />}
             {!test && (job.status === "failed" || job.status === "printed") && (
               <ReprintButton jobId={job.id} boothLabel={booth} />
             )}

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- History: a Cancel button on each waiting label and a "Cancel all queued" button (with a confirm step stating the count), so labels piled up behind an offline printer do not all print when it reconnects. A cancelled label is marked failed with the reason "cancelled", the kit is told as for any failure, and it can be printed again.
+
 ## [0.13.1] - 2026-12-05
 
 ### Fixed
