@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-05
+
 ### Fixed
 
 - A failed label order creation (`create_label_batch` error or no row returned) and an incomplete receipt pair now write one runtime log line with the database error code, message, details and hint, so a 500 from `POST /api/v1/print-jobs` can be diagnosed. The log never includes the payload, labels, vendor id or secrets.
