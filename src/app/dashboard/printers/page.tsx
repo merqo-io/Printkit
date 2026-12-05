@@ -71,7 +71,7 @@ export default async function PrintersPage() {
 
               {state === "offline" && printer && (
                 <PrinterOfflineHint
-                  className="text-muted-foreground mt-3 text-sm"
+                  className="text-muted-foreground mt-3 text-sm [&_a]:-my-3 [&_a]:inline-block [&_a]:py-3"
                   printer={printer}
                   href={setupStepsHref(location.id, printer.catalog_id)}
                   linkLabel="View setup steps"
