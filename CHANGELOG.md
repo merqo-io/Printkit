@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Printers: Design label is now a visible button in each printer row instead of sitting inside the More menu.
+
 ## [0.13.1] - 2026-12-05
 
 ### Fixed

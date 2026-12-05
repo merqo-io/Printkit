@@ -217,13 +217,16 @@ it("opens the More menu by keyboard, closes on Escape and returns focus", async 
   expect(trigger).toHaveAttribute("aria-expanded", "false");
 });
 
-it("lists the menu links with their destinations", async () => {
+it("shows Design label as a visible row link, not a menu item", async () => {
   const user = userEvent.setup();
   render(<PrinterActions {...props} />);
+  expect(screen.getByRole("link", { name: "Design label" })).toHaveAttribute(
+    "href",
+    "/dashboard/printers/designer?location=loc-1",
+  );
   await user.click(screen.getByRole("button", { name: "More" }));
-  expect(
-    await screen.findByRole("menuitem", { name: "Design label" }),
-  ).toHaveAttribute("href", "/dashboard/printers/designer?location=loc-1");
+  await screen.findByRole("menuitem", { name: "View setup steps" });
+  expect(screen.queryByRole("menuitem", { name: "Design label" })).toBeNull();
 });
 
 it("hides Design label for a vendor_cloud receipt printer", async () => {
@@ -231,5 +234,5 @@ it("hides Design label for a vendor_cloud receipt printer", async () => {
   render(<PrinterActions {...props} connector="vendor_cloud" />);
   await user.click(screen.getByRole("button", { name: "More" }));
   await screen.findByRole("menuitem", { name: "View setup steps" });
-  expect(screen.queryByRole("menuitem", { name: "Design label" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Design label" })).toBeNull();
 });
