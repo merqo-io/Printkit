@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- CI: the changelog, readme-freshness and comment-hygiene jobs read the PR's current labels at run time, so adding a skip label and rerunning the failed job is enough.
 - Printers: Design label is now a visible button in each printer row instead of sitting inside the More menu.
 - The pre-push hook now checks only files changed since the merge-base with `origin/staging` (prettier, eslint, related vitest tests) plus `tsc --noEmit`, instead of the full check and test suite. CI still runs everything.
 
