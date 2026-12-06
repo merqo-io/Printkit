@@ -9,7 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - Printers: "Add a booth in QKit" link and a note that booths are added or removed in QKit.
-- Printers: Remove printer is now a visible button on each booth card instead of sitting in More.
+- Printers: Remove printer is now a visible button with a trash icon after More on each booth card instead of sitting in More, and focus returns to the control that opened the confirm dialog.
 - Printers: platform admins can use the virtual printer on production to prove the print chain without hardware. Everyone else still gets a 404 there.
 
 - Label designer: zoom controls (zoom in, zoom out, Fit, and Ctrl or Cmd with the mouse wheel, 25% to 400%) and a label that fills the preview area by default, so tall labels such as 50x60 are fully visible.
