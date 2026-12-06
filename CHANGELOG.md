@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Label designer: tests pin that typing a Width or Length is one Undo entry (size and field positions restored together), and that width then length are two.
+
 - Printers: platform admins can use the virtual printer on production to prove the print chain without hardware. Everyone else still gets a 404 there.
 
 - Label designer: zoom controls (zoom in, zoom out, Fit, and Ctrl or Cmd with the mouse wheel, 25% to 400%) and a label that fills the preview area by default, so tall labels such as 50x60 are fully visible.
