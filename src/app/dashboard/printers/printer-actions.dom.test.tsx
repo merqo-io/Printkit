@@ -36,6 +36,10 @@ const props = {
 };
 
 async function pick(user: ReturnType<typeof userEvent.setup>, name: string) {
+  if (name === "Remove printer") {
+    await user.click(screen.getByRole("button", { name }));
+    return;
+  }
   await user.click(screen.getByRole("button", { name: "More" }));
   await user.click(await screen.findByRole("menuitem", { name }));
 }
@@ -235,4 +239,16 @@ it("hides Design label for a vendor_cloud receipt printer", async () => {
   await user.click(screen.getByRole("button", { name: "More" }));
   await screen.findByRole("menuitem", { name: "View setup steps" });
   expect(screen.queryByRole("link", { name: "Design label" })).toBeNull();
+});
+
+it("keeps Remove printer as a visible row button, out of the More menu", async () => {
+  const user = userEvent.setup();
+  render(<PrinterActions {...props} />);
+  expect(screen.getByRole("button", { name: "Remove printer" })).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "More" }));
+  await screen.findByRole("menuitem", { name: "View setup steps" });
+  expect(
+    screen.getByRole("menuitem", { name: "Use a different printer" }),
+  ).toBeVisible();
+  expect(screen.queryByRole("menuitem", { name: "Remove printer" })).toBeNull();
 });
