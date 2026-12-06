@@ -45,11 +45,11 @@ History controls take `Button`, `Select`, `Badge` and `cn` from `@merqo/ui/primi
 
 `ActionResult` and `useAsyncAction` come from `@merqo/ui` (`@merqo/ui/kit-api` for the type); the Upgrade link uses `merqoUpgradeUrl` from `@/lib/upgrade-url`.
 
-`loading.tsx` is the route's skeleton, built from the shared `Skeleton` and `ListSkeleton`, using the page's `max-w-lg md:max-w-4xl` cap so the layout does not jump when data arrives; the shared skeleton pulses only when motion is allowed.
+`loading.tsx` is the route's skeleton, built from the shared `Skeleton` and `ListSkeleton`, using the page's uncapped column so the layout does not jump when data arrives; the shared skeleton pulses only when motion is allowed.
 
 ## Width
 
-The page column is `max-w-lg md:max-w-4xl` (list tier).
+The page column is uncapped and fills the layout's `max-w-7xl`, like the Overview.
 
 Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.
 

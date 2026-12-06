@@ -42,7 +42,7 @@ export default async function PrintersPage() {
   const qkitHref = safeQkitUrl(process.env.NEXT_PUBLIC_QKIT_URL);
 
   return (
-    <div className="mx-auto max-w-lg md:max-w-4xl">
+    <div className="w-full">
       <AutoRefresh />
       <PageHeader
         responsive
