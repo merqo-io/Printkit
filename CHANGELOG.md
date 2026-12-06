@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Printers: production now offers only printers tested on real hardware (the picker hides the rest and setup refuses them). Staging, preview and local dev still list every model; printers already set up are unaffected.
 - Printers: the offline hint link ("View setup steps" on Printers, "Go to Printers" on Overview) now has a tap-sized hit area on phones.
 
 ## [0.14.0] - 2026-12-06

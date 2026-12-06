@@ -25,6 +25,23 @@ function card(printerId: string): HTMLElement {
 }
 
 describe("PrinterPicker", () => {
+  it("lists only hardware-tested printers when verifiedOnly is set", () => {
+    render(
+      <PrinterPicker locationId="loc-1" includeDev={false} verifiedOnly />,
+    );
+    expect(document.querySelector("[data-printer]")).not.toBeNull();
+    expect(card("niimbot-b1")).toBeTruthy();
+    expect(
+      document.querySelector('[data-printer="star-mc-label2"]'),
+    ).toBeNull();
+    expect(document.querySelector('[data-printer="feie-fp-n20w"]')).toBeNull();
+  });
+
+  it("lists untested printers when verifiedOnly is off", () => {
+    renderPicker();
+    expect(card("star-mc-label2")).toBeTruthy();
+  });
+
   it("says up front which printers work with an iPad alone, and links to why", () => {
     renderPicker();
 

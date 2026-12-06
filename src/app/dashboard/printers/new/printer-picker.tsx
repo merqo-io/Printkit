@@ -74,16 +74,21 @@ function Chip({
 export function PrinterPicker({
   locationId,
   includeDev,
+  verifiedOnly = false,
 }: {
   locationId: string;
   includeDev: boolean;
+  verifiedOnly?: boolean;
 }) {
   const [ipadOnly, setIpadOnly] = useState(false);
   const [connections, setConnections] = useState<Connection[]>([]);
   const [width, setWidth] = useState<number | null>(null);
   const [sort, setSort] = useState<Sort>("recommended");
 
-  const entries = useMemo(() => listCatalog({ includeDev }), [includeDev]);
+  const entries = useMemo(
+    () => listCatalog({ includeDev, verifiedOnly }),
+    [includeDev, verifiedOnly],
+  );
 
   const shown = useMemo(() => {
     const priceOrder = { low: 0, mid: 1, high: 2 };
