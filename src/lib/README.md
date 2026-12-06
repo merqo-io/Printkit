@@ -315,7 +315,7 @@ Limits and windows that nothing outside their module reads (`KIT_LIMIT`, `STUCK_
 - `mm.ts` — `mmToPx`, pure so client code can share it (`label-raster.ts` re-exports it).
 - `print-legibility.ts` — `needsBoldFace`/`MIN_REGULAR_PRINT_PX`: the renderer and the designer canvas use the bold face for a field whose printed size (design px times contain-scale) is under the threshold, since regular strokes break up after 1-bit thresholding. The renderer falls back to the element's own face if the bold face would newly overflow in reject mode.
 - `sticker-start.ts` — `startTemplateFor(printer?)`: the layout a booth with no saved design starts from (`landscape50x30StickerTemplate` in `sticker-template.ts` for 50x30, `fitTemplateToSize` of the default otherwise).
-- `sticker-fit.ts` — `fitTemplateToSize`: rescales a sticker template to a new width and length (positions and boxes by the printable-area ratios, text by the smaller ratio, logos keep their aspect), rounded to 0.1 mm so the result still passes `stickerTemplateSchema`.
+- `sticker-fit.ts` — `fitTemplateToSize`: rescales a sticker template to a new width and length (positions and boxes by the printable-area ratios, text by the smaller ratio, logos keep their aspect), rounded to 0.1 mm so the result still passes `stickerTemplateSchema`. `fitElementsToSize` (tested in `sticker-fit-elements.test.ts`) is the designer's auto-fit on resize: it slides any element that sticks out of the printable area back inside, shrinks only an element bigger than the area (text font capped to its box height), and leaves elements already inside untouched.
 
 Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.
 

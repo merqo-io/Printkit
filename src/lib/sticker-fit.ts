@@ -79,3 +79,37 @@ export function fitTemplateToSize(
 
   return { ...template, widthMm, heightMm, elements };
 }
+
+const inside = (
+  element: Element,
+  width: number,
+  height: number,
+  margin: number,
+) =>
+  element.xMm >= margin - EPSILON &&
+  element.yMm >= margin - EPSILON &&
+  element.xMm + element.widthMm <= width - margin + EPSILON &&
+  element.yMm + element.heightMm <= height - margin + EPSILON;
+
+/**
+ * Pulls every element that sticks out of the printable area back inside, so
+ * a resize is never rejected: boxes slide inward first and only shrink when
+ * they are bigger than the area. Elements already inside are left untouched,
+ * and a text box never keeps a font taller than its own height.
+ */
+export function fitElementsToSize(template: StickerTemplate): StickerTemplate {
+  const { widthMm, heightMm, marginMm: m } = template;
+  if (m * 2 >= Math.min(widthMm, heightMm)) return template;
+  const elements = template.elements.map((element): Element => {
+    if (inside(element, widthMm, heightMm, m)) return element;
+    const [xMm, boxW] = fitAxis(element.xMm, element.widthMm, m, widthMm - m);
+    const [yMm, boxH] = fitAxis(element.yMm, element.heightMm, m, heightMm - m);
+    const moved = { ...element, xMm, yMm, widthMm: boxW, heightMm: boxH };
+    if (moved.kind === "logo") return moved;
+    return {
+      ...moved,
+      fontSizeMm: Math.max(MIN_FONT_MM, Math.min(moved.fontSizeMm, boxH)),
+    };
+  });
+  return { ...template, elements };
+}
