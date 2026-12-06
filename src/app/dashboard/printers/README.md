@@ -20,7 +20,7 @@ is online or it is not.
   (not for `vendor_cloud` receipt printers) and a "More" group with View setup steps and Use a different printer, followed by a visible red Remove printer button with a trash icon
   (`printer-actions.tsx`; the confirm is the shared `ConfirmDialog`, Escape or Cancel closes it; the More menu is the shared `DropdownMenu` and focus returns to the control that opened it (More or Remove printer), and a failed removal shows its message in the dialog, and "Make a new address" in cloud setup asks the same way). An offline printer also shows
   a one-line check for its type (the virtual printer is told to press Start on its page instead of checking WiFi). With no booths the page lists three numbered
-  steps, linking to QKit (`NEXT_PUBLIC_QKIT_URL`, default `https://qkit.merqo.io`).
+  steps, linking to QKit (`NEXT_PUBLIC_QKIT_URL`, default `https://qkit.merqo.io`); step 1 adds "Signed in as <email>. Use the same account in QKit." when the email is known.
 - `actions.ts` `sendTestPrint` refuses a second test within 15 seconds and returns `retryAfterSeconds`; the online check uses the printer's catalog id, so a virtual printer gets its longer window.
 - `actions.ts` `sendTestReceipt` queues a sample order (CJK item, long name, notes, Unpaid) as the customer and kitchen pair through `insertReceiptPair`, sharing the test-print cooldown.
 - `test-receipt-button.tsx` - the "Send test receipt" button, shown for receipt printers and the virtual printer.

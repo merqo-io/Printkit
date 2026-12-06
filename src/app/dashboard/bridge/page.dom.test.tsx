@@ -28,6 +28,7 @@ vi.mock("./bridge-panel", () => ({
 }));
 
 import { listActiveLocations } from "@/lib/print-locations";
+import { getVendorSession } from "@/lib/vendor-session";
 import BridgePage from "./page";
 
 describe("BridgePage", () => {
@@ -52,6 +53,26 @@ describe("BridgePage", () => {
       screen.getByText(/no booths are ready to print yet/i),
     ).toBeInTheDocument();
     expect(screen.queryByText(/bridge panel for/)).not.toBeInTheDocument();
+  });
+
+  it("names the signed-in account when there are no active locations", async () => {
+    vi.mocked(getVendorSession).mockResolvedValueOnce({
+      supabase: {},
+      user: { id: "vendor-1", email: "vendor@example.com" },
+    } as never);
+    vi.mocked(listActiveLocations).mockResolvedValue([]);
+    render(await BridgePage({ searchParams: Promise.resolve({}) }));
+    expect(
+      screen.getByText(
+        "Signed in as vendor@example.com. Use the same account in QKit.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("omits the account line when the email is unknown", async () => {
+    vi.mocked(listActiveLocations).mockResolvedValue([]);
+    render(await BridgePage({ searchParams: Promise.resolve({}) }));
+    expect(screen.queryByText(/Signed in as/)).not.toBeInTheDocument();
   });
 
   it("renders a picker for multiple active locations and shows the bridge panel once one is picked", async () => {
