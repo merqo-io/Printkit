@@ -8,10 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Printers: "Add a booth in QKit" link and a note that booths are added or removed in QKit.
+- Printers: Remove printer is now a visible button on each booth card instead of sitting in More.
 - Printers: platform admins can use the virtual printer on production to prove the print chain without hardware. Everyone else still gets a 404 there.
 
 ### Fixed
 
+- Printers: a Bluetooth pair error no longer breaks the card's button row; the message sits on its own line.
 - Printers: the offline hint link ("View setup steps" on Printers, "Go to Printers" on Overview) now has a tap-sized hit area on phones.
 
 ## [0.14.0] - 2026-12-06
