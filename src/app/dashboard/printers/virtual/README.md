@@ -2,21 +2,24 @@
 
 ## Purpose
 
-A printer made of HTML, for development and preview only. It speaks the
+A printer made of HTML, for development and preview, and for platform admins on production. It speaks the
 same CloudPRNT exchange a real Star printer does, against the same
 `/api/cloudprnt/[token]` endpoint, so the whole path (order placed, job
 queued, claimed, rendered, confirmed, status reported back to the calling
 kit) can be proven before any hardware is bought.
 
-It is not in the dashboard navigation (the cloud-poll setup steps link to it), and the page returns 404
-when `VERCEL_ENV === "production"`.
+It is not in the dashboard navigation (the cloud-poll setup steps link to it), and on
+`VERCEL_ENV === "production"` the page returns 404 and the action is
+refused unless the caller is a platform admin (`isPlatformAdmin`, a
+`printkit.admins` row; fails closed). Booth ownership and the real-printer
+refusal still apply to admins.
 
 ## Contents
 
-- `page.tsx` — server page. Blocks production, renders the shared `@merqo/ui` `PageHeader` (eyebrow "Printers", back link to Printers), loads the vendor's active
+- `page.tsx` — server page. Blocks non-admins in production, renders the shared `@merqo/ui` `PageHeader` (eyebrow "Printers", back link to Printers), loads the vendor's active
   locations, and explains what the page is. Shows a hint instead of the
   panel when the vendor has no printing-enabled booth. Tab title "Virtual printer".
-- `actions.ts` — `startVirtualPrinter(locationId)`. Blocks production,
+- `actions.ts` — `startVirtualPrinter(locationId)`. Refuses non-admins in production,
   verifies the booth belongs to the caller, refuses a booth that already
   has a real printer, creates (or reuses) a `virtual` catalog printer for
   it, and returns a freshly minted device token.
@@ -38,6 +41,7 @@ when `VERCEL_ENV === "production"`.
 - Printer health for the `virtual` catalog entry uses a five minute online
   window (`printerState` in `src/lib/printers.ts`); real connectors keep 60s.
   Its pending label uses the ellipsis character ("Starting…"), matching every other pending button.
+- `page.test.tsx` / `actions.test.ts` — production gate: non-admin refused, admin allowed, non-production unchanged.
 - `virtual-printer-panel.dom.test.tsx` — idle state, a full job round trip
   (poll, fetch, render, confirm), the error path, and a failed poll that is
   logged without stopping the next one.
