@@ -10,8 +10,11 @@ vi.mock("./actions", () => ({
   sendTestPrint: vi.fn(),
 }));
 const summaries = vi.hoisted(() => vi.fn());
+const session = vi.hoisted(() => ({
+  user: { id: "vendor-a", email: "vendor@example.com" as string | undefined },
+}));
 vi.mock("@/lib/vendor-session", () => ({
-  getVendorSession: async () => ({ user: { id: "vendor-a" } }),
+  getVendorSession: async () => session,
 }));
 vi.mock("@/lib/location-printer-summaries", () => ({
   listLocationPrinterSummaries: summaries,
@@ -165,4 +168,23 @@ it("gives the offline setup link a tap-sized hit area", async () => {
   render(await PrintersPage());
   const link = screen.getByRole("link", { name: "View setup steps" });
   expect(link).toHaveClass("inline-block", "py-3");
+});
+
+it("names the signed-in account when there are no active booths", async () => {
+  summaries.mockResolvedValue([]);
+  session.user.email = "vendor@example.com";
+  render(await PrintersPage());
+  expect(
+    screen.getByText(
+      "Signed in as vendor@example.com. Use the same account in QKit.",
+    ),
+  ).toBeVisible();
+});
+
+it("omits the account line when the email is unknown", async () => {
+  summaries.mockResolvedValue([]);
+  session.user.email = undefined;
+  render(await PrintersPage());
+  expect(screen.queryByText(/Signed in as/)).not.toBeInTheDocument();
+  session.user.email = "vendor@example.com";
 });

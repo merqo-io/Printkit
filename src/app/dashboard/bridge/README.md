@@ -64,6 +64,6 @@ The sample-label text in `bridge-panel.tsx` uses a real multiplication sign ("40
 
 Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.
 
-The empty state reads "No booths are ready to print yet."
+The empty state reads "No booths are ready to print yet." and, under step 1, "Signed in as <email>. Use the same account in QKit." when the email is known, because booth lists are per account.
 
 `/dashboard/bridge?dryrun=1` is a non-production check, not part of the vendor UI, and `page.tsx` ignores it when `VERCEL_ENV` is `production` because it marks real orders printed and notifies the kit. "Start dry run" asks for confirmation, then claims jobs and fetches their label exactly as normal but never calls Bluetooth, shows the rendered labels on the page (latest 5, `bridge-panel.tsx` `DryRunPanel`) and reports each job `printed` so the batch completes and the kit callback fires. It needs no printer or Bluetooth support. `bridge-dryrun.dom.test.tsx` and `page.dom.test.tsx` (production gate) cover it.

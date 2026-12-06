@@ -43,3 +43,20 @@ it("links QKit only for an http(s) URL", () => {
   ).toHaveAttribute("href", "/dashboard/printers/new");
   expect(screen.getByText(/Print test label/)).toBeVisible();
 });
+
+it("names the signed-in account under step 1 only when the email is known", () => {
+  const { unmount } = render(
+    <SetupStepsEmpty
+      heading="H"
+      steps={boothPrintingSteps(undefined, "vendor@example.com")}
+    />,
+  );
+  expect(
+    screen.getByText(
+      "Signed in as vendor@example.com. Use the same account in QKit.",
+    ),
+  ).toBeVisible();
+  unmount();
+  render(<SetupStepsEmpty heading="H" steps={boothPrintingSteps(undefined)} />);
+  expect(screen.queryByText(/Signed in as/)).not.toBeInTheDocument();
+});

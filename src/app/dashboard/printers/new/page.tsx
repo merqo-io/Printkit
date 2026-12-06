@@ -68,6 +68,11 @@ export default async function NewPrinterPage({
                 QKit
               </TextLink>{" "}
               first, then come back to choose its printer.
+              {user.email && (
+                <span className="text-muted-foreground mt-2 block text-xs">
+                  Signed in as {user.email}. Use the same account in QKit.
+                </span>
+              )}
             </>
           }
           primaryAction={

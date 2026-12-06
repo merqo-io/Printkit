@@ -67,6 +67,15 @@ export function SetupStepsEmpty({
   );
 }
 
+/** Booth lists are per account, so a different sign-in than QKit's looks like printing is off. */
+function SignedInAs({ email }: { email: string }) {
+  return (
+    <span className="text-muted-foreground mt-1 block text-xs">
+      Signed in as {email}. Use the same account in QKit.
+    </span>
+  );
+}
+
 export const DEFAULT_QKIT_URL = "https://qkit.merqo.io/";
 
 /**
@@ -87,7 +96,10 @@ export function safeQkitUrl(url: string | undefined): string {
 }
 
 /** The steps for a vendor with no booth printing yet, worded the same everywhere. */
-export function boothPrintingSteps(qkitUrl: string | undefined): SetupStep[] {
+export function boothPrintingSteps(
+  qkitUrl: string | undefined,
+  email?: string,
+): SetupStep[] {
   const qkit = safeQkitUrl(qkitUrl);
   return [
     {
@@ -95,6 +107,7 @@ export function boothPrintingSteps(qkitUrl: string | undefined): SetupStep[] {
         <>
           In <TextLink href={qkit}>QKit</TextLink>, turn on printing for your
           booth.
+          {email && <SignedInAs email={email} />}
         </>
       ),
     },
