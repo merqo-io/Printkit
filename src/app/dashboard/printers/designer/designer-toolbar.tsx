@@ -58,6 +58,11 @@ export function DesignerToolbar({
         {booths.length > 1 && locationId && (
           <BoothSwitcher booths={booths} currentId={locationId} />
         )}
+        {booths.length === 1 && (
+          <span data-testid="booth-name" className="text-sm font-medium">
+            {booths[0].label}
+          </span>
+        )}
         <StickerSize template={template} onChange={onResize} />
         {canSave && (
           <PrinterStatusPill

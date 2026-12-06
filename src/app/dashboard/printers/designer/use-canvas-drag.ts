@@ -12,6 +12,7 @@ export function useCanvasDrag(
   template: StickerTemplate,
   onSelect: (id: string) => void,
   onMove: (id: string, values: { xMm: number; yMm: number }) => void,
+  onBoundary: () => void,
 ) {
   const drag = useRef<DragState | null>(null);
 
@@ -19,6 +20,7 @@ export function useCanvasDrag(
     const canvas = event.currentTarget.parentElement;
     if (!canvas) return;
     onSelect(element.id);
+    onBoundary();
     drag.current = {
       id: element.id,
       x: element.xMm,
@@ -32,6 +34,7 @@ export function useCanvasDrag(
 
   function end() {
     drag.current = null;
+    onBoundary();
   }
 
   function move(event: PointerEvent<HTMLButtonElement>) {

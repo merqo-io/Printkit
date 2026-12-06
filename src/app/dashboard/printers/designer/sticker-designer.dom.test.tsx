@@ -205,6 +205,38 @@ describe("sticker designer prototype", () => {
     expect(screen.getByLabelText("Width (mm)")).toHaveValue(40);
     expect((left() as HTMLInputElement).value).toBe(before);
   });
+  it("folds one canvas drag into a single Undo entry", () => {
+    render(<StickerDesigner />);
+    const canvas = document.querySelector("[data-sticker-canvas]");
+    if (!(canvas instanceof HTMLElement)) throw new Error("no canvas");
+    canvas.getBoundingClientRect = () => ({ width: 400 }) as DOMRect;
+    const element = screen.getByRole("button", { name: "Select Order number" });
+    element.setPointerCapture = vi.fn();
+    const left = () => screen.getByLabelText("Left (mm)");
+    const before = (left() as HTMLInputElement).value;
+    fireEvent.pointerDown(element, { clientX: 0, clientY: 0, pointerId: 1 });
+    fireEvent.pointerMove(element, { clientX: 10, clientY: 0, pointerId: 1 });
+    fireEvent.pointerMove(element, { clientX: 20, clientY: 0, pointerId: 1 });
+    fireEvent.pointerMove(element, { clientX: 30, clientY: 0, pointerId: 1 });
+    fireEvent.pointerUp(element, { pointerId: 1 });
+    expect((left() as HTMLInputElement).value).not.toBe(before);
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect((left() as HTMLInputElement).value).toBe(before);
+  });
+  it("shows the booth name for a single booth and the print blocker as visible text", () => {
+    render(
+      <StickerDesigner
+        locationId="loc-1"
+        booths={[{ id: "loc-1", label: "Main booth" }]}
+        printer={{ offline: true } as never}
+      />,
+    );
+    expect(screen.getByTestId("booth-name")).toHaveTextContent("Main booth");
+    expect(screen.getByTestId("print-blocker")).toHaveTextContent(
+      /printer is offline/i,
+    );
+    expect(screen.getAllByRole("status").length).toBeGreaterThan(0);
+  });
   it("rejects a size outside the allowed range with a clear message, and can reset the preview", () => {
     render(<StickerDesigner />);
     fireEvent.change(screen.getByLabelText("Width (mm)"), {

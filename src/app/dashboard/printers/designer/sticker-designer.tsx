@@ -255,8 +255,15 @@ export function StickerDesigner({
     setTemplate(next);
   });
 
-  const dragging = useCanvasDrag(template, setSelectedId, (id, position) =>
-    updateElement(id, position),
+  // Every move of one drag folds into a single Undo entry, like typed edits;
+  // the boundary calls keep it from merging with edits before or after.
+  const dragging = useCanvasDrag(
+    template,
+    setSelectedId,
+    (id, position) => updateElement(id, position, true),
+    () => {
+      foldTyping.current = false;
+    },
   );
 
   const logo = template.elements.find(
@@ -371,7 +378,7 @@ export function StickerDesigner({
           <section
             ref={areaRef}
             aria-label="Sticker preview"
-            className="bg-muted/60 flex h-[28rem] overflow-auto rounded-xl border p-8 lg:h-[calc(100dvh-13rem)] lg:min-h-[32rem]"
+            className="bg-muted/60 flex h-[28rem] [scrollbar-gutter:stable] overflow-auto rounded-xl border p-8 lg:h-[calc(100dvh-13rem)] lg:min-h-[32rem]"
           >
             <div
               aria-label={`Sticker preview, ${template.widthMm} by ${template.heightMm} millimetres`}

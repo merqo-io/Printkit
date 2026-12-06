@@ -66,7 +66,10 @@ export function PrinterStatusPill({
   else if (offline) state = "offline";
   const { label, dot } = PILL[state];
   return (
-    <span className="bg-muted text-foreground inline-flex items-center gap-1.5 rounded-full py-1 pr-1 pl-2.5 text-xs font-medium">
+    <span
+      role="status"
+      className="bg-muted text-foreground inline-flex items-center gap-1.5 rounded-full py-1 pr-1 pl-2.5 text-xs font-medium"
+    >
       <span aria-hidden="true" className={`size-2 rounded-full ${dot}`} />
       {label}
       {offline && onCheckAgain ? (
@@ -102,8 +105,15 @@ export function PrintStatus({
         The preview uses the printer renderer and does not print. Print test
         saves your changes first, then sends a sample order to this booth&apos;s
         printer.
-        {blocker && ` ${blocker}`}
       </p>
+      {blocker && (
+        <p
+          data-testid="print-blocker"
+          className="text-muted-foreground text-xs"
+        >
+          {blocker}
+        </p>
+      )}
       {standardLabelOnly && (
         <p className="text-muted-foreground text-sm">
           This printer prints the standard label; designs apply to label
