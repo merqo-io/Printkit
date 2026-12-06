@@ -36,6 +36,10 @@ const props = {
 };
 
 async function pick(user: ReturnType<typeof userEvent.setup>, name: string) {
+  if (name === "Remove printer") {
+    await user.click(screen.getByRole("button", { name }));
+    return;
+  }
   await user.click(screen.getByRole("button", { name: "More" }));
   await user.click(await screen.findByRole("menuitem", { name }));
 }
@@ -99,7 +103,7 @@ it("moves focus into the dialog and closes the menu", async () => {
   expect(dialog).toHaveAccessibleName(/Remove the printer from Stall/);
 });
 
-it("cancels on Escape and returns focus to the More trigger", async () => {
+it("cancels on Escape and returns focus to the Remove button", async () => {
   const user = userEvent.setup();
   render(<PrinterActions {...props} />);
   await pick(user, "Remove printer");
@@ -107,7 +111,9 @@ it("cancels on Escape and returns focus to the More trigger", async () => {
   await user.keyboard("{Escape}");
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   await waitFor(() =>
-    expect(screen.getByRole("button", { name: "More" })).toHaveFocus(),
+    expect(
+      screen.getByRole("button", { name: "Remove printer" }),
+    ).toHaveFocus(),
   );
   expect(m.remove).not.toHaveBeenCalled();
 });
@@ -235,4 +241,43 @@ it("hides Design label for a vendor_cloud receipt printer", async () => {
   await user.click(screen.getByRole("button", { name: "More" }));
   await screen.findByRole("menuitem", { name: "View setup steps" });
   expect(screen.queryByRole("link", { name: "Design label" })).toBeNull();
+});
+
+it("keeps Remove printer as a visible row button, out of the More menu", async () => {
+  const user = userEvent.setup();
+  render(<PrinterActions {...props} />);
+  expect(screen.getByRole("button", { name: "Remove printer" })).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "More" }));
+  await screen.findByRole("menuitem", { name: "View setup steps" });
+  expect(
+    screen.getByRole("menuitem", { name: "Use a different printer" }),
+  ).toBeVisible();
+  expect(screen.queryByRole("menuitem", { name: "Remove printer" })).toBeNull();
+});
+
+it("opens the dialog from the visible Remove button and returns focus to it", async () => {
+  const user = userEvent.setup();
+  render(<PrinterActions {...props} />);
+  const remove = screen.getByRole("button", { name: "Remove printer" });
+  expect(remove).toBeVisible();
+  expect(screen.queryByRole("menu")).toBeNull();
+  await user.click(remove);
+  const dialog = await screen.findByRole("alertdialog");
+  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  await waitFor(() => expect(remove).toHaveFocus());
+});
+
+it("returns focus to More after cancelling Use a different printer", async () => {
+  const user = userEvent.setup();
+  render(<PrinterActions {...props} />);
+  await pick(user, "Use a different printer");
+  await user.click(
+    within(await screen.findByRole("alertdialog")).getByRole("button", {
+      name: "Cancel",
+    }),
+  );
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "More" })).toHaveFocus(),
+  );
 });

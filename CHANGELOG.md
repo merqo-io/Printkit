@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Label designer: tests pin that typing a Width or Length is one Undo entry (size and field positions restored together), and that width then length are two.
 
+- Printers: "Add a booth in QKit" link and a note that booths are added or removed in QKit.
+- Printers: Remove printer is now a visible button with a trash icon after More on each booth card instead of sitting in More, and focus returns to the control that opened the confirm dialog.
 - Printers: platform admins can use the virtual printer on production to prove the print chain without hardware. Everyone else still gets a 404 there.
 
 - Label designer: zoom controls (zoom in, zoom out, Fit, and Ctrl or Cmd with the mouse wheel, 25% to 400%) and a label that fills the preview area by default, so tall labels such as 50x60 are fully visible.
@@ -20,6 +22,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Printers: production now offers only printers tested on real hardware (the picker hides the rest and setup refuses them). Staging, preview and local dev still list every model; printers already set up are unaffected.
+- Dashboard: History and Printers now fill the same width as Overview instead of a narrower column; their loading skeletons and the error page match.
+- Printers: a Bluetooth pair error no longer breaks the card's button row; the message sits on its own line.
 - Label designer: changing the sticker width or length no longer fails with "Some fields extend past the new size". Fields that would stick out are moved inside the margins (or shrunk if they are bigger than the label), and one Undo restores the old size and positions.
 - Printers: the offline hint link ("View setup steps" on Printers, "Go to Printers" on Overview) now has a tap-sized hit area on phones.
 

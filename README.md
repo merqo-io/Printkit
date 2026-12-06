@@ -113,7 +113,7 @@ finger-sized. The printer picker's sort select is 44px tall on touch screens too
 remove-printer confirm uses its `ConfirmDialog`. See `src/components/README.md`.
 
 The dashboard avatar menu has a "Bluetooth guide" link, and the dashboard
-`<main>` uses QKit's `px-5 py-7` spacing. See `src/app/dashboard/README.md`. Dashboard sub-pages use two width tiers: list pages `max-w-lg md:max-w-4xl`, form/flow pages `max-w-2xl`.
+`<main>` uses QKit's `px-5 py-7` spacing. See `src/app/dashboard/README.md`. Dashboard pages use three width tiers: the overview and list pages fill the layout's `max-w-7xl`, form/flow pages use `max-w-2xl`, the designer `max-w-6xl`.
 
 A vendor can now reprint an already-`printed` label, not just a `failed`
 one — see `src/app/dashboard/history/README.md`'s `reprintJob` entry.

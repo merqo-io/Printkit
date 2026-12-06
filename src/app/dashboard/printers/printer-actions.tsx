@@ -11,6 +11,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@merqo/ui/primitives";
+import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { removePrinter } from "./actions";
 import { getCatalogEntry, isReceiptPrinter } from "@/lib/printer-catalog";
@@ -44,27 +45,34 @@ const PRIMARY: Record<string, string> = {
 
 /**
  * One action group per booth printer: the connector's main task stays
- * visible, the rest sit under "More" so a row is not a wall of buttons.
+ * visible, secondary links sit under "More", and the destructive Remove
+ * printer stays a visible button after it so vendors can find it.
  */
 export function PrinterActions(props: PrinterActionsProps) {
   const router = useRouter();
   const [pending, setPending] = useState<Pending>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const removeRef = useRef<HTMLButtonElement>(null);
+  const opener = useRef<Exclude<Pending, null>>("remove");
   const location = encodeURIComponent(props.locationId);
   const setupHref = `/dashboard/printers/setup?location=${location}&model=${encodeURIComponent(props.catalogId)}`;
   const primaryLabel = PRIMARY[props.connector];
 
   const ask = (kind: Exclude<Pending, null>) => {
+    opener.current = kind;
     setPending(kind);
   };
 
   const cancel = () => setPending(null);
 
-  // Focus returns to "More" once the dialog has closed; doing it earlier is
-  // undone by the dialog's focus trap.
+  // Focus returns to the control that opened the dialog once it has closed;
+  // doing it earlier is undone by the dialog's focus trap. "Use a different
+  // printer" opens from the More menu, "Remove printer" from its own button.
   const wasPending = useRef(false);
   useEffect(() => {
-    if (wasPending.current && pending === null) triggerRef.current?.focus();
+    if (wasPending.current && pending === null) {
+      (opener.current === "remove" ? removeRef : triggerRef).current?.focus();
+    }
     wasPending.current = pending !== null;
   }, [pending]);
 
@@ -99,6 +107,7 @@ export function PrinterActions(props: PrinterActionsProps) {
             locationId={props.locationId}
             label={props.boothLabel}
             size="sm"
+            inRow
           />
         </div>
       )}
@@ -149,15 +158,18 @@ export function PrinterActions(props: PrinterActionsProps) {
           <DropdownMenuItem className={ITEM} onSelect={() => ask("change")}>
             Use a different printer
           </DropdownMenuItem>
-          <DropdownMenuItem
-            variant="destructive"
-            className={ITEM}
-            onSelect={() => ask("remove")}
-          >
-            Remove printer
-          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      <Button
+        ref={removeRef}
+        variant="outline"
+        size="sm"
+        className={`${ITEM} text-destructive hover:bg-destructive/10 hover:text-destructive`}
+        onClick={() => ask("remove")}
+      >
+        <Trash2 aria-hidden className="size-4" />
+        Remove printer
+      </Button>
 
       <ConfirmDialog
         open={pending !== null}

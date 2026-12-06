@@ -17,15 +17,16 @@ is online or it is not.
   one action that makes sense next. A booth with no printer offers only
   "Choose a printer". A booth with a printer shows its main action (Printer
   address, Edit serial and key, or, for a Bluetooth printer, the inline Connect printer / Disconnect control from the dashboard-wide bridge provider) and a visible Design label button
-  (not for `vendor_cloud` receipt printers) and a "More" group with View
-  setup steps, Use a different printer and Remove printer
-  (`printer-actions.tsx`; the confirm is the shared `ConfirmDialog`, Escape or Cancel closes it; the More menu is the shared `DropdownMenu` and focus returns to More, and a failed removal shows its message in the dialog, and "Make a new address" in cloud setup asks the same way). An offline printer also shows
+  (not for `vendor_cloud` receipt printers) and a "More" group with View setup steps and Use a different printer, followed by a visible red Remove printer button with a trash icon
+  (`printer-actions.tsx`; the confirm is the shared `ConfirmDialog`, Escape or Cancel closes it; the More menu is the shared `DropdownMenu` and focus returns to the control that opened it (More or Remove printer), and a failed removal shows its message in the dialog, and "Make a new address" in cloud setup asks the same way). An offline printer also shows
   a one-line check for its type (the virtual printer is told to press Start on its page instead of checking WiFi). With no booths the page lists three numbered
   steps, linking to QKit (`NEXT_PUBLIC_QKIT_URL`, default `https://qkit.merqo.io`).
 - `actions.ts` `sendTestPrint` refuses a second test within 15 seconds and returns `retryAfterSeconds`; the online check uses the printer's catalog id, so a virtual printer gets its longer window.
 - `actions.ts` `sendTestReceipt` queues a sample order (CJK item, long name, notes, Unpaid) as the customer and kitchen pair through `insertReceiptPair`, sharing the test-print cooldown.
 - `test-receipt-button.tsx` - the "Send test receipt" button, shown for receipt printers and the virtual printer.
 - `test-print-button.tsx` - the "Print test label" button on each printer row and the setup wizard's connected state; takes an `offline` prop (from `last_seen_at` health) that disables it with a plain note; shows sent, queued and error messages inline and disables itself while sending.
+- Booths are owned by QKit: the page shows a note and an "Add a booth in QKit" link (`safeQkitUrl`) above the list. printkit never creates or deletes booths; QKit hides one by turning printing off.
+- A Bluetooth pair or lost error (`BridgeConnect inRow`) takes its own full-width line above the buttons; the buttons stay in one row.
 - Phone layout: the row buttons (Choose a printer, setup, More, test print, test receipt, Connect printer) are at least 44px tall below `md`.
 - `actions.ts` — `removePrinter`: vendor session, Zod-checked booth id, delete
   scoped to the vendor, `admin_audit` entry `printer_removed` (detail: booth,
@@ -91,11 +92,11 @@ Printer pages and actions take `Button`, `Badge` and `cn` from `@merqo/ui/primit
 
 The Upgrade link uses `merqoUpgradeUrl` from `@/lib/upgrade-url`.
 
-`loading.tsx` is the route's skeleton, built from the shared `Skeleton` and `ListSkeleton`, using the page's `max-w-lg md:max-w-4xl` cap so the layout does not jump when data arrives; the shared skeleton pulses only when motion is allowed.
+`loading.tsx` is the route's skeleton, built from the shared `Skeleton` and `ListSkeleton`, using the page's uncapped column so the layout does not jump when data arrives; the shared skeleton pulses only when motion is allowed.
 
 ## Width
 
-The list page column is `max-w-lg md:max-w-4xl` (list tier).
+The list page column is uncapped and fills the layout's `max-w-7xl`, like the Overview.
 
 Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.
 
