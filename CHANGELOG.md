@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Dashboard: History and Printers now fill the same width as Overview instead of a narrower column; their loading skeletons and the error page match.
 - Printers: a Bluetooth pair error no longer breaks the card's button row; the message sits on its own line.
 - Label designer: changing the sticker width or length no longer fails with "Some fields extend past the new size". Fields that would stick out are moved inside the margins (or shrunk if they are bigger than the label), and one Undo restores the old size and positions.
 - Printers: the offline hint link ("View setup steps" on Printers, "Go to Printers" on Overview) now has a tap-sized hit area on phones.

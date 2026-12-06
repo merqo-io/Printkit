@@ -71,6 +71,15 @@ const validCursor = Buffer.from(
 ).toString("base64url");
 
 describe("HistoryPage", () => {
+  it("fills the layout width with no max-w cap", async () => {
+    const { container } = render(
+      await HistoryPage({ searchParams: Promise.resolve({}) }),
+    );
+    expect((container.firstElementChild as HTMLElement).className).not.toMatch(
+      /max-w-/,
+    );
+  });
+
   it("offers Cancel all queued with the queued count", async () => {
     render(await HistoryPage({ searchParams: Promise.resolve({}) }));
     expect(
