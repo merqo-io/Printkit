@@ -9,7 +9,9 @@ import { Panel } from "@/components/panel";
 import {
   SetupStepsEmpty,
   boothPrintingSteps,
+  safeQkitUrl,
 } from "@/components/setup-steps-empty";
+import { TextLink } from "@/components/text-link";
 import { PrinterOfflineHint } from "@/components/printer-offline-hint";
 import { PrinterStatusRow } from "@/components/printer-status-row";
 import { Badge } from "@merqo/ui/primitives";
@@ -37,6 +39,7 @@ export default async function PrintersPage() {
   const { user } = await getVendorSession();
   const qkitUrl = process.env.NEXT_PUBLIC_QKIT_URL || null;
   const rows = await listLocationPrinterSummaries(user.id);
+  const qkitHref = safeQkitUrl(process.env.NEXT_PUBLIC_QKIT_URL);
 
   return (
     <div className="w-full">
@@ -47,6 +50,23 @@ export default async function PrintersPage() {
         title="Printers"
         description="One printer per booth. New orders print by themselves once a booth has a printer that is online."
       />
+
+      {rows.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p className="text-muted-foreground min-w-0 flex-1 text-sm">
+            Booths come from <TextLink href={qkitHref}>QKit</TextLink>. To add
+            or remove one, turn printing on or off for it in QKit.
+          </p>
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="min-h-11 md:min-h-0"
+          >
+            <a href={qkitHref}>Add a booth in QKit</a>
+          </Button>
+        </div>
+      )}
 
       {rows.length === 0 ? (
         <SetupStepsEmpty

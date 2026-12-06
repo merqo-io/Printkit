@@ -61,7 +61,8 @@ export function PrinterActions(props: PrinterActionsProps) {
   const cancel = () => setPending(null);
 
   // Focus returns to "More" once the dialog has closed; doing it earlier is
-  // undone by the dialog's focus trap.
+  // undone by the dialog's focus trap. "Use a different printer" opens from
+  // that menu, so More is the sensible anchor for both.
   const wasPending = useRef(false);
   useEffect(() => {
     if (wasPending.current && pending === null) triggerRef.current?.focus();
@@ -99,6 +100,7 @@ export function PrinterActions(props: PrinterActionsProps) {
             locationId={props.locationId}
             label={props.boothLabel}
             size="sm"
+            inRow
           />
         </div>
       )}
@@ -131,6 +133,14 @@ export function PrinterActions(props: PrinterActionsProps) {
           offline={props.offline}
         />
       )}
+      <Button
+        variant="outline"
+        size="sm"
+        className="text-destructive min-h-11 md:min-h-0"
+        onClick={() => ask("remove")}
+      >
+        Remove printer
+      </Button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
@@ -148,13 +158,6 @@ export function PrinterActions(props: PrinterActionsProps) {
           </DropdownMenuItem>
           <DropdownMenuItem className={ITEM} onSelect={() => ask("change")}>
             Use a different printer
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            variant="destructive"
-            className={ITEM}
-            onSelect={() => ask("remove")}
-          >
-            Remove printer
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
