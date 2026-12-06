@@ -105,15 +105,26 @@ it.each([
       "/dashboard/printers/designer?location=loc-1",
     );
   }
+  expect(screen.getByRole("button", { name: "Remove printer" })).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "More" }));
   expect(
     await screen.findByRole("menuitem", { name: "View setup steps" }),
   ).toBeTruthy();
   expect(screen.queryByRole("menuitem", { name: "Design label" })).toBeNull();
-  expect(screen.getByRole("menuitem", { name: "Remove printer" })).toBeTruthy();
+  expect(screen.queryByRole("menuitem", { name: "Remove printer" })).toBeNull();
   expect(
     screen.getByRole("menuitem", { name: "Use a different printer" }),
   ).toBeTruthy();
+});
+it("explains booths come from QKit and links to add one", async () => {
+  vi.stubEnv("NEXT_PUBLIC_QKIT_URL", "https://qkit.test");
+  summaries.mockResolvedValue([row("cloud_poll", "star-mc-label2", "online")]);
+  render(await PrintersPage());
+  expect(screen.getByText(/Booths come from/)).toBeVisible();
+  expect(
+    screen.getByRole("link", { name: "Add a booth in QKit" }),
+  ).toHaveAttribute("href", "https://qkit.test/");
+  vi.unstubAllEnvs();
 });
 it("shows the connect control inline for a bridge printer, not a link", async () => {
   summaries.mockResolvedValue([row("bridge", "niimbot-b1", "online")]);
