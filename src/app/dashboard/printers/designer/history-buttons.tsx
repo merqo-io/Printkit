@@ -1,4 +1,4 @@
-import { Button } from "@merqo/ui/primitives";
+import { RotateCcw, Undo2 } from "lucide-react";
 import type { StickerTemplate } from "@/lib/sticker-template";
 
 /** Undo keeps the user's selection unless that element is gone from the restored template. */
@@ -11,6 +11,9 @@ export function selectionAfterUndo(
     : restored.elements[0].id;
 }
 
+const iconButton =
+  "hover:bg-muted text-foreground inline-flex size-9 items-center justify-center rounded-md disabled:opacity-40 pointer-coarse:size-11";
+
 export function HistoryButtons({
   canUndo,
   onUndo,
@@ -21,19 +24,26 @@ export function HistoryButtons({
   onReset: () => void;
 }) {
   return (
-    <>
-      <Button
+    <div className="flex items-center">
+      <button
         type="button"
-        variant="outline"
+        aria-label="Undo"
+        title="Undo"
         disabled={!canUndo}
-        className="mr-2"
+        className={iconButton}
         onClick={onUndo}
       >
-        Undo
-      </Button>
-      <Button type="button" variant="outline" onClick={onReset}>
-        Reset preview
-      </Button>
-    </>
+        <Undo2 aria-hidden="true" className="size-4" />
+      </button>
+      <button
+        type="button"
+        aria-label="Reset preview"
+        title="Reset to the starting design"
+        className={iconButton}
+        onClick={onReset}
+      >
+        <RotateCcw aria-hidden="true" className="size-4" />
+      </button>
+    </div>
   );
 }

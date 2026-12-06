@@ -26,14 +26,17 @@ vi.mock("./sticker-designer", () => ({
     locationId,
     initialTemplate,
     initialLogoUrls,
+    booths,
   }: {
+    booths: { label: string }[];
     locationId: string;
     initialTemplate?: { widthMm: number };
     initialLogoUrls?: Record<string, string>;
   }) => (
     <div>
       Booth {locationId}, width {initialTemplate?.widthMm ?? "default"}, logos{" "}
-      {Object.values(initialLogoUrls ?? {}).join(",") || "none"}
+      {Object.values(initialLogoUrls ?? {}).join(",") || "none"}, booths{" "}
+      {booths.map((booth) => booth.label).join(",")}
     </div>
   ),
 }));
@@ -117,14 +120,7 @@ describe("sticker designer page", () => {
     ]);
     render(await DesignerPage({ searchParams: Promise.resolve({}) }));
     expect(screen.getByText(/Booth booth-1/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Stall" })).toHaveAttribute(
-      "href",
-      "/dashboard/printers/designer?location=booth-2",
-    );
-    expect(screen.getByRole("link", { name: "Cart" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    expect(screen.getByText(/booths Cart,Stall/)).toBeInTheDocument();
   });
   it("shows an empty state instead of a 404 without any booth", async () => {
     mocks.locations.mockResolvedValue([]);
