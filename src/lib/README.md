@@ -205,7 +205,7 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   required, label width range, setup effort, price band, and a
   `hardwareVerified` flag (`true` only for the NIIMBOT B1; others stay `false` until a real unit passes the
   hardware gate). Code, not a table: a model is only selectable once its
-  driver exists. `devOnly` hides the `virtual` test printer outside
+  driver exists. In production (`VERCEL_ENV`) only `hardwareVerified` entries are offered: `listCatalog({ verifiedOnly: true })` drives the picker and the setup action rejects the rest; existing printers keep working. `devOnly` hides the `virtual` test printer outside
   development. `worksWithIpadAlone` is the single rule behind that badge and
   its filter, so the two can never disagree.
 - `label-layout.ts` — `buildLabelLayout(payload, size)`: the
