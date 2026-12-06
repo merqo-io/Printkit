@@ -42,6 +42,13 @@ describe("printer catalog", () => {
     ).toBe(true);
   });
 
+  it("drops unverified entries when asked for verified ones only", () => {
+    const verified = listCatalog({ includeDev: true, verifiedOnly: true });
+    expect(verified.length).toBeGreaterThan(0);
+    expect(verified.every((entry) => entry.hardwareVerified)).toBe(true);
+    expect(listCatalog().some((entry) => !entry.hardwareVerified)).toBe(true);
+  });
+
   it("keeps every entry's default label width inside its own range", () => {
     for (const entry of PRINTER_CATALOG) {
       expect(entry.defaultLabelMm.width).toBeGreaterThanOrEqual(

@@ -406,6 +406,38 @@ it("does not expose a virtual printer through the production setup action", asyn
   }
 });
 
+describe("production hardware gate", () => {
+  const booth = "22222222-2222-4222-8222-222222222222";
+
+  it("refuses an untested model in production", async () => {
+    vi.stubEnv("VERCEL_ENV", "production");
+    try {
+      expect((await createPrinterUrl(booth, "star-mc-label2")).ok).toBe(false);
+      expect(createPrinterMock).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("accepts a tested model in production", async () => {
+    vi.stubEnv("VERCEL_ENV", "production");
+    try {
+      expect((await createBridgePairingCode(booth)).ok).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("accepts an untested model on preview", async () => {
+    vi.stubEnv("VERCEL_ENV", "preview");
+    try {
+      expect((await createPrinterUrl(booth, "star-mc-label2")).ok).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});
+
 describe("malformed input", () => {
   it("refuses a booth id that is not a UUID without looking up the booth", async () => {
     const result = await createPrinterUrl("not-a-uuid", "star-mc-label2");

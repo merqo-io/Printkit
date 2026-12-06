@@ -323,6 +323,25 @@ describe("BridgeProvider with BridgePanel", () => {
     expect(connectPrinter).toHaveBeenCalledTimes(2);
   });
 
+  it("puts the in-row error message on its own full-width line", async () => {
+    vi.mocked(connectPrinter).mockRejectedValueOnce(new Error("cancelled"));
+    render(
+      <BridgeProvider vendorId="vendor-1">
+        <div data-testid="row" className="flex flex-wrap">
+          <BridgeConnect locationId="loc-1" size="sm" inRow />
+        </div>
+      </BridgeProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^connect printer$/i }));
+    const alert = await screen.findByRole("alert");
+    const lineBox = alert.parentElement;
+    expect(lineBox).toHaveClass("basis-full");
+    expect(lineBox?.parentElement).toHaveClass("contents");
+    expect(
+      screen.getByRole("button", { name: "Try again" }).parentElement,
+    ).toBe(lineBox?.parentElement);
+  });
+
   it("sends no heartbeat before a printer is connected", () => {
     renderPanel();
     expect(bridgeHeartbeat).not.toHaveBeenCalled();

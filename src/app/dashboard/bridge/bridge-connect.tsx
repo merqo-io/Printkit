@@ -56,10 +56,13 @@ export function BridgeConnect({
   locationId,
   label = null,
   size = "default",
+  inRow = false,
 }: {
   locationId: string;
   label?: string | null;
   size?: "default" | "sm";
+  /** Items join the caller's flex row; the error message takes a full-width line. */
+  inRow?: boolean;
 }) {
   const { support } = useBridge();
 
@@ -74,17 +77,52 @@ export function BridgeConnect({
     }
     return <UnsupportedAlert support={support} />;
   }
-  return <BoothControl locationId={locationId} label={label} size={size} />;
+  return (
+    <BoothControl
+      locationId={locationId}
+      label={label}
+      size={size}
+      inRow={inRow}
+    />
+  );
+}
+
+function ConnectError({
+  lost,
+  size,
+  inRow,
+  onRetry,
+}: {
+  lost: boolean;
+  size: "default" | "sm";
+  inRow: boolean;
+  onRetry: () => void;
+}) {
+  const message = lost
+    ? "Printer disconnected. Check it is switched on and within a few metres of this device. Orders wait until it is back."
+    : "Could not pair with the printer. Check it is on and nearby.";
+  return (
+    <div className={inRow ? "contents" : "space-y-3"}>
+      <div className={inRow ? "basis-full" : undefined}>
+        <FormError message={message} />
+      </div>
+      <Button size={size} onClick={onRetry}>
+        {lost ? "Reconnect" : "Try again"}
+      </Button>
+    </div>
+  );
 }
 
 function BoothControl({
   locationId,
   label,
   size,
+  inRow,
 }: {
   locationId: string;
   label: string | null;
   size: "default" | "sm";
+  inRow: boolean;
 }) {
   const { state, booth, connect, disconnect } = useBridge();
 
@@ -108,17 +146,13 @@ function BoothControl({
     );
   }
   if (mine && (state === "lost" || state === "error")) {
-    const message =
-      state === "lost"
-        ? "Printer disconnected. Check it is switched on and within a few metres of this device. Orders wait until it is back."
-        : "Could not pair with the printer. Check it is on and nearby.";
     return (
-      <div className="space-y-3">
-        <FormError message={message} />
-        <Button size={size} onClick={() => connect(locationId, label)}>
-          {state === "lost" ? "Reconnect" : "Try again"}
-        </Button>
-      </div>
+      <ConnectError
+        lost={state === "lost"}
+        size={size}
+        inRow={inRow}
+        onRetry={() => connect(locationId, label)}
+      />
     );
   }
   return (

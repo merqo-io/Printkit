@@ -38,6 +38,7 @@ The setup wizard for the chosen printer, one flow per kind of printer.
   relative one. A maker refusal is logged, not shown; the user sees the shared
   `SETUP_FAILED` text from `messages.ts` (a plain module, since a "use server"
   file may only export async functions).
+  In production (`VERCEL_ENV`), `printerFor` rejects `devOnly` and not-yet-hardware-verified catalog entries, so a hand-made catalog id cannot skip the picker.
 
 ## Parent
 
