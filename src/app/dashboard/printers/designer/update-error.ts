@@ -1,19 +1,13 @@
-const PAST_EDGE = "Element extends outside printable margins";
+type Issue = { message: string; path?: PropertyKey[] };
 
-// A rejected edit explains itself; a resize that pushed fields out also points
-// at "Match printer size" when the printer supports it.
-export function rejectedEditMessage(
-  issues: { message: string }[],
-  resized: boolean,
-  canMatchPrinter: boolean,
-): string {
-  const pastEdge = issues.some((issue) => issue.message === PAST_EDGE);
-  if (resized && pastEdge) {
-    return `Some fields extend past the new size. ${
-      canMatchPrinter
-        ? 'Press "Match printer size" to fit them, or move the fields first.'
-        : "Move or shrink those fields first."
-    }`;
-  }
+const SIZE_KEYS: PropertyKey[] = ["widthMm", "heightMm"];
+
+// A resize is auto-fitted before validation, so what still gets rejected is a
+// size outside the allowed range, margins that leave no area, or a bad number.
+export function rejectedEditMessage(issues: Issue[]): string {
+  if (issues.some((issue) => SIZE_KEYS.includes(issue.path?.[0] ?? "")))
+    return "Sticker size must be 20 to 200 mm wide and 20 to 500 mm long.";
+  if (issues.some((issue) => issue.path?.[0] === "marginMm"))
+    return "The margins leave no printable area on this sticker.";
   return "The label or a field extends outside the printable margins. Adjust the field or use a larger label.";
 }
