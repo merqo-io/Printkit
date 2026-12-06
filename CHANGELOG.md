@@ -34,7 +34,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- Dashboard: History and Printers now fill the same width as Overview instead of a narrower column; their loading skeletons and the error page match.
 - A failed label order creation (`create_label_batch` error or no row returned) and an incomplete receipt pair now write one runtime log line with the database error code, message, details and hint, so a 500 from `POST /api/v1/print-jobs` can be diagnosed. The log never includes the payload, labels, vendor id or secrets.
 - Printers list and virtual printer: buttons are at least 44px tall on phones, and the virtual printer booth picker fits a 390px screen.
 - A QKit label that cannot print now says why: a booth with no printer or a label that fails to draw is marked failed instead of returning an unknown-job error or a crash, and a failed print reported by the browser always carries a reason. Overview shows "N labels waiting. Your printer isn't connected." with a Connect your printer button while labels are queued for a booth whose printer is offline.
@@ -55,7 +54,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- Dashboard: History and Printers now fill the same width as Overview instead of a narrower column; their loading skeletons and the error page match.
 - Undo in the sticker designer keeps the selected field instead of jumping to the first one, and a typed number edit is now one Undo step instead of one per keystroke.
 - Onboarding copy: the printer picker starts with every printer shown (the iPad-only filter is off), says "second device" instead of "helper device" and links the guide's "why" section; first-run and booth setup steps link to the printer picker and name the "Print test label" button; the picker, login and no-booth messages link to QKit; the landing title no longer says Bluetooth only; About links the guides; the assign-booth toast says the label is being sent to the booth's printer.
 - Printer setup: reopening the cloud setup for a booth that already has an address now says "Your printer is set up" instead of offering "Create the address", which silently broke the working printer. "Make a new address" is a warning-styled button behind a confirm. The steps use plain wording (no CloudPRNT or iPad), an unknown booth link redirects to the add-printer page, and the connected state links to Back to printers and Design label (not for Feie printers).
@@ -92,7 +90,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- Dashboard: History and Printers now fill the same width as Overview instead of a narrower column; their loading skeletons and the error page match.
 - Removed a duplicated cross-spawn override that broke installs.
 
 ## [0.11.1] - 2026-12-01
@@ -104,7 +101,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- Dashboard: History and Printers now fill the same width as Overview instead of a narrower column; their loading skeletons and the error page match.
 - Zero-booth vendors: the label designer shows a "No booth to design for yet" empty state instead of "Page not found", the "turn on printing" step always links to qkit (defaulting to https://qkit.merqo.io), and the Overview hides its "Your booths" eyebrow until a booth exists.
 
 ### Added
@@ -121,7 +117,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- Dashboard: History and Printers now fill the same width as Overview instead of a narrower column; their loading skeletons and the error page match.
 - Bridge sample label and README text showed replacement-character boxes instead of "Ã—" and "â€”"; a test now rejects U+FFFD in `src`.
 
 ## [0.11.0] - 2026-12-01
@@ -164,7 +159,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- Dashboard: History and Printers now fill the same width as Overview instead of a narrower column; their loading skeletons and the error page match.
 - `/dashboard/history` crashed on every load (React error #441 in production): the page passed `next/link` as `LinkComponent` from a Server Component into the client `SegmentedControl` added by the 0.63.0 repin, and a function cannot cross that boundary. The filter now lives in a client `HistoryFilter`, with a test that fails on any function prop in the page's server output.
 - An unknown `/dashboard/...` URL now renders the dashboard not-found page inside the dashboard nav and header instead of the bare root 404, via a `src/app/dashboard/[...slug]` catch-all.
 
@@ -196,7 +190,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- Dashboard: History and Printers now fill the same width as Overview instead of a narrower column; their loading skeletons and the error page match.
 - Accessibility: sticker designer elements are keyboard-operable (Tab, arrow keys move 1 mm, Shift+arrow 10 mm, clamped to the printable area like dragging) and named "Move <field>"; drag state also clears on lost pointer capture. The printers "More" menu is now the shared `DropdownMenu` (Escape close, focus return, `aria-expanded`), and the printer online/offline text is announced politely when it changes.
 - The dashboard Overview and its loading skeleton no longer cap at `max-w-4xl`, so they fill the same `max-w-7xl` width as the other Merqo kits.
 - Signed-in pages that render the site nav no longer return a 500. The Server Component nav passed next/link as `LinkComponent` to the client `LandingAccountNav`, and a function cannot cross that boundary. The nav now uses the library's plain anchors for the Dashboard and menu links.
@@ -250,7 +243,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- Dashboard: History and Printers now fill the same width as Overview instead of a narrower column; their loading skeletons and the error page match.
 - The print-status callback only sends its bearer secret to an `https:` `callback_url` with no embedded credentials; any other stored address is skipped and logged without the secret.
 - The print-status callback refuses redirects, so the secret never follows one to an unvetted address.
 - Accepting the terms no longer fails when the local acceptance cache write fails; it is logged and ignored.
@@ -285,7 +277,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- Dashboard: History and Printers now fill the same width as Overview instead of a narrower column; their loading skeletons and the error page match.
 - First-run steps only show done when every earlier step is done, so "Print your first label" is no longer ticked while "Pick your printer" is open.
 - Setting up the virtual printer shows its own steps (open the virtual printer page, start it for the booth, wait) instead of the Star CloudPRNT and WiFi steps.
 
@@ -304,7 +295,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- Dashboard: History and Printers now fill the same width as Overview instead of a narrower column; their loading skeletons and the error page match.
 - Bluetooth pairing is refused when the booth is set up for a different printer. Before, a connected B1 could appear as that printer: it was marked online and could claim its jobs.
 
 ## [0.6.1] - 2026-10-30
@@ -404,7 +394,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- Dashboard: History and Printers now fill the same width as Overview instead of a narrower column; their loading skeletons and the error page match.
 - Leaving Bridge mode while a printer is paired now asks first. Following a dashboard link, reloading or closing the tab used to drop the Bluetooth connection silently, and orders stopped printing until someone came back and paired again. The browser back button still leaves without asking.
 - "Try again" on the site-wide error page (sign-in, guides, every page outside the dashboard) re-fetches the page from the server, matching the dashboard error page. It used to re-render the failed result.
 - "Try again" on the dashboard error page now re-fetches the page from the server. It used to re-render the failed result, so an error from the server came straight back.
@@ -449,7 +438,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- Dashboard: History and Printers now fill the same width as Overview instead of a narrower column; their loading skeletons and the error page match.
 - `/reset-password` only lets someone set a new password within 15 minutes of opening a fresh reset link, on the session that link created. Before, any signed-in session (such as a stall iPad left signed in) could set a new password without the current one. `/auth/callback` now sets a signed, httpOnly recovery-window cookie only after a reset link's code exchange (Supabase's `redirectType: "recovery"`); the page and the new `updatePasswordAction` check it on the server, and a successful update clears it. Anyone else sees "This link has expired".
 - Google sign-in from `/login?next=...` returns to printkit. Before, it landed on the merqo site: Supabase honours a `redirectTo` only when it matches an allowed Redirect URL exactly, and the `?next=` on the callback URL made it fall back to the shared project's Site URL. Google sign-in, the sign-up confirmation link and the password reset link now all use the bare `/auth/callback` URL. The return path rides in a ten-minute `printkit_auth_next` cookie, which the callback checks with `safeRedirectPath` and clears. A `?next=` on the callback still works.
 - A history link with a malformed, stale or edited `?cursor=` shows the newest jobs (still filtered when `?unrouted=1` is on). Before, it crashed to "Something went wrong".
@@ -503,7 +491,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- Dashboard: History and Printers now fill the same width as Overview instead of a narrower column; their loading skeletons and the error page match.
 - Printer connectors, checked against each maker's published protocol:
   - Feie: a printer Feie refused at setup (wrong KEY, already bound to 3
     accounts) was reported as connected, because Feie answers `ret: 0` and
@@ -643,7 +630,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- Dashboard: History and Printers now fill the same width as Overview instead of a narrower column; their loading skeletons and the error page match.
 - `/legal/terms` now shows only printkit's own Annex schedule, not every
   sibling kit's, via `@merqo/ui`'s new per-kit `getLegalDocSource`/
   `LegalDocument` scoping. `legal/accept/actions.ts`'s recorded
