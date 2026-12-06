@@ -150,7 +150,7 @@ export function PositionPanel({
     <div
       aria-label={`Editing ${name}`}
       role="group"
-      className="border-foreground/20 space-y-4 rounded-lg border p-4"
+      className="bg-card space-y-4 rounded-xl border p-4 shadow-sm"
     >
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-base font-semibold">

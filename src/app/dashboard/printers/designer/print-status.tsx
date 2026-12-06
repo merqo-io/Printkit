@@ -1,4 +1,4 @@
-import { Button } from "@merqo/ui/primitives";
+import { RefreshCw } from "lucide-react";
 import type { SendTestPrintResult } from "../actions";
 import { LabelsUpgradeMessage } from "@/components/labels-upgrade-message";
 
@@ -38,39 +38,72 @@ const TONE_CLASS = {
   info: "text-muted-foreground text-sm",
 } as const;
 
+export function printBlockReason(printer?: { offline?: boolean }): string {
+  if (!printer) return "Add a printer to this booth to print a test label.";
+  if (printer.offline)
+    return "The printer is offline. Test printing is off until it is back online.";
+  return "";
+}
+
+const PILL = {
+  none: { label: "No printer", dot: "bg-muted-foreground" },
+  offline: { label: "Printer offline", dot: "bg-warning" },
+  online: { label: "Printer online", dot: "bg-success" },
+} as const;
+
+/** Printer state as a dot and a word in the toolbar, with a retry when offline. */
+export function PrinterStatusPill({
+  hasPrinter,
+  offline,
+  onCheckAgain,
+}: {
+  hasPrinter: boolean;
+  offline: boolean;
+  onCheckAgain?: () => void;
+}) {
+  let state: keyof typeof PILL = "online";
+  if (!hasPrinter) state = "none";
+  else if (offline) state = "offline";
+  const { label, dot } = PILL[state];
+  return (
+    <span className="bg-muted text-foreground inline-flex items-center gap-1.5 rounded-full py-1 pr-1 pl-2.5 text-xs font-medium">
+      <span aria-hidden="true" className={`size-2 rounded-full ${dot}`} />
+      {label}
+      {offline && onCheckAgain ? (
+        <button
+          type="button"
+          aria-label="Check again"
+          title="Check again"
+          onClick={onCheckAgain}
+          className="hover:bg-background inline-flex size-6 items-center justify-center rounded-full pointer-coarse:size-11"
+        >
+          <RefreshCw aria-hidden="true" className="size-3.5" />
+        </button>
+      ) : (
+        <span className="pr-1.5" />
+      )}
+    </span>
+  );
+}
+
+/** The blocker is read out to assistive tech; sighted users get it as the Print test tooltip. */
 export function PrintStatus({
   blocker,
   outcome,
-  onCheckAgain,
   standardLabelOnly,
 }: {
   blocker: string;
   outcome: PrintOutcome;
-  onCheckAgain?: () => void;
   standardLabelOnly?: boolean;
 }) {
   return (
     <div id="designer-print-status" className="space-y-1">
-      <p className="text-muted-foreground text-sm">
+      <p className="sr-only">
         The preview uses the printer renderer and does not print. Print test
-        label saves your changes first, then sends a sample order to this
-        booth&apos;s printer.
+        saves your changes first, then sends a sample order to this booth&apos;s
+        printer.
+        {blocker && ` ${blocker}`}
       </p>
-      {blocker && (
-        <p className="text-muted-foreground flex flex-wrap items-center gap-2 text-sm">
-          {blocker}
-          {onCheckAgain && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onCheckAgain}
-            >
-              Check again
-            </Button>
-          )}
-        </p>
-      )}
       {standardLabelOnly && (
         <p className="text-muted-foreground text-sm">
           This printer prints the standard label; designs apply to label

@@ -81,7 +81,7 @@ describe("sticker designer prototype", () => {
     );
     expect(screen.queryByRole("note")).not.toBeInTheDocument();
   });
-  it("suggests Match printer size when a resize is rejected and a printer is paired", () => {
+  it("shrinks below the field extents without an error when a printer is paired", () => {
     render(
       <StickerDesigner
         initialTemplate={defaultStickerTemplate}
@@ -97,9 +97,8 @@ describe("sticker designer prototype", () => {
       target: { value: "20" },
     });
     fireEvent.blur(screen.getByLabelText("Width (mm)"));
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      /Press "Match printer size"/,
-    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Width (mm)")).toHaveValue(20);
   });
   it("fits the design to the printer label with Match printer size and saves it", async () => {
     save.mockResolvedValueOnce({ ok: true });
@@ -187,15 +186,32 @@ describe("sticker designer prototype", () => {
     fireEvent.keyDown(element, { key: "ArrowUp", shiftKey: true });
     expect(screen.getByLabelText("Top (mm)")).toHaveValue(2);
   });
-  it("rejects a size that would clip fields, and can reset the preview", () => {
+  it("shrinks a size past the field extents, keeps fields inside, and undoes in one step", () => {
+    render(<StickerDesigner />);
+    const width = screen.getByLabelText("Width (mm)");
+    const left = () => screen.getByLabelText("Left (mm)");
+    const before = (left() as HTMLInputElement).value;
+    fireEvent.click(
+      screen.getByRole("button", { name: "Select Order number" }),
+    );
+    fireEvent.change(width, { target: { value: "20" } });
+    fireEvent.blur(width);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Width (mm)")).toHaveValue(20);
+    const x = Number((left() as HTMLInputElement).value);
+    expect(x).toBeGreaterThanOrEqual(2);
+    expect(x).toBeLessThanOrEqual(18);
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(screen.getByLabelText("Width (mm)")).toHaveValue(40);
+    expect((left() as HTMLInputElement).value).toBe(before);
+  });
+  it("rejects a size outside the allowed range with a clear message, and can reset the preview", () => {
     render(<StickerDesigner />);
     fireEvent.change(screen.getByLabelText("Width (mm)"), {
-      target: { value: "20" },
+      target: { value: "10" },
     });
     fireEvent.blur(screen.getByLabelText("Width (mm)"));
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      /fields extend past the new size.*move or shrink those fields first/i,
-    );
+    expect(screen.getByRole("alert")).toHaveTextContent(/20 to 200 mm wide/);
     expect(screen.getByLabelText("Width (mm)")).toHaveValue(40);
     fireEvent.click(screen.getByRole("button", { name: "Reset preview" }));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
