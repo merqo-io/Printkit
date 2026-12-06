@@ -17,9 +17,8 @@ is online or it is not.
   one action that makes sense next. A booth with no printer offers only
   "Choose a printer". A booth with a printer shows its main action (Printer
   address, Edit serial and key, or, for a Bluetooth printer, the inline Connect printer / Disconnect control from the dashboard-wide bridge provider) and a visible Design label button
-  (not for `vendor_cloud` receipt printers) and a visible Remove printer
-  button and a "More" group with View setup steps and Use a different printer
-  (`printer-actions.tsx`; the confirm is the shared `ConfirmDialog`, Escape or Cancel closes it; the More menu is the shared `DropdownMenu` and focus returns to More, and a failed removal shows its message in the dialog, and "Make a new address" in cloud setup asks the same way). An offline printer also shows
+  (not for `vendor_cloud` receipt printers) and a "More" group with View setup steps and Use a different printer, followed by a visible red Remove printer button with a trash icon
+  (`printer-actions.tsx`; the confirm is the shared `ConfirmDialog`, Escape or Cancel closes it; the More menu is the shared `DropdownMenu` and focus returns to the control that opened it (More or Remove printer), and a failed removal shows its message in the dialog, and "Make a new address" in cloud setup asks the same way). An offline printer also shows
   a one-line check for its type (the virtual printer is told to press Start on its page instead of checking WiFi). With no booths the page lists three numbered
   steps, linking to QKit (`NEXT_PUBLIC_QKIT_URL`, default `https://qkit.merqo.io`).
 - `actions.ts` `sendTestPrint` refuses a second test within 15 seconds and returns `retryAfterSeconds`; the online check uses the printer's catalog id, so a virtual printer gets its longer window.
