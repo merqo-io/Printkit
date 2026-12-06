@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Printers, Add printer and Bluetooth bridge: the "no booths" empty states now say which account you are signed in as and to use the same one in QKit.
+
 - Label designer: tests pin that typing a Width or Length is one Undo entry (size and field positions restored together), and that width then length are two.
 
 - Printers: "Add a booth in QKit" link and a note that booths are added or removed in QKit.

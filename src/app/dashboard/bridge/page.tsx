@@ -19,16 +19,18 @@ function BridgeBody({
   locations,
   preselectedLocationId,
   dryRun,
+  email,
 }: {
   locations: { id: string; label: string }[];
   preselectedLocationId: string | null;
   dryRun: boolean;
+  email?: string;
 }) {
   if (locations.length === 0) {
     return (
       <SetupStepsEmpty
         heading="No booths are ready to print yet."
-        steps={boothPrintingSteps(process.env.NEXT_PUBLIC_QKIT_URL)}
+        steps={boothPrintingSteps(process.env.NEXT_PUBLIC_QKIT_URL, email)}
       />
     );
   }
@@ -72,6 +74,7 @@ export default async function BridgePage({
         <BridgeBody
           locations={locations}
           preselectedLocationId={preselectedLocationId}
+          email={user.email}
           dryRun={dryrun === "1" && process.env.VERCEL_ENV !== "production"}
         />
       </Panel>

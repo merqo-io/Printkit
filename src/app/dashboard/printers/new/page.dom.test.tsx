@@ -3,8 +3,11 @@ import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const listActiveLocations = vi.hoisted(() => vi.fn());
+const session = vi.hoisted(() => ({
+  user: { id: "vendor-a", email: "vendor@example.com" as string | undefined },
+}));
 vi.mock("@/lib/vendor-session", () => ({
-  getVendorSession: async () => ({ user: { id: "vendor-a" } }),
+  getVendorSession: async () => session,
 }));
 vi.mock("@/lib/print-locations", () => ({ listActiveLocations }));
 vi.mock("./printer-picker", () => ({
@@ -25,6 +28,7 @@ function page(location?: string) {
 }
 
 beforeEach(() => {
+  session.user.email = "vendor@example.com";
   listActiveLocations.mockReset().mockResolvedValue(LOCATIONS);
 });
 
@@ -61,5 +65,24 @@ describe("NewPrinterPage", () => {
     for (const link of links) {
       expect(link).toHaveAttribute("href", "https://qkit.merqo.io/");
     }
+  });
+
+  it("names the signed-in account when no booth is ready", async () => {
+    listActiveLocations.mockResolvedValue([]);
+    render(await page());
+
+    expect(
+      screen.getByText(
+        "Signed in as vendor@example.com. Use the same account in QKit.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("omits the account line when the email is unknown", async () => {
+    listActiveLocations.mockResolvedValue([]);
+    session.user.email = undefined;
+    render(await page());
+
+    expect(screen.queryByText(/Signed in as/)).not.toBeInTheDocument();
   });
 });
