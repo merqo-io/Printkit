@@ -93,29 +93,10 @@ export default async function DesignerPage({
         eyebrow="Printers"
         title="Label design"
         back={<PrintersBackLink />}
-        description={`Design a label for ${location.label}.`}
       />
-      {locations.length > 1 && (
-        <nav aria-label="Booths" className="flex flex-wrap gap-2">
-          {locations.map((item) => (
-            <Button
-              key={item.id}
-              asChild
-              size="sm"
-              variant={item.id === location.id ? "default" : "outline"}
-            >
-              <Link
-                href={`/dashboard/printers/designer?location=${item.id}`}
-                aria-current={item.id === location.id ? "page" : undefined}
-              >
-                {item.label}
-              </Link>
-            </Button>
-          ))}
-        </nav>
-      )}
       <StickerDesigner
         key={location.id}
+        booths={locations.map(({ id, label }) => ({ id, label }))}
         locationId={location.id}
         initialTemplate={initial?.data}
         initialLogoUrls={logoUrls}
