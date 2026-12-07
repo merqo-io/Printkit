@@ -68,7 +68,7 @@ export function PrinterStatusPill({
   return (
     <span
       role="status"
-      className="bg-muted text-foreground inline-flex items-center gap-1.5 rounded-full py-1 pr-1 pl-2.5 text-xs font-medium"
+      className="bg-muted text-foreground inline-flex h-9 items-center gap-2 rounded-full pr-1.5 pl-3 text-sm font-medium"
     >
       <span aria-hidden="true" className={`size-2 rounded-full ${dot}`} />
       {label}
@@ -78,12 +78,12 @@ export function PrinterStatusPill({
           aria-label="Check again"
           title="Check again"
           onClick={onCheckAgain}
-          className="hover:bg-background inline-flex size-6 items-center justify-center rounded-full pointer-coarse:size-11"
+          className="hover:bg-background inline-flex size-7 items-center justify-center rounded-full pointer-coarse:size-11"
         >
           <RefreshCw aria-hidden="true" className="size-3.5" />
         </button>
       ) : (
-        <span className="pr-1.5" />
+        <span className="pr-1.5" aria-hidden="true" />
       )}
     </span>
   );

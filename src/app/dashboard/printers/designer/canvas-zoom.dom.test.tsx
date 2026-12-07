@@ -41,6 +41,15 @@ describe("canvas zoom", () => {
     expect(readout()).toHaveTextContent("100%");
   });
 
+  it("keeps the zoom control inside a wrapper that does not stretch to the sidebar", () => {
+    render(<StickerDesigner />);
+    const wrapper = area().parentElement as HTMLElement;
+    expect(wrapper.className).toContain("lg:self-start");
+    expect(wrapper).toContainElement(
+      screen.getByRole("group", { name: "Zoom" }),
+    );
+  });
+
   it("fits a wide label by width", () => {
     render(
       <StickerDesigner

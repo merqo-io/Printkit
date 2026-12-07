@@ -19,7 +19,7 @@ import {
 import { sendTestPrint } from "../actions";
 import { saveStickerDesign } from "./actions";
 import { PrinterFitNotice, type DesignerPrinter } from "./printer-fit-notice";
-import { AddFieldButtons } from "./add-field-buttons";
+import { AddFieldButtons, addableFields } from "./add-field-buttons";
 import { arrowDelta, clampEdit, arrowChange, withValues } from "./sticker-move";
 import { selectionAfterUndo } from "./history-buttons";
 import { useResizeDrag } from "./use-resize-drag";
@@ -33,12 +33,7 @@ import { PreviewDialog } from "./preview-dialog";
 import { focusCanvasElement, neighbourId } from "./element-focus";
 import { rejectedEditMessage } from "./update-error";
 import { FieldChips } from "./field-chips";
-import {
-  discardLogo,
-  LogoPanel,
-  newLogoElement,
-  uploadLogo,
-} from "./logo-panel";
+import { discardLogo, newLogoElement, uploadLogo } from "./logo-panel";
 import {
   useEffect,
   useMemo,
@@ -75,6 +70,7 @@ export function StickerDesigner({
   const [template, setTemplate] = useState<StickerTemplate>(start);
   const [selectedId, setSelectedId] = useState(start.elements[0].id);
   const [error, setError] = useState("");
+  const [logoError, setLogoError] = useState("");
   const [history, setHistory] = useState<StickerTemplate[]>([]);
   const [rendering, setRendering] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -271,6 +267,8 @@ export function StickerDesigner({
       element.kind === "logo",
   );
 
+  const addable = addableFields(template).length > 0;
+
   const forgetLogoUrl = (path: string) =>
     setLogoUrls((urls) =>
       Object.fromEntries(Object.entries(urls).filter(([key]) => key !== path)),
@@ -279,11 +277,11 @@ export function StickerDesigner({
   async function chooseLogo(file: File) {
     if (!locationId) return;
     setUploading(true);
-    setError("");
+    setLogoError("");
     const result = await uploadLogo(locationId, file);
     setUploading(false);
     if (!result.ok) {
-      setError(result.error);
+      setLogoError(result.error);
       return;
     }
     setLogoUrls((urls) => ({ ...urls, [result.path]: result.url }));
@@ -333,7 +331,7 @@ export function StickerDesigner({
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       <DesignerToolbar
         template={template}
         onResize={update}
@@ -355,12 +353,21 @@ export function StickerDesigner({
         onSave={() => void save()}
         onRender={renderPreview}
         onPrint={() => void printTest()}
+        hasLogo={Boolean(logo)}
+        uploading={uploading}
+        canRemoveLogo={template.elements.length > 1}
+        onLogoFile={(file) => void chooseLogo(file)}
+        onRemoveLogo={() => logo && removeElement(logo)}
       />
-      <PrintStatus
-        blocker={locationId ? printBlocker : ""}
-        standardLabelOnly={printer?.connector === "vendor_cloud"}
-        outcome={printOutcome}
-      />
+      {/* One line is always reserved so a status or error never shifts the editor. */}
+      <div className="min-h-5 space-y-1 px-1">
+        <PrintStatus
+          blocker={locationId ? printBlocker : ""}
+          standardLabelOnly={printer?.connector === "vendor_cloud"}
+          outcome={printOutcome}
+        />
+        <FormError message={logoError} />
+      </div>
       <PreviewDialog
         open={previewOpen}
         onOpenChange={(open) => {
@@ -374,7 +381,7 @@ export function StickerDesigner({
         heightMm={template.heightMm}
       />
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="relative">
+        <div className="relative lg:self-start">
           <section
             ref={areaRef}
             aria-label="Sticker preview"
@@ -477,30 +484,23 @@ export function StickerDesigner({
               Select a field on the sticker or in the list to edit it.
             </p>
           )}
-          <details open className="bg-card rounded-xl border p-4 shadow-sm">
-            <summary className="cursor-pointer text-sm font-semibold pointer-coarse:min-h-11">
-              Add to label
-            </summary>
-            <div className="mt-3 space-y-4">
-              <AddFieldButtons
-                template={template}
-                onAdd={(element) => {
-                  update({
-                    ...template,
-                    elements: [...template.elements, element],
-                  });
-                  setSelectedId(element.id);
-                }}
-              />
-              {locationId && (
-                <LogoPanel
-                  hasLogo={Boolean(logo)}
-                  uploading={uploading}
-                  onFile={(file) => void chooseLogo(file)}
+          {addable && (
+            <div className="bg-card rounded-xl border p-4 shadow-sm">
+              <h2 className="text-sm font-semibold">Add field</h2>
+              <div className="mt-3">
+                <AddFieldButtons
+                  template={template}
+                  onAdd={(element) => {
+                    update({
+                      ...template,
+                      elements: [...template.elements, element],
+                    });
+                    setSelectedId(element.id);
+                  }}
                 />
-              )}
+              </div>
             </div>
-          </details>
+          )}
           {/* Space is always reserved so a message never pushes the page taller. */}
           <div className="h-[4.5rem] overflow-y-auto">
             {!previewOpen && <FormError message={error} />}

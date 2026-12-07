@@ -1,0 +1,115 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Upload } from "lucide-react";
+import { Button } from "@merqo/ui/primitives";
+
+export const LOGO_HINT =
+  "PNG or JPEG, up to 512 KB and 1024 by 1024 pixels. The logo prints as a black and white image.";
+
+/**
+ * Toolbar entry for the label logo. Without a logo it opens the file picker straight away; with one
+ * it opens a small panel for Replace and Remove, so the hint and both actions live in one place.
+ */
+export function LogoButton({
+  hasLogo,
+  uploading,
+  canRemove,
+  onFile,
+  onRemove,
+}: {
+  hasLogo: boolean;
+  uploading: boolean;
+  canRemove: boolean;
+  onFile: (file: File) => void;
+  onRemove: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const wrapper = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: PointerEvent) => {
+      if (!wrapper.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
+
+  const label = hasLogo ? "Replace logo" : "Upload logo";
+  const pickFile = () => {
+    setOpen(false);
+    input.current?.click();
+  };
+
+  return (
+    <div ref={wrapper} className="relative">
+      <Button
+        type="button"
+        variant="outline"
+        className="h-9"
+        title={hasLogo ? "Replace or remove the logo" : LOGO_HINT}
+        aria-haspopup={hasLogo ? "dialog" : undefined}
+        aria-expanded={hasLogo ? open : undefined}
+        disabled={uploading}
+        onClick={hasLogo ? () => setOpen((value) => !value) : pickFile}
+      >
+        <Upload aria-hidden="true" className="size-4" />
+        {uploading ? "Uploading…" : "Logo"}
+      </Button>
+      <input
+        ref={input}
+        aria-label={label}
+        type="file"
+        accept="image/png,image/jpeg"
+        disabled={uploading}
+        tabIndex={-1}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file) onFile(file);
+        }}
+        className="sr-only"
+      />
+      {open && hasLogo && (
+        <div
+          role="dialog"
+          aria-label="Logo"
+          className="bg-card absolute top-full right-0 z-20 mt-2 w-64 space-y-3 rounded-xl border p-3 shadow-md"
+        >
+          <p className="text-muted-foreground text-xs">{LOGO_HINT}</p>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={pickFile}
+            >
+              Replace
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!canRemove}
+              onClick={() => {
+                setOpen(false);
+                onRemove();
+              }}
+            >
+              Remove
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
