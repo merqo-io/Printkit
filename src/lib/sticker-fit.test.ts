@@ -100,3 +100,30 @@ describe("fitTemplateToSize", () => {
     );
   });
 });
+
+describe("fitTemplateToSize with custom text", () => {
+  it("scales a text element like a field and keeps the template valid", () => {
+    const text = {
+      id: "30000000-0000-4000-8000-000000000001",
+      kind: "text" as const,
+      text: "Thank you!",
+      xMm: 3,
+      yMm: 3,
+      widthMm: 34,
+      heightMm: 8,
+      fontSizeMm: 5,
+      bold: false,
+      align: "left" as const,
+    };
+    const fitted = fitTemplateToSize(
+      { ...defaultStickerTemplate, elements: [text] },
+      80,
+      120,
+    );
+    expect(fitted.elements[0]).toMatchObject({
+      kind: "text",
+      text: "Thank you!",
+    });
+    expect(stickerTemplateSchema.safeParse(fitted).success).toBe(true);
+  });
+});

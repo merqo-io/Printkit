@@ -95,7 +95,9 @@ const inside = (
  * Pulls every element that sticks out of the printable area back inside, so
  * a resize is never rejected: boxes slide inward first and only shrink when
  * they are bigger than the area. Elements already inside are left untouched,
- * and a text box never keeps a font taller than its own height.
+ * and a text box never keeps a font taller than its own height. Locked
+ * elements are not exempt: one left outside would get the whole template
+ * rejected, so they move only when they do not fit.
  */
 export function fitElementsToSize(template: StickerTemplate): StickerTemplate {
   const { widthMm, heightMm, marginMm: m } = template;

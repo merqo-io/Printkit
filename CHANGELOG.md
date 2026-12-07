@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Sticker templates: new `text` element for fixed vendor text (1-80 characters, up to 5 per sticker), rendered with the same font, wrapping, alignment and auto-fit as field text. Elements are drawn in array order, later on top. Every element also accepts optional `hidden` (skipped in preview and print, and no longer blocks the queue-number slot) and `locked` (editor-only) flags. Data and rendering only; the designer UI comes later.
 - Printers, Add printer and Bluetooth bridge: the "no booths" empty states now say which account you are signed in as and to use the same one in QKit.
 
 - Label designer: tests pin that typing a Width or Length is one Undo entry (size and field positions restored together), and that width then length are two.
