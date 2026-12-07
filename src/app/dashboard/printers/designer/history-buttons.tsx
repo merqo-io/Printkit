@@ -12,7 +12,7 @@ export function selectionAfterUndo(
 }
 
 const iconButton =
-  "hover:bg-muted text-foreground inline-flex size-9 items-center justify-center rounded-md disabled:opacity-40 pointer-coarse:size-11";
+  "border-input hover:bg-muted text-foreground inline-flex size-9 items-center justify-center rounded-md border disabled:opacity-40 pointer-coarse:size-11";
 
 export function HistoryButtons({
   canUndo,
@@ -24,11 +24,11 @@ export function HistoryButtons({
   onReset: () => void;
 }) {
   return (
-    <div className="flex items-center">
+    <div className="flex items-center gap-1">
       <button
         type="button"
         aria-label="Undo"
-        title="Undo"
+        title="Undo the last change"
         disabled={!canUndo}
         className={iconButton}
         onClick={onUndo}

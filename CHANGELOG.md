@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Label designer: the toolbar is grouped into Booth, Label size (Width and Length with mm beside each narrow box), printer status, then Undo and Reset, and Logo, Preview, Print test and Save, with even spacing and one button height. Logo upload moved from the Add card into a toolbar Logo button (Replace and Remove once a logo exists). The zoom control now sits on the canvas card with no empty gap below it.
+
+### Removed
+
+- Label designer: "Add Queue position" is no longer offered. Saved designs that already contain it still render, select and delete.
+
 ### Added
 
 - Sticker templates: new `text` element for fixed vendor text (1-80 characters, up to 5 per sticker), rendered with the same font, wrapping, alignment and auto-fit as field text. Elements are drawn in array order, later on top. Every element also accepts optional `hidden` (skipped in preview and print, and no longer blocks the queue-number slot) and `locked` (editor-only) flags. Data and rendering only; the designer UI comes later.
