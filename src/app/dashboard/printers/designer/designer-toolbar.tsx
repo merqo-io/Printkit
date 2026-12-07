@@ -134,7 +134,7 @@ export function DesignerToolbar({
             onClick={onRender}
             disabled={rendering}
           >
-            {rendering ? "Rendering…" : "Preview"}
+            {rendering ? "Renderingâ€¦" : "Preview"}
           </Button>
           {canSave && (
             <span title={printBlocker || undefined}>
@@ -147,7 +147,7 @@ export function DesignerToolbar({
                 disabled={printing || saving || printDisabled}
                 aria-describedby="designer-print-status"
               >
-                {printing ? "Sending…" : "Print test"}
+                {printing ? "Sendingâ€¦" : "Print test"}
               </Button>
             </span>
           )}
@@ -159,7 +159,7 @@ export function DesignerToolbar({
               disabled={saving}
               onClick={onSave}
             >
-              {saving ? "Saving…" : "Save"}
+              {saving ? "Savingâ€¦" : "Save"}
             </Button>
           )}
         </div>
