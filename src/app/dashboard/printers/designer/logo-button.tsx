@@ -4,8 +4,26 @@ import { useEffect, useRef, useState } from "react";
 import { Upload } from "lucide-react";
 import { Button } from "@merqo/ui/primitives";
 
+export const LOGO_HINT_ID = "designer-logo-hint";
+
 export const LOGO_HINT =
   "PNG or JPEG, up to 512 KB and 1024 by 1024 pixels. The logo prints as a black and white image.";
+
+/** Visible limits under the toolbar while there is no logo; the Logo button points at it. */
+export function LogoHint({
+  hasBooth,
+  hasLogo,
+}: {
+  hasBooth: boolean;
+  hasLogo: boolean;
+}) {
+  if (!hasBooth || hasLogo) return null;
+  return (
+    <p id={LOGO_HINT_ID} className="text-muted-foreground text-xs">
+      Logo: {LOGO_HINT}
+    </p>
+  );
+}
 
 /**
  * Toolbar entry for the label logo. Without a logo it opens the file picker straight away; with one
@@ -66,14 +84,21 @@ export function LogoButton({
       ref={wrapper}
       className="relative"
       onBlur={(event) => {
-        if (!wrapper.current?.contains(event.relatedTarget)) setOpen(false);
+        // A null relatedTarget (a click that does not focus the button on macOS Safari and Firefox)
+        // must not close the panel, or the click on Replace or Remove would be lost.
+        const next = event.relatedTarget;
+        if (next && !wrapper.current?.contains(next)) setOpen(false);
       }}
       onDragOver={(event) => {
         if (uploading) return;
         event.preventDefault();
         setDragging(true);
       }}
-      onDragLeave={() => setDragging(false)}
+      onDragLeave={(event) => {
+        if (event.currentTarget.contains(event.relatedTarget as Node | null))
+          return;
+        setDragging(false);
+      }}
       onDrop={(event) => {
         event.preventDefault();
         setDragging(false);
@@ -89,7 +114,7 @@ export function LogoButton({
         className="data-[dragging=true]:bg-muted data-[dragging=true]:border-foreground h-9 pointer-coarse:h-11"
         title={hasLogo ? "Replace or remove the logo" : LOGO_HINT}
         aria-label={label}
-        aria-describedby={hasLogo ? undefined : "designer-logo-hint"}
+        aria-describedby={hasLogo ? undefined : LOGO_HINT_ID}
         aria-haspopup={hasLogo ? "dialog" : undefined}
         aria-expanded={hasLogo ? open : undefined}
         disabled={uploading}
@@ -98,11 +123,6 @@ export function LogoButton({
         <Upload aria-hidden="true" className="size-4" />
         {uploading ? "Uploading…" : "Logo"}
       </Button>
-      {!hasLogo && (
-        <span id="designer-logo-hint" className="sr-only">
-          {LOGO_HINT}
-        </span>
-      )}
       <input
         ref={input}
         aria-hidden="true"

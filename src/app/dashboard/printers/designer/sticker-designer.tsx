@@ -29,6 +29,7 @@ import { useCanvasZoom } from "./canvas-zoom";
 import { ZoomControls } from "./zoom-controls";
 import type { Booth } from "./booth-switcher";
 import { startTemplateFor } from "@/lib/sticker-start";
+import { LogoHint } from "./logo-button";
 import { PreviewDialog } from "./preview-dialog";
 import { focusCanvasElement, neighbourId } from "./element-focus";
 import { rejectedEditMessage } from "./update-error";
@@ -276,6 +277,11 @@ export function StickerDesigner({
 
   async function chooseLogo(file: File) {
     if (!locationId) return;
+    // Dropped files skip the picker's accept filter, so the type is checked here too.
+    if (!["image/png", "image/jpeg"].includes(file.type)) {
+      setLogoError("The logo must be a PNG or JPEG.");
+      return;
+    }
     setUploading(true);
     setLogoError("");
     const result = await uploadLogo(locationId, file);
@@ -365,6 +371,7 @@ export function StickerDesigner({
           standardLabelOnly={printer?.connector === "vendor_cloud"}
           outcome={printOutcome}
         />
+        <LogoHint hasBooth={Boolean(locationId)} hasLogo={Boolean(logo)} />
         {saved && (
           <p role="status" className="text-muted-foreground text-xs">
             Design saved for this booth.

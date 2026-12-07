@@ -807,6 +807,58 @@ describe("sticker designer prototype", () => {
       expect(button).toHaveAccessibleDescription(/512 KB/);
       expect(fileInput()).toHaveAttribute("aria-hidden", "true");
     });
+    it("shows the limits as visible text while no logo exists", async () => {
+      upload.mockResolvedValueOnce({
+        ok: true,
+        path: first,
+        url: "https://signed/1",
+      });
+      render(<StickerDesigner locationId="booth" />);
+      expect(screen.getByText(/512 KB and 1024 by 1024/)).toBeVisible();
+      pick("Upload logo");
+      await screen.findByAltText("Logo");
+      expect(document.getElementById("designer-logo-hint")).toBeNull();
+    });
+    it("keeps the panel open when a click blurs it with no related target", async () => {
+      upload.mockResolvedValueOnce({
+        ok: true,
+        path: first,
+        url: "https://signed/1",
+      });
+      render(<StickerDesigner locationId="booth" />);
+      pick("Upload logo");
+      await screen.findByAltText("Logo");
+      fireEvent.click(screen.getByRole("button", { name: "Replace logo" }));
+      fireEvent.blur(screen.getByRole("button", { name: "Replace" }), {
+        relatedTarget: null,
+      });
+      expect(screen.getByRole("dialog", { name: "Logo" })).toBeInTheDocument();
+    });
+    it("keeps the drop highlight while the pointer crosses the button's children", () => {
+      render(<StickerDesigner locationId="booth" />);
+      const button = screen.getByRole("button", { name: "Upload logo" });
+      fireEvent.dragOver(button);
+      // jsdom's drag events carry no relatedTarget, so a MouseEvent of the same name stands in.
+      fireEvent(
+        button,
+        new MouseEvent("dragleave", {
+          bubbles: true,
+          relatedTarget: button.firstElementChild,
+        }),
+      );
+      expect(button).toHaveAttribute("data-dragging", "true");
+    });
+    it("rejects a dropped file that is not a PNG or JPEG without uploading", () => {
+      upload.mockClear();
+      render(<StickerDesigner locationId="booth" />);
+      fireEvent.drop(screen.getByRole("button", { name: "Upload logo" }), {
+        dataTransfer: {
+          files: [new File(["x"], "logo.gif", { type: "image/gif" })],
+        },
+      });
+      expect(screen.getByRole("alert")).toHaveTextContent("PNG or JPEG");
+      expect(upload).not.toHaveBeenCalled();
+    });
     it("accepts a file dropped on the Logo button and highlights it on dragover", async () => {
       upload.mockResolvedValueOnce({
         ok: true,
