@@ -10,6 +10,7 @@ export const LOGO_HINT =
 /**
  * Toolbar entry for the label logo. Without a logo it opens the file picker straight away; with one
  * it opens a small panel for Replace and Remove, so the hint and both actions live in one place.
+ * Image files can also be dropped on the button.
  */
 export function LogoButton({
   hasLogo,
@@ -25,16 +26,22 @@ export function LogoButton({
   onRemove: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const wrapper = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
+    panel.current?.querySelector("button")?.focus();
     const close = (event: PointerEvent) => {
       if (!wrapper.current?.contains(event.target as Node)) setOpen(false);
     };
     const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      trigger.current?.focus();
     };
     document.addEventListener("pointerdown", close);
     document.addEventListener("keydown", escape);
@@ -45,18 +52,44 @@ export function LogoButton({
   }, [open]);
 
   const label = hasLogo ? "Replace logo" : "Upload logo";
-  const pickFile = () => {
+  const closeToTrigger = () => {
     setOpen(false);
+    trigger.current?.focus();
+  };
+  const pickFile = () => {
+    closeToTrigger();
     input.current?.click();
   };
 
   return (
-    <div ref={wrapper} className="relative">
+    <div
+      ref={wrapper}
+      className="relative"
+      onBlur={(event) => {
+        if (!wrapper.current?.contains(event.relatedTarget)) setOpen(false);
+      }}
+      onDragOver={(event) => {
+        if (uploading) return;
+        event.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={(event) => {
+        event.preventDefault();
+        setDragging(false);
+        const file = event.dataTransfer.files[0];
+        if (file && !uploading) onFile(file);
+      }}
+    >
       <Button
+        ref={trigger}
         type="button"
         variant="outline"
-        className="h-9"
+        data-dragging={dragging}
+        className="data-[dragging=true]:bg-muted data-[dragging=true]:border-foreground h-9 pointer-coarse:h-11"
         title={hasLogo ? "Replace or remove the logo" : LOGO_HINT}
+        aria-label={label}
+        aria-describedby={hasLogo ? undefined : "designer-logo-hint"}
         aria-haspopup={hasLogo ? "dialog" : undefined}
         aria-expanded={hasLogo ? open : undefined}
         disabled={uploading}
@@ -65,9 +98,14 @@ export function LogoButton({
         <Upload aria-hidden="true" className="size-4" />
         {uploading ? "Uploading…" : "Logo"}
       </Button>
+      {!hasLogo && (
+        <span id="designer-logo-hint" className="sr-only">
+          {LOGO_HINT}
+        </span>
+      )}
       <input
         ref={input}
-        aria-label={label}
+        aria-hidden="true"
         type="file"
         accept="image/png,image/jpeg"
         disabled={uploading}
@@ -81,9 +119,10 @@ export function LogoButton({
       />
       {open && hasLogo && (
         <div
+          ref={panel}
           role="dialog"
           aria-label="Logo"
-          className="bg-card absolute top-full right-0 z-20 mt-2 w-64 space-y-3 rounded-xl border p-3 shadow-md"
+          className="bg-card absolute top-full left-0 z-20 mt-2 w-64 max-w-[calc(100vw-2rem)] space-y-3 rounded-xl border p-3 shadow-md lg:right-0 lg:left-auto"
         >
           <p className="text-muted-foreground text-xs">{LOGO_HINT}</p>
           <div className="flex gap-2">
@@ -101,7 +140,7 @@ export function LogoButton({
               size="sm"
               disabled={!canRemove}
               onClick={() => {
-                setOpen(false);
+                closeToTrigger();
                 onRemove();
               }}
             >

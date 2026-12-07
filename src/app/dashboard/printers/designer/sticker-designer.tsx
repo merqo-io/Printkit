@@ -339,7 +339,6 @@ export function StickerDesigner({
         locationId={locationId}
         canSave={Boolean(locationId)}
         saving={saving}
-        saved={saved}
         rendering={rendering}
         printing={printing}
         printDisabled={Boolean(printBlocker)}
@@ -366,6 +365,11 @@ export function StickerDesigner({
           standardLabelOnly={printer?.connector === "vendor_cloud"}
           outcome={printOutcome}
         />
+        {saved && (
+          <p role="status" className="text-muted-foreground text-xs">
+            Design saved for this booth.
+          </p>
+        )}
         <FormError message={logoError} />
       </div>
       <PreviewDialog

@@ -270,9 +270,9 @@ describe("sticker designer prototype", () => {
     save.mockResolvedValueOnce({ ok: true });
     render(<StickerDesigner locationId="booth" />);
     fireEvent.click(screen.getByRole("button", { name: "Save design" }));
-    expect(
-      await screen.findByText("Design saved for this booth."),
-    ).toBeInTheDocument();
+    const savedNote = await screen.findByText("Design saved for this booth.");
+    expect(savedNote).toBeInTheDocument();
+    expect(screen.getByRole("toolbar")).not.toContainElement(savedNote);
     expect(save).toHaveBeenCalledWith(
       "booth",
       expect.objectContaining({ widthMm: 40 }),
@@ -734,27 +734,34 @@ describe("sticker designer prototype", () => {
       "22222222-2222-4222-8222-222222222222",
       "33333333-3333-4333-8333-333333333333",
     );
-    const pick = (label: string) =>
-      fireEvent.change(screen.getByLabelText(label), {
+    const fileInput = () =>
+      document.querySelector('input[type="file"]') as HTMLInputElement;
+    const pick = (label: string) => {
+      expect(
+        within(screen.getByRole("toolbar")).getByRole("button", {
+          name: label,
+        }),
+      ).toBeInTheDocument();
+      fireEvent.change(fileInput(), {
         target: {
           files: [
             new File([new Uint8Array([1])], "logo.png", { type: "image/png" }),
           ],
         },
       });
+    };
 
     it("opens the file picker from the toolbar Logo button and shows the format hint as its tooltip", () => {
       render(<StickerDesigner locationId="booth" />);
       const toolbar = screen.getByRole("toolbar", { name: "Label design" });
-      const button = within(toolbar).getByRole("button", { name: "Logo" });
+      const button = within(toolbar).getByRole("button", {
+        name: "Upload logo",
+      });
       expect(button).toHaveAttribute(
         "title",
         expect.stringContaining("512 KB"),
       );
-      const clicked = vi.spyOn(
-        screen.getByLabelText("Upload logo") as HTMLInputElement,
-        "click",
-      );
+      const clicked = vi.spyOn(fileInput(), "click");
       fireEvent.click(button);
       expect(clicked).toHaveBeenCalled();
     });
@@ -768,14 +775,11 @@ describe("sticker designer prototype", () => {
       render(<StickerDesigner locationId="booth" />);
       const logoButton = () =>
         within(screen.getByRole("toolbar")).getByRole("button", {
-          name: "Logo",
+          name: "Replace logo",
         });
       pick("Upload logo");
       await screen.findByAltText("Logo");
-      const clicked = vi.spyOn(
-        screen.getByLabelText("Replace logo") as HTMLInputElement,
-        "click",
-      );
+      const clicked = vi.spyOn(fileInput(), "click");
       fireEvent.click(logoButton());
       const panel = screen.getByRole("dialog", { name: "Logo" });
       expect(panel).toHaveTextContent("black and white");
@@ -797,9 +801,77 @@ describe("sticker designer prototype", () => {
       expect(screen.queryByAltText("Logo")).not.toBeInTheDocument();
       expect(removeLogo).toHaveBeenCalledWith("booth", first);
     });
+    it("keeps the limits readable to screen readers while no logo exists", () => {
+      render(<StickerDesigner locationId="booth" />);
+      const button = screen.getByRole("button", { name: "Upload logo" });
+      expect(button).toHaveAccessibleDescription(/512 KB/);
+      expect(fileInput()).toHaveAttribute("aria-hidden", "true");
+    });
+    it("accepts a file dropped on the Logo button and highlights it on dragover", async () => {
+      upload.mockResolvedValueOnce({
+        ok: true,
+        path: first,
+        url: "https://signed/1",
+      });
+      render(<StickerDesigner locationId="booth" />);
+      const button = screen.getByRole("button", { name: "Upload logo" });
+      fireEvent.dragOver(button);
+      expect(button).toHaveAttribute("data-dragging", "true");
+      fireEvent.dragLeave(button);
+      expect(button).toHaveAttribute("data-dragging", "false");
+      fireEvent.drop(button, {
+        dataTransfer: {
+          files: [
+            new File([new Uint8Array([1])], "logo.png", { type: "image/png" }),
+          ],
+        },
+      });
+      await screen.findByAltText("Logo");
+      expect(upload).toHaveBeenCalled();
+    });
+    it("moves focus into the panel, returns it on Escape and closes on Tab out", async () => {
+      upload.mockResolvedValueOnce({
+        ok: true,
+        path: first,
+        url: "https://signed/1",
+      });
+      render(<StickerDesigner locationId="booth" />);
+      pick("Upload logo");
+      await screen.findByAltText("Logo");
+      const trigger = screen.getByRole("button", { name: "Replace logo" });
+      fireEvent.click(trigger);
+      const panel = screen.getByRole("dialog", { name: "Logo" });
+      await waitFor(() =>
+        expect(
+          within(panel).getByRole("button", { name: "Replace" }),
+        ).toHaveFocus(),
+      );
+      fireEvent.keyDown(document, { key: "Escape" });
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(trigger).toHaveFocus();
+      fireEvent.click(trigger);
+      fireEvent.blur(screen.getByRole("button", { name: "Replace" }), {
+        relatedTarget: document.body,
+      });
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    it("returns focus to the Logo button after Remove", async () => {
+      upload.mockResolvedValueOnce({
+        ok: true,
+        path: first,
+        url: "https://signed/1",
+      });
+      removeLogo.mockResolvedValue({ ok: true, kept: false });
+      render(<StickerDesigner locationId="booth" />);
+      pick("Upload logo");
+      await screen.findByAltText("Logo");
+      fireEvent.click(screen.getByRole("button", { name: "Replace logo" }));
+      fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+      expect(screen.getByRole("button", { name: "Upload logo" })).toHaveFocus();
+    });
     it("offers no upload without a booth", () => {
       render(<StickerDesigner />);
-      expect(screen.queryByRole("button", { name: "Logo" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Upload logo" })).toBeNull();
       expect(screen.queryByLabelText("Upload logo")).not.toBeInTheDocument();
     });
     it("uploads a logo, shows it in the preview and replaces it", async () => {
@@ -853,7 +925,9 @@ describe("sticker designer prototype", () => {
       fireEvent.click(screen.getByRole("button", { name: "Remove logo" }));
       expect(screen.queryByAltText("Logo")).not.toBeInTheDocument();
       expect(removeLogo).toHaveBeenCalledWith("booth", first);
-      expect(screen.getByLabelText("Upload logo")).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Upload logo" }),
+      ).toBeInTheDocument();
     });
     it("keeps showing a logo the server kept when the removal is undone", async () => {
       upload.mockResolvedValueOnce({

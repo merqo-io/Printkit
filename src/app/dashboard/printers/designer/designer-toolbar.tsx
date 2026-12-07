@@ -39,7 +39,6 @@ export function DesignerToolbar({
   locationId,
   canSave,
   saving,
-  saved,
   rendering,
   printing,
   printDisabled,
@@ -65,7 +64,6 @@ export function DesignerToolbar({
   locationId?: string;
   canSave: boolean;
   saving: boolean;
-  saved: boolean;
   rendering: boolean;
   printing: boolean;
   printDisabled: boolean;
@@ -108,11 +106,6 @@ export function DesignerToolbar({
       )}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 lg:ml-auto">
         <div className="flex items-center gap-2">
-          {saved && (
-            <span role="status" className="text-muted-foreground text-xs">
-              Design saved for this booth.
-            </span>
-          )}
           <HistoryButtons canUndo={canUndo} onUndo={onUndo} onReset={onReset} />
         </div>
         {divider}
@@ -129,7 +122,7 @@ export function DesignerToolbar({
           <Button
             type="button"
             variant="outline"
-            className="h-9"
+            className="h-9 pointer-coarse:h-11"
             aria-label="Render print preview"
             onClick={onRender}
             disabled={rendering}
@@ -141,7 +134,7 @@ export function DesignerToolbar({
               <Button
                 type="button"
                 variant="outline"
-                className="h-9"
+                className="h-9 pointer-coarse:h-11"
                 aria-label="Print test label"
                 onClick={onPrint}
                 disabled={printing || saving || printDisabled}
@@ -154,7 +147,7 @@ export function DesignerToolbar({
           {canSave && (
             <Button
               type="button"
-              className="h-9"
+              className="h-9 pointer-coarse:h-11"
               aria-label="Save design"
               disabled={saving}
               onClick={onSave}
