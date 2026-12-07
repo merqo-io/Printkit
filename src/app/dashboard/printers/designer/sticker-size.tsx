@@ -1,8 +1,8 @@
 import type { StickerTemplate } from "@/lib/sticker-template";
 
 const FIELDS = [
-  ["widthMm", "W", "Width (mm)", "Width across the roll"],
-  ["heightMm", "L", "Length (mm)", "Length along the feed"],
+  ["widthMm", "Width", "Width (mm)", "Width across the roll"],
+  ["heightMm", "Length", "Length (mm)", "Length along the feed"],
 ] as const;
 
 /** Inline size editor for the toolbar; a smaller size moves fields inside instead of failing. */
@@ -14,9 +14,13 @@ export function StickerSize({
   onChange: (value: StickerTemplate) => void;
 }) {
   return (
-    <div className="flex items-center gap-1.5">
+    <div
+      role="group"
+      aria-label="Label size"
+      className="flex items-center gap-2"
+    >
       {FIELDS.map(([key, short, label, hint], index) => (
-        <div key={key} className="flex items-center gap-1.5">
+        <div key={key} className="flex items-center gap-2">
           {index > 0 && (
             <span aria-hidden="true" className="text-muted-foreground text-sm">
               ×
@@ -24,7 +28,7 @@ export function StickerSize({
           )}
           <label
             title={hint}
-            className="text-muted-foreground flex items-center gap-1 text-xs font-medium"
+            className="text-muted-foreground flex items-center gap-1.5 text-sm font-medium"
           >
             <span aria-hidden="true">{short}</span>
             <input
@@ -44,12 +48,14 @@ export function StickerSize({
               onKeyDown={(event) => {
                 if (event.key === "Enter") event.currentTarget.blur();
               }}
-              className="border-input bg-background text-foreground w-16 rounded-md border px-2 py-1.5 text-sm pointer-coarse:min-h-11"
+              className="border-input bg-background text-foreground h-9 w-16 rounded-md border px-2 text-center text-sm tabular-nums pointer-coarse:min-h-11"
             />
+            <span aria-hidden="true" className="text-xs font-normal">
+              mm
+            </span>
           </label>
         </div>
       ))}
-      <span className="text-muted-foreground text-xs">mm</span>
     </div>
   );
 }

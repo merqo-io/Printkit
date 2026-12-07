@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Label designer: the toolbar is grouped into Booth, Label size (Width and Length with mm beside each narrow box), printer status, then Undo and Reset, and Logo, Preview, Print test and Save, with even spacing and one button height. Logo upload moved from the Add card into a toolbar Logo button (Replace and Remove once a logo exists). The zoom control now sits on the canvas card with no empty gap below it.
+
+### Removed
+
+- Label designer: "Add Queue position" is no longer offered. Saved designs that already contain it still render, select and delete.
+
 ### Added
 
 - Printers, Add printer and Bluetooth bridge: the "no booths" empty states now say which account you are signed in as and to use the same one in QKit.
