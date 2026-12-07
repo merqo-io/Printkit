@@ -322,3 +322,5 @@ Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowerc
 printer-info-copy.ts calls a Bluetooth printer's extra requirement a "second device" everywhere, in the badge title and in PRINTER_CHOICE_ADVICE.
 
 `label-layout.ts` adds a "Queue #n" line from `payload.queue_position` (read by `payloadPositiveInt` in `print-job-payload.ts`) between the ticket number and the name with at least 0.5 mm of clear space; absent or invalid values add nothing. Saved designs without a queue field get one through `withQueueFallback` (`render-sticker-label.ts`). Covered by `label-layout-queue.test.ts` and `queue-fallback.test.ts`.
+
+Sticker templates also accept a custom `text` element (fixed vendor text, 1-80 characters, at most 5 per sticker) that renders with the same font, wrapping, alignment and auto-fit as field text. Elements are drawn in array order, so array order is z-order (later on top). Every element takes optional `hidden` (not drawn in preview or print, and it frees the queue-number slot) and `locked` (editor-only; a locked element is still printed) flags.
