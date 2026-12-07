@@ -144,7 +144,7 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   for over 10 minutes (`print_stuck`, `not_claimed`/`not_confirmed`) into
   per-kind `{kind, count, lastAt}` and the 10 newest `recent` rows; it throws
   on a failed read. Reads are capped (1000 events, 200 stuck jobs).
-- `merqo-print-jobs.ts` — `readPrintJobs`: the query and mapping behind `GET /api/merqo/print-jobs`. Newest-first jobs joined to location label, printer name and vendor email (one query each for locations and printers), plus last-24h counts per status.
+- `merqo-print-jobs.ts` ï¿½ `readPrintJobs`: the query and mapping behind `GET /api/merqo/print-jobs`. Newest-first jobs joined to location label, printer name and vendor email (one query each for locations and printers), plus last-24h counts per status.
 - `merqo-vendor-activity.ts` â€” `computeVendorActivity(stats, summary)`: the
   pure payload behind `GET /api/merqo/vendor-activity`. `plan` is always null
   (PrintKit has no paid tier) and `active` means at least one printer. Status
