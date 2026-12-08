@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { TriangleAlert } from "lucide-react";
+import { InfoTooltip } from "@merqo/ui";
 import { Button } from "@merqo/ui/primitives";
 import type { StickerTemplate } from "@/lib/sticker-template";
 import {
@@ -62,51 +63,59 @@ export function StickerSize({
                 </span>
               )}
               <div className="flex flex-col gap-0.5">
-                <label
-                  title={hint}
-                  className="text-muted-foreground flex items-center gap-1.5 text-sm font-medium"
-                >
-                  <span aria-hidden="true" className="max-sm:hidden">
-                    {short}
-                  </span>
-                  <input
-                    aria-label={label}
-                    aria-describedby={hintId}
-                    aria-invalid={invalid || undefined}
-                    type="number"
-                    min={range.min}
-                    max={range.max}
-                    key={`${key}-${template[key]}`}
-                    defaultValue={template[key]}
-                    onChange={(event) => {
-                      const next = event.currentTarget.value;
-                      setDraft((current) => ({ ...current, [key]: next }));
-                    }}
-                    onBlur={(event) => {
-                      const next = event.currentTarget.value;
-                      setDraft((current) => ({ ...current, [key]: undefined }));
-                      onChange({
-                        ...template,
-                        [key]: next === "" ? NaN : Number(next),
-                      });
-                      event.currentTarget.value = String(template[key]);
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") event.currentTarget.blur();
-                    }}
-                    className="border-input bg-background text-foreground aria-invalid:border-destructive h-9 w-14 rounded-md border px-2 text-center text-sm tabular-nums pointer-coarse:min-h-11 sm:w-16"
+                <div className="flex items-center gap-0.5">
+                  <label
+                    title={hint}
+                    className="text-muted-foreground flex items-center gap-1.5 text-sm font-medium"
+                  >
+                    <span aria-hidden="true" className="max-sm:hidden">
+                      {short}
+                    </span>
+                    <input
+                      aria-label={label}
+                      aria-describedby={hintId}
+                      aria-invalid={invalid || undefined}
+                      type="number"
+                      min={range.min}
+                      max={range.max}
+                      key={`${key}-${template[key]}`}
+                      defaultValue={template[key]}
+                      onChange={(event) => {
+                        const next = event.currentTarget.value;
+                        setDraft((current) => ({ ...current, [key]: next }));
+                      }}
+                      onBlur={(event) => {
+                        const next = event.currentTarget.value;
+                        setDraft((current) => ({
+                          ...current,
+                          [key]: undefined,
+                        }));
+                        onChange({
+                          ...template,
+                          [key]: next === "" ? NaN : Number(next),
+                        });
+                        event.currentTarget.value = String(template[key]);
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") event.currentTarget.blur();
+                      }}
+                      className="border-input bg-background text-foreground aria-invalid:border-destructive h-9 w-14 rounded-md border px-2 text-center text-sm tabular-nums pointer-coarse:min-h-11 sm:w-16"
+                    />
+                    <span aria-hidden="true" className="text-xs font-normal">
+                      mm
+                    </span>
+                  </label>
+                  <InfoTooltip
+                    trigger="tap"
+                    ariaLabel={`${short} limits`}
+                    triggerClassName="size-6 pointer-coarse:size-11 shrink-0"
+                    iconClassName="size-4"
+                    content={`${short} can be ${range.min}–${range.max} mm.`}
                   />
-                  <span aria-hidden="true" className="text-xs font-normal">
-                    mm
-                  </span>
-                </label>
+                </div>
                 <p
                   id={hintId}
-                  className={
-                    invalid
-                      ? "text-destructive text-xs"
-                      : "text-muted-foreground text-xs"
-                  }
+                  className={invalid ? "text-destructive text-xs" : "sr-only"}
                 >
                   {invalid ? "Allowed " : ""}
                   {range.min}–{range.max} mm
