@@ -4,7 +4,8 @@ import { names } from "./sticker-content";
 type Element = StickerTemplate["elements"][number];
 
 export function elementName(element: Element): string {
-  return element.kind === "field" ? names[element.field] : "Logo";
+  if (element.kind === "field") return names[element.field];
+  return element.kind === "text" ? "Text" : "Logo";
 }
 
 export function removeBlockedReason(kind: Element["kind"]): string {

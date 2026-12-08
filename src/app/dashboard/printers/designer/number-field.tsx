@@ -16,6 +16,7 @@ export function NumberField({
   step = "0.5",
   min,
   accepts = () => true,
+  disabled = false,
   onCommit,
 }: {
   label: string;
@@ -24,6 +25,7 @@ export function NumberField({
   min?: string;
   /** A typed number that is already fine is applied at once; others wait for blur or Enter. */
   accepts?: (value: number) => boolean;
+  disabled?: boolean;
   onCommit: (value: number, continuing: boolean) => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
@@ -56,6 +58,7 @@ export function NumberField({
       type="number"
       step={step}
       min={min}
+      disabled={disabled}
       value={draft ?? String(value)}
       onChange={(event) => type(event.target.value)}
       onBlur={commit}
@@ -65,7 +68,7 @@ export function NumberField({
           commit();
         }
       }}
-      className={inputClass}
+      className={`${inputClass} disabled:cursor-not-allowed disabled:opacity-50`}
     />
   );
 }
