@@ -98,7 +98,7 @@ export function PrinterStatusPill({
   );
 }
 
-/** The blocker is read out to assistive tech; sighted users get it as the Print test tooltip. */
+/** The blocker is read out to assistive tech; sighted users get it as the Print test tooltip, since the header status pill already shows the printer state. */
 export function PrintStatus({
   blocker,
   outcome,
@@ -116,10 +116,7 @@ export function PrintStatus({
         printer.
       </p>
       {blocker && (
-        <p
-          data-testid="print-blocker"
-          className="text-muted-foreground text-xs"
-        >
+        <p data-testid="print-blocker" className="sr-only">
           {blocker}
         </p>
       )}
