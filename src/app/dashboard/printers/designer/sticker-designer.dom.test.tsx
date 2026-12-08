@@ -63,7 +63,7 @@ describe("sticker designer prototype", () => {
     expect(screen.getByLabelText("Width (mm)")).toHaveValue(50);
     expect(screen.getByLabelText("Length (mm)")).toHaveValue(30);
   });
-  it("warns when the printer label size differs from the design, and shows nothing when it matches", () => {
+  it("shows a Match chip when the printer label size differs, and nothing when it matches", () => {
     const printer = {
       model: "FP-N20W",
       connector: "cloud_poll",
@@ -76,9 +76,18 @@ describe("sticker designer prototype", () => {
         printer={printer}
       />,
     );
-    expect(screen.getByRole("note")).toHaveTextContent(
-      /label is 50 by 30 mm, but this sticker is 40 by 60 mm/,
+    const chip = screen.getByRole("note");
+    expect(chip).toHaveTextContent("Printer label is 50×30 mm");
+    expect(chip).toHaveAttribute(
+      "title",
+      expect.stringMatching(
+        /label is 50 by 30 mm, but this sticker is 40 by 60/,
+      ),
     );
+    expect(chip).toContainElement(
+      screen.getByRole("button", { name: "Match printer size" }),
+    );
+    expect(screen.queryByText(/scaled to fit the label/)).toBeNull();
     rerender(
       <StickerDesigner
         initialTemplate={defaultStickerTemplate}
@@ -149,22 +158,6 @@ describe("sticker designer prototype", () => {
       screen.queryByRole("button", { name: "Match printer size" }),
     ).not.toBeInTheDocument();
   });
-  it("says a Feie printer prints the standard label", () => {
-    render(
-      <StickerDesigner
-        initialTemplate={defaultStickerTemplate}
-        printer={{
-          model: "FP-N20W",
-          connector: "vendor_cloud",
-          labelWidthMm: 40,
-          labelHeightMm: 60,
-        }}
-      />,
-    );
-    expect(screen.getByRole("note")).toHaveTextContent(
-      "This printer prints the standard label; custom designs are not supported.",
-    );
-  });
   it("lets a vendor select a field and use accessible numeric position controls", () => {
     render(<StickerDesigner />);
     fireEvent.click(screen.getByRole("button", { name: "Drink options" }));
@@ -229,19 +222,16 @@ describe("sticker designer prototype", () => {
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect((left() as HTMLInputElement).value).toBe(before);
   });
-  it("shows the booth name for a single booth and the print blocker as visible text", () => {
+  it("shows the print blocker as visible text", () => {
     render(
       <StickerDesigner
         locationId="loc-1"
-        booths={[{ id: "loc-1", label: "Main booth" }]}
         printer={{ offline: true } as never}
       />,
     );
-    expect(screen.getByTestId("booth-name")).toHaveTextContent("Main booth");
     expect(screen.getByTestId("print-blocker")).toHaveTextContent(
       /printer is offline/i,
     );
-    expect(screen.getAllByRole("status").length).toBeGreaterThan(0);
   });
   it("rejects a size outside the allowed range with a clear message, and can reset the preview", () => {
     render(<StickerDesigner />);
@@ -500,39 +490,6 @@ describe("sticker designer prototype", () => {
         screen.getByText(/prints the standard label; designs apply/),
       ).toBeInTheDocument();
     });
-    it("rechecks an offline printer on a timer and on request", () => {
-      vi.useFakeTimers();
-      try {
-        const { unmount } = render(
-          <StickerDesigner
-            locationId="booth"
-            printer={{ ...online, offline: true }}
-          />,
-        );
-        vi.advanceTimersByTime(15_000);
-        expect(router.refresh).toHaveBeenCalledTimes(1);
-        fireEvent.click(screen.getByRole("button", { name: "Check again" }));
-        expect(router.refresh).toHaveBeenCalledTimes(2);
-        unmount();
-        vi.advanceTimersByTime(30_000);
-        expect(router.refresh).toHaveBeenCalledTimes(2);
-      } finally {
-        vi.useRealTimers();
-      }
-    });
-    it("does not poll an online printer", () => {
-      vi.useFakeTimers();
-      try {
-        render(<StickerDesigner locationId="booth" printer={online} />);
-        vi.advanceTimersByTime(60_000);
-        expect(router.refresh).not.toHaveBeenCalled();
-        expect(
-          screen.queryByRole("button", { name: "Check again" }),
-        ).toBeNull();
-      } finally {
-        vi.useRealTimers();
-      }
-    });
     it("shows the cooldown refusal and a thrown failure", async () => {
       testPrint.mockResolvedValueOnce({ ok: false, error: "Wait a minute" });
       render(<StickerDesigner locationId="booth" printer={online} />);
@@ -572,13 +529,56 @@ describe("sticker designer prototype", () => {
       screen.getByRole("button", { name: "Select Queue position" }),
     ).toBeInTheDocument();
   });
-  it("hides the Add field card when every field is on the label", () => {
-    render(<StickerDesigner />);
-    expect(screen.getByRole("heading", { name: "Add field" })).toBeVisible();
+  it("keeps the Add field card, with the Logo button, when every field is on the label", () => {
+    render(<StickerDesigner locationId="booth" />);
     for (const button of screen.getAllByRole("button", { name: /^Add / })) {
       fireEvent.click(button);
     }
-    expect(screen.queryByRole("heading", { name: "Add field" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Add field" })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Upload logo" }),
+    ).toBeInTheDocument();
+  });
+  it("keeps the Logo button out of the toolbar", () => {
+    render(<StickerDesigner locationId="booth" />);
+    expect(
+      within(screen.getByRole("toolbar")).queryByRole("button", {
+        name: /logo/i,
+      }),
+    ).toBeNull();
+  });
+  it("shows the printer's width range and flags an out-of-range width as it is typed", () => {
+    render(
+      <StickerDesigner
+        initialTemplate={{
+          ...defaultStickerTemplate,
+          widthMm: 40,
+          heightMm: 30,
+        }}
+        printer={{
+          model: "B1",
+          connector: "bridge",
+          labelWidthMm: 40,
+          labelHeightMm: 30,
+          widthRangeMm: { min: 20, max: 50 },
+        }}
+      />,
+    );
+    expect(screen.getByText("20–50 mm")).toBeInTheDocument();
+    expect(screen.getByText("20–500 mm")).toBeInTheDocument();
+    const width = screen.getByLabelText("Width (mm)");
+    fireEvent.change(width, { target: { value: "60" } });
+    expect(screen.getByText("Allowed 20–50 mm")).toHaveClass(
+      "text-destructive",
+    );
+    expect(width).toHaveAttribute("aria-invalid", "true");
+    fireEvent.change(width, { target: { value: "45" } });
+    expect(screen.getByText("20–50 mm")).toBeInTheDocument();
+  });
+  it("falls back to the schema bounds without a printer", () => {
+    render(<StickerDesigner />);
+    expect(screen.getByText("20–200 mm")).toBeInTheDocument();
+    expect(screen.getByText("20–500 mm")).toBeInTheDocument();
   });
   it("adds and removes an optional field and can undo the removal", () => {
     render(<StickerDesigner />);
@@ -738,7 +738,7 @@ describe("sticker designer prototype", () => {
       document.querySelector('input[type="file"]') as HTMLInputElement;
     const pick = (label: string) => {
       expect(
-        within(screen.getByRole("toolbar")).getByRole("button", {
+        screen.getByRole("button", {
           name: label,
         }),
       ).toBeInTheDocument();
@@ -753,8 +753,7 @@ describe("sticker designer prototype", () => {
 
     it("opens the file picker from the toolbar Logo button and shows the format hint as its tooltip", () => {
       render(<StickerDesigner locationId="booth" />);
-      const toolbar = screen.getByRole("toolbar", { name: "Label design" });
-      const button = within(toolbar).getByRole("button", {
+      const button = screen.getByRole("button", {
         name: "Upload logo",
       });
       expect(button).toHaveAttribute(
@@ -774,7 +773,7 @@ describe("sticker designer prototype", () => {
       removeLogo.mockResolvedValue({ ok: true, kept: false });
       render(<StickerDesigner locationId="booth" />);
       const logoButton = () =>
-        within(screen.getByRole("toolbar")).getByRole("button", {
+        screen.getByRole("button", {
           name: "Replace logo",
         });
       pick("Upload logo");

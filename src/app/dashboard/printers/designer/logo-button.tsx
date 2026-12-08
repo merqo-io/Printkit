@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Upload } from "lucide-react";
+import { Plus, Upload } from "lucide-react";
 import { Button } from "@merqo/ui/primitives";
 
 export const LOGO_HINT_ID = "designer-logo-hint";
@@ -25,6 +25,23 @@ export function LogoHint({
   );
 }
 
+function triggerLook(inline: boolean, hasLogo: boolean) {
+  if (!inline)
+    return {
+      size: undefined,
+      className:
+        "h-9 max-sm:w-9 max-sm:px-0 pointer-coarse:h-11 max-sm:pointer-coarse:w-11",
+      labelClass: "max-sm:sr-only",
+      Icon: Upload,
+    };
+  return {
+    size: "sm" as const,
+    className: "pointer-coarse:h-11",
+    labelClass: undefined,
+    Icon: hasLogo ? Upload : Plus,
+  };
+}
+
 /**
  * Toolbar entry for the label logo. Without a logo it opens the file picker straight away; with one
  * it opens a small panel for Replace and Remove, so the hint and both actions live in one place.
@@ -36,12 +53,15 @@ export function LogoButton({
   canRemove,
   onFile,
   onRemove,
+  inline = false,
 }: {
   hasLogo: boolean;
   uploading: boolean;
   canRemove: boolean;
   onFile: (file: File) => void;
   onRemove: () => void;
+  /** Sits among the Add field buttons: small, text always visible, panel opens leftwards. */
+  inline?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -69,6 +89,7 @@ export function LogoButton({
     };
   }, [open]);
 
+  const look = triggerLook(inline, hasLogo);
   const label = hasLogo ? "Replace logo" : "Upload logo";
   const closeToTrigger = () => {
     setOpen(false);
@@ -111,7 +132,8 @@ export function LogoButton({
         type="button"
         variant="outline"
         data-dragging={dragging}
-        className="data-[dragging=true]:bg-muted data-[dragging=true]:border-foreground h-9 max-sm:w-9 max-sm:px-0 pointer-coarse:h-11 max-sm:pointer-coarse:w-11"
+        size={look.size}
+        className={`data-[dragging=true]:bg-muted data-[dragging=true]:border-foreground ${look.className}`}
         title={hasLogo ? "Replace or remove the logo" : LOGO_HINT}
         aria-label={label}
         aria-describedby={hasLogo ? undefined : LOGO_HINT_ID}
@@ -120,8 +142,8 @@ export function LogoButton({
         disabled={uploading}
         onClick={hasLogo ? () => setOpen((value) => !value) : pickFile}
       >
-        <Upload aria-hidden="true" className="size-4" />
-        <span className="max-sm:sr-only">
+        <look.Icon aria-hidden="true" className="size-4" />
+        <span className={look.labelClass}>
           {uploading ? "Uploading…" : "Logo"}
         </span>
       </Button>
