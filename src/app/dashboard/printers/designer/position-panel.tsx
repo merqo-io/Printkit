@@ -9,6 +9,7 @@ import {
   AlignStartHorizontal,
   AlignStartVertical,
   AlignVerticalJustifyCenter,
+  Bold,
   ChevronDown,
   Trash2,
   type LucideIcon,
@@ -175,7 +176,7 @@ function TextOptions({
   disabled: boolean;
 }) {
   return (
-    <Section title="Text">
+    <section aria-label="Text" className="space-y-2">
       {element.kind === "text" && (
         <TextContent
           key={element.id}
@@ -184,11 +185,10 @@ function TextOptions({
           onChange={onChange}
         />
       )}
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="text-muted-foreground block w-28 text-sm font-medium">
-          Size
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="w-20 shrink-0">
           <NumberField
-            label="Text size (mm)"
+            label="Text size"
             min="1.5"
             suffix="mm"
             accepts={(value) => value >= 1.5 && value <= 30}
@@ -198,18 +198,18 @@ function TextOptions({
               onChange({ fontSizeMm: value }, continuing)
             }
           />
-        </label>
-        <Button
+        </div>
+        <button
           type="button"
-          variant="outline"
-          size="sm"
+          aria-label="Bold"
+          title="Bold"
           aria-pressed={element.bold}
           disabled={disabled}
           onClick={() => onChange({ bold: !element.bold })}
-          className="aria-pressed:bg-foreground aria-pressed:text-background min-w-11 font-bold pointer-coarse:min-h-11"
+          className="focus-visible:ring-ring hover:bg-muted border-input aria-pressed:bg-foreground aria-pressed:text-background inline-flex size-9 shrink-0 items-center justify-center rounded-md border focus-visible:ring-2 disabled:opacity-50 pointer-coarse:size-11"
         >
-          Bold
-        </Button>
+          <Bold aria-hidden="true" className="size-4" />
+        </button>
         <div
           role="group"
           aria-label="Alignment"
@@ -233,7 +233,7 @@ function TextOptions({
           ))}
         </div>
       </div>
-    </Section>
+    </section>
   );
 }
 
