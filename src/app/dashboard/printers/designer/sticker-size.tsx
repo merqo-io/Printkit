@@ -75,6 +75,7 @@ export function StickerSize({
                     aria-invalid={invalid || undefined}
                     type="number"
                     min={range.min}
+                    max={range.max}
                     key={`${key}-${template[key]}`}
                     defaultValue={template[key]}
                     onChange={(event) => {

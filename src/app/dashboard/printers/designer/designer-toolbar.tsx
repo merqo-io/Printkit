@@ -57,7 +57,7 @@ export function DesignerToolbar({
         printer={printer}
         onMatch={onMatch}
       />
-      <div className="flex items-center gap-1 sm:min-w-max sm:flex-1 sm:gap-2">
+      <div className="flex items-center gap-1 flex-wrap sm:min-w-0 sm:flex-1 sm:basis-96 sm:gap-2">
         {divider}
         <HistoryButtons canUndo={canUndo} onUndo={onUndo} onReset={onReset} />
         {divider}

@@ -36,7 +36,7 @@ function triggerLook(inline: boolean, hasLogo: boolean) {
     };
   return {
     size: "sm" as const,
-    className: "",
+    className: "pointer-coarse:h-11",
     labelClass: undefined,
     Icon: hasLogo ? Upload : Plus,
   };

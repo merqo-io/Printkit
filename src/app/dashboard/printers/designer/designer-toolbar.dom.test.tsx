@@ -80,6 +80,9 @@ describe("designer toolbar layout", () => {
     const bar = screen.getByRole("toolbar");
     expect(bar.className).toContain("sm:flex-wrap");
     expect(bar.className).toContain("flex-col");
+    expect(bar.children[1].className).toContain("sm:basis-96");
+    expect(bar.children[1].className).toContain("flex-wrap");
+    expect(bar.children[1].className).not.toContain("min-w-max");
     expect(bar.innerHTML).not.toContain("overflow-hidden");
   });
 });
