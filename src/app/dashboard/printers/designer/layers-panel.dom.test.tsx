@@ -568,7 +568,9 @@ describe("layers panel", () => {
         name: /Bring forward/,
       });
       expect(forward).toHaveAttribute("data-disabled");
-      const remove = screen.getByRole("menuitem", { name: /Unlock to delete/ });
+      const remove = screen.getByRole("menuitem", {
+        name: /^Remove.*Unlock to delete/,
+      });
       expect(remove).toHaveAttribute("data-disabled");
       fireEvent.click(remove);
       expect(props.onRemove).not.toHaveBeenCalled();

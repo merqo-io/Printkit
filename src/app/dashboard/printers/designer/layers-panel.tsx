@@ -497,7 +497,12 @@ export function LayersPanel({
                       onSelect={() => onRemove(element)}
                     >
                       <Trash2 aria-hidden="true" className="size-4" />
-                      {removeReason || "Remove"}
+                      Remove
+                      {removeReason && (
+                        <span className="text-muted-foreground ml-1 text-xs">
+                          ({removeReason})
+                        </span>
+                      )}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>

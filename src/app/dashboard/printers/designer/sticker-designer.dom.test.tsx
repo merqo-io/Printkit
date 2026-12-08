@@ -870,6 +870,25 @@ describe("sticker designer prototype", () => {
       expect(screen.queryByAltText("Logo")).not.toBeInTheDocument();
       expect(removeLogo).toHaveBeenCalledWith("booth", first);
     });
+    it("disables Remove logo in the Add menu while the logo layer is locked", async () => {
+      upload.mockResolvedValueOnce({
+        ok: true,
+        path: first,
+        url: "https://signed/1",
+      });
+      render(<StickerDesigner locationId="booth" />);
+      pick();
+      await screen.findByAltText("Logo");
+      fireEvent.click(screen.getByRole("button", { name: /^Lock logo/i }));
+      removeLogo.mockClear();
+      openAdd();
+      const item = await screen.findByRole("menuitem", {
+        name: /^Remove logo.*Unlock to delete/,
+      });
+      expect(item).toHaveAttribute("data-disabled");
+      fireEvent.click(item);
+      expect(removeLogo).not.toHaveBeenCalled();
+    });
     it("shows the limits as visible text while no logo exists", async () => {
       upload.mockResolvedValueOnce({
         ok: true,

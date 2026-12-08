@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Label designer: every layer row is one compact line on touch screens too. Forward, backward and remove moved into a "More" menu on touch, and the Layers list no longer adds a second scrollbar inside the side panel on large screens.
 - Label designer: "Add field" is a "+ Add" menu in the Layers card header (fields, Text, Logo), the Layers card collapses and remembers it, and the Editing card sits above Layers. The offline print blocker no longer repeats under the toolbar; the Print test button still carries it.
+- Label designer: dropping an image on the Logo button is gone; logo upload, replace and remove now live in the Layers "+ Add" menu.
 - The Printers eyebrow is dropped from the designer, new printer and bridge pages, where the back link already says Printers.
 
 ### Added

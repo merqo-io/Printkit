@@ -17,6 +17,7 @@ import {
   newTextElement,
   textFullReason,
 } from "./add-field-elements";
+import { deleteBlockedReason } from "./element-name";
 import { LOGO_HINT } from "./logo-button";
 import { names } from "./sticker-content";
 import { LayersPanel } from "./layers-panel";
@@ -76,6 +77,10 @@ export function LayersCard({
   }, []);
 
   const textFull = isTextFull(template);
+  const logoElement = template.elements.find((e) => e.kind === "logo");
+  const logoRemoveReason = logoElement
+    ? deleteBlockedReason(logoElement, template.elements.length)
+    : "";
   let logoLabel = "Logo";
   if (logo?.uploading) logoLabel = "Uploading…";
   else if (logo?.hasLogo) logoLabel = "Replace logo";
@@ -147,10 +152,16 @@ export function LayersCard({
             {logo?.hasLogo && (
               <DropdownMenuItem
                 className={ITEM}
-                disabled={template.elements.length <= 1}
+                disabled={Boolean(logoRemoveReason)}
+                title={logoRemoveReason || undefined}
                 onSelect={logo.onRemove}
               >
                 Remove logo
+                {logoRemoveReason && (
+                  <span className="text-muted-foreground ml-1 text-xs">
+                    ({logoRemoveReason})
+                  </span>
+                )}
               </DropdownMenuItem>
             )}
           </DropdownMenuContent>
