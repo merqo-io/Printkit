@@ -27,6 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Label designer: Ctrl+Z (Cmd+Z on Mac) undoes the last change while focus is in the designer, except inside text and number fields where the browser keeps its own undo.
 - Sticker templates: new `text` element for fixed vendor text (1-80 characters, up to 5 per sticker), rendered with the same font, wrapping, alignment and auto-fit as field text. Elements are drawn in array order, later on top. Every element also accepts optional `hidden` (skipped in preview and print, and no longer blocks the queue-number slot) and `locked` (editor-only) flags. Data and rendering only; the designer UI comes later.
 - Printers, Add printer and Bluetooth bridge: the "no booths" empty states now say which account you are signed in as and to use the same one in QKit.
 

@@ -21,7 +21,7 @@ import { saveStickerDesign } from "./actions";
 import type { DesignerPrinter } from "./designer-printer";
 import { AddFieldCard } from "./add-field-card";
 import { arrowDelta, clampEdit, arrowChange, withValues } from "./sticker-move";
-import { selectionAfterUndo } from "./history-buttons";
+import { selectionAfterUndo, undoOnShortcut } from "./history-buttons";
 import { useResizeDrag } from "./use-resize-drag";
 import { useCanvasDrag } from "./use-canvas-drag";
 import { fitElementsToSize, fitTemplateToSize } from "@/lib/sticker-fit";
@@ -346,7 +346,11 @@ export function StickerDesigner({
   }
 
   return (
-    <div className="space-y-2">
+    <div
+      tabIndex={-1}
+      onKeyDown={(e) => undoOnShortcut(e, history.length > 0, undoEdit)}
+      className="space-y-2 outline-none"
+    >
       <DesignerToolbar
         template={template}
         onResize={update}
