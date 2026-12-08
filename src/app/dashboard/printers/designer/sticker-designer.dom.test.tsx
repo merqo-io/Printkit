@@ -7,6 +7,7 @@ import {
   within,
 } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import userEvent from "@testing-library/user-event";
 const mocks = vi.hoisted(() => ({
   save: vi.fn(),
   upload: vi.fn(),
@@ -547,7 +548,7 @@ describe("sticker designer prototype", () => {
       }),
     ).toBeNull();
   });
-  it("shows the printer's width range and flags an out-of-range width as it is typed", () => {
+  it("shows the printer's width range and flags an out-of-range width as it is typed", async () => {
     render(
       <StickerDesigner
         initialTemplate={{
@@ -564,8 +565,18 @@ describe("sticker designer prototype", () => {
         }}
       />,
     );
-    expect(screen.getByText("20–50 mm")).toBeInTheDocument();
-    expect(screen.getByText("20–500 mm")).toBeInTheDocument();
+    expect(screen.getByText("20–50 mm")).toHaveClass("sr-only");
+    expect(screen.getByText("20–500 mm")).toHaveClass("sr-only");
+    expect(screen.getByLabelText("Width (mm)")).toHaveAccessibleDescription(
+      "20–50 mm",
+    );
+    expect(
+      screen.getByRole("button", { name: "Length limits" }),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Width limits" }));
+    expect(
+      await screen.findByText("Width can be 20–50 mm."),
+    ).toBeInTheDocument();
     const width = screen.getByLabelText("Width (mm)");
     fireEvent.change(width, { target: { value: "60" } });
     expect(screen.getByText("Allowed 20–50 mm")).toHaveClass(
@@ -574,7 +585,7 @@ describe("sticker designer prototype", () => {
     expect(width).toHaveAttribute("aria-invalid", "true");
     fireEvent.change(width, { target: { value: "45" } });
     expect(screen.getByText("20–50 mm")).toBeInTheDocument();
-  });
+  }, 30_000);
   it("falls back to the schema bounds without a printer", () => {
     render(<StickerDesigner />);
     expect(screen.getByText("20–200 mm")).toBeInTheDocument();

@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Label designer: the label size limits moved from a visible line under Width and Length into an info icon with a tooltip (hover, focus or tap), making the toolbar row shorter. The range stays the input's accessible description and an out-of-range value still shows "Allowed ..." in red.
 - Label designer: Canva-style field editing. A floating mini-toolbar above the selected element has font size -/+, Bold, text align and Delete (only the controls that apply; locked shows Unlock and a disabled Delete). The side panel is compact: Text first, a collapsed "Position & size" section with mm suffixes, "Align on sticker" buttons, and an icon-only Remove. Every action is one Undo step.
 - Label designer: a Layers panel replaces the Fields chips. Layers list front to back with hide, lock, delete and reordering by drag, buttons or Alt+Arrow, each one Undo step. Hidden layers are not drawn or printed; locked layers cannot be moved, resized or edited on the canvas.
 - Label designer: "+ Text" adds your own text (1 to 80 characters, up to 5 per sticker).
