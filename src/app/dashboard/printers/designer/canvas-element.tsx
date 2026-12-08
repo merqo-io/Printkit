@@ -3,6 +3,7 @@ import type { ResizeHandle } from "./sticker-move";
 import type { StickerTemplate } from "@/lib/sticker-template";
 import { elementName } from "./element-name";
 import { ElementFace } from "./logo-panel";
+import { ElementToolbar } from "./element-toolbar";
 import type { DesignerPrinter } from "./designer-printer";
 import { mmToPx } from "@/lib/mm";
 import { needsBoldFace } from "@/lib/print-legibility";
@@ -55,6 +56,9 @@ export function CanvasElement({
   onResizeStart,
   onResizeMove,
   onResizeEnd,
+  canRemove,
+  onChange,
+  onRemove,
 }: {
   template: StickerTemplate;
   element: Element;
@@ -72,6 +76,9 @@ export function CanvasElement({
   ) => void;
   onResizeMove: (event: PointerEvent<HTMLElement>) => void;
   onResizeEnd: () => void;
+  canRemove: boolean;
+  onChange: (values: Partial<Element>) => void;
+  onRemove: () => void;
 }) {
   const field = element.kind === "logo" ? null : element;
   const box = {
@@ -143,6 +150,14 @@ export function CanvasElement({
         >
           {elementName(element)}
         </span>
+      )}
+      {pressed && (
+        <ElementToolbar
+          element={element}
+          canRemove={canRemove}
+          onChange={onChange}
+          onRemove={onRemove}
+        />
       )}
     </>
   );

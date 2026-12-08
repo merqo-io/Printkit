@@ -1,0 +1,204 @@
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentType,
+} from "react";
+import {
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
+  Bold,
+  Lock,
+  Minus,
+  Plus,
+  Trash2,
+} from "lucide-react";
+import { cn } from "@merqo/ui/primitives";
+import type { StickerTemplate } from "@/lib/sticker-template";
+import { deleteBlockedReason, elementName } from "./element-name";
+import { stepFontSize } from "./element-edit";
+import { placeToolbar } from "./toolbar-placement";
+
+type Element = StickerTemplate["elements"][number];
+
+const alignments = [
+  ["left", "Align text left", AlignLeft],
+  ["center", "Align text center", AlignCenter],
+  ["right", "Align text right", AlignRight],
+] as const;
+
+const button =
+  "focus-visible:ring-ring hover:bg-muted inline-flex size-8 items-center justify-center rounded-md focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:bg-foreground aria-pressed:text-background pointer-coarse:size-10";
+
+function ToolButton({
+  label,
+  title,
+  icon: Icon,
+  pressed,
+  disabled,
+  onClick,
+}: {
+  label: string;
+  title?: string;
+  icon: ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
+  pressed?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={title ?? label}
+      aria-pressed={pressed}
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(button)}
+    >
+      <Icon aria-hidden={true} className="size-4" />
+    </button>
+  );
+}
+
+const Divider = () => (
+  <span aria-hidden="true" className="bg-border mx-0.5 h-5 w-px" />
+);
+
+/**
+ * Quick controls floating above the selected element. Only the controls that
+ * apply to the element show; a locked element offers just Unlock and a
+ * disabled Delete so nothing can be edited by accident.
+ */
+export function ElementToolbar({
+  element,
+  canRemove,
+  onChange,
+  onRemove,
+}: {
+  element: Element;
+  canRemove: boolean;
+  onChange: (values: Partial<Element>) => void;
+  onRemove: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState<{ left: number; top: number } | null>(
+    null,
+  );
+  const locked = Boolean(element.locked);
+  const text = element.kind === "logo" ? null : element;
+  const name = elementName(element);
+  const blocked = deleteBlockedReason(element, canRemove ? 2 : 1);
+
+  function measure() {
+    const node = ref.current;
+    const canvas = node?.offsetParent;
+    const area = canvas?.closest("section");
+    const target = canvas?.querySelector(`[data-element-id="${element.id}"]`);
+    if (!node) return;
+    // Without layout (no offset parent) the toolbar still has to be reachable.
+    if (!canvas || !area || !target) {
+      setPlace((prev) => prev ?? { left: 0, top: 0 });
+      return;
+    }
+    const origin = canvas.getBoundingClientRect();
+    const next = placeToolbar({
+      element: target.getBoundingClientRect(),
+      toolbar: { width: node.offsetWidth, height: node.offsetHeight },
+      visible: area.getBoundingClientRect(),
+      origin,
+    });
+    setPlace((prev) =>
+      prev && prev.left === next.left && prev.top === next.top ? prev : next,
+    );
+  }
+
+  // Placement depends on layout (zoom, scroll, wrapping), so it is re-read
+  // after every render and on scroll or resize rather than derived from props.
+  useLayoutEffect(measure);
+  useEffect(() => {
+    const area = ref.current?.offsetParent?.closest("section");
+    window.addEventListener("resize", measure);
+    area?.addEventListener("scroll", measure);
+    return () => {
+      window.removeEventListener("resize", measure);
+      area?.removeEventListener("scroll", measure);
+    };
+  });
+
+  return (
+    <div
+      ref={ref}
+      role="group"
+      aria-label={`Quick edit ${name}`}
+      data-element-toolbar
+      onPointerDown={(event) => event.stopPropagation()}
+      className="bg-popover text-popover-foreground absolute z-20 flex w-max max-w-full flex-wrap items-center gap-0.5 rounded-lg border p-1 shadow-md"
+      style={{
+        left: place?.left ?? 0,
+        top: place?.top ?? 0,
+        visibility: place ? "visible" : "hidden",
+      }}
+    >
+      {locked ? (
+        <ToolButton
+          label="Unlock to edit"
+          title="Locked. Unlock to edit."
+          icon={Lock}
+          onClick={() => onChange({ locked: false })}
+        />
+      ) : (
+        text && (
+          <>
+            <ToolButton
+              label="Decrease font size"
+              icon={Minus}
+              onClick={() =>
+                onChange({ fontSizeMm: stepFontSize(text.fontSizeMm, -1) })
+              }
+            />
+            <output
+              aria-label="Font size in millimetres"
+              className="min-w-9 text-center text-xs tabular-nums"
+            >
+              {text.fontSizeMm}
+            </output>
+            <ToolButton
+              label="Increase font size"
+              icon={Plus}
+              onClick={() =>
+                onChange({ fontSizeMm: stepFontSize(text.fontSizeMm, 1) })
+              }
+            />
+            <Divider />
+            <ToolButton
+              label="Toggle bold"
+              icon={Bold}
+              pressed={text.bold}
+              onClick={() => onChange({ bold: !text.bold })}
+            />
+            <Divider />
+            {alignments.map(([value, label, Icon]) => (
+              <ToolButton
+                key={value}
+                label={label}
+                icon={Icon}
+                pressed={text.align === value}
+                onClick={() => onChange({ align: value })}
+              />
+            ))}
+          </>
+        )
+      )}
+      {(locked || text) && <Divider />}
+      <ToolButton
+        label={`Delete ${name}`}
+        title={blocked || `Delete ${name}`}
+        icon={Trash2}
+        disabled={Boolean(blocked)}
+        onClick={onRemove}
+      />
+    </div>
+  );
+}
