@@ -417,7 +417,7 @@ export function StickerDesigner({
           <section
             ref={areaRef}
             aria-label="Sticker preview"
-            className="bg-muted/60 flex h-[28rem] min-h-0 [--canvas-h:calc(24rem-4px)] [scrollbar-gutter:stable] overflow-auto rounded-xl border p-8 lg:h-auto lg:flex-1 lg:[--canvas-h:calc(100dvh-20rem)]"
+            className="bg-muted/60 flex h-[28rem] min-h-0 [--canvas-h:calc(24rem-4px)] [scrollbar-gutter:stable] overflow-auto rounded-xl border p-8 lg:h-auto lg:flex-1 lg:[--canvas-h:calc(max(100dvh-var(--designer-top,14rem),29rem)-11rem-4px)]"
           >
             <div
               aria-label={`Sticker preview, ${template.widthMm} by ${template.heightMm} millimetres`}
