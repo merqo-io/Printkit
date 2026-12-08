@@ -296,7 +296,7 @@ export function StickerDesigner({
 
   // Removal goes through update(), so it lands on the Undo history like any other edit.
   function removeElement(target: Element) {
-    if (template.elements.length < 2) return;
+    if (template.elements.length < 2 || target.locked) return;
     const elements = template.elements.filter(
       (element) => element.id !== target.id,
     );

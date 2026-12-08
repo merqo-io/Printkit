@@ -15,7 +15,12 @@ import {
 } from "lucide-react";
 import { cn } from "@merqo/ui/primitives";
 import type { StickerTemplate } from "@/lib/sticker-template";
-import { elementName, removeBlockedReason } from "./element-name";
+import {
+  deleteBlockedReason,
+  elementName,
+  layerLabel,
+  layerState,
+} from "./element-name";
 
 type Element = StickerTemplate["elements"][number];
 
@@ -76,7 +81,7 @@ export function LayersPanel({
 }) {
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
-  const canRemove = elements.length > 1;
+  const allHidden = elements.every((element) => element.hidden);
   const rows = elements.map((element, index) => ({ element, index })).reverse();
 
   function rowKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
@@ -84,129 +89,158 @@ export function LayersPanel({
     const step = { ArrowUp: 1, ArrowDown: -1 }[event.key];
     if (!step) return;
     event.preventDefault();
-    onMove(elements[index].id, index + step);
+    const id = elements[index].id;
+    onMove(id, index + step);
+    // A reordered row is re-inserted in the DOM, which drops keyboard focus.
+    requestAnimationFrame(() =>
+      document
+        .querySelector<HTMLElement>(
+          `[data-layer-id="${id}"] [data-layer-select]`,
+        )
+        ?.focus(),
+    );
   }
 
   return (
-    <ul
-      aria-label="Layers"
-      className="mt-3 max-h-64 space-y-1 overflow-y-auto pr-1"
-    >
-      {rows.map(({ element, index }) => {
-        const name = elementName(element);
-        const selected = selectedId === element.id;
-        const Icon = element.kind === "logo" ? ImageIcon : Type;
-        return (
-          <li
-            key={element.id}
-            draggable
-            data-layer-id={element.id}
-            onDragStart={(event) => {
-              setDraggingId(element.id);
-              if (event.dataTransfer) {
-                event.dataTransfer.effectAllowed = "move";
-                event.dataTransfer.setData("text/plain", element.id);
-              }
-            }}
-            onDragOver={(event) => {
-              if (!draggingId) return;
-              event.preventDefault();
-              setOverId(element.id);
-            }}
-            onDrop={(event) => {
-              event.preventDefault();
-              if (draggingId && draggingId !== element.id)
-                onMove(draggingId, index);
-              setDraggingId(null);
-              setOverId(null);
-            }}
-            onDragEnd={() => {
-              setDraggingId(null);
-              setOverId(null);
-            }}
-            className={cn(
-              "group flex items-center gap-1 rounded-md border border-transparent px-1",
-              selected && "bg-muted border-foreground/40",
-              overId === element.id &&
-                draggingId !== element.id &&
-                "border-blue-600",
-              draggingId === element.id && "opacity-50",
-            )}
-          >
-            <button
-              type="button"
-              aria-pressed={selected}
-              onClick={() => onSelect(element.id)}
-              onKeyDown={(event) => rowKey(event, index)}
+    <>
+      {allHidden && (
+        <p role="alert" className="mt-3 text-xs text-amber-700">
+          All layers are hidden; the label will print blank.
+        </p>
+      )}
+      <ul
+        aria-label="Layers"
+        className="mt-3 max-h-64 space-y-1 overflow-y-auto pr-1"
+      >
+        {rows.map(({ element, index }) => {
+          const name = layerLabel(element);
+          const removeReason = deleteBlockedReason(element, elements.length);
+          const selected = selectedId === element.id;
+          const Icon = element.kind === "logo" ? ImageIcon : Type;
+          return (
+            <li
+              key={element.id}
+              draggable
+              data-layer-id={element.id}
+              onDragStart={(event) => {
+                setDraggingId(element.id);
+                if (event.dataTransfer) {
+                  event.dataTransfer.effectAllowed = "move";
+                  event.dataTransfer.setData("text/plain", element.id);
+                }
+              }}
+              onDragOver={(event) => {
+                if (!draggingId) return;
+                event.preventDefault();
+                setOverId(element.id);
+              }}
+              onDrop={(event) => {
+                event.preventDefault();
+                if (draggingId && draggingId !== element.id)
+                  onMove(draggingId, index);
+                setDraggingId(null);
+                setOverId(null);
+              }}
+              onDragEnd={() => {
+                setDraggingId(null);
+                setOverId(null);
+              }}
               className={cn(
-                "focus-visible:ring-ring flex min-w-0 flex-1 items-center gap-2 rounded-md py-1.5 text-left text-sm focus-visible:ring-2 pointer-coarse:min-h-11",
-                selected && "font-semibold",
-                element.hidden && "opacity-50",
+                "group flex flex-wrap items-center gap-x-1 rounded-md border border-transparent px-1",
+                selected && "bg-muted border-foreground/40",
+                overId === element.id &&
+                  draggingId !== element.id &&
+                  "border-blue-600",
+                draggingId === element.id && "opacity-50",
               )}
             >
-              <Icon aria-hidden="true" className="size-4 shrink-0" />
-              <span className="shrink-0">{name}</span>
-              {element.kind === "text" && (
-                <span className="text-muted-foreground truncate font-normal">
-                  {element.text}
+              <button
+                type="button"
+                data-layer-select
+                aria-pressed={selected}
+                onClick={() => onSelect(element.id)}
+                onKeyDown={(event) => rowKey(event, index)}
+                className={cn(
+                  "focus-visible:ring-ring flex min-w-0 flex-1 items-center gap-2 rounded-md py-1.5 text-left text-sm focus-visible:ring-2 pointer-coarse:min-h-11",
+                  selected && "font-semibold",
+                  element.hidden && "opacity-50",
+                )}
+              >
+                <Icon aria-hidden="true" className="size-4 shrink-0" />
+                <span className="sr-only">
+                  {name}
+                  {layerState(element)}
                 </span>
-              )}
-            </button>
-            <button
-              type="button"
-              aria-label={`Bring ${name} forward`}
-              title="Bring forward (Alt+Up)"
-              disabled={index === elements.length - 1}
-              onClick={() => onMove(element.id, index + 1)}
-              className={cn(iconButton, reveal)}
-            >
-              <ChevronUp aria-hidden="true" className="size-4" />
-            </button>
-            <button
-              type="button"
-              aria-label={`Send ${name} backward`}
-              title="Send backward (Alt+Down)"
-              disabled={index === 0}
-              onClick={() => onMove(element.id, index - 1)}
-              className={cn(iconButton, reveal)}
-            >
-              <ChevronDown aria-hidden="true" className="size-4" />
-            </button>
-            <ToggleButton
-              on={Boolean(element.hidden)}
-              label={element.hidden ? `Show ${name}` : `Hide ${name}`}
-              onIcon={EyeOff}
-              offIcon={Eye}
-              onClick={() => onToggle(element.id, "hidden")}
-            />
-            <ToggleButton
-              on={Boolean(element.locked)}
-              label={element.locked ? `Unlock ${name}` : `Lock ${name}`}
-              onIcon={Lock}
-              offIcon={LockOpen}
-              onClick={() => onToggle(element.id, "locked")}
-            />
-            <button
-              type="button"
-              aria-label={`Remove ${name}`}
-              title={
-                canRemove ? `Remove ${name}` : removeBlockedReason(element.kind)
-              }
-              aria-describedby={canRemove ? undefined : `${element.id}-blocked`}
-              disabled={!canRemove}
-              onClick={() => onRemove(element)}
-              className={cn(iconButton, reveal)}
-            >
-              <Trash2 aria-hidden="true" className="size-4" />
-            </button>
-            {!canRemove && (
-              <span id={`${element.id}-blocked`} className="sr-only">
-                {removeBlockedReason(element.kind)}
-              </span>
-            )}
-          </li>
-        );
-      })}
-    </ul>
+                <span aria-hidden="true" className="shrink-0">
+                  {elementName(element)}
+                </span>
+                {element.kind === "text" && (
+                  <span
+                    aria-hidden="true"
+                    className="text-muted-foreground truncate font-normal"
+                  >
+                    {element.text}
+                  </span>
+                )}
+              </button>
+              <div className="flex items-center gap-1 pointer-coarse:w-full pointer-coarse:justify-end">
+                <button
+                  type="button"
+                  aria-label={`Bring ${name} forward`}
+                  title="Bring forward (Alt+Up)"
+                  disabled={index === elements.length - 1}
+                  onClick={() => onMove(element.id, index + 1)}
+                  className={cn(iconButton, reveal)}
+                >
+                  <ChevronUp aria-hidden="true" className="size-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Send ${name} backward`}
+                  title="Send backward (Alt+Down)"
+                  disabled={index === 0}
+                  onClick={() => onMove(element.id, index - 1)}
+                  className={cn(iconButton, reveal)}
+                >
+                  <ChevronDown aria-hidden="true" className="size-4" />
+                </button>
+                <ToggleButton
+                  on={Boolean(element.hidden)}
+                  label={element.hidden ? `Show ${name}` : `Hide ${name}`}
+                  onIcon={EyeOff}
+                  offIcon={Eye}
+                  onClick={() => onToggle(element.id, "hidden")}
+                />
+                <ToggleButton
+                  on={Boolean(element.locked)}
+                  label={element.locked ? `Unlock ${name}` : `Lock ${name}`}
+                  onIcon={Lock}
+                  offIcon={LockOpen}
+                  onClick={() => onToggle(element.id, "locked")}
+                />
+                <button
+                  type="button"
+                  aria-label={`Remove ${name}`}
+                  title={removeReason || `Remove ${name}`}
+                  aria-describedby={
+                    removeReason ? `${element.id}-blocked` : undefined
+                  }
+                  disabled={Boolean(removeReason)}
+                  onClick={() => onRemove(element)}
+                  className={cn(iconButton, reveal)}
+                >
+                  <Trash2 aria-hidden="true" className="size-4" />
+                </button>
+                {removeReason && (
+                  <span id={`${element.id}-blocked`} className="sr-only">
+                    {removeReason}
+                  </span>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }

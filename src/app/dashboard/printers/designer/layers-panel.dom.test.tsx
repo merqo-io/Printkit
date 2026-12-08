@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("../actions", () => ({ sendTestPrint: vi.fn() }));
@@ -21,7 +27,7 @@ const front = [...names].reverse();
 const layers = () =>
   within(screen.getByRole("list", { name: "Layers" })).getAllByRole("listitem");
 const layerNames = () =>
-  layers().map((row) => within(row).getAllByRole("button")[0].textContent);
+  layers().map((row) => row.querySelector(".sr-only")?.textContent);
 const undo = () => screen.getByRole("button", { name: "Undo" });
 
 describe("layers panel", () => {
@@ -53,9 +59,9 @@ describe("layers panel", () => {
     expect(
       screen.queryByRole("button", { name: "Select Item name" }),
     ).toBeNull();
-    expect(screen.getByRole("button", { name: "Item name" }).className).toMatch(
-      /opacity-50/,
-    );
+    expect(
+      screen.getByRole("button", { name: "Item name (hidden)" }).className,
+    ).toMatch(/opacity-50/);
     fireEvent.click(screen.getByRole("button", { name: "Show Item name" }));
     expect(
       screen.getByRole("button", { name: "Select Item name" }),
@@ -72,7 +78,9 @@ describe("layers panel", () => {
     if (!(canvas instanceof HTMLElement)) throw new Error("no canvas");
     canvas.getBoundingClientRect = () => ({ width: 400 }) as DOMRect;
     fireEvent.click(screen.getByRole("button", { name: "Lock Order number" }));
-    fireEvent.click(screen.getByRole("button", { name: "Order number" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Order number (locked)" }),
+    );
     const left = screen.getByLabelText("Left (mm)");
     expect(left).toBeDisabled();
     expect(screen.getByRole("button", { name: "Bold" })).toBeDisabled();
@@ -112,12 +120,13 @@ describe("layers panel", () => {
     ).toBeDisabled();
   });
 
-  it("reorders with Alt+Arrow on a row and by dragging, each one Undo step", () => {
+  it("reorders with Alt+Arrow on a row and by dragging, each one Undo step", async () => {
     render(<StickerDesigner />);
     const last = front[front.length - 1];
     const row = () => screen.getByRole("button", { name: last });
     fireEvent.keyDown(row(), { key: "ArrowUp", altKey: true });
     expect(layerNames()[front.length - 2]).toBe(last);
+    await waitFor(() => expect(row()).toHaveFocus());
     fireEvent.click(undo());
     expect(layerNames()).toEqual(front);
 
@@ -135,7 +144,7 @@ describe("layers panel", () => {
     render(<StickerDesigner />);
     const add = screen.getByRole("button", { name: "+ Text" });
     fireEvent.click(add);
-    expect(layerNames()[0]).toBe("TextText");
+    expect(layerNames()[0]).toBe('Text "Text"');
     const content = screen.getByLabelText("Text content");
     expect(content).toHaveValue("Text");
     expect(screen.getByText("4/80")).toBeVisible();
@@ -160,5 +169,88 @@ describe("layers panel", () => {
     expect(layerNames()).not.toContain("Item name");
     fireEvent.click(undo());
     expect(layerNames()).toEqual(front);
+  });
+
+  it("labels custom text rows by their content and truncates long text", () => {
+    render(<StickerDesigner />);
+    fireEvent.click(screen.getByRole("button", { name: "+ Text" }));
+    fireEvent.change(screen.getByLabelText("Text content"), {
+      target: { value: "Thank you for your order today" },
+    });
+    const label = 'Text "Thank you for your o..."';
+    for (const verb of ["Hide", "Lock", "Remove"])
+      expect(
+        screen.getByRole("button", { name: `${verb} ${label}` }),
+      ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: `Bring ${label} forward` }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: `Send ${label} backward` }),
+    ).toBeEnabled();
+    expect(screen.getByRole("button", { name: label })).toBeInTheDocument();
+  });
+
+  it("announces hidden and locked state on the row", () => {
+    render(<StickerDesigner />);
+    fireEvent.click(screen.getByRole("button", { name: "Hide Item name" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lock Item name" }));
+    expect(
+      screen.getByRole("button", { name: "Item name (hidden) (locked)" }),
+    ).toBeInTheDocument();
+  });
+
+  it("makes each toggle, move and delete exactly one Undo step", () => {
+    render(<StickerDesigner />);
+    const steps = [
+      "Hide Item name",
+      "Lock Item name",
+      `Bring ${front[1]} forward`,
+      "Remove Customer name",
+    ];
+    for (const name of steps)
+      fireEvent.click(screen.getByRole("button", { name }));
+    for (let i = 0; i < steps.length; i++) {
+      expect(undo()).toBeEnabled();
+      fireEvent.click(undo());
+    }
+    expect(undo()).toBeDisabled();
+    expect(layerNames()).toEqual(front);
+  });
+
+  it("does not delete a locked layer from the row, the panel or the keyboard", () => {
+    render(<StickerDesigner />);
+    fireEvent.click(screen.getByRole("button", { name: "Lock Item name" }));
+    const remove = screen.getByRole("button", { name: "Remove Item name" });
+    expect(remove).toBeDisabled();
+    expect(remove).toHaveAttribute("title", "Unlock to delete");
+    fireEvent.click(screen.getByRole("button", { name: "Item name (locked)" }));
+    expect(screen.getByRole("button", { name: "Remove field" })).toBeDisabled();
+    fireEvent.keyDown(
+      screen.getByRole("button", { name: "Select Item name" }),
+      {
+        key: "Delete",
+      },
+    );
+    expect(layerNames()).toContain("Item name (locked)");
+    fireEvent.click(screen.getByRole("button", { name: "Unlock Item name" }));
+    expect(
+      screen.getByRole("button", { name: "Remove Item name" }),
+    ).toBeEnabled();
+  });
+
+  it("notes a selected hidden layer and warns when every layer is hidden", () => {
+    render(<StickerDesigner />);
+    fireEvent.click(screen.getByRole("button", { name: "Hide Item name" }));
+    fireEvent.click(screen.getByRole("button", { name: "Item name (hidden)" }));
+    expect(screen.getByText("Hidden, not printed.")).toBeVisible();
+    expect(screen.queryByText(/will print blank/)).toBeNull();
+    for (const name of names)
+      if (name !== "Item name")
+        fireEvent.click(screen.getByRole("button", { name: `Hide ${name}` }));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "All layers are hidden; the label will print blank.",
+    );
+    expect(document.querySelector("[data-element-id]")).toBeNull();
   });
 });

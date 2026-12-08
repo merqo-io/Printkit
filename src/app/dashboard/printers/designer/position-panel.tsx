@@ -6,7 +6,7 @@ import {
   type StickerTemplate,
 } from "@/lib/sticker-template";
 import { NumberField } from "./number-field";
-import { elementName, removeBlockedReason } from "./element-name";
+import { deleteBlockedReason, elementName } from "./element-name";
 
 type Element = StickerTemplate["elements"][number];
 type FieldElement = Extract<Element, { kind: "field" | "text" }>;
@@ -234,9 +234,9 @@ export function PositionPanel({
           size="sm"
           aria-label={selected.kind === "logo" ? "Remove logo" : "Remove field"}
           title={
-            canRemove ? `Remove ${name}` : removeBlockedReason(selected.kind)
+            deleteBlockedReason(selected, canRemove ? 2 : 1) || `Remove ${name}`
           }
-          disabled={!canRemove}
+          disabled={!canRemove || locked}
           onClick={onRemove}
           className="pointer-coarse:min-h-11"
         >
@@ -244,6 +244,9 @@ export function PositionPanel({
           Remove
         </Button>
       </div>
+      {selected.hidden && (
+        <p className="text-muted-foreground text-xs">Hidden, not printed.</p>
+      )}
       {locked && (
         <p className="text-muted-foreground text-xs">
           This layer is locked. Unlock it in the Layers list to edit it.
