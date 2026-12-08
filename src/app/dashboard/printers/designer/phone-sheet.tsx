@@ -15,11 +15,14 @@ import {
  */
 export function PhoneSheet({
   title,
+  fallbackFocus,
   open,
   onOpenChange,
   children,
 }: {
   title: string;
+  /** Where focus lands when the control that opened the sheet is gone. */
+  fallbackFocus?: () => HTMLElement | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   children: ReactNode;
@@ -38,7 +41,10 @@ export function PhoneSheet({
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          opener.current?.focus();
+          const target = opener.current?.isConnected
+            ? opener.current
+            : fallbackFocus?.();
+          target?.focus();
         }}
         showCloseButton={false}
         aria-describedby={undefined}

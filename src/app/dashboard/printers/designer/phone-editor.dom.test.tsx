@@ -56,12 +56,35 @@ const tool = (name: string) => within(bar()).getByRole("button", { name });
 const selectFirst = () =>
   fireEvent.click(screen.getAllByRole("button", { name: /^Select / })[0]);
 
+const titleOf = (dialog: HTMLElement) =>
+  document.getElementById(dialog.getAttribute("aria-labelledby") ?? "")
+    ?.textContent;
+
+// Radix keeps a closing dialog mounted until its animation ends, which jsdom never runs.
+function slowSheetClose() {
+  const original = window.getComputedStyle.bind(window);
+  vi.spyOn(window, "getComputedStyle").mockImplementation((node, pseudo) => {
+    const style = original(node, pseudo);
+    if (!(node instanceof HTMLElement) || !("phoneSheet" in node.dataset)) {
+      return style;
+    }
+    const name = () => (node.dataset.state === "closed" ? "sheet-out" : "none");
+    return new Proxy(style, {
+      get: (target, key) =>
+        key === "animationName" ? name() : Reflect.get(target, key),
+    });
+  });
+}
+
 describe("phone editor", () => {
   beforeEach(() => {
     mocks.testPrint.mockReset();
     phoneViewport(true);
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
   it("leaves the desktop layout alone above the phone breakpoint", () => {
     phoneViewport(false);
@@ -273,6 +296,91 @@ describe("phone editor", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     await new Promise((r) => setTimeout(r, 50));
     expect(document.activeElement).toBe(tool("Layers"));
+  });
+
+  it("ignores a Preview tap while a preview is already rendering", () => {
+    const pending = vi.fn(() => new Promise<Response>(() => undefined));
+    vi.stubGlobal("fetch", pending);
+    render(<StickerDesigner locationId="b1" printer={online} />);
+    fireEvent.click(tool("Preview"));
+    expect(pending).toHaveBeenCalledTimes(1);
+    const busy = screen.getByRole("button", {
+      name: "Rendering…",
+      hidden: true,
+    });
+    fireEvent.click(busy);
+    expect(pending).toHaveBeenCalledTimes(1);
+  });
+
+  it("resets the chip's explanation when another field is selected", async () => {
+    const user = userEvent.setup();
+    const locked = defaultStickerTemplate.elements
+      .slice(0, 2)
+      .map((element) => ({ ...element, locked: true }));
+    render(
+      <StickerDesigner
+        initialTemplate={{ ...defaultStickerTemplate, elements: locked }}
+      />,
+    );
+    const chip = () => screen.getByRole("group", { name: /Quick edit/ });
+    const buttons = screen.getAllByRole("button", { name: /^Select / });
+    fireEvent.click(buttons[0]);
+    await user.click(within(chip()).getByRole("button", { name: /^Delete / }));
+    expect(within(chip()).getByRole("status").textContent).toBe(
+      "Unlock to delete",
+    );
+    fireEvent.click(buttons[1]);
+    expect(within(chip()).getByRole("status").textContent).toBe("");
+  });
+
+  it("keeps the sheet title and body while it closes", async () => {
+    const user = userEvent.setup();
+    slowSheetClose();
+    render(<StickerDesigner locationId="b1" printer={online} />);
+    await user.click(tool("Layers"));
+    const body = screen.getByRole("dialog", { name: "Layers" }).textContent;
+    await user.keyboard("{Escape}");
+    const closing = screen.getByRole("dialog", { hidden: true });
+    expect(titleOf(closing)).toBe("Layers");
+    expect(closing.textContent).toBe(body);
+  });
+
+  it("keeps a field sheet's title when the selection clears while it closes", async () => {
+    const user = userEvent.setup();
+    slowSheetClose();
+    render(<StickerDesigner locationId="b1" printer={online} />);
+    selectFirst();
+    await user.click(tool("Position"));
+    const title = titleOf(screen.getByRole("dialog", { name: /^Position: / }));
+    await user.keyboard("{Escape}");
+    fireEvent.click(screen.getByLabelText("Sticker preview"));
+    expect(titleOf(screen.getByRole("dialog", { hidden: true }))).toBe(title);
+  });
+
+  it("puts the bar's safe-area padding and the shell's bottom space in place", () => {
+    render(<StickerDesigner locationId="b1" printer={online} />);
+    expect(bar().className).toContain("pb-[env(safe-area-inset-bottom)]");
+    expect(
+      document.querySelector(
+        "[class*='pb-[calc(7rem+env(safe-area-inset-bottom))]']",
+      ),
+    ).not.toBeNull();
+  });
+
+  it("keeps an empty status region mounted in the bar", () => {
+    render(<StickerDesigner locationId="b1" printer={online} />);
+    expect(within(bar()).getByRole("status").textContent).toBe("");
+    selectFirst();
+    expect(within(bar()).getByRole("status").textContent).toBe("");
+  });
+
+  it("moves focus to the bar when the control that opened a sheet is gone", async () => {
+    const user = userEvent.setup();
+    render(<StickerDesigner locationId="b1" printer={online} />);
+    await user.click(tool("Add"));
+    await user.click(screen.getByRole("button", { name: "Add text" }));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(document.activeElement).toBe(bar());
   });
 
   it("sizes the label to the phone width minus a small gutter", () => {

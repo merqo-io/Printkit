@@ -347,6 +347,8 @@ export function PhoneEditorBar({
   const [sheet, setSheet] = useState<SheetId | null>(null);
   // The last open sheet is kept so its title and body stay put while the close animation runs.
   const [shown, setShown] = useState<SheetId | null>(null);
+  const [shownTitle, setShownTitle] = useState("");
+  const nav = useRef<HTMLElement>(null);
   const [notice, setNotice] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const selectedId = selected?.id;
@@ -364,7 +366,11 @@ export function PhoneEditorBar({
     setSeenMore(moreSignal);
     setSheet(selected && selected.kind !== "logo" ? "textSize" : "position");
   }
-  if (sheet && sheet !== shown) setShown(sheet);
+  const title = sheetTitle(sheet, selected);
+  if (sheet && (sheet !== shown || title !== shownTitle)) {
+    setShown(sheet);
+    setShownTitle(title);
+  }
 
   const openSheet = (id: SheetId) => {
     setNotice("");
@@ -374,9 +380,11 @@ export function PhoneEditorBar({
   return (
     <>
       <nav
+        ref={nav}
+        tabIndex={-1}
         aria-label="Editor tools"
         data-phone-bar
-        className="bg-card fixed inset-x-0 bottom-0 z-30 border-t pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_8px_rgb(0_0_0/0.08)]"
+        className="bg-card fixed outline-none inset-x-0 bottom-0 z-30 border-t pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_8px_rgb(0_0_0/0.08)]"
       >
         <p
           role="status"
@@ -428,7 +436,8 @@ export function PhoneEditorBar({
         />
       )}
       <PhoneSheet
-        title={sheetTitle(shown, selected)}
+        title={shownTitle}
+        fallbackFocus={() => nav.current}
         open={sheet !== null}
         onOpenChange={(open) => {
           if (!open) setSheet(null);
