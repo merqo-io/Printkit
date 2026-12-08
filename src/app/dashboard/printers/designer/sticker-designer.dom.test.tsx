@@ -595,6 +595,57 @@ describe("sticker designer prototype", () => {
       screen.getByRole("button", { name: "Select Booth name" }),
     ).toBeInTheDocument();
   });
+  describe("undo shortcut", () => {
+    function edit() {
+      const width = screen.getByLabelText("Width (mm)");
+      fireEvent.change(width, { target: { value: "20" } });
+      fireEvent.blur(width);
+      expect(screen.getByLabelText("Width (mm)")).toHaveValue(20);
+    }
+    it("undoes on Ctrl+Z and Meta+Z from a canvas element, with the button advertising it", () => {
+      const { container } = render(<StickerDesigner />);
+      expect(screen.getByRole("button", { name: "Undo" })).toHaveAttribute(
+        "aria-keyshortcuts",
+        "Control+Z Meta+Z",
+      );
+      edit();
+      const element = screen.getByRole("button", {
+        name: "Select Order number",
+      });
+      expect(fireEvent.keyDown(element, { key: "z", ctrlKey: true })).toBe(
+        false,
+      );
+      expect(screen.getByLabelText("Width (mm)")).toHaveValue(40);
+      edit();
+      fireEvent.keyDown(container.firstElementChild as Element, {
+        key: "z",
+        metaKey: true,
+      });
+      expect(screen.getByLabelText("Width (mm)")).toHaveValue(40);
+    });
+    it("undoes from a layers-panel button", () => {
+      render(<StickerDesigner />);
+      edit();
+      const layer = screen.getByRole("button", { name: "Order number" });
+      fireEvent.keyDown(layer, { key: "z", ctrlKey: true });
+      expect(screen.getByLabelText("Width (mm)")).toHaveValue(40);
+    });
+    it("leaves native undo alone inside inputs and ignores Shift, Alt and empty history", () => {
+      render(<StickerDesigner />);
+      const element = screen.getByRole("button", {
+        name: "Select Order number",
+      });
+      expect(fireEvent.keyDown(element, { key: "z", ctrlKey: true })).toBe(
+        true,
+      );
+      edit();
+      const width = screen.getByLabelText("Width (mm)");
+      expect(fireEvent.keyDown(width, { key: "z", ctrlKey: true })).toBe(true);
+      fireEvent.keyDown(element, { key: "z", ctrlKey: true, shiftKey: true });
+      fireEvent.keyDown(element, { key: "y", ctrlKey: true });
+      expect(screen.getByLabelText("Width (mm)")).toHaveValue(20);
+    });
+  });
   describe("removing and editing", () => {
     it("removes a field with its chip X and restores it with Undo", () => {
       render(<StickerDesigner />);
