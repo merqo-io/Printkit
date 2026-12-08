@@ -7,7 +7,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("../actions", () => ({ sendTestPrint: vi.fn() }));
 vi.mock("./actions", () => ({
@@ -20,6 +20,7 @@ import {
   MAX_CUSTOM_TEXTS,
 } from "@/lib/sticker-template";
 import { elementName } from "./element-name";
+import { LAYERS_OPEN_KEY } from "./layers-card";
 import { LayersPanel } from "./layers-panel";
 import { StickerDesigner } from "./sticker-designer";
 
@@ -30,6 +31,15 @@ const layers = () =>
   within(screen.getByRole("list", { name: "Layers" })).getAllByRole("listitem");
 const layerNames = () =>
   layers().map((row) => row.querySelector(".sr-only")?.textContent);
+const openAdd = () => {
+  const trigger = screen.getByRole("button", { name: "Add field" });
+  trigger.focus();
+  fireEvent.keyDown(trigger, { key: "Enter" });
+};
+const addItem = async (name: string | RegExp) => {
+  openAdd();
+  fireEvent.click(await screen.findByRole("menuitem", { name }));
+};
 const undo = () => screen.getByRole("button", { name: "Undo" });
 
 describe("layers panel", () => {
@@ -37,7 +47,7 @@ describe("layers panel", () => {
     render(<StickerDesigner />);
     expect(layerNames()).toEqual(front);
     expect(screen.queryByRole("heading", { name: "Fields" })).toBeNull();
-    expect(screen.getByRole("heading", { name: "Layers" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: /^Layers/ })).toBeVisible();
     expect(screen.getByRole("list", { name: "Layers" }).className).toMatch(
       /overflow-y-auto/,
     );
@@ -354,10 +364,9 @@ describe("layers panel", () => {
     });
   });
 
-  it("adds custom text, edits its content with a counter, and caps it", () => {
+  it("adds custom text, edits its content with a counter, and caps it", async () => {
     render(<StickerDesigner />);
-    const add = screen.getByRole("button", { name: "+ Text" });
-    fireEvent.click(add);
+    await addItem("Text");
     expect(layerNames()[0]).toBe('Text "Text"');
     const content = screen.getByLabelText("Text content");
     expect(content).toHaveValue("Text");
@@ -372,9 +381,11 @@ describe("layers panel", () => {
     expect(
       screen.getByRole("button", { name: /^Select Text/ }),
     ).toHaveTextContent("Thanks!");
-    for (let i = 1; i < MAX_CUSTOM_TEXTS; i++) fireEvent.click(add);
-    expect(add).toBeDisabled();
-    expect(add).toHaveAccessibleDescription(/at most 5/i);
+    for (let i = 1; i < MAX_CUSTOM_TEXTS; i++) await addItem("Text");
+    openAdd();
+    const add = await screen.findByRole("menuitem", { name: "Text" });
+    expect(add).toHaveAttribute("data-disabled");
+    expect(add).toHaveAttribute("title", expect.stringMatching(/at most 5/i));
   });
 
   it("removes a layer from its row and undoes it", () => {
@@ -385,9 +396,9 @@ describe("layers panel", () => {
     expect(layerNames()).toEqual(front);
   });
 
-  it("labels custom text rows by their content and truncates long text", () => {
+  it("labels custom text rows by their content and truncates long text", async () => {
     render(<StickerDesigner />);
-    fireEvent.click(screen.getByRole("button", { name: "+ Text" }));
+    await addItem("Text");
     fireEvent.change(screen.getByLabelText("Text content"), {
       target: { value: "Thank you for your order today" },
     });
@@ -469,6 +480,38 @@ describe("layers panel", () => {
     );
     expect(document.querySelector("[data-element-id]")).toBeNull();
   });
+  describe("Layers card", () => {
+    beforeEach(() => window.localStorage.clear());
+
+    it("adds text and a field from the Add menu", async () => {
+      render(<StickerDesigner />);
+      await addItem("Text");
+      expect(layerNames()[0]).toBe('Text "Text"');
+      await addItem("Booth name");
+      expect(layerNames()[0]).toBe("Booth name");
+      expect(screen.queryByRole("heading", { name: "Add field" })).toBeNull();
+    });
+
+    it("collapses, remembers the choice and still adds while collapsed", async () => {
+      const { unmount } = render(<StickerDesigner />);
+      const toggle = screen.getByRole("button", { name: /^Layers \(\d+\)/ });
+      expect(toggle).toHaveAttribute("aria-expanded", "true");
+      fireEvent.click(toggle);
+      expect(toggle).toHaveAttribute("aria-expanded", "false");
+      expect(screen.queryByRole("list", { name: "Layers" })).toBeNull();
+      expect(window.localStorage.getItem(LAYERS_OPEN_KEY)).toBe("0");
+      await addItem("Text");
+      expect(toggle).toHaveTextContent(`Layers (${names.length + 1})`);
+      unmount();
+      render(<StickerDesigner />);
+      expect(
+        screen.getByRole("button", { name: /^Layers \(\d+\)/ }),
+      ).toHaveAttribute("aria-expanded", "false");
+      fireEvent.click(screen.getByRole("button", { name: /^Layers \(\d+\)/ }));
+      expect(screen.getByRole("list", { name: "Layers" })).toBeVisible();
+    });
+  });
+
   describe("More menu", () => {
     const setup = (elements = defaultStickerTemplate.elements) => {
       const props = {

@@ -34,7 +34,6 @@ export default async function NewPrinterPage({
     <div className="mx-auto max-w-2xl">
       <PageHeader
         responsive
-        eyebrow="Printers"
         title="Choose a printer"
         back={<PrintersBackLink />}
         description={
