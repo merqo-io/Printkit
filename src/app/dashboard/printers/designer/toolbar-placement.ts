@@ -4,6 +4,7 @@ export type Rect = { left: number; top: number; right: number; bottom: number };
  * Puts the toolbar above the element, flipping below when the visible area has
  * no room at the top, and slides it sideways so it stays inside that area.
  * All rects share one coordinate space; the result is relative to `origin`.
+ * `maxWidth` is the most width the toolbar may take to stay in the visible area.
  */
 export function placeToolbar({
   element,
@@ -20,7 +21,7 @@ export function placeToolbar({
   /** Above leaves room for the element's name tag. */
   gapAbove?: number;
   gapBelow?: number;
-}): { left: number; top: number; below: boolean } {
+}): { left: number; top: number; below: boolean; maxWidth: number } {
   const above = element.top - gapAbove - toolbar.height;
   const belowTop = element.bottom + gapBelow;
   const fitsAbove = above >= visible.top;
@@ -38,5 +39,8 @@ export function placeToolbar({
     left: left - origin.left,
     top: Math.min(maxTop, Math.max(visible.top, top)) - origin.top,
     below,
+    // A toolbar wider than the visible area scrolls inside this width instead
+    // of wrapping onto more rows, which would grow it over the element.
+    maxWidth: Math.max(0, visible.right - visible.left),
   };
 }

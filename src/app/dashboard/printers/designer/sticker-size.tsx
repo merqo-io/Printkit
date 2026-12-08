@@ -44,7 +44,7 @@ export function StickerSize({
       <div
         role="group"
         aria-label="Label size"
-        className="flex items-start gap-2"
+        className="flex flex-wrap items-start gap-2"
       >
         {FIELDS.map(([key, short, label, hint], index) => {
           const range = bounds[key];
