@@ -16,14 +16,34 @@ const boxSchema = z.object({
   yMm: z.number().finite().min(0).max(500),
   widthMm: z.number().finite().min(2).max(200),
   heightMm: z.number().finite().min(2).max(500),
+  // Both optional so templates saved before layers existed still parse; missing means false.
+  hidden: z.boolean().optional(),
+  // Editor-only: has no effect on rendering.
+  locked: z.boolean().optional(),
 });
 
-const textElementSchema = boxSchema.extend({
-  kind: z.literal("field"),
-  field: fieldSchema,
+const textStyleSchema = boxSchema.extend({
   fontSizeMm: z.number().finite().min(1.5).max(30),
   bold: z.boolean(),
   align: z.enum(["left", "center", "right"]),
+});
+
+const textElementSchema = textStyleSchema.extend({
+  kind: z.literal("field"),
+  field: fieldSchema,
+});
+
+export const CUSTOM_TEXT_MAX_LENGTH = 80;
+
+// Vendor-typed fixed text. Single line of content (it may still wrap inside its box), so control characters, newlines included, are rejected.
+const customTextElementSchema = textStyleSchema.extend({
+  kind: z.literal("text"),
+  text: z
+    .string()
+    .trim()
+    .min(1)
+    .max(CUSTOM_TEXT_MAX_LENGTH)
+    .refine((value) => !/\p{Cc}/u.test(value), "No control characters"),
 });
 
 const uuidPart = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
@@ -39,6 +59,7 @@ const logoElementSchema = boxSchema.extend({
 });
 
 const MAX_LOGOS = 4;
+export const MAX_CUSTOM_TEXTS = 5;
 
 export const stickerTemplateSchema = z
   .object({
@@ -46,9 +67,14 @@ export const stickerTemplateSchema = z
     widthMm: z.number().finite().min(20).max(200),
     heightMm: z.number().finite().min(20).max(500),
     marginMm: z.number().finite().min(0).max(20),
+    // Array order is the z-order: later elements are drawn on top.
     elements: z
       .array(
-        z.discriminatedUnion("kind", [textElementSchema, logoElementSchema]),
+        z.discriminatedUnion("kind", [
+          textElementSchema,
+          customTextElementSchema,
+          logoElementSchema,
+        ]),
       )
       .min(1)
       .max(30),
@@ -59,6 +85,16 @@ export const stickerTemplateSchema = z
       ctx.addIssue({
         code: "custom",
         message: `At most ${MAX_LOGOS} logos per sticker`,
+        path: ["elements"],
+      });
+    }
+    if (
+      template.elements.filter((e) => e.kind === "text").length >
+      MAX_CUSTOM_TEXTS
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: `At most ${MAX_CUSTOM_TEXTS} custom text lines per sticker`,
         path: ["elements"],
       });
     }

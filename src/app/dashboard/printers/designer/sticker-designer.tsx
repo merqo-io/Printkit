@@ -1,5 +1,6 @@
 "use client";
 
+import { alignOnSticker } from "./element-edit";
 import { FormError } from "@merqo/ui";
 import { CanvasElement } from "./canvas-element";
 import { DesignerToolbar } from "./designer-toolbar";
@@ -10,7 +11,6 @@ import {
   printOutcomeOf,
   type PrintOutcome,
 } from "./print-status";
-import { useOfflineRecheck } from "./use-offline-recheck";
 import {
   postPreview,
   previewFailure,
@@ -18,27 +18,22 @@ import {
 } from "./use-rendered-preview";
 import { sendTestPrint } from "../actions";
 import { saveStickerDesign } from "./actions";
-import { PrinterFitNotice, type DesignerPrinter } from "./printer-fit-notice";
-import { AddFieldButtons } from "./add-field-buttons";
+import type { DesignerPrinter } from "./designer-printer";
 import { arrowDelta, clampEdit, arrowChange, withValues } from "./sticker-move";
-import { selectionAfterUndo } from "./history-buttons";
+import { selectionAfterUndo, undoOnShortcut } from "./history-buttons";
 import { useResizeDrag } from "./use-resize-drag";
 import { useCanvasDrag } from "./use-canvas-drag";
 import { fitElementsToSize, fitTemplateToSize } from "@/lib/sticker-fit";
 import { useCanvasZoom } from "./canvas-zoom";
 import { ZoomControls } from "./zoom-controls";
-import type { Booth } from "./booth-switcher";
 import { startTemplateFor } from "@/lib/sticker-start";
+import { LogoHint } from "./logo-button";
 import { PreviewDialog } from "./preview-dialog";
 import { focusCanvasElement, neighbourId } from "./element-focus";
 import { rejectedEditMessage } from "./update-error";
-import { FieldChips } from "./field-chips";
-import {
-  discardLogo,
-  LogoPanel,
-  newLogoElement,
-  uploadLogo,
-} from "./logo-panel";
+import { LayersCard } from "./layers-card";
+import { moveLayer } from "./layer-order";
+import { discardLogo, newLogoElement, uploadLogo } from "./logo-panel";
 import {
   useEffect,
   useMemo,
@@ -46,6 +41,8 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
+import { useViewportFill } from "./use-viewport-fill";
+import { MoveHint } from "./move-hint";
 import {
   stickerTemplateSchema,
   type StickerTemplate,
@@ -58,9 +55,7 @@ export function StickerDesigner({
   initialTemplate,
   initialLogoUrls = {},
   printer,
-  booths = [],
 }: {
-  booths?: Booth[];
   printer?: DesignerPrinter;
   locationId?: string;
   initialTemplate?: StickerTemplate;
@@ -75,6 +70,7 @@ export function StickerDesigner({
   const [template, setTemplate] = useState<StickerTemplate>(start);
   const [selectedId, setSelectedId] = useState(start.elements[0].id);
   const [error, setError] = useState("");
+  const [logoError, setLogoError] = useState("");
   const [history, setHistory] = useState<StickerTemplate[]>([]);
   const [rendering, setRendering] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -90,9 +86,9 @@ export function StickerDesigner({
   useEffect(() => {
     latestTemplate.current = template;
   }, [template]);
-  const offline = Boolean(printer?.offline);
-  const recheck = useOfflineRecheck(offline);
   const areaRef = useRef<HTMLElement>(null);
+  const shellRef = useRef<HTMLDivElement>(null);
+  useViewportFill(shellRef);
   const zoom = useCanvasZoom(areaRef, template.widthMm, template.heightMm);
   const selected = template.elements.find(
     (element) => element.id === selectedId,
@@ -247,6 +243,10 @@ export function StickerDesigner({
     update(withValues(template, id, values), continuing);
   }
 
+  // Edits from the panel and the canvas toolbar are held inside the margins.
+  const changeElement = (e: Element, v: Partial<Element>, more?: boolean) =>
+    updateElement(e.id, clampEdit(template, e, v), more);
+
   const resizing = useResizeDrag(template, (next, undoTo) => {
     invalidate();
     setRendering(false);
@@ -278,12 +278,17 @@ export function StickerDesigner({
 
   async function chooseLogo(file: File) {
     if (!locationId) return;
+    // Dropped files skip the picker's accept filter, so the type is checked here too.
+    if (!["image/png", "image/jpeg"].includes(file.type)) {
+      setLogoError("The logo must be a PNG or JPEG.");
+      return;
+    }
     setUploading(true);
-    setError("");
+    setLogoError("");
     const result = await uploadLogo(locationId, file);
     setUploading(false);
     if (!result.ok) {
-      setError(result.error);
+      setLogoError(result.error);
       return;
     }
     setLogoUrls((urls) => ({ ...urls, [result.path]: result.url }));
@@ -299,7 +304,7 @@ export function StickerDesigner({
 
   // Removal goes through update(), so it lands on the Undo history like any other edit.
   function removeElement(target: Element) {
-    if (template.elements.length < 2) return;
+    if (template.elements.length < 2 || target.locked) return;
     const elements = template.elements.filter(
       (element) => element.id !== target.id,
     );
@@ -311,9 +316,20 @@ export function StickerDesigner({
       discardLogo(locationId, target.path, forgetLogoUrl);
   }
 
+  function toggleLayer(id: string, key: "hidden" | "locked") {
+    const element = template.elements.find((item) => item.id === id);
+    if (element) updateElement(id, { [key]: !element[key] });
+  }
+
+  function moveElement(id: string, toIndex: number) {
+    const elements = moveLayer(template.elements, id, toIndex);
+    if (elements !== template.elements) update({ ...template, elements });
+  }
+
   // Arrow keys give keyboard users the same movement as dragging, clamped to
   // the same printable area. Alt or Ctrl with an arrow resizes instead.
   function nudge(event: KeyboardEvent<HTMLButtonElement>, element: Element) {
+    if (element.locked) return;
     if (event.key === "Delete" || event.key === "Backspace") {
       event.preventDefault();
       removeElement(element);
@@ -333,34 +349,56 @@ export function StickerDesigner({
   }
 
   return (
-    <div className="space-y-3">
+    <div
+      ref={shellRef}
+      tabIndex={-1}
+      onKeyDown={(e) => undoOnShortcut(e, history.length > 0, undoEdit)}
+      className="flex min-w-0 flex-col gap-2 outline-none lg:h-[calc(100dvh-var(--designer-top,14rem)-1rem)] lg:min-h-[28rem]"
+    >
       <DesignerToolbar
         template={template}
         onResize={update}
-        booths={booths}
-        locationId={locationId}
         canSave={Boolean(locationId)}
         saving={saving}
-        saved={saved}
         rendering={rendering}
         printing={printing}
         printDisabled={Boolean(printBlocker)}
         printBlocker={locationId ? printBlocker : ""}
-        printerOffline={offline}
-        hasPrinter={Boolean(printer)}
-        onCheckAgain={locationId && offline ? recheck : undefined}
         canUndo={history.length > 0}
         onUndo={undoEdit}
         onReset={resetEdits}
         onSave={() => void save()}
         onRender={renderPreview}
         onPrint={() => void printTest()}
+        printer={printer}
+        onMatch={
+          printer
+            ? () =>
+                update(
+                  fitTemplateToSize(
+                    template,
+                    printer.labelWidthMm,
+                    printer.labelHeightMm,
+                  ),
+                )
+            : undefined
+        }
       />
-      <PrintStatus
-        blocker={locationId ? printBlocker : ""}
-        standardLabelOnly={printer?.connector === "vendor_cloud"}
-        outcome={printOutcome}
-      />
+      {/* One line is always reserved so a status or error never shifts the editor. */}
+      <div className="min-h-5 shrink-0 space-y-1 px-1">
+        <PrintStatus
+          blocker={locationId ? printBlocker : ""}
+          standardLabelOnly={printer?.connector === "vendor_cloud"}
+          outcome={printOutcome}
+        />
+        <LogoHint hasBooth={Boolean(locationId)} hasLogo={Boolean(logo)} />
+        {saved && (
+          <p role="status" className="text-muted-foreground text-xs">
+            Design saved for this booth.
+          </p>
+        )}
+        <FormError message={logoError} />
+      </div>
       <PreviewDialog
         open={previewOpen}
         onOpenChange={(open) => {
@@ -373,12 +411,12 @@ export function StickerDesigner({
         widthMm={template.widthMm}
         heightMm={template.heightMm}
       />
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="relative">
+      <div className="grid min-h-0 grid-cols-[minmax(0,1fr)] gap-4 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[minmax(0,1fr)]">
+        <div className="relative flex min-h-0 min-w-0 flex-col">
           <section
             ref={areaRef}
             aria-label="Sticker preview"
-            className="bg-muted/60 flex h-[28rem] [scrollbar-gutter:stable] overflow-auto rounded-xl border p-8 lg:h-[calc(100dvh-13rem)] lg:min-h-[32rem]"
+            className="bg-muted/60 flex h-[28rem] min-h-0 [--canvas-h:calc(24rem-4px)] [scrollbar-gutter:stable] overflow-auto rounded-xl border p-8 lg:h-auto lg:flex-1 lg:[--canvas-h:calc(max(100dvh-var(--designer-top,14rem),29rem)-11rem-4px)]"
           >
             <div
               aria-label={`Sticker preview, ${template.widthMm} by ${template.heightMm} millimetres`}
@@ -388,35 +426,37 @@ export function StickerDesigner({
               style={{
                 aspectRatio: `${template.widthMm} / ${template.heightMm}`,
                 containerType: "inline-size",
-                width: zoom.canvasWidthPx ?? "min(100%, 320px)",
+                width:
+                  zoom.canvasWidthPx ??
+                  `min(100%, calc(var(--canvas-h) * ${template.widthMm} / ${template.heightMm}))`,
               }}
             >
-              <p id="designer-move-hint" className="sr-only">
-                Press the arrow keys to move this field by 1 millimetre, or hold
-                Shift to move it by 10. Hold Alt or Ctrl with the arrow keys to
-                resize it instead: Right and Down grow it, Left and Up shrink
-                it. You can also drag the handles around the selected field.
-              </p>
-              {template.elements.map((element) => (
-                <CanvasElement
-                  key={element.id}
-                  template={template}
-                  printer={printer}
-                  element={element}
-                  pressed={selectedId === element.id}
-                  logoUrls={logoUrls}
-                  onKeyDown={(event) => nudge(event, element)}
-                  onPointerDown={(event) => dragging.start(event, element)}
-                  onPointerMove={dragging.move}
-                  onPointerEnd={dragging.end}
-                  onSelect={() => setSelectedId(element.id)}
-                  onResizeStart={(event, handle) =>
-                    resizing.start(event, element, handle)
-                  }
-                  onResizeMove={resizing.move}
-                  onResizeEnd={resizing.end}
-                />
-              ))}
+              <MoveHint />
+              {template.elements
+                .filter((element) => !element.hidden)
+                .map((element) => (
+                  <CanvasElement
+                    key={element.id}
+                    template={template}
+                    printer={printer}
+                    element={element}
+                    pressed={selectedId === element.id}
+                    logoUrls={logoUrls}
+                    onKeyDown={(event) => nudge(event, element)}
+                    onPointerDown={(event) => dragging.start(event, element)}
+                    onPointerMove={dragging.move}
+                    onPointerEnd={dragging.end}
+                    onSelect={() => setSelectedId(element.id)}
+                    onResizeStart={(event, handle) =>
+                      resizing.start(event, element, handle)
+                    }
+                    onResizeMove={resizing.move}
+                    onResizeEnd={resizing.end}
+                    canRemove={template.elements.length > 1}
+                    onChange={(values) => changeElement(element, values)}
+                    onRemove={() => removeElement(element)}
+                  />
+                ))}
             </div>
           </section>
           <ZoomControls
@@ -426,35 +466,10 @@ export function StickerDesigner({
             onFit={zoom.reset}
           />
         </div>
-        <section aria-label="Sticker settings" className="space-y-4">
-          <PrinterFitNotice
-            printer={printer}
-            template={template}
-            onMatch={() =>
-              printer &&
-              update(
-                fitTemplateToSize(
-                  template,
-                  printer.labelWidthMm,
-                  printer.labelHeightMm,
-                ),
-              )
-            }
-          />
-          <div className="bg-card rounded-xl border p-4 shadow-sm">
-            <h2
-              className="text-sm font-semibold"
-              title="Select a field, then drag it on the sticker or use the arrow keys."
-            >
-              Fields
-            </h2>
-            <FieldChips
-              elements={template.elements}
-              selectedId={selectedId}
-              onSelect={setSelectedId}
-              onRemove={removeElement}
-            />
-          </div>
+        <section
+          aria-label="Sticker settings"
+          className="min-w-0 space-y-4 lg:min-h-0 lg:overflow-y-auto lg:pr-1"
+        >
           {selected ? (
             <PositionPanel
               selected={selected}
@@ -464,43 +479,43 @@ export function StickerDesigner({
                 clampEdit(template, selected, { [key]: value })[key] === value
               }
               onChange={(values, continuing) =>
-                updateElement(
-                  selected.id,
-                  clampEdit(template, selected, values),
-                  continuing,
-                )
+                changeElement(selected, values, continuing)
               }
               onRemove={() => removeElement(selected)}
+              onAlign={(alignment) =>
+                changeElement(
+                  selected,
+                  alignOnSticker(template, selected, alignment),
+                )
+              }
             />
-          ) : (
-            <p className="text-muted-foreground text-sm">
-              Select a field on the sticker or in the list to edit it.
-            </p>
-          )}
-          <details open className="bg-card rounded-xl border p-4 shadow-sm">
-            <summary className="cursor-pointer text-sm font-semibold pointer-coarse:min-h-11">
-              Add to label
-            </summary>
-            <div className="mt-3 space-y-4">
-              <AddFieldButtons
-                template={template}
-                onAdd={(element) => {
-                  update({
-                    ...template,
-                    elements: [...template.elements, element],
-                  });
-                  setSelectedId(element.id);
-                }}
-              />
-              {locationId && (
-                <LogoPanel
-                  hasLogo={Boolean(logo)}
-                  uploading={uploading}
-                  onFile={(file) => void chooseLogo(file)}
-                />
-              )}
-            </div>
-          </details>
+          ) : null}
+          <LayersCard
+            template={template}
+            onAdd={(element) => {
+              update({
+                ...template,
+                elements: [...template.elements, element],
+              });
+              setSelectedId(element.id);
+            }}
+            logo={
+              locationId
+                ? {
+                    hasLogo: Boolean(logo),
+                    uploading,
+                    onFile: (file) => void chooseLogo(file),
+                    onRemove: () => logo && removeElement(logo),
+                  }
+                : undefined
+            }
+            elements={template.elements}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            onToggle={toggleLayer}
+            onMove={moveElement}
+            onRemove={removeElement}
+          />
           {/* Space is always reserved so a message never pushes the page taller. */}
           <div className="h-[4.5rem] overflow-y-auto">
             {!previewOpen && <FormError message={error} />}

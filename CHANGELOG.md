@@ -6,8 +6,44 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Label designer: every layer row is one compact line on touch screens too. Forward, backward and remove moved into a "More" menu on touch, and the Layers list no longer adds a second scrollbar inside the side panel on large screens.
+- Label designer: "Add field" is a "+ Add" menu in the Layers card header (fields, Text, Logo), the Layers card collapses and remembers it, and the Editing card sits above Layers. The offline print blocker no longer repeats under the toolbar; the Print test button still carries it.
+- Label designer: dropping an image on the Logo button is gone; logo upload, replace and remove now live in the Layers "+ Add" menu.
+- The Printers eyebrow is dropped from the designer, new printer and bridge pages, where the back link already says Printers.
+
 ### Added
 
+- Label designer: drag a layer row to reorder it, like Canva. The row follows the pointer and the others slide aside; it works with mouse, pen and touch (long-press), auto-scrolls the list, and Escape cancels. One drop is one Undo step.
+
+### Fixed
+
+- Label designer: on desktop the editor is now a Canva-style one-page layout. The canvas fills the space below the header, the side panel scrolls on its own at the same height, and the zoom bar stays pinned at the bottom of the canvas. On phones nothing is wider than the screen, the Save button stays visible, and the quick element toolbar is a single scrolling row instead of wrapping over the label.
+
+- Label designer: the field editor's Text section is compact. The "Text" heading is gone, and the size input, Bold (now an icon toggle) and alignment sit on one row.
+- Label designer: a sticker that fits the canvas by height no longer shows a 1px vertical scrollbar (the canvas height now leaves room for the border); zooming in still scrolls.
+- Label designer: the toolbar no longer overflows horizontally (Save spilled past the card at 1920px) or clips the Length input under the printer status pill on phones. It now holds editing actions only and wraps instead of clipping.
+- Label designer: the sticker preview fits the canvas by width and height for every allowed size, so a tall 50 x 100 mm label no longer needs scrolling.
+
+### Changed
+
+- Label designer: the label size limits moved from a visible line under Width and Length into an info icon with a tooltip (hover, focus or tap), making the toolbar row shorter. The range stays the input's accessible description and an out-of-range value still shows "Allowed ..." in red.
+- Label designer: Canva-style field editing. A floating mini-toolbar above the selected element has font size -/+, Bold, text align and Delete (only the controls that apply; locked shows Unlock and a disabled Delete). The side panel is compact: Text first, a collapsed "Position & size" section with mm suffixes, "Align on sticker" buttons, and an icon-only Remove. Every action is one Undo step.
+- Label designer: a Layers panel replaces the Fields chips. Layers list front to back with hide, lock, delete and reordering by drag, buttons or Alt+Arrow, each one Undo step. Hidden layers are not drawn or printed; locked layers cannot be moved, resized or edited on the canvas.
+- Label designer: "+ Text" adds your own text (1 to 80 characters, up to 5 per sticker).
+- Label designer: the booth (or booth select) and the printer status pill moved from the toolbar to the page header title row. The toolbar is Width x Length, Undo and Reset, Preview, Print test and Save. The Logo button moved to the "Add field" card as "+ Logo". Each size input shows its allowed range (the printer model's width range, otherwise the sticker limits) and flags an out-of-range value as you type. The "Printer label size differs" side card is now a small "Match" chip under the size inputs, shown only on a mismatch.
+- Label designer toolbar redesign: on phones it is two rows (size and printer status, then Undo, Reset, Logo, Preview, Print test and Save, with Logo and Preview as icon buttons); from lg it is one row of groups split by dividers (size, history, Logo, output with the status pill) with Save pinned right. Behavior is unchanged.
+- Label designer: the toolbar is grouped into Booth, Label size (Width and Length with mm beside each narrow box), printer status, then Undo and Reset, and Logo, Preview, Print test and Save, with even spacing and one button height. Logo upload moved from the Add card into a toolbar Logo button (Replace and Remove once a logo exists). The zoom control now sits on the canvas card with no empty gap below it.
+
+### Removed
+
+- Label designer: "Add Queue position" is no longer offered. Saved designs that already contain it still render, select and delete.
+
+### Added
+
+- Label designer: Ctrl+Z (Cmd+Z on Mac) undoes the last change while focus is in the designer, except inside text and number fields where the browser keeps its own undo.
+- Sticker templates: new `text` element for fixed vendor text (1-80 characters, up to 5 per sticker), rendered with the same font, wrapping, alignment and auto-fit as field text. Elements are drawn in array order, later on top. Every element also accepts optional `hidden` (skipped in preview and print, and no longer blocks the queue-number slot) and `locked` (editor-only) flags. Data and rendering only; the designer UI comes later.
 - Printers, Add printer and Bluetooth bridge: the "no booths" empty states now say which account you are signed in as and to use the same one in QKit.
 
 - Label designer: tests pin that typing a Width or Length is one Undo entry (size and field positions restored together), and that width then length are two.

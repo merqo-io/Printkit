@@ -1,8 +1,6 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
-import { Upload } from "lucide-react";
 import type { StickerTemplate } from "@/lib/sticker-template";
 import { removeStickerLogo, uploadStickerLogo } from "./actions";
 import { examples } from "./sticker-content";
@@ -67,6 +65,7 @@ export function ElementFace({
   logoUrls: Record<string, string>;
 }) {
   if (element.kind === "field") return <>{examples[element.field]}</>;
+  if (element.kind === "text") return <>{element.text}</>;
   const url = logoUrls[element.path];
   if (!url) return <>Logo</>;
   return (
@@ -77,58 +76,5 @@ export function ElementFace({
       alt="Logo"
       className="pointer-events-none object-contain"
     />
-  );
-}
-
-export function LogoPanel({
-  hasLogo,
-  uploading,
-  onFile,
-}: {
-  hasLogo: boolean;
-  uploading: boolean;
-  onFile: (file: File) => void;
-}) {
-  const [dragging, setDragging] = useState(false);
-  const label = hasLogo ? "Replace logo" : "Upload logo";
-  return (
-    <div className="space-y-2">
-      <h2 className="text-base font-semibold">Logo</h2>
-      <label
-        data-dragging={dragging}
-        onDragOver={(event) => {
-          if (uploading) return;
-          event.preventDefault();
-          setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={(event) => {
-          event.preventDefault();
-          setDragging(false);
-          const file = event.dataTransfer.files[0];
-          if (file && !uploading) onFile(file);
-        }}
-        className="border-input text-muted-foreground hover:bg-muted has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-background data-[dragging=true]:bg-muted flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-md border-2 border-dashed px-3 py-4 text-center text-sm font-medium has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-offset-2 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60"
-      >
-        <Upload aria-hidden="true" className="size-4 shrink-0" />
-        <span>{uploading ? "Uploading…" : label}</span>
-        <input
-          aria-label={label}
-          type="file"
-          accept="image/png,image/jpeg"
-          disabled={uploading}
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            event.target.value = "";
-            if (file) onFile(file);
-          }}
-          className="sr-only"
-        />
-      </label>
-      <p className="text-muted-foreground text-sm">
-        PNG or JPEG, up to 512 KB and 1024 by 1024 pixels. The logo prints as a
-        black and white image.
-      </p>
-    </div>
   );
 }

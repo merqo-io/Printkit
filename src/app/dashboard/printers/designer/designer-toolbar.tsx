@@ -1,25 +1,21 @@
+import { Eye, Printer } from "lucide-react";
 import { Button } from "@merqo/ui/primitives";
-import { BoothSwitcher, type Booth } from "./booth-switcher";
 import { HistoryButtons } from "./history-buttons";
-import { PrinterStatusPill } from "./print-status";
 import { StickerSize } from "./sticker-size";
 import type { StickerTemplate } from "@/lib/sticker-template";
+import type { DesignerPrinter } from "./designer-printer";
 
 export function DesignerToolbar({
   template,
   onResize,
-  booths,
-  locationId,
   canSave,
+  printer,
+  onMatch,
   saving,
-  saved,
   rendering,
   printing,
   printDisabled,
   printBlocker,
-  printerOffline,
-  hasPrinter,
-  onCheckAgain,
   canUndo,
   onUndo,
   onReset,
@@ -29,18 +25,14 @@ export function DesignerToolbar({
 }: {
   template: StickerTemplate;
   onResize: (value: StickerTemplate) => void;
-  booths: Booth[];
-  locationId?: string;
   canSave: boolean;
+  printer?: DesignerPrinter;
+  onMatch?: () => void;
   saving: boolean;
-  saved: boolean;
   rendering: boolean;
   printing: boolean;
   printDisabled: boolean;
   printBlocker: string;
-  printerOffline: boolean;
-  hasPrinter: boolean;
-  onCheckAgain?: () => void;
   canUndo: boolean;
   onUndo: () => void;
   onReset: () => void;
@@ -48,63 +40,63 @@ export function DesignerToolbar({
   onRender: () => void;
   onPrint: () => void;
 }) {
+  const divider = (
+    <div aria-hidden="true" className="bg-border hidden h-6 w-px sm:block" />
+  );
+  // Editing actions only; booth and printer status live in the page header. Below sm the size is
+  // one row and the actions another, from sm everything shares one row and wraps rather than clips.
   return (
     <div
       role="toolbar"
       aria-label="Label design"
-      className="bg-card flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border px-3 py-2 shadow-sm"
+      className="bg-card flex min-w-0 shrink-0 flex-col gap-3 rounded-xl border px-3 py-3 shadow-sm sm:flex-row sm:flex-wrap sm:items-start sm:gap-x-4 sm:px-4"
     >
-      <div className="flex flex-wrap items-center gap-3">
-        {booths.length > 1 && locationId && (
-          <BoothSwitcher booths={booths} currentId={locationId} />
-        )}
-        {booths.length === 1 && (
-          <span data-testid="booth-name" className="text-sm font-medium">
-            {booths[0].label}
-          </span>
-        )}
-        <StickerSize template={template} onChange={onResize} />
-        {canSave && (
-          <PrinterStatusPill
-            hasPrinter={hasPrinter}
-            offline={printerOffline}
-            onCheckAgain={onCheckAgain}
-          />
-        )}
-      </div>
-      <div className="ml-auto flex flex-wrap items-center gap-2">
-        {saved && (
-          <span role="status" className="text-muted-foreground text-xs">
-            Design saved for this booth.
-          </span>
-        )}
+      <StickerSize
+        template={template}
+        onChange={onResize}
+        printer={printer}
+        onMatch={onMatch}
+      />
+      <div className="flex min-w-0 flex-wrap items-center gap-1 sm:flex-1 sm:basis-96 sm:gap-2">
+        {divider}
         <HistoryButtons canUndo={canUndo} onUndo={onUndo} onReset={onReset} />
+        {divider}
         <Button
           type="button"
           variant="outline"
+          className="h-9 max-sm:w-9 max-sm:px-0 pointer-coarse:h-11 max-sm:pointer-coarse:w-11"
           aria-label="Render print preview"
+          title="Preview the printed label"
           onClick={onRender}
           disabled={rendering}
         >
-          {rendering ? "Rendering…" : "Preview"}
+          <Eye aria-hidden="true" className="size-4" />
+          <span className="max-sm:sr-only">
+            {rendering ? "Rendering…" : "Preview"}
+          </span>
         </Button>
         {canSave && (
-          <span title={printBlocker || undefined}>
+          <span title={printBlocker || "Send a test label to the printer"}>
             <Button
               type="button"
               variant="outline"
+              className="h-9 max-sm:w-9 max-sm:px-0 pointer-coarse:h-11 max-sm:pointer-coarse:w-11"
               aria-label="Print test label"
               onClick={onPrint}
               disabled={printing || saving || printDisabled}
               aria-describedby="designer-print-status"
             >
-              {printing ? "Sending…" : "Print test"}
+              <Printer aria-hidden="true" className="size-4" />
+              <span className="max-sm:sr-only">
+                {printing ? "Sending…" : "Print test"}
+              </span>
             </Button>
           </span>
         )}
         {canSave && (
           <Button
             type="button"
+            className="ml-auto h-9 pointer-coarse:h-11"
             aria-label="Save design"
             disabled={saving}
             onClick={onSave}

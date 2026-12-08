@@ -26,7 +26,7 @@ The printer picker: choose a model for a booth from the catalog.
 - `printer-picker.dom.test.tsx` â€” filtering, sorting, the opening advice,
   the Bluetooth warning, and each badge sharing a group with its `InfoButton`.
 
-The page header (the shared `@merqo/ui` `PageHeader`) sets the "Printers" eyebrow and links back to Printers.
+The page header (the shared `@merqo/ui` `PageHeader`) links back to Printers; it has no eyebrow, since the back link already says "Printers".
 
 ## Parent
 

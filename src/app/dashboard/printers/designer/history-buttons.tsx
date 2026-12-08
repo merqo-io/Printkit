@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from "react";
 import { RotateCcw, Undo2 } from "lucide-react";
 import type { StickerTemplate } from "@/lib/sticker-template";
 
@@ -11,8 +12,32 @@ export function selectionAfterUndo(
     : restored.elements[0].id;
 }
 
+/**
+ * Native text undo must win inside fields, and there is no redo stack, so
+ * Shift+Ctrl+Z is left alone.
+ */
+function isUndoShortcut(event: KeyboardEvent<HTMLElement>) {
+  if (event.key.toLowerCase() !== "z") return false;
+  if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) {
+    return false;
+  }
+  const target = event.target as HTMLElement;
+  return !target.closest("input, textarea, select, [contenteditable]");
+}
+
+/** preventDefault only fires when an undo actually happens. */
+export function undoOnShortcut(
+  event: KeyboardEvent<HTMLElement>,
+  canUndo: boolean,
+  undo: () => void,
+) {
+  if (!canUndo || !isUndoShortcut(event)) return;
+  event.preventDefault();
+  undo();
+}
+
 const iconButton =
-  "hover:bg-muted text-foreground inline-flex size-9 items-center justify-center rounded-md disabled:opacity-40 pointer-coarse:size-11";
+  "border-input hover:bg-muted text-foreground inline-flex size-9 items-center justify-center rounded-md border disabled:opacity-40 pointer-coarse:size-11";
 
 export function HistoryButtons({
   canUndo,
@@ -24,11 +49,12 @@ export function HistoryButtons({
   onReset: () => void;
 }) {
   return (
-    <div className="flex items-center">
+    <div className="flex items-center gap-1">
       <button
         type="button"
         aria-label="Undo"
-        title="Undo"
+        title="Undo the last change (Ctrl+Z)"
+        aria-keyshortcuts="Control+Z Meta+Z"
         disabled={!canUndo}
         className={iconButton}
         onClick={onUndo}

@@ -20,6 +20,7 @@ export function useCanvasDrag(
     const canvas = event.currentTarget.parentElement;
     if (!canvas) return;
     onSelect(element.id);
+    if (element.locked) return;
     onBoundary();
     drag.current = {
       id: element.id,

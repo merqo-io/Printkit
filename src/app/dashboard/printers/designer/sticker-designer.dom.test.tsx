@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import userEvent from "@testing-library/user-event";
 const mocks = vi.hoisted(() => ({
   save: vi.fn(),
   upload: vi.fn(),
@@ -18,6 +25,16 @@ vi.mock("./actions", () => ({
 }));
 import { defaultStickerTemplate } from "@/lib/sticker-template";
 import { StickerDesigner } from "./sticker-designer";
+
+const openAdd = () => {
+  const trigger = screen.getByRole("button", { name: "Add field" });
+  trigger.focus();
+  fireEvent.keyDown(trigger, { key: "Enter" });
+};
+const addItem = async (name: string | RegExp) => {
+  openAdd();
+  fireEvent.click(await screen.findByRole("menuitem", { name }));
+};
 
 describe("sticker designer prototype", () => {
   beforeEach(() => {
@@ -57,7 +74,7 @@ describe("sticker designer prototype", () => {
     expect(screen.getByLabelText("Width (mm)")).toHaveValue(50);
     expect(screen.getByLabelText("Length (mm)")).toHaveValue(30);
   });
-  it("warns when the printer label size differs from the design, and shows nothing when it matches", () => {
+  it("shows a Match chip when the printer label size differs, and nothing when it matches", () => {
     const printer = {
       model: "FP-N20W",
       connector: "cloud_poll",
@@ -70,9 +87,18 @@ describe("sticker designer prototype", () => {
         printer={printer}
       />,
     );
-    expect(screen.getByRole("note")).toHaveTextContent(
-      /label is 50 by 30 mm, but this sticker is 40 by 60 mm/,
+    const chip = screen.getByRole("note");
+    expect(chip).toHaveTextContent("Printer label is 50×30 mm");
+    expect(chip).toHaveAttribute(
+      "title",
+      expect.stringMatching(
+        /label is 50 by 30 mm, but this sticker is 40 by 60/,
+      ),
     );
+    expect(chip).toContainElement(
+      screen.getByRole("button", { name: "Match printer size" }),
+    );
+    expect(screen.queryByText(/scaled to fit the label/)).toBeNull();
     rerender(
       <StickerDesigner
         initialTemplate={defaultStickerTemplate}
@@ -143,22 +169,6 @@ describe("sticker designer prototype", () => {
       screen.queryByRole("button", { name: "Match printer size" }),
     ).not.toBeInTheDocument();
   });
-  it("says a Feie printer prints the standard label", () => {
-    render(
-      <StickerDesigner
-        initialTemplate={defaultStickerTemplate}
-        printer={{
-          model: "FP-N20W",
-          connector: "vendor_cloud",
-          labelWidthMm: 40,
-          labelHeightMm: 60,
-        }}
-      />,
-    );
-    expect(screen.getByRole("note")).toHaveTextContent(
-      "This printer prints the standard label; custom designs are not supported.",
-    );
-  });
   it("lets a vendor select a field and use accessible numeric position controls", () => {
     render(<StickerDesigner />);
     fireEvent.click(screen.getByRole("button", { name: "Drink options" }));
@@ -223,19 +233,16 @@ describe("sticker designer prototype", () => {
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect((left() as HTMLInputElement).value).toBe(before);
   });
-  it("shows the booth name for a single booth and the print blocker as visible text", () => {
+  it("shows the print blocker as visible text", () => {
     render(
       <StickerDesigner
         locationId="loc-1"
-        booths={[{ id: "loc-1", label: "Main booth" }]}
         printer={{ offline: true } as never}
       />,
     );
-    expect(screen.getByTestId("booth-name")).toHaveTextContent("Main booth");
     expect(screen.getByTestId("print-blocker")).toHaveTextContent(
       /printer is offline/i,
     );
-    expect(screen.getAllByRole("status").length).toBeGreaterThan(0);
   });
   it("rejects a size outside the allowed range with a clear message, and can reset the preview", () => {
     render(<StickerDesigner />);
@@ -264,9 +271,9 @@ describe("sticker designer prototype", () => {
     save.mockResolvedValueOnce({ ok: true });
     render(<StickerDesigner locationId="booth" />);
     fireEvent.click(screen.getByRole("button", { name: "Save design" }));
-    expect(
-      await screen.findByText("Design saved for this booth."),
-    ).toBeInTheDocument();
+    const savedNote = await screen.findByText("Design saved for this booth.");
+    expect(savedNote).toBeInTheDocument();
+    expect(screen.getByRole("toolbar")).not.toContainElement(savedNote);
     expect(save).toHaveBeenCalledWith(
       "booth",
       expect.objectContaining({ widthMm: 40 }),
@@ -300,14 +307,14 @@ describe("sticker designer prototype", () => {
       vi.unstubAllGlobals();
     }
   });
-  it("places a new field clear of the existing ones", () => {
+  it("places a new field clear of the existing ones", async () => {
     render(<StickerDesigner />);
     // The default layout has no 30 x 6 mm gap, so free the bottom row first.
     fireEvent.click(
       screen.getByRole("button", { name: "Select Customer name" }),
     );
     fireEvent.click(screen.getByRole("button", { name: "Remove field" }));
-    fireEvent.click(screen.getByRole("button", { name: "Add Customer name" }));
+    await addItem("Customer name");
     const read = (label: string) =>
       Number((screen.getByLabelText(label) as HTMLInputElement).value);
     const [x, y, w, h] = [
@@ -494,39 +501,6 @@ describe("sticker designer prototype", () => {
         screen.getByText(/prints the standard label; designs apply/),
       ).toBeInTheDocument();
     });
-    it("rechecks an offline printer on a timer and on request", () => {
-      vi.useFakeTimers();
-      try {
-        const { unmount } = render(
-          <StickerDesigner
-            locationId="booth"
-            printer={{ ...online, offline: true }}
-          />,
-        );
-        vi.advanceTimersByTime(15_000);
-        expect(router.refresh).toHaveBeenCalledTimes(1);
-        fireEvent.click(screen.getByRole("button", { name: "Check again" }));
-        expect(router.refresh).toHaveBeenCalledTimes(2);
-        unmount();
-        vi.advanceTimersByTime(30_000);
-        expect(router.refresh).toHaveBeenCalledTimes(2);
-      } finally {
-        vi.useRealTimers();
-      }
-    });
-    it("does not poll an online printer", () => {
-      vi.useFakeTimers();
-      try {
-        render(<StickerDesigner locationId="booth" printer={online} />);
-        vi.advanceTimersByTime(60_000);
-        expect(router.refresh).not.toHaveBeenCalled();
-        expect(
-          screen.queryByRole("button", { name: "Check again" }),
-        ).toBeNull();
-      } finally {
-        vi.useRealTimers();
-      }
-    });
     it("shows the cooldown refusal and a thrown failure", async () => {
       testPrint.mockResolvedValueOnce({ ok: false, error: "Wait a minute" });
       render(<StickerDesigner locationId="booth" printer={online} />);
@@ -541,9 +515,104 @@ describe("sticker designer prototype", () => {
       ).toBeInTheDocument();
     });
   });
-  it("adds and removes an optional field and can undo the removal", () => {
+  it("no longer offers Queue position but still renders a saved one", async () => {
+    const template = {
+      ...defaultStickerTemplate,
+      elements: [
+        ...defaultStickerTemplate.elements,
+        {
+          id: "queue",
+          kind: "field" as const,
+          field: "queue_position" as const,
+          xMm: 1,
+          yMm: 1,
+          widthMm: 20,
+          heightMm: 5,
+          fontSizeMm: 3,
+          bold: false,
+          align: "left" as const,
+        },
+      ],
+    };
+    render(<StickerDesigner initialTemplate={template} />);
+    openAdd();
+    await screen.findByRole("menuitem", { name: "Text" });
+    expect(screen.queryByRole("menuitem", { name: /Queue/ })).toBeNull();
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    expect(
+      screen.getByRole("button", { name: "Select Queue position" }),
+    ).toBeInTheDocument();
+  });
+  it("keeps the Add menu, with the Logo entry, when every field is on the label", async () => {
+    render(<StickerDesigner locationId="booth" />);
+    const isField = (item: HTMLElement) =>
+      !["Text", "Logo"].includes(item.textContent ?? "");
+    for (let i = 0; i < 6; i++) {
+      await screen.findByRole("button", { name: "Add field" });
+      openAdd();
+      const field = (await screen.findAllByRole("menuitem")).find(isField);
+      if (!field) break;
+      fireEvent.click(field);
+    }
+    expect(
+      await screen.findByRole("menuitem", { name: "Logo" }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("menuitem")).toHaveLength(2);
+  });
+  it("keeps the Logo entry out of the toolbar", () => {
+    render(<StickerDesigner locationId="booth" />);
+    expect(
+      within(screen.getByRole("toolbar")).queryByRole("button", {
+        name: /logo/i,
+      }),
+    ).toBeNull();
+  });
+  it("shows the printer's width range and flags an out-of-range width as it is typed", async () => {
+    render(
+      <StickerDesigner
+        initialTemplate={{
+          ...defaultStickerTemplate,
+          widthMm: 40,
+          heightMm: 30,
+        }}
+        printer={{
+          model: "B1",
+          connector: "bridge",
+          labelWidthMm: 40,
+          labelHeightMm: 30,
+          widthRangeMm: { min: 20, max: 50 },
+        }}
+      />,
+    );
+    expect(screen.getByText("20–50 mm")).toHaveClass("sr-only");
+    expect(screen.getByText("20–500 mm")).toHaveClass("sr-only");
+    expect(screen.getByLabelText("Width (mm)")).toHaveAccessibleDescription(
+      "20–50 mm",
+    );
+    expect(
+      screen.getByRole("button", { name: "Length limits" }),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Width limits" }));
+    expect(
+      await screen.findByText("Width can be 20–50 mm."),
+    ).toBeInTheDocument();
+    const width = screen.getByLabelText("Width (mm)");
+    fireEvent.change(width, { target: { value: "60" } });
+    expect(screen.getByText("Allowed 20–50 mm")).toHaveClass(
+      "text-destructive",
+    );
+    expect(width).toHaveAttribute("aria-invalid", "true");
+    fireEvent.change(width, { target: { value: "45" } });
+    expect(screen.getByText("20–50 mm")).toBeInTheDocument();
+  }, 30_000);
+  it("falls back to the schema bounds without a printer", () => {
     render(<StickerDesigner />);
-    fireEvent.click(screen.getByRole("button", { name: "Add Booth name" }));
+    expect(screen.getByText("20–200 mm")).toBeInTheDocument();
+    expect(screen.getByText("20–500 mm")).toBeInTheDocument();
+  });
+  it("adds and removes an optional field and can undo the removal", async () => {
+    render(<StickerDesigner />);
+    await addItem("Booth name");
     expect(
       screen.getByRole("button", { name: "Select Booth name" }),
     ).toBeInTheDocument();
@@ -555,6 +624,57 @@ describe("sticker designer prototype", () => {
     expect(
       screen.getByRole("button", { name: "Select Booth name" }),
     ).toBeInTheDocument();
+  });
+  describe("undo shortcut", () => {
+    function edit() {
+      const width = screen.getByLabelText("Width (mm)");
+      fireEvent.change(width, { target: { value: "20" } });
+      fireEvent.blur(width);
+      expect(screen.getByLabelText("Width (mm)")).toHaveValue(20);
+    }
+    it("undoes on Ctrl+Z and Meta+Z from a canvas element, with the button advertising it", () => {
+      const { container } = render(<StickerDesigner />);
+      expect(screen.getByRole("button", { name: "Undo" })).toHaveAttribute(
+        "aria-keyshortcuts",
+        "Control+Z Meta+Z",
+      );
+      edit();
+      const element = screen.getByRole("button", {
+        name: "Select Order number",
+      });
+      expect(fireEvent.keyDown(element, { key: "z", ctrlKey: true })).toBe(
+        false,
+      );
+      expect(screen.getByLabelText("Width (mm)")).toHaveValue(40);
+      edit();
+      fireEvent.keyDown(container.firstElementChild as Element, {
+        key: "z",
+        metaKey: true,
+      });
+      expect(screen.getByLabelText("Width (mm)")).toHaveValue(40);
+    });
+    it("undoes from a layers-panel button", () => {
+      render(<StickerDesigner />);
+      edit();
+      const layer = screen.getByRole("button", { name: "Order number" });
+      fireEvent.keyDown(layer, { key: "z", ctrlKey: true });
+      expect(screen.getByLabelText("Width (mm)")).toHaveValue(40);
+    });
+    it("leaves native undo alone inside inputs and ignores Shift, Alt and empty history", () => {
+      render(<StickerDesigner />);
+      const element = screen.getByRole("button", {
+        name: "Select Order number",
+      });
+      expect(fireEvent.keyDown(element, { key: "z", ctrlKey: true })).toBe(
+        true,
+      );
+      edit();
+      const width = screen.getByLabelText("Width (mm)");
+      expect(fireEvent.keyDown(width, { key: "z", ctrlKey: true })).toBe(true);
+      fireEvent.keyDown(element, { key: "z", ctrlKey: true, shiftKey: true });
+      fireEvent.keyDown(element, { key: "y", ctrlKey: true });
+      expect(screen.getByLabelText("Width (mm)")).toHaveValue(20);
+    });
   });
   describe("removing and editing", () => {
     it("removes a field with its chip X and restores it with Undo", () => {
@@ -613,7 +733,7 @@ describe("sticker designer prototype", () => {
       );
       expect(
         screen.getByRole("button", { name: "Remove field" }),
-      ).toBeDisabled();
+      ).toHaveAttribute("aria-disabled", "true");
       expect(
         screen.getByRole("button", { name: /^Remove (?!field)/ }),
       ).toBeDisabled();
@@ -644,9 +764,19 @@ describe("sticker designer prototype", () => {
     it("toggles bold and sets alignment from buttons", () => {
       render(<StickerDesigner />);
       const bold = screen.getByRole("button", { name: "Bold" });
-      const before = bold.getAttribute("aria-pressed");
+      expect(
+        screen.queryByRole("heading", { name: "Text" }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("spinbutton", { name: "Text size" }),
+      ).toBeVisible();
+      const start = bold.getAttribute("aria-pressed");
+      expect(["true", "false"]).toContain(start);
+      const flipped = start === "true" ? "false" : "true";
       fireEvent.click(bold);
-      expect(bold.getAttribute("aria-pressed")).not.toBe(before);
+      expect(bold).toHaveAttribute("aria-pressed", flipped);
+      fireEvent.click(bold);
+      expect(bold).toHaveAttribute("aria-pressed", start);
       fireEvent.click(screen.getByRole("button", { name: "Align right" }));
       expect(
         screen.getByRole("button", { name: "Align right" }),
@@ -695,38 +825,87 @@ describe("sticker designer prototype", () => {
       "22222222-2222-4222-8222-222222222222",
       "33333333-3333-4333-8333-333333333333",
     );
-    const pick = (label: string) =>
-      fireEvent.change(screen.getByLabelText(label), {
+    const fileInput = () =>
+      document.querySelector('input[type="file"]') as HTMLInputElement;
+    const pick = (_label?: string) => {
+      fireEvent.change(fileInput(), {
         target: {
           files: [
             new File([new Uint8Array([1])], "logo.png", { type: "image/png" }),
           ],
         },
       });
+    };
 
-    it("shows a styled upload control with focus styles and accepts a dropped file", async () => {
+    it("opens the file picker from the Add menu Logo entry and shows the format hint as its tooltip", async () => {
+      render(<StickerDesigner locationId="booth" />);
+      openAdd();
+      const entry = await screen.findByRole("menuitem", { name: "Logo" });
+      expect(entry).toHaveAttribute("title", expect.stringContaining("512 KB"));
+      const clicked = vi.spyOn(fileInput(), "click");
+      fireEvent.click(entry);
+      expect(clicked).toHaveBeenCalled();
+      expect(fileInput()).toHaveAttribute("aria-hidden", "true");
+    });
+    it("offers Replace and Remove logo in the Add menu once a logo exists", async () => {
+      upload.mockResolvedValueOnce({
+        ok: true,
+        path: first,
+        url: "https://signed/1",
+      });
+      removeLogo.mockResolvedValue({ ok: true, kept: false });
+      render(<StickerDesigner locationId="booth" />);
+      pick();
+      await screen.findByAltText("Logo");
+      const clicked = vi.spyOn(fileInput(), "click");
+      openAdd();
+      fireEvent.click(
+        await screen.findByRole("menuitem", { name: "Replace logo" }),
+      );
+      expect(clicked).toHaveBeenCalled();
+      openAdd();
+      fireEvent.click(
+        await screen.findByRole("menuitem", { name: "Remove logo" }),
+      );
+      expect(screen.queryByAltText("Logo")).not.toBeInTheDocument();
+      expect(removeLogo).toHaveBeenCalledWith("booth", first);
+    });
+    it("disables Remove logo in the Add menu while the logo layer is locked", async () => {
       upload.mockResolvedValueOnce({
         ok: true,
         path: first,
         url: "https://signed/1",
       });
       render(<StickerDesigner locationId="booth" />);
-      const control = screen.getByLabelText("Upload logo").closest("label");
-      expect(control?.className).toContain("has-[:focus-visible]:ring-2");
-      expect(control?.className).toContain("cursor-pointer");
-      fireEvent.drop(control as HTMLElement, {
-        dataTransfer: {
-          files: [
-            new File([new Uint8Array([1])], "logo.png", { type: "image/png" }),
-          ],
-        },
-      });
+      pick();
       await screen.findByAltText("Logo");
-      expect(upload).toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: /^Lock logo/i }));
+      removeLogo.mockClear();
+      openAdd();
+      const item = await screen.findByRole("menuitem", {
+        name: /^Remove logo.*Unlock to delete/,
+      });
+      expect(item).toHaveAttribute("data-disabled");
+      fireEvent.click(item);
+      expect(removeLogo).not.toHaveBeenCalled();
+    });
+    it("shows the limits as visible text while no logo exists", async () => {
+      upload.mockResolvedValueOnce({
+        ok: true,
+        path: first,
+        url: "https://signed/1",
+      });
+      render(<StickerDesigner locationId="booth" />);
+      expect(screen.getByText(/512 KB and 1024 by 1024/)).toBeVisible();
+      pick("Upload logo");
+      await screen.findByAltText("Logo");
+      expect(document.getElementById("designer-logo-hint")).toBeNull();
     });
     it("offers no upload without a booth", () => {
       render(<StickerDesigner />);
-      expect(screen.queryByLabelText("Upload logo")).not.toBeInTheDocument();
+      openAdd();
+      expect(screen.queryByRole("menuitem", { name: "Logo" })).toBeNull();
+      expect(document.querySelector('input[type="file"]')).toBeNull();
     });
     it("uploads a logo, shows it in the preview and replaces it", async () => {
       upload
@@ -779,7 +958,6 @@ describe("sticker designer prototype", () => {
       fireEvent.click(screen.getByRole("button", { name: "Remove logo" }));
       expect(screen.queryByAltText("Logo")).not.toBeInTheDocument();
       expect(removeLogo).toHaveBeenCalledWith("booth", first);
-      expect(screen.getByLabelText("Upload logo")).toBeInTheDocument();
     });
     it("keeps showing a logo the server kept when the removal is undone", async () => {
       upload.mockResolvedValueOnce({

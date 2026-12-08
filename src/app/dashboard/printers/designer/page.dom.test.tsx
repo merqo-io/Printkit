@@ -26,17 +26,28 @@ vi.mock("./sticker-designer", () => ({
     locationId,
     initialTemplate,
     initialLogoUrls,
-    booths,
   }: {
-    booths: { label: string }[];
     locationId: string;
     initialTemplate?: { widthMm: number };
     initialLogoUrls?: Record<string, string>;
   }) => (
     <div>
       Booth {locationId}, width {initialTemplate?.widthMm ?? "default"}, logos{" "}
-      {Object.values(initialLogoUrls ?? {}).join(",") || "none"}, booths{" "}
-      {booths.map((booth) => booth.label).join(",")}
+      {Object.values(initialLogoUrls ?? {}).join(",") || "none"}
+    </div>
+  ),
+}));
+vi.mock("./designer-header-status", () => ({
+  DesignerHeaderStatus: ({
+    booths,
+    hasPrinter,
+  }: {
+    booths: { label: string }[];
+    hasPrinter: boolean;
+  }) => (
+    <div>
+      header booths {booths.map((booth) => booth.label).join(",")}, printer{" "}
+      {String(hasPrinter)}
     </div>
   ),
 }));
@@ -120,7 +131,13 @@ describe("sticker designer page", () => {
     ]);
     render(await DesignerPage({ searchParams: Promise.resolve({}) }));
     expect(screen.getByText(/Booth booth-1/)).toBeInTheDocument();
-    expect(screen.getByText(/booths Cart,Stall/)).toBeInTheDocument();
+    expect(screen.getByText(/header booths Cart,Stall/)).toBeInTheDocument();
+  });
+  it("puts booth and printer status in the page header, not the designer", async () => {
+    render(await DesignerPage({ searchParams: Promise.resolve({}) }));
+    expect(
+      screen.getByText("header booths Cart, printer false"),
+    ).toBeInTheDocument();
   });
   it("shows an empty state instead of a 404 without any booth", async () => {
     mocks.locations.mockResolvedValue([]);

@@ -22,7 +22,7 @@ export function BoothSwitcher({
           `/dashboard/printers/designer?location=${encodeURIComponent(event.target.value)}`,
         )
       }
-      className="border-input bg-background max-w-48 truncate rounded-md border px-2 py-1.5 text-sm font-medium pointer-coarse:min-h-11"
+      className="border-input bg-background h-9 max-w-48 truncate rounded-md border px-2 text-sm font-medium pointer-coarse:min-h-11"
     >
       {booths.map((booth) => (
         <option key={booth.id} value={booth.id}>

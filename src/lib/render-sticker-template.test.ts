@@ -129,3 +129,81 @@ describe("sticker template rendering", () => {
     });
   });
 });
+
+describe("custom text elements", () => {
+  const base = { ...defaultStickerTemplate, elements: [] };
+  const custom = (over: Record<string, unknown> = {}) => ({
+    id: "30000000-0000-4000-8000-000000000001",
+    kind: "text" as const,
+    text: "Thank you!",
+    xMm: 3,
+    yMm: 3,
+    widthMm: 34,
+    heightMm: 8,
+    fontSizeMm: 5,
+    bold: false,
+    align: "left" as const,
+    ...over,
+  });
+  const png = (elements: unknown[]) => {
+    const result = renderStickerTemplate({ ...base, elements }, {});
+    if (!result.ok) throw new Error(result.error);
+    return result.png;
+  };
+  it("draws the text, ignoring order values", () => {
+    expect(png([custom()]).equals(png([custom({ text: "Hi" })]))).toBe(false);
+  });
+  it("applies bold and alignment", () => {
+    const plain = png([custom({ fontSizeMm: 6 })]);
+    expect(plain.equals(png([custom({ fontSizeMm: 6, bold: true })]))).toBe(
+      false,
+    );
+    expect(plain.equals(png([custom({ fontSizeMm: 6, align: "right" })]))).toBe(
+      false,
+    );
+  });
+  it("reports a custom text that cannot fit", () => {
+    const tiny = custom({ text: "word ".repeat(15), heightMm: 3 });
+    expect(renderStickerTemplate({ ...base, elements: [tiny] }, {})).toEqual({
+      ok: false,
+      error: "text_overflow",
+      elementId: tiny.id,
+    });
+  });
+  it("truncates instead of failing in fit mode", () => {
+    const tiny = custom({ text: "word ".repeat(15), heightMm: 3 });
+    const result = renderStickerTemplate(
+      { ...base, elements: [tiny] },
+      {},
+      203,
+      {
+        overflow: "fit",
+      },
+    );
+    expect(result.ok).toBe(true);
+  });
+});
+
+describe("hidden and locked elements", () => {
+  const field = defaultStickerTemplate.elements[0];
+  const render = (elements: unknown[]) => {
+    const result = renderStickerTemplate(
+      { ...defaultStickerTemplate, elements },
+      { order_number: "#001" },
+    );
+    if (!result.ok) throw new Error(result.error);
+    return result.png;
+  };
+  it("does not draw a hidden element", () => {
+    const drawn = render([field]);
+    const hidden = render([{ ...field, hidden: true }]);
+    const empty = render([{ ...field, field: "booth_name" }]);
+    expect(hidden.equals(empty)).toBe(true);
+    expect(hidden.equals(drawn)).toBe(false);
+  });
+  it("still draws a locked element", () => {
+    expect(render([{ ...field, locked: true }]).equals(render([field]))).toBe(
+      true,
+    );
+  });
+});

@@ -21,7 +21,10 @@ export function needsBoothFallback(payload: Json): boolean {
   if (payloadField(payload, "booth_name", "").trim()) return false;
   const template = parseStickerTemplate(snapshotOf(payload));
   return !!template?.elements.some(
-    (element) => element.kind === "field" && element.field === "booth_name",
+    (element) =>
+      !element.hidden &&
+      element.kind === "field" &&
+      element.field === "booth_name",
   );
 }
 
@@ -46,7 +49,8 @@ function freeQueueSlot(template: StickerTemplate): Box | null {
   if (x < 0 || bottom < 0) return null;
   for (let y = bottom; y >= template.marginMm; y -= SCAN_STEP_MM) {
     const slot = { xMm: x, yMm: y, ...QUEUE_BOX };
-    if (!template.elements.some((e) => overlaps(slot, e))) return slot;
+    if (!template.elements.some((e) => !e.hidden && overlaps(slot, e)))
+      return slot;
   }
   return null;
 }
@@ -62,12 +66,12 @@ function trimmedQueueSlot(
   };
   const elements: StickerTemplate["elements"] = [];
   for (const element of template.elements) {
-    if (!overlaps(slot, element)) {
+    if (element.hidden || !overlaps(slot, element)) {
       elements.push(element);
       continue;
     }
     const widthMm = slot.xMm - element.xMm - 0.5;
-    if (element.kind !== "field" || widthMm < QUEUE_MIN_TRIMMED_WIDTH_MM)
+    if (element.kind === "logo" || widthMm < QUEUE_MIN_TRIMMED_WIDTH_MM)
       return null;
     elements.push({ ...element, widthMm });
   }

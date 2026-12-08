@@ -11,7 +11,8 @@ import { getCatalogEntry } from "@/lib/printer-catalog";
 import { stickerTemplateSchema } from "@/lib/sticker-template";
 import { StickerDesigner } from "./sticker-designer";
 import { signLogoUrls } from "./logo-urls";
-import type { DesignerPrinter } from "./printer-fit-notice";
+import type { DesignerPrinter } from "./designer-printer";
+import { DesignerHeaderStatus } from "./designer-header-status";
 
 export const metadata: Metadata = {
   title: "Label design",
@@ -26,6 +27,7 @@ function designerPrinter(
     connector: row.connector,
     labelWidthMm: Number(row.label_width_mm),
     labelHeightMm: Number(row.label_height_mm),
+    widthRangeMm: entry?.labelWidthMm,
     dpi: entry?.dpi,
     offline:
       printerState(row.last_seen_at, new Date(), row.catalog_id) !== "online",
@@ -35,12 +37,7 @@ function designerPrinter(
 function NoBoothState() {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <PageHeader
-        responsive
-        eyebrow="Printers"
-        title="Label design"
-        back={<PrintersBackLink />}
-      />
+      <PageHeader responsive title="Label design" back={<PrintersBackLink />} />
       <EmptyState
         title="No booth to design for yet"
         description="Turn on printing for a booth in QKit, then come back to design its label."
@@ -87,16 +84,22 @@ export default async function DesignerPage({
   const printerRow = await getPrinterByLocation(location.id);
   const printer = printerRow ? designerPrinter(printerRow) : undefined;
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
+    <div className="mx-auto max-w-7xl space-y-6 lg:space-y-4">
       <PageHeader
         responsive
-        eyebrow="Printers"
         title="Label design"
         back={<PrintersBackLink />}
+        actions={
+          <DesignerHeaderStatus
+            booths={locations.map(({ id, label }) => ({ id, label }))}
+            locationId={location.id}
+            hasPrinter={Boolean(printer)}
+            offline={Boolean(printer?.offline)}
+          />
+        }
       />
       <StickerDesigner
         key={location.id}
-        booths={locations.map(({ id, label }) => ({ id, label }))}
         locationId={location.id}
         initialTemplate={initial?.data}
         initialLogoUrls={logoUrls}
