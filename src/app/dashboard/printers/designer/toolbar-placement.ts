@@ -22,8 +22,15 @@ export function placeToolbar({
   gapBelow?: number;
 }): { left: number; top: number; below: boolean } {
   const above = element.top - gapAbove - toolbar.height;
-  const below = above < visible.top;
-  const top = below ? element.bottom + gapBelow : above;
+  const belowTop = element.bottom + gapBelow;
+  const fitsAbove = above >= visible.top;
+  const fitsBelow = belowTop + toolbar.height <= visible.bottom;
+  // With no room on either side, the side with more space keeps the clamp
+  // from pushing the toolbar over the element.
+  const below = fitsAbove
+    ? false
+    : fitsBelow || visible.bottom - element.bottom > element.top - visible.top;
+  const top = below ? belowTop : above;
   const maxLeft = Math.max(visible.left, visible.right - toolbar.width);
   const left = Math.min(maxLeft, Math.max(visible.left, element.left));
   const maxTop = Math.max(visible.top, visible.bottom - toolbar.height);

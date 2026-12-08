@@ -225,7 +225,9 @@ describe("layers panel", () => {
     expect(remove).toBeDisabled();
     expect(remove).toHaveAttribute("title", "Unlock to delete");
     fireEvent.click(screen.getByRole("button", { name: "Item name (locked)" }));
-    expect(screen.getByRole("button", { name: "Remove field" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Remove field" }),
+    ).toHaveAttribute("aria-disabled", "true");
     fireEvent.keyDown(
       screen.getByRole("button", { name: "Select Item name" }),
       {

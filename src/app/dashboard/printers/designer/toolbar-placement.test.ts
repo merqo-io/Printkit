@@ -39,6 +39,15 @@ describe("placeToolbar", () => {
     expect(result.top).toBe(400 - 40 - 60);
   });
 
+  it("picks the side with more room when neither side fits", () => {
+    const tall = { left: 200, top: 130, right: 300, bottom: 370 };
+    const roomBelow = { left: 200, top: 120, right: 300, bottom: 340 };
+    const roomAbove = { left: 200, top: 160, right: 300, bottom: 390 };
+    expect(place(tall).below).toBe(false);
+    expect(place(roomBelow).below).toBe(true);
+    expect(place(roomAbove).below).toBe(false);
+  });
+
   it("pins to the left when the toolbar is wider than the area", () => {
     const wide = placeToolbar({
       element: { left: 300, top: 250, right: 320, bottom: 280 },

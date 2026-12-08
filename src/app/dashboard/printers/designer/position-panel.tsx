@@ -347,6 +347,7 @@ export function PositionPanel({
 }) {
   const name = elementName(selected);
   const locked = Boolean(selected.locked);
+  const removeBlocked = deleteBlockedReason(selected, canRemove ? 2 : 1);
   return (
     <div
       aria-label={`Editing ${name}`}
@@ -362,15 +363,19 @@ export function PositionPanel({
           variant="outline"
           size="icon"
           aria-label={selected.kind === "logo" ? "Remove logo" : "Remove field"}
-          title={
-            deleteBlockedReason(selected, canRemove ? 2 : 1) || `Remove ${name}`
-          }
-          disabled={!canRemove || locked}
-          onClick={onRemove}
-          className="pointer-coarse:size-11"
+          title={removeBlocked || `Remove ${name}`}
+          aria-disabled={removeBlocked ? true : undefined}
+          aria-describedby={removeBlocked ? "remove-blocked-reason" : undefined}
+          onClick={removeBlocked ? undefined : onRemove}
+          className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50 pointer-coarse:size-11"
         >
           <Trash2 aria-hidden="true" className="size-4" />
         </Button>
+        {removeBlocked && (
+          <span id="remove-blocked-reason" className="sr-only">
+            {removeBlocked}
+          </span>
+        )}
       </div>
       {selected.hidden && (
         <p className="text-muted-foreground text-xs">Hidden, not printed.</p>

@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -30,35 +31,45 @@ const alignments = [
 ] as const;
 
 const button =
-  "focus-visible:ring-ring hover:bg-muted inline-flex size-8 items-center justify-center rounded-md focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:bg-foreground aria-pressed:text-background pointer-coarse:size-10";
+  "focus-visible:ring-ring hover:bg-muted inline-flex size-8 items-center justify-center rounded-md focus-visible:ring-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-pressed:bg-foreground aria-pressed:text-background pointer-coarse:size-10";
 
 function ToolButton({
   label,
   title,
   icon: Icon,
   pressed,
-  disabled,
+  blockedReason,
   onClick,
 }: {
   label: string;
   title?: string;
   icon: ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
   pressed?: boolean;
-  disabled?: boolean;
+  /** Keeps the button focusable (unlike `disabled`) so the reason is reachable. */
+  blockedReason?: string;
   onClick: () => void;
 }) {
+  const reasonId = useId();
   return (
-    <button
-      type="button"
-      aria-label={label}
-      title={title ?? label}
-      aria-pressed={pressed}
-      disabled={disabled}
-      onClick={onClick}
-      className={cn(button)}
-    >
-      <Icon aria-hidden={true} className="size-4" />
-    </button>
+    <>
+      <button
+        type="button"
+        aria-label={label}
+        title={blockedReason || title || label}
+        aria-pressed={pressed}
+        aria-disabled={blockedReason ? true : undefined}
+        aria-describedby={blockedReason ? reasonId : undefined}
+        onClick={blockedReason ? undefined : onClick}
+        className={cn(button)}
+      >
+        <Icon aria-hidden={true} className="size-4" />
+      </button>
+      {blockedReason && (
+        <span id={reasonId} className="sr-only">
+          {blockedReason}
+        </span>
+      )}
+    </>
   );
 }
 
@@ -133,7 +144,6 @@ export function ElementToolbar({
       role="group"
       aria-label={`Quick edit ${name}`}
       data-element-toolbar
-      onPointerDown={(event) => event.stopPropagation()}
       className="bg-popover text-popover-foreground absolute z-20 flex w-max max-w-full flex-wrap items-center gap-0.5 rounded-lg border p-1 shadow-md"
       style={{
         left: place?.left ?? 0,
@@ -194,9 +204,9 @@ export function ElementToolbar({
       {(locked || text) && <Divider />}
       <ToolButton
         label={`Delete ${name}`}
-        title={blocked || `Delete ${name}`}
+        title={`Delete ${name}`}
         icon={Trash2}
-        disabled={Boolean(blocked)}
+        blockedReason={blocked}
         onClick={onRemove}
       />
     </div>

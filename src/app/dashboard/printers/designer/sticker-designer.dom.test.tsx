@@ -652,7 +652,7 @@ describe("sticker designer prototype", () => {
       );
       expect(
         screen.getByRole("button", { name: "Remove field" }),
-      ).toBeDisabled();
+      ).toHaveAttribute("aria-disabled", "true");
       expect(
         screen.getByRole("button", { name: /^Remove (?!field)/ }),
       ).toBeDisabled();

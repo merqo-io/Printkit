@@ -130,13 +130,29 @@ describe("element mini-toolbar", () => {
     render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
     fireEvent.click(screen.getByRole("button", { name: "Lock Order number" }));
     const remove = inToolbar("Delete Order number");
-    expect(remove).toBeDisabled();
+    expect(remove).toHaveAttribute("aria-disabled", "true");
+    expect(remove).toHaveAccessibleDescription("Unlock to delete");
+    remove.focus();
+    expect(remove).toHaveFocus();
+    fireEvent.click(remove);
+    expect(
+      screen.getByRole("button", { name: "Select Order number" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Remove field" }),
+    ).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Remove field" }));
+    expect(
+      screen.getByRole("button", { name: "Select Order number" }),
+    ).toBeInTheDocument();
     expect(remove).toHaveAttribute("title", "Unlock to delete");
     expect(
       within(toolbar()).queryByRole("button", { name: "Toggle bold" }),
     ).toBeNull();
     fireEvent.click(inToolbar("Unlock to edit"));
-    expect(inToolbar("Delete Order number")).toBeEnabled();
+    expect(inToolbar("Delete Order number")).not.toHaveAttribute(
+      "aria-disabled",
+    );
     expect(inToolbar("Toggle bold")).toBeInTheDocument();
   });
 
@@ -149,7 +165,14 @@ describe("element mini-toolbar", () => {
         }}
       />,
     );
-    expect(inToolbar("Delete Order number")).toBeDisabled();
+    expect(inToolbar("Delete Order number")).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    fireEvent.click(inToolbar("Delete Order number"));
+    expect(
+      screen.getByRole("button", { name: "Select Order number" }),
+    ).toBeInTheDocument();
   });
 });
 
