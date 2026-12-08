@@ -469,4 +469,74 @@ describe("layers panel", () => {
     );
     expect(document.querySelector("[data-element-id]")).toBeNull();
   });
+  describe("More menu", () => {
+    const setup = (elements = defaultStickerTemplate.elements) => {
+      const props = {
+        selectedId: "",
+        onSelect: vi.fn(),
+        onToggle: vi.fn(),
+        onMove: vi.fn(),
+        onRemove: vi.fn(),
+      };
+      render(<LayersPanel elements={elements} {...props} />);
+      return props;
+    };
+    const open = (name: string) => {
+      const trigger = screen.getByRole("button", {
+        name: `More actions for ${name}`,
+      });
+      trigger.focus();
+      fireEvent.keyDown(trigger, { key: "Enter" });
+    };
+
+    it("moves a layer from the menu without selecting it", async () => {
+      const props = setup();
+      open(front[1]);
+      fireEvent.click(
+        await screen.findByRole("menuitem", { name: /Bring forward/ }),
+      );
+      const index = defaultStickerTemplate.elements.length - 2;
+      expect(props.onMove).toHaveBeenCalledWith(
+        defaultStickerTemplate.elements[index].id,
+        index + 1,
+      );
+      expect(props.onSelect).not.toHaveBeenCalled();
+    });
+
+    it("sends backward and removes from the menu", async () => {
+      const props = setup();
+      open(front[0]);
+      fireEvent.click(
+        await screen.findByRole("menuitem", { name: /Send backward/ }),
+      );
+      expect(props.onMove).toHaveBeenCalledTimes(1);
+      open(front[0]);
+      fireEvent.click(await screen.findByRole("menuitem", { name: /Remove/ }));
+      expect(props.onRemove).toHaveBeenCalledTimes(1);
+    });
+
+    it("disables forward at the front and Remove with a reason when locked", async () => {
+      const elements = defaultStickerTemplate.elements.map((element, i, all) =>
+        i === all.length - 1 ? { ...element, locked: true } : element,
+      );
+      const props = setup(elements);
+      open(front[0]);
+      const forward = await screen.findByRole("menuitem", {
+        name: /Bring forward/,
+      });
+      expect(forward).toHaveAttribute("data-disabled");
+      const remove = screen.getByRole("menuitem", { name: /Unlock to delete/ });
+      expect(remove).toHaveAttribute("data-disabled");
+      fireEvent.click(remove);
+      expect(props.onRemove).not.toHaveBeenCalled();
+    });
+
+    it("keeps the visibility and lock toggles in the row", () => {
+      const props = setup();
+      fireEvent.click(screen.getByRole("button", { name: `Hide ${front[0]}` }));
+      expect(props.onToggle).toHaveBeenCalledWith(expect.any(String), "hidden");
+      fireEvent.click(screen.getByRole("button", { name: `Lock ${front[0]}` }));
+      expect(props.onToggle).toHaveBeenCalledWith(expect.any(String), "locked");
+    });
+  });
 });

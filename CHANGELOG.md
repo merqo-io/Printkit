@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Label designer: every layer row is one compact line on touch screens too. Forward, backward and remove moved into a "More" menu on touch, and the Layers list no longer adds a second scrollbar inside the side panel on large screens.
+
 ### Added
 
 - Label designer: drag a layer row to reorder it, like Canva. The row follows the pointer and the others slide aside; it works with mouse, pen and touch (long-press), auto-scrolls the list, and Escape cancels. One drop is one Undo step.
