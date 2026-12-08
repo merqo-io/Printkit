@@ -30,7 +30,9 @@ export function StickerSize({
             title={hint}
             className="text-muted-foreground flex items-center gap-1.5 text-sm font-medium"
           >
-            <span aria-hidden="true">{short}</span>
+            <span aria-hidden="true" className="max-sm:hidden">
+              {short}
+            </span>
             <input
               aria-label={label}
               type="number"
@@ -48,7 +50,7 @@ export function StickerSize({
               onKeyDown={(event) => {
                 if (event.key === "Enter") event.currentTarget.blur();
               }}
-              className="border-input bg-background text-foreground h-9 w-16 rounded-md border px-2 text-center text-sm tabular-nums pointer-coarse:min-h-11"
+              className="border-input bg-background text-foreground h-9 w-14 rounded-md sm:w-16 border px-2 text-center text-sm tabular-nums pointer-coarse:min-h-11"
             />
             <span aria-hidden="true" className="text-xs font-normal">
               mm

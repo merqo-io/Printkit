@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Label designer toolbar redesign: on phones it is two rows (size and printer status, then Undo, Reset, Logo, Preview, Print test and Save, with Logo and Preview as icon buttons); from lg it is one row of groups split by dividers (size, history, Logo, output with the status pill) with Save pinned right. Behavior is unchanged.
 - Label designer: the toolbar is grouped into Booth, Label size (Width and Length with mm beside each narrow box), printer status, then Undo and Reset, and Logo, Preview, Print test and Save, with even spacing and one button height. Logo upload moved from the Add card into a toolbar Logo button (Replace and Remove once a logo exists). The zoom control now sits on the canvas card with no empty gap below it.
 
 ### Removed
