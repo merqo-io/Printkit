@@ -1,11 +1,20 @@
 "use client";
 
-import { useState, type KeyboardEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
 import {
   ChevronDown,
   ChevronUp,
   Eye,
   EyeOff,
+  GripVertical,
   Image as ImageIcon,
   Lock,
   LockOpen,
@@ -21,6 +30,29 @@ import {
   layerLabel,
   layerState,
 } from "./element-name";
+
+const DRAG_THRESHOLD = 4;
+const LONG_PRESS_MS = 250;
+// space-y-1 between rows
+const ROW_GAP = 4;
+
+interface DragState {
+  id: string;
+  pointerId: number;
+  touch: boolean;
+  startX: number;
+  startY: number;
+  y: number;
+  startScroll: number;
+  from: number;
+  step: number;
+  /** Row midpoints in list content coordinates, captured before any shifting. */
+  mids: number[];
+  slot: number;
+  active: boolean;
+  pressTimer?: number;
+  scrollTimer?: number;
+}
 
 type Element = StickerTemplate["elements"][number];
 
@@ -60,7 +92,7 @@ function ToggleButton({
 
 /**
  * Canva-style layer list: front layer first, so the list is the element array
- * reversed. Reordering is by drag, by the forward/backward buttons, or by
+ * reversed. Reordering is by dragging a row, by the forward/backward buttons, or by
  * Alt+Up/Down on a row.
  */
 export function LayersPanel({
@@ -79,10 +111,173 @@ export function LayersPanel({
   onMove: (id: string, toIndex: number) => void;
   onRemove: (element: Element) => void;
 }) {
-  const [draggingId, setDraggingId] = useState<string | null>(null);
-  const [overId, setOverId] = useState<string | null>(null);
   const allHidden = elements.every((element) => element.hidden);
   const rows = elements.map((element, index) => ({ element, index })).reverse();
+  const hintId = useId();
+  const listRef = useRef<HTMLUListElement>(null);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  // Insertion slot 0..rows (before row `slot`) and the pointer's vertical travel.
+  const [slot, setSlot] = useState<number | null>(null);
+  const [offset, setOffset] = useState(0);
+  // Render-safe copy of the drag geometry (the ref is not readable in render).
+  const [meta, setMeta] = useState<{ from: number; step: number } | null>(null);
+  const drag = useRef<DragState | null>(null);
+  const suppressClick = useRef(false);
+
+  const clearTimers = useCallback(() => {
+    const current = drag.current;
+    if (current?.pressTimer) window.clearTimeout(current.pressTimer);
+    if (current?.scrollTimer) window.clearInterval(current.scrollTimer);
+  }, []);
+
+  const stopDrag = useCallback(() => {
+    clearTimers();
+    drag.current = null;
+    setDraggingId(null);
+    setSlot(null);
+    setOffset(0);
+    setMeta(null);
+  }, [clearTimers]);
+
+  useEffect(() => {
+    if (!draggingId) return;
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") stopDrag();
+    };
+    // touch-action is read when the touch starts, so a drag begun after a
+    // long-press still needs the browser's scroll gesture cancelled here.
+    const onTouchMove = (event: TouchEvent) => event.preventDefault();
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("touchmove", onTouchMove, { passive: false });
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("touchmove", onTouchMove);
+    };
+  }, [draggingId, stopDrag]);
+
+  useEffect(() => clearTimers, [clearTimers]);
+
+  function slotAt(state: DragState, y: number) {
+    const list = listRef.current;
+    if (!list) return state.slot;
+    const content = y - list.getBoundingClientRect().top + list.scrollTop;
+    return state.mids.filter((mid) => content > mid).length;
+  }
+
+  function activate(state: DragState, target: HTMLElement) {
+    if (state.active) return;
+    state.active = true;
+    if (state.pressTimer) window.clearTimeout(state.pressTimer);
+    target.setPointerCapture?.(state.pointerId);
+    setDraggingId(state.id);
+    setMeta({ from: state.from, step: state.step });
+    setSlot(state.slot);
+    // The list scrolls inside a max height, so near an edge it keeps scrolling
+    // even while the pointer is held still.
+    state.scrollTimer = window.setInterval(() => {
+      const list = listRef.current;
+      if (!list) return;
+      const rect = list.getBoundingClientRect();
+      const edge = 32;
+      let delta = 0;
+      if (state.y < rect.top + edge)
+        delta = -Math.ceil((rect.top + edge - state.y) / 4);
+      else if (state.y > rect.bottom - edge)
+        delta = Math.ceil((state.y - (rect.bottom - edge)) / 4);
+      if (!delta) return;
+      list.scrollTop += delta;
+      state.slot = slotAt(state, state.y);
+      setSlot(state.slot);
+      setOffset(state.y - state.startY + list.scrollTop - state.startScroll);
+    }, 16);
+  }
+
+  function pressRow(event: PointerEvent<HTMLElement>, id: string) {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    // Eye, lock, delete and the order buttons keep their own click behaviour.
+    const control = (event.target as HTMLElement).closest("button");
+    if (control && !control.hasAttribute("data-layer-select")) return;
+    const list = listRef.current;
+    if (!list) return;
+    clearTimers();
+    const listTop = list.getBoundingClientRect().top;
+    const rects = Array.from(
+      list.querySelectorAll<HTMLElement>("[data-layer-id]"),
+    ).map((item) => item.getBoundingClientRect());
+    const from = rows.findIndex(({ element }) => element.id === id);
+    const target = event.currentTarget;
+    const state: DragState = {
+      id,
+      pointerId: event.pointerId,
+      touch: event.pointerType === "touch",
+      startX: event.clientX,
+      startY: event.clientY,
+      y: event.clientY,
+      startScroll: list.scrollTop,
+      from,
+      step: rects[from] ? rects[from].height + ROW_GAP : 0,
+      mids: rects.map(
+        (rect) => rect.top - listTop + list.scrollTop + rect.height / 2,
+      ),
+      slot: from,
+      active: false,
+    };
+    drag.current = state;
+    if (state.touch)
+      state.pressTimer = window.setTimeout(
+        () => activate(state, target),
+        LONG_PRESS_MS,
+      );
+  }
+
+  function moveRow(event: PointerEvent<HTMLElement>) {
+    const state = drag.current;
+    if (!state || state.pointerId !== event.pointerId) return;
+    state.y = event.clientY;
+    if (!state.active) {
+      const moved = Math.hypot(
+        event.clientX - state.startX,
+        event.clientY - state.startY,
+      );
+      if (moved <= DRAG_THRESHOLD) return;
+      // A touch that moves before the long-press fires is a scroll swipe.
+      if (state.touch) return stopDrag();
+      activate(state, event.currentTarget);
+    }
+    state.slot = slotAt(state, event.clientY);
+    setSlot(state.slot);
+    const list = listRef.current;
+    setOffset(
+      event.clientY -
+        state.startY +
+        (list ? list.scrollTop - state.startScroll : 0),
+    );
+  }
+
+  function releaseRow(event: PointerEvent<HTMLElement>) {
+    const state = drag.current;
+    if (!state || state.pointerId !== event.pointerId) return;
+    const to = state.slot > state.from ? state.slot - 1 : state.slot;
+    const commit =
+      state.active && event.type === "pointerup" && to !== state.from;
+    if (state.active) suppressClick.current = true;
+    const id = state.id;
+    stopDrag();
+    // Rows are the elements reversed, so a row position maps back to an array index.
+    if (commit) onMove(id, rows.length - 1 - to);
+  }
+
+  // Vertical offset of a row: the dragged one follows the pointer, the others
+  // shift to open a gap at the landing position.
+  function rowTransform(id: string, row: number) {
+    if (!draggingId || !meta || slot === null) return undefined;
+    if (id === draggingId) return `translateY(${offset}px) scale(1.02)`;
+    const to = slot > meta.from ? slot - 1 : slot;
+    let shift = 0;
+    if (row > meta.from && row <= to) shift = -meta.step;
+    else if (row < meta.from && row >= to) shift = meta.step;
+    return `translateY(${shift}px)`;
+  }
 
   function rowKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     if (!event.altKey) return;
@@ -108,11 +303,15 @@ export function LayersPanel({
           All layers are hidden; the label will print blank.
         </p>
       )}
+      <span id={hintId} className="sr-only">
+        Drag, or press Alt+Up/Down
+      </span>
       <ul
+        ref={listRef}
         aria-label="Layers"
         className="mt-3 max-h-64 space-y-1 overflow-y-auto pr-1"
       >
-        {rows.map(({ element, index }) => {
+        {rows.map(({ element, index }, row) => {
           const name = layerLabel(element);
           const removeReason = deleteBlockedReason(element, elements.length);
           const selected = selectedId === element.id;
@@ -120,43 +319,34 @@ export function LayersPanel({
           return (
             <li
               key={element.id}
-              draggable
               data-layer-id={element.id}
-              onDragStart={(event) => {
-                setDraggingId(element.id);
-                if (event.dataTransfer) {
-                  event.dataTransfer.effectAllowed = "move";
-                  event.dataTransfer.setData("text/plain", element.id);
-                }
+              onPointerDown={(event) => pressRow(event, element.id)}
+              onPointerMove={moveRow}
+              onPointerUp={releaseRow}
+              onPointerCancel={releaseRow}
+              onClickCapture={(event) => {
+                if (!suppressClick.current) return;
+                suppressClick.current = false;
+                event.stopPropagation();
               }}
-              onDragOver={(event) => {
-                if (!draggingId) return;
-                event.preventDefault();
-                setOverId(element.id);
-              }}
-              onDrop={(event) => {
-                event.preventDefault();
-                if (draggingId && draggingId !== element.id)
-                  onMove(draggingId, index);
-                setDraggingId(null);
-                setOverId(null);
-              }}
-              onDragEnd={() => {
-                setDraggingId(null);
-                setOverId(null);
-              }}
+              style={{ transform: rowTransform(element.id, row) }}
               className={cn(
-                "group flex flex-wrap items-center gap-x-1 rounded-md border border-transparent px-1",
+                "group relative flex flex-wrap items-center gap-x-1 rounded-md border border-transparent px-1",
+                draggingId ? "touch-none" : "touch-pan-y",
                 selected && "bg-muted border-foreground/40",
-                overId === element.id &&
-                  draggingId !== element.id &&
-                  "border-blue-600",
-                draggingId === element.id && "opacity-50",
+                draggingId === element.id
+                  ? "bg-background z-20 shadow-lg"
+                  : "transition-transform duration-150 motion-reduce:transition-none",
               )}
             >
+              <GripVertical
+                aria-hidden="true"
+                className="text-muted-foreground size-4 shrink-0 opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100"
+              />
               <button
                 type="button"
                 data-layer-select
+                aria-describedby={hintId}
                 aria-pressed={selected}
                 onClick={() => onSelect(element.id)}
                 onKeyDown={(event) => rowKey(event, index)}
