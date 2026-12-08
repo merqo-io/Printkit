@@ -64,7 +64,7 @@ export function DesignerToolbar({
             disabled={saving}
             onClick={onSave}
           >
-            {saving ? "Saving…" : "Save"}
+            {saving ? "Savingâ€¦" : "Save"}
           </Button>
         )}
       </div>
