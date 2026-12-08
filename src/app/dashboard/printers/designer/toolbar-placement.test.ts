@@ -14,12 +14,18 @@ describe("placeToolbar", () => {
       left: 150,
       top: 250 - 26 - 40 - 60,
       below: false,
+      maxWidth: 400,
     });
   });
 
   it("flips below when there is no room at the top", () => {
     const result = place({ left: 200, top: 110, right: 300, bottom: 140 });
-    expect(result).toEqual({ left: 150, top: 140 + 8 - 60, below: true });
+    expect(result).toEqual({
+      left: 150,
+      top: 140 + 8 - 60,
+      below: true,
+      maxWidth: 400,
+    });
   });
 
   it("slides left to stay inside the right edge", () => {
@@ -56,5 +62,23 @@ describe("placeToolbar", () => {
       origin,
     });
     expect(wide.left).toBe(100 - 50);
+  });
+
+  it("caps the width at the visible area so a long toolbar scrolls, not wraps", () => {
+    expect(
+      place({ left: 200, top: 250, right: 300, bottom: 280 }).maxWidth,
+    ).toBe(400);
+  });
+
+  it("keeps a clamped toolbar off the element on a narrow area", () => {
+    const narrow = { left: 0, top: 0, right: 335, bottom: 448 };
+    const result = placeToolbar({
+      element: { left: 40, top: 150, right: 295, bottom: 300 },
+      toolbar: { width: 335, height: 48 },
+      visible: narrow,
+      origin: { left: 0, top: 0 },
+    });
+    expect(result.left).toBe(0);
+    expect(result.top + 48).toBeLessThanOrEqual(150);
   });
 });

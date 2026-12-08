@@ -49,7 +49,7 @@ export function DesignerToolbar({
     <div
       role="toolbar"
       aria-label="Label design"
-      className="bg-card flex flex-col gap-3 rounded-xl border px-3 py-3 shadow-sm sm:flex-row sm:flex-wrap sm:items-start sm:gap-x-4 sm:px-4"
+      className="bg-card flex min-w-0 shrink-0 flex-col gap-3 rounded-xl border px-3 py-3 shadow-sm sm:flex-row sm:flex-wrap sm:items-start sm:gap-x-4 sm:px-4"
     >
       <StickerSize
         template={template}
@@ -57,7 +57,7 @@ export function DesignerToolbar({
         printer={printer}
         onMatch={onMatch}
       />
-      <div className="flex items-center gap-1 flex-wrap sm:min-w-0 sm:flex-1 sm:basis-96 sm:gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-1 sm:flex-1 sm:basis-96 sm:gap-2">
         {divider}
         <HistoryButtons canUndo={canUndo} onUndo={onUndo} onReset={onReset} />
         {divider}

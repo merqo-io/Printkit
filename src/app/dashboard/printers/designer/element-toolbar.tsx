@@ -94,9 +94,11 @@ export function ElementToolbar({
   onRemove: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState<{ left: number; top: number } | null>(
-    null,
-  );
+  const [place, setPlace] = useState<{
+    left: number;
+    top: number;
+    maxWidth?: number;
+  } | null>(null);
   const locked = Boolean(element.locked);
   const text = element.kind === "logo" ? null : element;
   const name = elementName(element);
@@ -121,7 +123,12 @@ export function ElementToolbar({
       origin,
     });
     setPlace((prev) =>
-      prev && prev.left === next.left && prev.top === next.top ? prev : next,
+      prev &&
+      prev.left === next.left &&
+      prev.top === next.top &&
+      prev.maxWidth === next.maxWidth
+        ? prev
+        : next,
     );
   }
 
@@ -144,10 +151,11 @@ export function ElementToolbar({
       role="group"
       aria-label={`Quick edit ${name}`}
       data-element-toolbar
-      className="bg-popover text-popover-foreground absolute z-20 flex w-max max-w-full flex-wrap items-center gap-0.5 rounded-lg border p-1 shadow-md"
+      className="bg-popover text-popover-foreground absolute z-20 flex w-max flex-nowrap items-center gap-0.5 overflow-x-auto overscroll-x-contain rounded-lg border p-1 shadow-md [scrollbar-width:none] [&>*]:shrink-0"
       style={{
         left: place?.left ?? 0,
         top: place?.top ?? 0,
+        maxWidth: place?.maxWidth,
         visibility: place ? "visible" : "hidden",
       }}
     >

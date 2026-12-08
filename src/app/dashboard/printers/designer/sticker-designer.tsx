@@ -32,7 +32,7 @@ import { LogoHint } from "./logo-button";
 import { PreviewDialog } from "./preview-dialog";
 import { focusCanvasElement, neighbourId } from "./element-focus";
 import { rejectedEditMessage } from "./update-error";
-import { LayersPanel } from "./layers-panel";
+import { LayersCard } from "./layers-card";
 import { moveLayer } from "./layer-order";
 import { discardLogo, newLogoElement, uploadLogo } from "./logo-panel";
 import {
@@ -42,6 +42,8 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
+import { useViewportFill } from "./use-viewport-fill";
+import { MoveHint } from "./move-hint";
 import {
   stickerTemplateSchema,
   type StickerTemplate,
@@ -86,6 +88,8 @@ export function StickerDesigner({
     latestTemplate.current = template;
   }, [template]);
   const areaRef = useRef<HTMLElement>(null);
+  const shellRef = useRef<HTMLDivElement>(null);
+  useViewportFill(shellRef);
   const zoom = useCanvasZoom(areaRef, template.widthMm, template.heightMm);
   const selected = template.elements.find(
     (element) => element.id === selectedId,
@@ -347,9 +351,10 @@ export function StickerDesigner({
 
   return (
     <div
+      ref={shellRef}
       tabIndex={-1}
       onKeyDown={(e) => undoOnShortcut(e, history.length > 0, undoEdit)}
-      className="space-y-2 outline-none"
+      className="flex min-w-0 flex-col gap-2 outline-none lg:h-[calc(100dvh-var(--designer-top,14rem)-1rem)] lg:min-h-[28rem]"
     >
       <DesignerToolbar
         template={template}
@@ -381,7 +386,7 @@ export function StickerDesigner({
         }
       />
       {/* One line is always reserved so a status or error never shifts the editor. */}
-      <div className="min-h-5 space-y-1 px-1">
+      <div className="min-h-5 shrink-0 space-y-1 px-1">
         <PrintStatus
           blocker={locationId ? printBlocker : ""}
           standardLabelOnly={printer?.connector === "vendor_cloud"}
@@ -407,12 +412,12 @@ export function StickerDesigner({
         widthMm={template.widthMm}
         heightMm={template.heightMm}
       />
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="relative lg:self-start">
+      <div className="grid min-h-0 grid-cols-[minmax(0,1fr)] gap-4 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[minmax(0,1fr)]">
+        <div className="relative flex min-h-0 min-w-0 flex-col">
           <section
             ref={areaRef}
             aria-label="Sticker preview"
-            className="bg-muted/60 flex h-[28rem] [--canvas-h:calc(24rem-4px)] [scrollbar-gutter:stable] overflow-auto rounded-xl border p-8 lg:h-[calc(100dvh-13rem)] lg:min-h-[32rem] lg:[--canvas-h:calc(max(28rem,calc(100dvh-17rem))-4px)]"
+            className="bg-muted/60 flex h-[28rem] min-h-0 [--canvas-h:calc(24rem-4px)] [scrollbar-gutter:stable] overflow-auto rounded-xl border p-8 lg:h-auto lg:flex-1 lg:[--canvas-h:calc(100dvh-20rem)]"
           >
             <div
               aria-label={`Sticker preview, ${template.widthMm} by ${template.heightMm} millimetres`}
@@ -427,12 +432,7 @@ export function StickerDesigner({
                   `min(100%, calc(var(--canvas-h) * ${template.widthMm} / ${template.heightMm}))`,
               }}
             >
-              <p id="designer-move-hint" className="sr-only">
-                Press the arrow keys to move this field by 1 millimetre, or hold
-                Shift to move it by 10. Hold Alt or Ctrl with the arrow keys to
-                resize it instead: Right and Down grow it, Left and Up shrink
-                it. You can also drag the handles around the selected field.
-              </p>
+              <MoveHint />
               {template.elements
                 .filter((element) => !element.hidden)
                 .map((element) => (
@@ -467,23 +467,18 @@ export function StickerDesigner({
             onFit={zoom.reset}
           />
         </div>
-        <section aria-label="Sticker settings" className="space-y-4">
-          <div className="bg-card rounded-xl border p-4 shadow-sm">
-            <h2
-              className="text-sm font-semibold"
-              title="Select a layer, then drag it on the sticker or use the arrow keys. The top layer is in front."
-            >
-              Layers
-            </h2>
-            <LayersPanel
-              elements={template.elements}
-              selectedId={selectedId}
-              onSelect={setSelectedId}
-              onToggle={toggleLayer}
-              onMove={moveElement}
-              onRemove={removeElement}
-            />
-          </div>
+        <section
+          aria-label="Sticker settings"
+          className="min-w-0 space-y-4 lg:min-h-0 lg:overflow-y-auto lg:pr-1"
+        >
+          <LayersCard
+            elements={template.elements}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            onToggle={toggleLayer}
+            onMove={moveElement}
+            onRemove={removeElement}
+          />
           {selected ? (
             <PositionPanel
               selected={selected}
