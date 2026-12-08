@@ -47,10 +47,10 @@ export function DesignerCanvas({
         ref={areaRef}
         aria-label="Sticker preview"
         onClick={deselectOnBareTap(phone, () => onSelect(""))}
-        className={`bg-muted/60 flex min-h-0 [scrollbar-gutter:stable] overflow-auto rounded-xl border lg:h-auto lg:flex-1 lg:[--canvas-h:calc(max(100dvh-var(--designer-top,14rem),29rem)-11rem-4px)] ${byPhone(
+        className={`bg-muted/60 flex min-h-0 [scrollbar-gutter:stable] overflow-auto lg:h-auto lg:flex-1 lg:[--canvas-h:calc(max(100dvh-var(--designer-top,14rem),29rem)-11rem-4px)] ${byPhone(
           phone,
-          "h-[max(18rem,calc(100dvh-19rem))] [--canvas-h:max(15rem,calc(100dvh-19rem-1.5rem-4px))] p-3",
-          "h-[28rem] [--canvas-h:calc(24rem-4px)] p-8",
+          "h-[max(18rem,calc(100dvh-19rem))] [--canvas-h:max(15rem,calc(100dvh-19rem-1.5rem-4px))] p-0",
+          "h-[28rem] [--canvas-h:calc(24rem-4px)] rounded-xl border p-8",
         )}`}
       >
         <div

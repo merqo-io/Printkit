@@ -67,6 +67,10 @@ export function StickerDesigner(props: DesignerProps) {
   );
 }
 
+function defaultSelection(phone: boolean, template: StickerTemplate) {
+  return phone ? "" : template.elements[0].id;
+}
+
 function Designer({
   phoneEditor,
   locationId,
@@ -82,13 +86,10 @@ function Designer({
     [initialTemplate, printer],
   );
   const [template, setTemplate] = useState<StickerTemplate>(start);
-  const [selectedId, setSelectedId] = useState(start.elements[0].id);
-  // The phone's bar should open on its top-level tools, not on the first field's actions. This
-  // runs after hydration because the phone flag is only known on the client.
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- phone is a client-only media query
-    if (phone) setSelectedId("");
-  }, [phone]);
+  // Undefined until the user picks or deselects; "" is an explicit deselect. Until then the first
+  // field is selected on desktop and nothing is on a phone, which needs no effect and so no flash.
+  const [picked, setSelectedId] = useState<string>();
+  const selectedId = picked ?? defaultSelection(phone, start);
   const [error, setError] = useState("");
   const [logoError, setLogoError] = useState("");
   const [history, setHistory] = useState<StickerTemplate[]>([]);
@@ -109,7 +110,7 @@ function Designer({
   const areaRef = useRef<HTMLElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
   useViewportFill(shellRef);
-  const zoom = useCanvasZoom(areaRef, template.widthMm, template.heightMm);
+  const zoom = useCanvasZoom(areaRef, template, phone);
   const selected = template.elements.find(
     (element) => element.id === selectedId,
   );
@@ -389,7 +390,7 @@ function Designer({
       ref={shellRef}
       tabIndex={-1}
       onKeyDown={(e) => undoOnShortcut(e, history.length > 0, undoEdit)}
-      className={`flex min-w-0 flex-col gap-2 outline-none ${byPhone(phone, "pb-24", "")} lg:h-[calc(100dvh-var(--designer-top,14rem)-1rem)] lg:min-h-[28rem]`}
+      className={`flex min-w-0 flex-col gap-2 outline-none ${byPhone(phone, "pb-[calc(7rem+env(safe-area-inset-bottom))]", "")} lg:h-[calc(100dvh-var(--designer-top,14rem)-1rem)] lg:min-h-[28rem]`}
     >
       <DesignerToolbar
         template={template}

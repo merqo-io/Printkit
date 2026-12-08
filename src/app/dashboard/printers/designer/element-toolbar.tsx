@@ -144,14 +144,12 @@ function ChipControls({
         onClick={onRemove}
         onBlocked={() => setExplain(true)}
       />
-      {explain && blocked && (
-        <span
-          role="status"
-          className="text-muted-foreground max-w-48 text-xs whitespace-normal"
-        >
-          {blocked}
-        </span>
-      )}
+      <span
+        role="status"
+        className="text-muted-foreground max-w-48 text-xs whitespace-normal empty:hidden"
+      >
+        {explain && blocked}
+      </span>
       <ChipButton
         label="More"
         ariaLabel={`More options for ${name}`}
@@ -318,6 +316,7 @@ export function ElementToolbar({
     >
       {phone ? (
         <ChipControls
+          key={element.id}
           element={element}
           blocked={blocked}
           onChange={onChange}

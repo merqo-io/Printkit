@@ -1,6 +1,6 @@
 import { createContext, useState, useSyncExternalStore } from "react";
 
-/** Below Tailwind's `sm` breakpoint, where the editor swaps its side panels for a bottom bar. */
+/** Phones only, aligned with Tailwind's `sm`; touch laptops and tablets keep the desktop side column. */
 export const PHONE_QUERY = "(max-width: 639px)";
 
 function subscribe(onChange: () => void) {

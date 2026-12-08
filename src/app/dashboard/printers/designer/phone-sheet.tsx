@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import {
   Button,
   Dialog,
@@ -24,9 +24,22 @@ export function PhoneSheet({
   onOpenChange: (open: boolean) => void;
   children: ReactNode;
 }) {
+  // The sheets are opened from bar buttons rather than a Dialog trigger, so
+  // Radix has nothing to hand focus back to unless we remember the opener.
+  const opener = useRef<HTMLElement | null>(null);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        onOpenAutoFocus={() => {
+          opener.current =
+            document.activeElement instanceof HTMLElement
+              ? document.activeElement
+              : null;
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          opener.current?.focus();
+        }}
         showCloseButton={false}
         aria-describedby={undefined}
         data-phone-sheet

@@ -1,5 +1,12 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -22,12 +29,26 @@ const online = {
   labelHeightMm: 60,
 };
 
+const listeners = new Set<() => void>();
+let phoneNow = false;
+
 function phoneViewport(phone: boolean) {
+  phoneNow = phone;
+  listeners.clear();
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-    matches: phone && query === PHONE_QUERY,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
+    get matches() {
+      return phoneNow && query === PHONE_QUERY;
+    },
+    addEventListener: (_: string, listener: () => void) =>
+      listeners.add(listener),
+    removeEventListener: (_: string, listener: () => void) =>
+      listeners.delete(listener),
   }));
+}
+
+function flipViewport(phone: boolean) {
+  phoneNow = phone;
+  act(() => listeners.forEach((listener) => listener()));
 }
 
 const bar = () => screen.getByRole("navigation", { name: "Editor tools" });
@@ -197,7 +218,7 @@ describe("phone editor", () => {
     const chip = screen.getByRole("group", { name: /Quick edit/ });
     const del = within(chip).getByRole("button", { name: /^Delete / });
     expect(del.getAttribute("aria-disabled")).toBe("true");
-    expect(within(chip).queryByRole("status")).toBeNull();
+    expect(within(chip).getByRole("status").textContent).toBe("");
     await user.click(del);
     expect(within(chip).getByRole("status").textContent).toMatch(
       /at least one item/,
@@ -239,6 +260,49 @@ describe("phone editor", () => {
     mocks.save.mockResolvedValue({ ok: true });
     await user.click(tool("Print test"));
     expect(mocks.testPrint).toHaveBeenCalled();
+  });
+
+  it("closes a sheet from the backdrop and returns focus to the tool", async () => {
+    const user = userEvent.setup();
+    render(<StickerDesigner locationId="b1" printer={online} />);
+    await user.click(tool("Layers"));
+    expect(screen.getByRole("dialog", { name: "Layers" })).toBeTruthy();
+    const overlay = document.querySelector("[data-slot='dialog-overlay']");
+    expect(overlay).not.toBeNull();
+    await user.click(overlay as Element);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(document.activeElement).toBe(tool("Layers"));
+  });
+
+  it("sizes the label to the phone width minus a small gutter", () => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(390);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(300);
+    render(<StickerDesigner locationId="b1" printer={online} />);
+    const canvas = document.querySelector<HTMLElement>("[data-sticker-canvas]");
+    expect(canvas?.style.width).toBe("370px");
+  });
+
+  it("shows no chip on the first phone render and keeps the desktop first field selected", () => {
+    render(<StickerDesigner locationId="b1" printer={online} />);
+    expect(screen.queryByRole("group", { name: /Quick edit/ })).toBeNull();
+    cleanup();
+    phoneViewport(false);
+    render(<StickerDesigner locationId="b1" printer={online} />);
+    expect(screen.getByRole("group", { name: /Quick edit/ })).toBeTruthy();
+  });
+
+  it("keeps an explicit selection when the viewport flips to desktop", () => {
+    render(<StickerDesigner locationId="b1" printer={online} />);
+    selectFirst();
+    expect(tool("Done")).toBeTruthy();
+    flipViewport(false);
+    expect(screen.getByRole("group", { name: /Quick edit/ })).toBeTruthy();
+    expect(
+      screen.getByRole("region", { name: "Sticker settings" }),
+    ).toBeTruthy();
+    flipViewport(true);
+    expect(tool("Done")).toBeTruthy();
   });
 
   it("keeps Undo and Reset in the top toolbar with visible labels", () => {

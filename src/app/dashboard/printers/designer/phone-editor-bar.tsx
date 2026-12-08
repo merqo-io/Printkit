@@ -39,8 +39,7 @@ const ALIGN_ICON = {
 } as const;
 const ALIGN_LABEL = { left: "Left", center: "Center", right: "Right" } as const;
 
-type SheetId =
-  "add" | "layers" | "size" | "textSize" | "position" | "align" | "notice";
+type SheetId = "add" | "layers" | "size" | "textSize" | "position" | "align";
 
 const SHEET_TITLE: Record<SheetId, string> = {
   add: "Add",
@@ -49,7 +48,6 @@ const SHEET_TITLE: Record<SheetId, string> = {
   textSize: "Text size",
   position: "Position",
   align: "Align on sticker",
-  notice: "Not available",
 };
 
 type Sheets = Record<"add" | "layers" | "size" | "position", ReactNode>;
@@ -126,7 +124,10 @@ function IdleItems({
         label={rendering ? "Rendering…" : "Preview"}
         icon={Eye}
         blocked={rendering}
-        onClick={onRender}
+        onClick={() => {
+          if (rendering) return;
+          onRender();
+        }}
       />
       {canSave && (
         <BarButton
@@ -277,13 +278,11 @@ function SheetBody({
   sheet,
   sheets,
   selected,
-  notice,
   onChange,
 }: {
   sheet: SheetId | null;
   sheets: Sheets;
   selected: Element | undefined;
-  notice: string;
   onChange: Change;
 }) {
   switch (sheet) {
@@ -298,12 +297,6 @@ function SheetBody({
       return selected && selected.kind !== "logo" ? (
         <TextSizeSheet text={selected} onChange={onChange} />
       ) : null;
-    case "notice":
-      return (
-        <p role="status" className="text-sm">
-          {notice}
-        </p>
-      );
     default:
       return null;
   }
@@ -352,6 +345,8 @@ export function PhoneEditorBar({
   onLogoFile: (file: File) => void;
 }) {
   const [sheet, setSheet] = useState<SheetId | null>(null);
+  // The last open sheet is kept so its title and body stay put while the close animation runs.
+  const [shown, setShown] = useState<SheetId | null>(null);
   const [notice, setNotice] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const selectedId = selected?.id;
@@ -363,15 +358,17 @@ export function PhoneEditorBar({
   if (seenId !== selectedId) {
     setSeenId(selectedId);
     setSheet(null);
+    setNotice("");
   }
   if (seenMore !== moreSignal) {
     setSeenMore(moreSignal);
     setSheet(selected && selected.kind !== "logo" ? "textSize" : "position");
   }
+  if (sheet && sheet !== shown) setShown(sheet);
 
-  const showNotice = (text: string) => {
-    setNotice(text);
-    setSheet("notice");
+  const openSheet = (id: SheetId) => {
+    setNotice("");
+    setSheet(id);
   };
 
   return (
@@ -381,6 +378,12 @@ export function PhoneEditorBar({
         data-phone-bar
         className="bg-card fixed inset-x-0 bottom-0 z-30 border-t pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_8px_rgb(0_0_0/0.08)]"
       >
+        <p
+          role="status"
+          className="text-muted-foreground px-3 pt-1 text-xs empty:hidden"
+        >
+          {notice}
+        </p>
         <div className="flex gap-1 overflow-x-auto overscroll-x-contain px-2 py-1 [scrollbar-width:none]">
           {selected ? (
             <SelectedItems
@@ -390,8 +393,8 @@ export function PhoneEditorBar({
               onChange={onChange}
               onRemove={onRemove}
               onDone={onDone}
-              openSheet={setSheet}
-              onBlocked={showNotice}
+              openSheet={openSheet}
+              onBlocked={setNotice}
               onReplaceLogo={() => input.current?.click()}
             />
           ) : (
@@ -401,10 +404,10 @@ export function PhoneEditorBar({
               printing={printing}
               printBlocked={printing || saving || printDisabled}
               reason={printReason(printing, saving, printBlocker)}
-              openSheet={setSheet}
+              openSheet={openSheet}
               onRender={onRender}
               onPrint={onPrint}
-              onBlocked={showNotice}
+              onBlocked={setNotice}
             />
           )}
         </div>
@@ -425,17 +428,16 @@ export function PhoneEditorBar({
         />
       )}
       <PhoneSheet
-        title={sheetTitle(sheet, selected)}
+        title={sheetTitle(shown, selected)}
         open={sheet !== null}
         onOpenChange={(open) => {
           if (!open) setSheet(null);
         }}
       >
         <SheetBody
-          sheet={sheet}
+          sheet={shown}
           sheets={sheets}
           selected={selected}
-          notice={notice}
           onChange={onChange}
         />
       </PhoneSheet>
