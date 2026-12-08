@@ -1,5 +1,5 @@
 import { useSyncExternalStore, type ReactNode } from "react";
-import { Eye } from "lucide-react";
+import { Eye, Printer } from "lucide-react";
 import { Button } from "@merqo/ui/primitives";
 import { BoothSwitcher, type Booth } from "./booth-switcher";
 import { HistoryButtons } from "./history-buttons";
@@ -123,7 +123,7 @@ export function DesignerToolbar({
       className="bg-card flex flex-col gap-3 rounded-xl border px-3 py-3 shadow-sm sm:px-4 lg:flex-row lg:items-center lg:gap-4"
     >
       <div className="flex items-center justify-between gap-2 lg:contents">
-        <div className="flex min-w-0 items-center gap-3 lg:gap-4">
+        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden sm:gap-3 lg:flex-none lg:gap-4">
           <BoothCluster
             booths={booths}
             locationId={locationId}
@@ -133,7 +133,7 @@ export function DesignerToolbar({
         </div>
         {!wide && pill}
       </div>
-      <div className="flex items-center gap-1.5 sm:gap-2 lg:contents">
+      <div className="flex items-center gap-1 sm:gap-2 lg:contents">
         {divider}
         <HistoryButtons canUndo={canUndo} onUndo={onUndo} onReset={onReset} />
         {canSave && (
@@ -164,17 +164,20 @@ export function DesignerToolbar({
           </span>
         </Button>
         {canSave && (
-          <span title={printBlocker || undefined}>
+          <span title={printBlocker || "Send a test label to the printer"}>
             <Button
               type="button"
               variant="outline"
-              className="h-9 pointer-coarse:h-11"
+              className="h-9 max-sm:w-9 max-sm:px-0 pointer-coarse:h-11 max-sm:pointer-coarse:w-11"
               aria-label="Print test label"
               onClick={onPrint}
               disabled={printing || saving || printDisabled}
               aria-describedby="designer-print-status"
             >
-              {printing ? "Sending…" : "Print test"}
+              <Printer aria-hidden="true" className="size-4" />
+              <span className="max-sm:sr-only">
+                {printing ? "Sending…" : "Print test"}
+              </span>
             </Button>
           </span>
         )}
