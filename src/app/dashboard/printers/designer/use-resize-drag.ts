@@ -40,7 +40,7 @@ export function useResizeDrag(
     handle: ResizeHandle,
   ) {
     const canvas = event.currentTarget.closest("[data-sticker-canvas]");
-    if (!canvas) return;
+    if (!canvas || element.locked) return;
     event.preventDefault();
     state.current = {
       id: element.id,
@@ -50,7 +50,7 @@ export function useResizeDrag(
         yMm: element.yMm,
         widthMm: element.widthMm,
         heightMm: element.heightMm,
-        fontSizeMm: element.kind === "field" ? element.fontSizeMm : undefined,
+        fontSizeMm: element.kind === "logo" ? undefined : element.fontSizeMm,
       },
       startX: event.clientX,
       startY: event.clientY,

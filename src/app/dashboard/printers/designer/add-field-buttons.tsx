@@ -1,6 +1,6 @@
 "use client";
 
-import type { StickerTemplate } from "@/lib/sticker-template";
+import { MAX_CUSTOM_TEXTS, type StickerTemplate } from "@/lib/sticker-template";
 import { Button } from "@merqo/ui/primitives";
 import { names } from "./sticker-content";
 import { findFreeSpot } from "./sticker-move";
@@ -34,6 +34,8 @@ export function AddFieldButtons({
   template: StickerTemplate;
   onAdd: (element: Element) => void;
 }) {
+  const textCount = template.elements.filter((e) => e.kind === "text").length;
+  const textFull = textCount >= MAX_CUSTOM_TEXTS;
   return (
     <div className="flex flex-wrap gap-2">
       {addableFields(template).map((field) => (
@@ -67,6 +69,47 @@ export function AddFieldButtons({
           Add {names[field]}
         </Button>
       ))}
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={textFull}
+        title={
+          textFull
+            ? `A sticker can hold at most ${MAX_CUSTOM_TEXTS} custom text lines. Remove one to add another.`
+            : "Add your own text"
+        }
+        aria-describedby={textFull ? "text-cap-note" : undefined}
+        onClick={() => {
+          const widthMm = Math.min(
+            30,
+            template.widthMm - 2 * template.marginMm,
+          );
+          const heightMm = Math.min(
+            6,
+            template.heightMm - 2 * template.marginMm,
+          );
+          onAdd({
+            id: crypto.randomUUID(),
+            kind: "text",
+            text: "Text",
+            ...findFreeSpot(template, widthMm, heightMm),
+            widthMm,
+            heightMm,
+            fontSizeMm: 3,
+            bold: false,
+            align: "left",
+          });
+        }}
+      >
+        + Text
+      </Button>
+      {textFull && (
+        <p id="text-cap-note" className="text-muted-foreground w-full text-xs">
+          A sticker can hold at most {MAX_CUSTOM_TEXTS} custom text lines.
+          Remove one to add another.
+        </p>
+      )}
     </div>
   );
 }

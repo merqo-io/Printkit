@@ -12,7 +12,7 @@ type Element = StickerTemplate["elements"][number];
 // Mirrors the renderer's small-text rule, using the contain-scale the printer
 // will apply; fit-mode shrinking at print time is not predictable here.
 function boldFace(
-  field: Extract<Element, { kind: "field" }>,
+  field: Extract<Element, { kind: "field" | "text" }>,
   template: StickerTemplate,
   printer?: DesignerPrinter,
 ): boolean {
@@ -73,7 +73,7 @@ export function CanvasElement({
   onResizeMove: (event: PointerEvent<HTMLElement>) => void;
   onResizeEnd: () => void;
 }) {
-  const field = element.kind === "field" ? element : null;
+  const field = element.kind === "logo" ? null : element;
   const box = {
     left: `${(100 * element.xMm) / template.widthMm}%`,
     top: `${(100 * element.yMm) / template.heightMm}%`,
@@ -93,7 +93,7 @@ export function CanvasElement({
         onPointerCancel={onPointerEnd}
         onLostPointerCapture={onPointerEnd}
         onClick={onSelect}
-        className="absolute cursor-move touch-none overflow-hidden whitespace-pre-line leading-tight outline-ring focus-visible:outline-2 focus-visible:outline-offset-2 aria-pressed:outline-2 aria-pressed:outline-blue-600 hover:outline-1 hover:outline-dashed hover:outline-blue-400 aria-pressed:hover:outline-solid aria-pressed:hover:outline-blue-600"
+        className={`absolute ${element.locked ? "cursor-default" : "cursor-move"} touch-none overflow-hidden whitespace-pre-line leading-tight outline-ring focus-visible:outline-2 focus-visible:outline-offset-2 aria-pressed:outline-2 aria-pressed:outline-blue-600 hover:outline-1 hover:outline-dashed hover:outline-blue-400 aria-pressed:hover:outline-solid aria-pressed:hover:outline-blue-600`}
         style={{
           ...box,
           width: `${(100 * element.widthMm) / template.widthMm}%`,
@@ -107,7 +107,7 @@ export function CanvasElement({
       >
         <ElementFace element={element} logoUrls={logoUrls} />
       </button>
-      {pressed && (
+      {pressed && !element.locked && (
         // Sibling of the button so the handles never take the body's move-drag;
         // the frame ignores the pointer and only the handles receive it.
         <div

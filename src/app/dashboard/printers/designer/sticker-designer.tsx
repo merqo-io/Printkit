@@ -31,7 +31,8 @@ import { LogoButton, LogoHint } from "./logo-button";
 import { PreviewDialog } from "./preview-dialog";
 import { focusCanvasElement, neighbourId } from "./element-focus";
 import { rejectedEditMessage } from "./update-error";
-import { FieldChips } from "./field-chips";
+import { LayersPanel } from "./layers-panel";
+import { moveLayer } from "./layer-order";
 import { discardLogo, newLogoElement, uploadLogo } from "./logo-panel";
 import {
   useEffect,
@@ -295,7 +296,7 @@ export function StickerDesigner({
 
   // Removal goes through update(), so it lands on the Undo history like any other edit.
   function removeElement(target: Element) {
-    if (template.elements.length < 2) return;
+    if (template.elements.length < 2 || target.locked) return;
     const elements = template.elements.filter(
       (element) => element.id !== target.id,
     );
@@ -307,9 +308,20 @@ export function StickerDesigner({
       discardLogo(locationId, target.path, forgetLogoUrl);
   }
 
+  function toggleLayer(id: string, key: "hidden" | "locked") {
+    const element = template.elements.find((item) => item.id === id);
+    if (element) updateElement(id, { [key]: !element[key] });
+  }
+
+  function moveElement(id: string, toIndex: number) {
+    const elements = moveLayer(template.elements, id, toIndex);
+    if (elements !== template.elements) update({ ...template, elements });
+  }
+
   // Arrow keys give keyboard users the same movement as dragging, clamped to
   // the same printable area. Alt or Ctrl with an arrow resizes instead.
   function nudge(event: KeyboardEvent<HTMLButtonElement>, element: Element) {
+    if (element.locked) return;
     if (event.key === "Delete" || event.key === "Backspace") {
       event.preventDefault();
       removeElement(element);
@@ -391,7 +403,7 @@ export function StickerDesigner({
           <section
             ref={areaRef}
             aria-label="Sticker preview"
-            className="bg-muted/60 flex h-[28rem] [--canvas-h:24rem] [scrollbar-gutter:stable] overflow-auto rounded-xl border p-8 lg:h-[calc(100dvh-13rem)] lg:min-h-[32rem] lg:[--canvas-h:max(28rem,calc(100dvh-17rem))]"
+            className="bg-muted/60 flex h-[28rem] [--canvas-h:calc(24rem-4px)] [scrollbar-gutter:stable] overflow-auto rounded-xl border p-8 lg:h-[calc(100dvh-13rem)] lg:min-h-[32rem] lg:[--canvas-h:calc(max(28rem,calc(100dvh-17rem))-4px)]"
           >
             <div
               aria-label={`Sticker preview, ${template.widthMm} by ${template.heightMm} millimetres`}
@@ -412,26 +424,28 @@ export function StickerDesigner({
                 resize it instead: Right and Down grow it, Left and Up shrink
                 it. You can also drag the handles around the selected field.
               </p>
-              {template.elements.map((element) => (
-                <CanvasElement
-                  key={element.id}
-                  template={template}
-                  printer={printer}
-                  element={element}
-                  pressed={selectedId === element.id}
-                  logoUrls={logoUrls}
-                  onKeyDown={(event) => nudge(event, element)}
-                  onPointerDown={(event) => dragging.start(event, element)}
-                  onPointerMove={dragging.move}
-                  onPointerEnd={dragging.end}
-                  onSelect={() => setSelectedId(element.id)}
-                  onResizeStart={(event, handle) =>
-                    resizing.start(event, element, handle)
-                  }
-                  onResizeMove={resizing.move}
-                  onResizeEnd={resizing.end}
-                />
-              ))}
+              {template.elements
+                .filter((element) => !element.hidden)
+                .map((element) => (
+                  <CanvasElement
+                    key={element.id}
+                    template={template}
+                    printer={printer}
+                    element={element}
+                    pressed={selectedId === element.id}
+                    logoUrls={logoUrls}
+                    onKeyDown={(event) => nudge(event, element)}
+                    onPointerDown={(event) => dragging.start(event, element)}
+                    onPointerMove={dragging.move}
+                    onPointerEnd={dragging.end}
+                    onSelect={() => setSelectedId(element.id)}
+                    onResizeStart={(event, handle) =>
+                      resizing.start(event, element, handle)
+                    }
+                    onResizeMove={resizing.move}
+                    onResizeEnd={resizing.end}
+                  />
+                ))}
             </div>
           </section>
           <ZoomControls
@@ -445,14 +459,16 @@ export function StickerDesigner({
           <div className="bg-card rounded-xl border p-4 shadow-sm">
             <h2
               className="text-sm font-semibold"
-              title="Select a field, then drag it on the sticker or use the arrow keys."
+              title="Select a layer, then drag it on the sticker or use the arrow keys. The top layer is in front."
             >
-              Fields
+              Layers
             </h2>
-            <FieldChips
+            <LayersPanel
               elements={template.elements}
               selectedId={selectedId}
               onSelect={setSelectedId}
+              onToggle={toggleLayer}
+              onMove={moveElement}
               onRemove={removeElement}
             />
           </div>
