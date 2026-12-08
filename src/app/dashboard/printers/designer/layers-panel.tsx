@@ -49,10 +49,14 @@ interface DragState {
   /** Row midpoints in list content coordinates, captured before any shifting. */
   mids: number[];
   slot: number;
+  signature: string;
   active: boolean;
   pressTimer?: number;
   scrollTimer?: number;
 }
+
+const elementsSignature = (items: { id: string }[]) =>
+  items.map((item) => item.id).join("|");
 
 type Element = StickerTemplate["elements"][number];
 
@@ -142,7 +146,10 @@ export function LayersPanel({
   useEffect(() => {
     if (!draggingId) return;
     const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") stopDrag();
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      stopDrag();
     };
     // touch-action is read when the touch starts, so a drag begun after a
     // long-press still needs the browser's scroll gesture cancelled here.
@@ -194,6 +201,8 @@ export function LayersPanel({
 
   function pressRow(event: PointerEvent<HTMLElement>, id: string) {
     if (event.pointerType === "mouse" && event.button !== 0) return;
+    if (drag.current?.active) return;
+    suppressClick.current = false;
     // Eye, lock, delete and the order buttons keep their own click behaviour.
     const control = (event.target as HTMLElement).closest("button");
     if (control && !control.hasAttribute("data-layer-select")) return;
@@ -220,6 +229,7 @@ export function LayersPanel({
         (rect) => rect.top - listTop + list.scrollTop + rect.height / 2,
       ),
       slot: from,
+      signature: elementsSignature(elements),
       active: false,
     };
     drag.current = state;
@@ -260,11 +270,20 @@ export function LayersPanel({
     const to = state.slot > state.from ? state.slot - 1 : state.slot;
     const commit =
       state.active && event.type === "pointerup" && to !== state.from;
-    if (state.active) suppressClick.current = true;
     const id = state.id;
+    const unchanged = state.signature === elementsSignature(elements);
+    // Only a real release after movement is followed by a click to swallow;
+    // the timeout clears the flag when the browser dispatches none.
+    if (state.active && event.type === "pointerup") {
+      suppressClick.current = true;
+      window.setTimeout(() => {
+        suppressClick.current = false;
+      }, 0);
+    }
     stopDrag();
+    // The row geometry is stale if the layers changed mid-drag (Undo, delete).
     // Rows are the elements reversed, so a row position maps back to an array index.
-    if (commit) onMove(id, rows.length - 1 - to);
+    if (commit && unchanged) onMove(id, rows.length - 1 - to);
   }
 
   // Vertical offset of a row: the dragged one follows the pointer, the others
@@ -324,6 +343,10 @@ export function LayersPanel({
               onPointerMove={moveRow}
               onPointerUp={releaseRow}
               onPointerCancel={releaseRow}
+              onClick={(event) => {
+                if (!(event.target as HTMLElement).closest("button"))
+                  onSelect(element.id);
+              }}
               onClickCapture={(event) => {
                 if (!suppressClick.current) return;
                 suppressClick.current = false;
@@ -331,7 +354,7 @@ export function LayersPanel({
               }}
               style={{ transform: rowTransform(element.id, row) }}
               className={cn(
-                "group relative flex flex-wrap items-center gap-x-1 rounded-md border border-transparent px-1",
+                "group relative flex select-none flex-wrap items-center gap-x-1 rounded-md border border-transparent px-1",
                 draggingId ? "touch-none" : "touch-pan-y",
                 selected && "bg-muted border-foreground/40",
                 draggingId === element.id
