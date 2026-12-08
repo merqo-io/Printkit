@@ -2,8 +2,8 @@ import type { ComponentProps } from "react";
 import { FormError } from "@merqo/ui";
 import type { StickerTemplate } from "@/lib/sticker-template";
 import { alignOnSticker } from "./element-edit";
-import { AddFieldCard } from "./add-field-card";
 import { LayersCard } from "./layers-card";
+import { PhoneAddList } from "./phone-add-list";
 import { PhoneEditorBar } from "./phone-editor-bar";
 import { PositionPanel } from "./position-panel";
 import { clampEdit } from "./sticker-move";
@@ -75,6 +75,11 @@ export function PhoneEditor({
   onLogoRemove: () => void;
 }) {
   const canRemove = template.elements.length > 1;
+  const sheetLogo = logo && {
+    ...logo,
+    onFile: onLogoFile,
+    onRemove: onLogoRemove,
+  };
   return (
     <>
       <FormError message={previewOpen ? "" : error} />
@@ -88,20 +93,13 @@ export function PhoneEditor({
         onLogoFile={onLogoFile}
         sheets={{
           add: (
-            <AddFieldCard
-              template={template}
-              onAdd={onAdd}
-              logo={
-                logo && {
-                  ...logo,
-                  onFile: onLogoFile,
-                  onRemove: onLogoRemove,
-                }
-              }
-            />
+            <PhoneAddList template={template} onAdd={onAdd} logo={sheetLogo} />
           ),
           layers: (
             <LayersCard
+              template={template}
+              onAdd={onAdd}
+              logo={sheetLogo}
               elements={template.elements}
               selectedId={selectedId}
               onSelect={onSelect}

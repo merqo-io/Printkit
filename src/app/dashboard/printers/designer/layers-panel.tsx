@@ -18,11 +18,18 @@ import {
   Image as ImageIcon,
   Lock,
   LockOpen,
+  MoreHorizontal,
   Trash2,
   Type,
   type LucideIcon,
 } from "lucide-react";
-import { cn } from "@merqo/ui/primitives";
+import {
+  cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@merqo/ui/primitives";
 import type { StickerTemplate } from "@/lib/sticker-template";
 import {
   deleteBlockedReason,
@@ -61,11 +68,15 @@ const elementsSignature = (items: { id: string }[]) =>
 type Element = StickerTemplate["elements"][number];
 
 const iconButton =
-  "hover:bg-muted focus-visible:ring-ring inline-flex size-7 shrink-0 items-center justify-center rounded-md focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-40 pointer-coarse:size-11";
+  "hover:bg-muted focus-visible:ring-ring inline-flex size-7 shrink-0 items-center justify-center rounded-md focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-40 pointer-coarse:size-10";
 
 // Revealed on hover or focus; always shown on touch, where neither exists.
 const reveal =
   "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100";
+
+// Order and remove live in the More menu on touch, where hover-revealed inline
+// buttons would not fit one line.
+const fineOnly = "pointer-coarse:hidden";
 
 function ToggleButton({
   on,
@@ -328,7 +339,7 @@ export function LayersPanel({
       <ul
         ref={listRef}
         aria-label="Layers"
-        className="mt-3 max-h-64 space-y-1 overflow-y-auto pr-1"
+        className="mt-3 max-h-80 space-y-1 overflow-y-auto pr-1 lg:max-h-none lg:overflow-visible"
       >
         {rows.map(({ element, index }, row) => {
           const name = layerLabel(element);
@@ -354,7 +365,7 @@ export function LayersPanel({
               }}
               style={{ transform: rowTransform(element.id, row) }}
               className={cn(
-                "group relative flex select-none flex-wrap items-center gap-x-1 rounded-md border border-transparent px-1",
+                "group relative flex select-none items-center gap-x-1 rounded-md border border-transparent px-1",
                 draggingId ? "touch-none" : "touch-pan-y",
                 selected && "bg-muted border-foreground/40",
                 draggingId === element.id
@@ -374,7 +385,7 @@ export function LayersPanel({
                 onClick={() => onSelect(element.id)}
                 onKeyDown={(event) => rowKey(event, index)}
                 className={cn(
-                  "focus-visible:ring-ring flex min-w-0 flex-1 items-center gap-2 rounded-md py-1.5 text-left text-sm focus-visible:ring-2 pointer-coarse:min-h-11",
+                  "focus-visible:ring-ring flex min-w-0 flex-1 items-center gap-2 rounded-md py-1.5 text-left text-sm focus-visible:ring-2 pointer-coarse:min-h-10",
                   selected && "font-semibold",
                   element.hidden && "opacity-50",
                 )}
@@ -396,14 +407,14 @@ export function LayersPanel({
                   </span>
                 )}
               </button>
-              <div className="flex items-center gap-1 pointer-coarse:w-full pointer-coarse:justify-end">
+              <div className="flex shrink-0 items-center gap-1">
                 <button
                   type="button"
                   aria-label={`Bring ${name} forward`}
                   title="Bring forward (Alt+Up)"
                   disabled={index === elements.length - 1}
                   onClick={() => onMove(element.id, index + 1)}
-                  className={cn(iconButton, reveal)}
+                  className={cn(iconButton, reveal, fineOnly)}
                 >
                   <ChevronUp aria-hidden="true" className="size-4" />
                 </button>
@@ -413,7 +424,7 @@ export function LayersPanel({
                   title="Send backward (Alt+Down)"
                   disabled={index === 0}
                   onClick={() => onMove(element.id, index - 1)}
-                  className={cn(iconButton, reveal)}
+                  className={cn(iconButton, reveal, fineOnly)}
                 >
                   <ChevronDown aria-hidden="true" className="size-4" />
                 </button>
@@ -440,10 +451,61 @@ export function LayersPanel({
                   }
                   disabled={Boolean(removeReason)}
                   onClick={() => onRemove(element)}
-                  className={cn(iconButton, reveal)}
+                  className={cn(iconButton, reveal, fineOnly)}
                 >
                   <Trash2 aria-hidden="true" className="size-4" />
                 </button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      aria-label={`More actions for ${name}`}
+                      className={cn(
+                        iconButton,
+                        "hidden pointer-coarse:inline-flex",
+                      )}
+                    >
+                      <MoreHorizontal aria-hidden="true" className="size-4" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  {/* Portaled content still bubbles React events to the row, which would start a drag or select it. */}
+                  <DropdownMenuContent
+                    align="end"
+                    className="min-w-44"
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    <DropdownMenuItem
+                      className="pointer-coarse:h-11"
+                      disabled={index === elements.length - 1}
+                      onSelect={() => onMove(element.id, index + 1)}
+                    >
+                      <ChevronUp aria-hidden="true" className="size-4" />
+                      Bring forward
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="pointer-coarse:h-11"
+                      disabled={index === 0}
+                      onSelect={() => onMove(element.id, index - 1)}
+                    >
+                      <ChevronDown aria-hidden="true" className="size-4" />
+                      Send backward
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="pointer-coarse:h-11"
+                      disabled={Boolean(removeReason)}
+                      onSelect={() => onRemove(element)}
+                    >
+                      <Trash2 aria-hidden="true" className="size-4" />
+                      Remove
+                      {removeReason && (
+                        <span className="text-muted-foreground ml-1 text-xs">
+                          ({removeReason})
+                        </span>
+                      )}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
                 {removeReason && (
                   <span id={`${element.id}-blocked`} className="sr-only">
                     {removeReason}

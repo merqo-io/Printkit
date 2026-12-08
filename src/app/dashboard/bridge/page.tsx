@@ -65,7 +65,6 @@ export default async function BridgePage({
     <div className="mx-auto max-w-2xl">
       <PageHeader
         responsive
-        eyebrow="Printers"
         title="Connect a Bluetooth printer"
         back={<PrintersBackLink />}
         description="On the phone, tablet or computer next to your printer, press Connect printer. You can move around PrintKit while it stays connected; reloading or closing this tab disconnects it."

@@ -18,7 +18,6 @@ import {
 import { sendTestPrint } from "../actions";
 import { saveStickerDesign } from "./actions";
 import type { DesignerPrinter } from "./designer-printer";
-import { AddFieldCard } from "./add-field-card";
 import { arrowDelta, clampEdit, arrowChange, withValues } from "./sticker-move";
 import { selectionAfterUndo, undoOnShortcut } from "./history-buttons";
 import { useResizeDrag } from "./use-resize-drag";
@@ -84,6 +83,12 @@ function Designer({
   );
   const [template, setTemplate] = useState<StickerTemplate>(start);
   const [selectedId, setSelectedId] = useState(start.elements[0].id);
+  // The phone's bar should open on its top-level tools, not on the first field's actions. This
+  // runs after hydration because the phone flag is only known on the client.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- phone is a client-only media query
+    if (phone) setSelectedId("");
+  }, [phone]);
   const [error, setError] = useState("");
   const [logoError, setLogoError] = useState("");
   const [history, setHistory] = useState<StickerTemplate[]>([]);
@@ -453,14 +458,6 @@ function Designer({
             aria-label="Sticker settings"
             className="min-w-0 space-y-4 lg:min-h-0 lg:overflow-y-auto lg:pr-1"
           >
-            <LayersCard
-              elements={template.elements}
-              selectedId={selectedId}
-              onSelect={setSelectedId}
-              onToggle={toggleLayer}
-              onMove={moveElement}
-              onRemove={removeElement}
-            />
             {selected ? (
               <PositionPanel
                 selected={selected}
@@ -480,12 +477,8 @@ function Designer({
                   )
                 }
               />
-            ) : (
-              <p className="text-muted-foreground text-sm">
-                Select a field on the sticker or in the list to edit it.
-              </p>
-            )}
-            <AddFieldCard
+            ) : null}
+            <LayersCard
               template={template}
               onAdd={addElement}
               logo={
@@ -498,6 +491,12 @@ function Designer({
                     }
                   : undefined
               }
+              elements={template.elements}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              onToggle={toggleLayer}
+              onMove={moveElement}
+              onRemove={removeElement}
             />
             {/* Space is always reserved so a message never pushes the page taller. */}
             <div className="h-[4.5rem] overflow-y-auto">

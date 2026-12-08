@@ -83,20 +83,22 @@ function ChipButton({
   icon: Icon,
   blockedReason,
   onClick,
+  onBlocked,
 }: {
   label: string;
   ariaLabel?: string;
   icon: ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
   blockedReason?: string;
   onClick: () => void;
+  /** Tapping a blocked button explains itself; touch has no hover to do it. */
+  onBlocked?: () => void;
 }) {
   return (
     <button
       type="button"
       aria-label={ariaLabel}
       aria-disabled={blockedReason ? true : undefined}
-      title={blockedReason || undefined}
-      onClick={blockedReason ? undefined : onClick}
+      onClick={blockedReason ? onBlocked : onClick}
       className="focus-visible:ring-ring hover:bg-muted inline-flex h-10 items-center gap-1 rounded-md px-2 text-xs font-medium focus-visible:ring-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
     >
       <Icon aria-hidden={true} className="size-4" />
@@ -124,6 +126,7 @@ function ChipControls({
   onMore,
 }: ControlsProps & { onMore: () => void }) {
   const name = elementName(element);
+  const [explain, setExplain] = useState(false);
   return (
     <>
       {element.locked && (
@@ -139,7 +142,16 @@ function ChipControls({
         icon={Trash2}
         blockedReason={blocked}
         onClick={onRemove}
+        onBlocked={() => setExplain(true)}
       />
+      {explain && blocked && (
+        <span
+          role="status"
+          className="text-muted-foreground max-w-48 text-xs whitespace-normal"
+        >
+          {blocked}
+        </span>
+      )}
       <ChipButton
         label="More"
         ariaLabel={`More options for ${name}`}

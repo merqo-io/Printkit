@@ -37,12 +37,7 @@ function designerPrinter(
 function NoBoothState() {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <PageHeader
-        responsive
-        eyebrow="Printers"
-        title="Label design"
-        back={<PrintersBackLink />}
-      />
+      <PageHeader responsive title="Label design" back={<PrintersBackLink />} />
       <EmptyState
         title="No booth to design for yet"
         description="Turn on printing for a booth in QKit, then come back to design its label."
@@ -92,7 +87,6 @@ export default async function DesignerPage({
     <div className="mx-auto max-w-7xl space-y-6 lg:space-y-4">
       <PageHeader
         responsive
-        eyebrow="Printers"
         title="Label design"
         back={<PrintersBackLink />}
         actions={

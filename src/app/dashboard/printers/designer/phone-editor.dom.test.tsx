@@ -12,6 +12,7 @@ vi.mock("./actions", () => ({
   removeStickerLogo: vi.fn(),
 }));
 import { StickerDesigner } from "./sticker-designer";
+import { defaultStickerTemplate } from "@/lib/sticker-template";
 import { PHONE_QUERY } from "./use-phone";
 
 const online = {
@@ -31,6 +32,8 @@ function phoneViewport(phone: boolean) {
 
 const bar = () => screen.getByRole("navigation", { name: "Editor tools" });
 const tool = (name: string) => within(bar()).getByRole("button", { name });
+const selectFirst = () =>
+  fireEvent.click(screen.getAllByRole("button", { name: /^Select / })[0]);
 
 describe("phone editor", () => {
   beforeEach(() => {
@@ -58,7 +61,6 @@ describe("phone editor", () => {
     expect(
       screen.queryByRole("region", { name: "Sticker settings" }),
     ).toBeNull();
-    fireEvent.click(tool("Done"));
     for (const label of [
       "Add",
       "Layers",
@@ -72,8 +74,22 @@ describe("phone editor", () => {
     }
   });
 
+  it("starts with nothing selected so the bar shows the top-level tools", () => {
+    render(<StickerDesigner locationId="b1" printer={online} />);
+    expect(tool("Layers")).toBeTruthy();
+    expect(within(bar()).queryByRole("button", { name: "Done" })).toBeNull();
+    expect(screen.queryByRole("group", { name: /Quick edit/ })).toBeNull();
+  });
+
+  it("keeps the first field selected on first load above the phone breakpoint", () => {
+    phoneViewport(false);
+    render(<StickerDesigner locationId="b1" printer={online} />);
+    expect(screen.getByRole("group", { name: /Quick edit/ })).toBeTruthy();
+  });
+
   it("offers field actions when a field is selected and Done deselects", () => {
     render(<StickerDesigner locationId="b1" printer={online} />);
+    selectFirst();
     for (const label of [
       "Text size",
       "Bold",
@@ -92,6 +108,7 @@ describe("phone editor", () => {
 
   it("cycles alignment and toggles bold, each as one Undo step", () => {
     render(<StickerDesigner locationId="b1" printer={online} />);
+    selectFirst();
     fireEvent.click(tool("Align Left"));
     expect(tool("Align Center")).toBeTruthy();
     const before = tool("Bold").getAttribute("aria-pressed");
@@ -105,7 +122,6 @@ describe("phone editor", () => {
   it("opens a sheet for each tool and closes it with Escape or Close", async () => {
     const user = userEvent.setup();
     render(<StickerDesigner locationId="b1" printer={online} />);
-    await user.click(tool("Done"));
     await user.click(tool("Layers"));
     expect(screen.getByRole("dialog", { name: "Layers" })).toBeTruthy();
     await user.keyboard("{Escape}");
@@ -118,7 +134,7 @@ describe("phone editor", () => {
     await user.click(tool("Add"));
     expect(
       within(screen.getByRole("dialog", { name: "Add" })).getByRole("button", {
-        name: "+ Text",
+        name: "Add text",
       }),
     ).toBeTruthy();
   });
@@ -126,9 +142,8 @@ describe("phone editor", () => {
   it("adds a field from the Add sheet, selecting it and closing the sheet", async () => {
     const user = userEvent.setup();
     render(<StickerDesigner locationId="b1" printer={online} />);
-    await user.click(tool("Done"));
     await user.click(tool("Add"));
-    await user.click(screen.getByRole("button", { name: "+ Text" }));
+    await user.click(screen.getByRole("button", { name: "Add text" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(tool("Done")).toBeTruthy();
   });
@@ -136,6 +151,7 @@ describe("phone editor", () => {
   it("edits the text size from its sheet", async () => {
     const user = userEvent.setup();
     render(<StickerDesigner locationId="b1" printer={online} />);
+    selectFirst();
     await user.click(tool("Text size"));
     const sheet = screen.getByRole("dialog", { name: "Text size" });
     const size = within(sheet).getByLabelText("Font size in millimetres");
@@ -147,6 +163,7 @@ describe("phone editor", () => {
   it("shows the field chip with Delete and More, and Delete removes the field", async () => {
     const user = userEvent.setup();
     render(<StickerDesigner locationId="b1" printer={online} />);
+    selectFirst();
     const chip = screen.getByRole("group", { name: /Quick edit/ });
     expect(
       within(chip).queryByRole("button", { name: /font size/i }),
@@ -168,6 +185,38 @@ describe("phone editor", () => {
     );
   });
 
+  it("explains a blocked chip Delete with visible text on tap", async () => {
+    const user = userEvent.setup();
+    const [only] = defaultStickerTemplate.elements;
+    render(
+      <StickerDesigner
+        initialTemplate={{ ...defaultStickerTemplate, elements: [only] }}
+      />,
+    );
+    selectFirst();
+    const chip = screen.getByRole("group", { name: /Quick edit/ });
+    const del = within(chip).getByRole("button", { name: /^Delete / });
+    expect(del.getAttribute("aria-disabled")).toBe("true");
+    expect(within(chip).queryByRole("status")).toBeNull();
+    await user.click(del);
+    expect(within(chip).getByRole("status").textContent).toMatch(
+      /at least one item/,
+    );
+  });
+
+  it("offers the same fields as the Layers Add menu in the Add sheet", async () => {
+    const user = userEvent.setup();
+    render(<StickerDesigner locationId="b1" printer={online} />);
+    await user.click(tool("Add"));
+    const sheet = screen.getByRole("dialog", { name: "Add" });
+    expect(
+      within(sheet).getByRole("button", { name: "Add text" }),
+    ).toBeTruthy();
+    expect(
+      within(sheet).getByRole("button", { name: /^Add logo$/ }),
+    ).toBeTruthy();
+  });
+
   it("explains a disabled Print test in a sheet instead of firing", async () => {
     const user = userEvent.setup();
     render(
@@ -176,7 +225,6 @@ describe("phone editor", () => {
         printer={{ ...online, offline: true }}
       />,
     );
-    await user.click(tool("Done"));
     const print = tool("Print test");
     expect(print.getAttribute("aria-disabled")).toBe("true");
     await user.click(print);
@@ -188,7 +236,6 @@ describe("phone editor", () => {
     mocks.testPrint.mockResolvedValue({ ok: true });
     const user = userEvent.setup();
     render(<StickerDesigner locationId="b1" printer={online} />);
-    await user.click(tool("Done"));
     mocks.save.mockResolvedValue({ ok: true });
     await user.click(tool("Print test"));
     expect(mocks.testPrint).toHaveBeenCalled();
