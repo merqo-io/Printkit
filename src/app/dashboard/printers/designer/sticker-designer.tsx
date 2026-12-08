@@ -10,7 +10,6 @@ import {
   printOutcomeOf,
   type PrintOutcome,
 } from "./print-status";
-import { useOfflineRecheck } from "./use-offline-recheck";
 import {
   postPreview,
   previewFailure,
@@ -18,8 +17,8 @@ import {
 } from "./use-rendered-preview";
 import { sendTestPrint } from "../actions";
 import { saveStickerDesign } from "./actions";
-import { PrinterFitNotice, type DesignerPrinter } from "./printer-fit-notice";
-import { AddFieldButtons, addableFields } from "./add-field-buttons";
+import type { DesignerPrinter } from "./designer-printer";
+import { AddFieldButtons } from "./add-field-buttons";
 import { arrowDelta, clampEdit, arrowChange, withValues } from "./sticker-move";
 import { selectionAfterUndo } from "./history-buttons";
 import { useResizeDrag } from "./use-resize-drag";
@@ -27,9 +26,8 @@ import { useCanvasDrag } from "./use-canvas-drag";
 import { fitElementsToSize, fitTemplateToSize } from "@/lib/sticker-fit";
 import { useCanvasZoom } from "./canvas-zoom";
 import { ZoomControls } from "./zoom-controls";
-import type { Booth } from "./booth-switcher";
 import { startTemplateFor } from "@/lib/sticker-start";
-import { LogoHint } from "./logo-button";
+import { LogoButton, LogoHint } from "./logo-button";
 import { PreviewDialog } from "./preview-dialog";
 import { focusCanvasElement, neighbourId } from "./element-focus";
 import { rejectedEditMessage } from "./update-error";
@@ -54,9 +52,7 @@ export function StickerDesigner({
   initialTemplate,
   initialLogoUrls = {},
   printer,
-  booths = [],
 }: {
-  booths?: Booth[];
   printer?: DesignerPrinter;
   locationId?: string;
   initialTemplate?: StickerTemplate;
@@ -87,8 +83,6 @@ export function StickerDesigner({
   useEffect(() => {
     latestTemplate.current = template;
   }, [template]);
-  const offline = Boolean(printer?.offline);
-  const recheck = useOfflineRecheck(offline);
   const areaRef = useRef<HTMLElement>(null);
   const zoom = useCanvasZoom(areaRef, template.widthMm, template.heightMm);
   const selected = template.elements.find(
@@ -268,8 +262,6 @@ export function StickerDesigner({
       element.kind === "logo",
   );
 
-  const addable = addableFields(template).length > 0;
-
   const forgetLogoUrl = (path: string) =>
     setLogoUrls((urls) =>
       Object.fromEntries(Object.entries(urls).filter(([key]) => key !== path)),
@@ -341,28 +333,31 @@ export function StickerDesigner({
       <DesignerToolbar
         template={template}
         onResize={update}
-        booths={booths}
-        locationId={locationId}
         canSave={Boolean(locationId)}
         saving={saving}
         rendering={rendering}
         printing={printing}
         printDisabled={Boolean(printBlocker)}
         printBlocker={locationId ? printBlocker : ""}
-        printerOffline={offline}
-        hasPrinter={Boolean(printer)}
-        onCheckAgain={locationId && offline ? recheck : undefined}
         canUndo={history.length > 0}
         onUndo={undoEdit}
         onReset={resetEdits}
         onSave={() => void save()}
         onRender={renderPreview}
         onPrint={() => void printTest()}
-        hasLogo={Boolean(logo)}
-        uploading={uploading}
-        canRemoveLogo={template.elements.length > 1}
-        onLogoFile={(file) => void chooseLogo(file)}
-        onRemoveLogo={() => logo && removeElement(logo)}
+        printer={printer}
+        onMatch={
+          printer
+            ? () =>
+                update(
+                  fitTemplateToSize(
+                    template,
+                    printer.labelWidthMm,
+                    printer.labelHeightMm,
+                  ),
+                )
+            : undefined
+        }
       />
       {/* One line is always reserved so a status or error never shifts the editor. */}
       <div className="min-h-5 space-y-1 px-1">
@@ -396,7 +391,7 @@ export function StickerDesigner({
           <section
             ref={areaRef}
             aria-label="Sticker preview"
-            className="bg-muted/60 flex h-[28rem] [scrollbar-gutter:stable] overflow-auto rounded-xl border p-8 lg:h-[calc(100dvh-13rem)] lg:min-h-[32rem]"
+            className="bg-muted/60 flex h-[28rem] [--canvas-h:24rem] [scrollbar-gutter:stable] overflow-auto rounded-xl border p-8 lg:h-[calc(100dvh-13rem)] lg:min-h-[32rem] lg:[--canvas-h:max(28rem,calc(100dvh-17rem))]"
           >
             <div
               aria-label={`Sticker preview, ${template.widthMm} by ${template.heightMm} millimetres`}
@@ -406,7 +401,9 @@ export function StickerDesigner({
               style={{
                 aspectRatio: `${template.widthMm} / ${template.heightMm}`,
                 containerType: "inline-size",
-                width: zoom.canvasWidthPx ?? "min(100%, 320px)",
+                width:
+                  zoom.canvasWidthPx ??
+                  `min(100%, calc(var(--canvas-h) * ${template.widthMm} / ${template.heightMm}))`,
               }}
             >
               <p id="designer-move-hint" className="sr-only">
@@ -445,20 +442,6 @@ export function StickerDesigner({
           />
         </div>
         <section aria-label="Sticker settings" className="space-y-4">
-          <PrinterFitNotice
-            printer={printer}
-            template={template}
-            onMatch={() =>
-              printer &&
-              update(
-                fitTemplateToSize(
-                  template,
-                  printer.labelWidthMm,
-                  printer.labelHeightMm,
-                ),
-              )
-            }
-          />
           <div className="bg-card rounded-xl border p-4 shadow-sm">
             <h2
               className="text-sm font-semibold"
@@ -495,23 +478,31 @@ export function StickerDesigner({
               Select a field on the sticker or in the list to edit it.
             </p>
           )}
-          {addable && (
-            <div className="bg-card rounded-xl border p-4 shadow-sm">
-              <h2 className="text-sm font-semibold">Add field</h2>
-              <div className="mt-3">
-                <AddFieldButtons
-                  template={template}
-                  onAdd={(element) => {
-                    update({
-                      ...template,
-                      elements: [...template.elements, element],
-                    });
-                    setSelectedId(element.id);
-                  }}
+          <div className="bg-card rounded-xl border p-4 shadow-sm">
+            <h2 className="text-sm font-semibold">Add field</h2>
+            <div className="mt-3 flex flex-wrap items-start gap-2">
+              <AddFieldButtons
+                template={template}
+                onAdd={(element) => {
+                  update({
+                    ...template,
+                    elements: [...template.elements, element],
+                  });
+                  setSelectedId(element.id);
+                }}
+              />
+              {locationId && (
+                <LogoButton
+                  inline
+                  hasLogo={Boolean(logo)}
+                  uploading={uploading}
+                  canRemove={template.elements.length > 1}
+                  onFile={(file) => void chooseLogo(file)}
+                  onRemove={() => logo && removeElement(logo)}
                 />
-              </div>
+              )}
             </div>
-          )}
+          </div>
           {/* Space is always reserved so a message never pushes the page taller. */}
           <div className="h-[4.5rem] overflow-y-auto">
             {!previewOpen && <FormError message={error} />}

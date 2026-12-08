@@ -6,8 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Label designer: the toolbar no longer overflows horizontally (Save spilled past the card at 1920px) or clips the Length input under the printer status pill on phones. It now holds editing actions only and wraps instead of clipping.
+- Label designer: the sticker preview fits the canvas by width and height for every allowed size, so a tall 50 x 100 mm label no longer needs scrolling.
+
 ### Changed
 
+- Label designer: the booth (or booth select) and the printer status pill moved from the toolbar to the page header title row. The toolbar is Width x Length, Undo and Reset, Preview, Print test and Save. The Logo button moved to the "Add field" card as "+ Logo". Each size input shows its allowed range (the printer model's width range, otherwise the sticker limits) and flags an out-of-range value as you type. The "Printer label size differs" side card is now a small "Match" chip under the size inputs, shown only on a mismatch.
 - Label designer toolbar redesign: on phones it is two rows (size and printer status, then Undo, Reset, Logo, Preview, Print test and Save, with Logo and Preview as icon buttons); from lg it is one row of groups split by dividers (size, history, Logo, output with the status pill) with Save pinned right. Behavior is unchanged.
 - Label designer: the toolbar is grouped into Booth, Label size (Width and Length with mm beside each narrow box), printer status, then Undo and Reset, and Logo, Preview, Print test and Save, with even spacing and one button height. Logo upload moved from the Add card into a toolbar Logo button (Replace and Remove once a logo exists). The zoom control now sits on the canvas card with no empty gap below it.
 

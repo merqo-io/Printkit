@@ -14,26 +14,18 @@ function toolbar() {
     <DesignerToolbar
       template={defaultStickerTemplate}
       onResize={noop}
-      booths={[]}
       canSave
       saving={false}
       rendering={false}
       printing={false}
       printDisabled={false}
       printBlocker=""
-      printerOffline={false}
-      hasPrinter
       canUndo
       onUndo={noop}
       onReset={noop}
       onSave={noop}
       onRender={noop}
       onPrint={noop}
-      hasLogo={false}
-      uploading={false}
-      canRemoveLogo={false}
-      onLogoFile={noop}
-      onRemoveLogo={noop}
     />
   );
 }
@@ -48,22 +40,46 @@ describe("designer toolbar layout", () => {
     expect(preview.querySelector("span")?.className).toContain(
       "max-sm:sr-only",
     );
-    expect(screen.getByRole("button", { name: "Upload logo" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Undo" })).toBeTruthy();
   });
 
-  it("pins Save last, after Print test", () => {
+  it("holds editing actions only: no Logo, printer status or booth name", () => {
     render(toolbar());
-    const buttons = screen.getAllByRole("button");
-    const save = screen.getByRole("button", { name: "Save design" });
-    const print = screen.getByRole("button", { name: "Print test label" });
-    expect(save.className).toContain("ml-auto");
-    expect(buttons.indexOf(save)).toBeGreaterThan(buttons.indexOf(print));
-    expect(buttons.indexOf(save)).toBe(buttons.length - 1);
+    expect(screen.queryByRole("button", { name: /logo/i })).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByTestId("booth-name")).toBeNull();
   });
 
-  it("renders one printer status region", () => {
+  it("orders size, then history, then Preview and Print test, with Save last", () => {
     render(toolbar());
-    expect(screen.getAllByRole("status")).toHaveLength(1);
+    const bar = screen.getByRole("toolbar");
+    const [size, actions] = Array.from(bar.children);
+    expect(bar.children).toHaveLength(2);
+    expect(size.querySelectorAll("input")).toHaveLength(2);
+    const names = Array.from(actions.querySelectorAll("button")).map((button) =>
+      button.getAttribute("aria-label"),
+    );
+    expect(names).toEqual([
+      "Undo",
+      "Reset preview",
+      "Render print preview",
+      "Print test label",
+      "Save design",
+    ]);
+  });
+
+  it("pins Save to the right end", () => {
+    render(toolbar());
+    expect(
+      screen.getByRole("button", { name: "Save design" }).className,
+    ).toContain("ml-auto");
+  });
+
+  it("wraps instead of clipping, with no overflow-hidden anywhere", () => {
+    render(toolbar());
+    const bar = screen.getByRole("toolbar");
+    expect(bar.className).toContain("sm:flex-wrap");
+    expect(bar.className).toContain("flex-col");
+    expect(bar.innerHTML).not.toContain("overflow-hidden");
   });
 });

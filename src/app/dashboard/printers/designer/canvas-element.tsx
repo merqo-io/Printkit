@@ -3,7 +3,7 @@ import type { ResizeHandle } from "./sticker-move";
 import type { StickerTemplate } from "@/lib/sticker-template";
 import { elementName } from "./element-name";
 import { ElementFace } from "./logo-panel";
-import type { DesignerPrinter } from "./printer-fit-notice";
+import type { DesignerPrinter } from "./designer-printer";
 import { mmToPx } from "@/lib/mm";
 import { needsBoldFace } from "@/lib/print-legibility";
 
