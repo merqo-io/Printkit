@@ -56,3 +56,7 @@ Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowerc
 Undo keeps the current selection when that element still exists in the restored template, and falls back to the first element only when it does not. A typed number edit is one Undo entry however many keystrokes it took: `NumberField` tells `onCommit` whether it already reported during the current focus session, and the designer's `update()` folds those continuing reports into the entry the first one pushed. A blur or Enter with an unchanged value adds nothing. The Width and Length inputs (`sticker-size.tsx`) commit only on blur or Enter, so typing a size is one Undo entry that restores both the old size and the pre-fit element positions; changing the other dimension is a separate entry.
 
 The Queue position field (`queue_position`, shown as "Queue #n") is no longer offered by `add-field-buttons.tsx`, but stays a valid type (`sticker-content.ts` example and name), so saved designs that contain it still render, select and delete; the save action accepts it (`actions.ts`). A design without it still gets a small queue line on live orders when there is room, see `withQueueFallback` in `src/lib/README.md`.
+
+## Custom text elements
+
+The template schema now has a `text` element kind and optional `hidden`/`locked` flags (see `src/lib/README.md`). The designer only labels a `text` element with its own text; the layers and text editing UI is not built yet.

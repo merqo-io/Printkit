@@ -65,6 +65,7 @@ export function ElementFace({
   logoUrls: Record<string, string>;
 }) {
   if (element.kind === "field") return <>{examples[element.field]}</>;
+  if (element.kind === "text") return <>{element.text}</>;
   const url = logoUrls[element.path];
   if (!url) return <>Logo</>;
   return (

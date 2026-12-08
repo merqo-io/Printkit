@@ -273,7 +273,7 @@ export function renderStickerTemplate(
 type Ctx = ReturnType<ReturnType<typeof createCanvas>["getContext"]>;
 type FieldElement = Extract<
   StickerTemplate["elements"][number],
-  { kind: "field" }
+  { kind: "field" | "text" }
 >;
 
 // Lays out one field's text; "reject" returns null when it does not fit.
@@ -327,6 +327,34 @@ function isTruncated(fitted: Fitted, text: string): boolean {
   return !text.includes("…") && fitted.lines.some((line) => line.endsWith("…"));
 }
 
+type LogoElement = Extract<
+  StickerTemplate["elements"][number],
+  { kind: "logo" }
+>;
+
+function elementText(element: FieldElement, values: StickerValues): string {
+  return element.kind === "text" ? element.text : (values[element.field] ?? "");
+}
+
+function drawLogo(
+  ctx: Ctx,
+  element: LogoElement,
+  logos: ReadonlyMap<string, Image> | undefined,
+  opts: { dpi: number; placement: Placement },
+) {
+  const { dpi, placement } = opts;
+  const { offsetX, offsetY, scale } = placement;
+  const image = logos?.get(element.path);
+  if (!image) return;
+  // Logos are dithered at final pixel size, so they bypass the context scale used for text.
+  drawLogoBitmap(ctx, image, {
+    x: Math.round(offsetX + scale * mmToPx(element.xMm, dpi)),
+    y: Math.round(offsetY + scale * mmToPx(element.yMm, dpi)),
+    width: Math.max(1, Math.round(scale * mmToPx(element.widthMm, dpi))),
+    height: Math.max(1, Math.round(scale * mmToPx(element.heightMm, dpi))),
+  });
+}
+
 function drawElements(
   ctx: Ctx,
   template: StickerTemplate,
@@ -340,27 +368,15 @@ function drawElements(
 ): Exclude<StickerRenderResult, { ok: true }> | null {
   const { dpi, overflow, placement, logos } = opts;
   const { offsetX, offsetY, scale } = placement;
+  // Array order is the z-order, so a later element paints over an earlier one.
   for (const element of template.elements) {
+    if (element.hidden) continue;
     if (element.kind === "logo") {
-      const image = logos?.get(element.path);
-      // Logos are dithered at final pixel size, so they bypass the context scale below.
-      if (image)
-        drawLogoBitmap(ctx, image, {
-          x: Math.round(offsetX + scale * mmToPx(element.xMm, dpi)),
-          y: Math.round(offsetY + scale * mmToPx(element.yMm, dpi)),
-          width: Math.max(1, Math.round(scale * mmToPx(element.widthMm, dpi))),
-          height: Math.max(
-            1,
-            Math.round(scale * mmToPx(element.heightMm, dpi)),
-          ),
-        });
+      drawLogo(ctx, element, logos, { dpi, placement });
       continue;
     }
-    const fitted = layoutField(ctx, element, values[element.field] ?? "", {
-      dpi,
-      overflow,
-      scale,
-    });
+    const text = elementText(element, values);
+    const fitted = layoutField(ctx, element, text, { dpi, overflow, scale });
     if (!fitted) {
       if (overflow === "fit") continue;
       return { ok: false, error: "text_overflow", elementId: element.id };
