@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Label designer: Canva-style field editing. A floating mini-toolbar above the selected element has font size -/+, Bold, text align and Delete (only the controls that apply; locked shows Unlock and a disabled Delete). The side panel is compact: Text first, a collapsed "Position & size" section with mm suffixes, "Align on sticker" buttons, and an icon-only Remove. Every action is one Undo step.
 - Label designer: a Layers panel replaces the Fields chips. Layers list front to back with hide, lock, delete and reordering by drag, buttons or Alt+Arrow, each one Undo step. Hidden layers are not drawn or printed; locked layers cannot be moved, resized or edited on the canvas.
 - Label designer: "+ Text" adds your own text (1 to 80 characters, up to 5 per sticker).
 - Label designer: the booth (or booth select) and the printer status pill moved from the toolbar to the page header title row. The toolbar is Width x Length, Undo and Reset, Preview, Print test and Save. The Logo button moved to the "Add field" card as "+ Logo". Each size input shows its allowed range (the printer model's width range, otherwise the sticker limits) and flags an out-of-range value as you type. The "Printer label size differs" side card is now a small "Match" chip under the size inputs, shown only on a mismatch.

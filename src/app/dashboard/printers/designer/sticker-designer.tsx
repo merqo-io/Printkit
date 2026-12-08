@@ -1,5 +1,6 @@
 "use client";
 
+import { alignOnSticker } from "./element-edit";
 import { FormError } from "@merqo/ui";
 import { CanvasElement } from "./canvas-element";
 import { DesignerToolbar } from "./designer-toolbar";
@@ -18,7 +19,7 @@ import {
 import { sendTestPrint } from "../actions";
 import { saveStickerDesign } from "./actions";
 import type { DesignerPrinter } from "./designer-printer";
-import { AddFieldButtons } from "./add-field-buttons";
+import { AddFieldCard } from "./add-field-card";
 import { arrowDelta, clampEdit, arrowChange, withValues } from "./sticker-move";
 import { selectionAfterUndo } from "./history-buttons";
 import { useResizeDrag } from "./use-resize-drag";
@@ -27,7 +28,7 @@ import { fitElementsToSize, fitTemplateToSize } from "@/lib/sticker-fit";
 import { useCanvasZoom } from "./canvas-zoom";
 import { ZoomControls } from "./zoom-controls";
 import { startTemplateFor } from "@/lib/sticker-start";
-import { LogoButton, LogoHint } from "./logo-button";
+import { LogoHint } from "./logo-button";
 import { PreviewDialog } from "./preview-dialog";
 import { focusCanvasElement, neighbourId } from "./element-focus";
 import { rejectedEditMessage } from "./update-error";
@@ -239,6 +240,10 @@ export function StickerDesigner({
     update(withValues(template, id, values), continuing);
   }
 
+  // Edits from the panel and the canvas toolbar are held inside the margins.
+  const changeElement = (e: Element, v: Partial<Element>, more?: boolean) =>
+    updateElement(e.id, clampEdit(template, e, v), more);
+
   const resizing = useResizeDrag(template, (next, undoTo) => {
     invalidate();
     setRendering(false);
@@ -444,6 +449,9 @@ export function StickerDesigner({
                     }
                     onResizeMove={resizing.move}
                     onResizeEnd={resizing.end}
+                    canRemove={template.elements.length > 1}
+                    onChange={(values) => changeElement(element, values)}
+                    onRemove={() => removeElement(element)}
                   />
                 ))}
             </div>
@@ -481,44 +489,41 @@ export function StickerDesigner({
                 clampEdit(template, selected, { [key]: value })[key] === value
               }
               onChange={(values, continuing) =>
-                updateElement(
-                  selected.id,
-                  clampEdit(template, selected, values),
-                  continuing,
-                )
+                changeElement(selected, values, continuing)
               }
               onRemove={() => removeElement(selected)}
+              onAlign={(alignment) =>
+                changeElement(
+                  selected,
+                  alignOnSticker(template, selected, alignment),
+                )
+              }
             />
           ) : (
             <p className="text-muted-foreground text-sm">
               Select a field on the sticker or in the list to edit it.
             </p>
           )}
-          <div className="bg-card rounded-xl border p-4 shadow-sm">
-            <h2 className="text-sm font-semibold">Add field</h2>
-            <div className="mt-3 flex flex-wrap items-start gap-2">
-              <AddFieldButtons
-                template={template}
-                onAdd={(element) => {
-                  update({
-                    ...template,
-                    elements: [...template.elements, element],
-                  });
-                  setSelectedId(element.id);
-                }}
-              />
-              {locationId && (
-                <LogoButton
-                  inline
-                  hasLogo={Boolean(logo)}
-                  uploading={uploading}
-                  canRemove={template.elements.length > 1}
-                  onFile={(file) => void chooseLogo(file)}
-                  onRemove={() => logo && removeElement(logo)}
-                />
-              )}
-            </div>
-          </div>
+          <AddFieldCard
+            template={template}
+            onAdd={(element) => {
+              update({
+                ...template,
+                elements: [...template.elements, element],
+              });
+              setSelectedId(element.id);
+            }}
+            logo={
+              locationId
+                ? {
+                    hasLogo: Boolean(logo),
+                    uploading,
+                    onFile: (file) => void chooseLogo(file),
+                    onRemove: () => logo && removeElement(logo),
+                  }
+                : undefined
+            }
+          />
           {/* Space is always reserved so a message never pushes the page taller. */}
           <div className="h-[4.5rem] overflow-y-auto">
             {!previewOpen && <FormError message={error} />}

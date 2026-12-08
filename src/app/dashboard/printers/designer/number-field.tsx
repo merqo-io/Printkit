@@ -17,6 +17,7 @@ export function NumberField({
   min,
   accepts = () => true,
   disabled = false,
+  suffix,
   onCommit,
 }: {
   label: string;
@@ -26,6 +27,8 @@ export function NumberField({
   /** A typed number that is already fine is applied at once; others wait for blur or Enter. */
   accepts?: (value: number) => boolean;
   disabled?: boolean;
+  /** Unit shown inside the field, for sighted users only; the label carries it for others. */
+  suffix?: string;
   onCommit: (value: number, continuing: boolean) => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
@@ -52,7 +55,7 @@ export function NumberField({
       report(parsed);
   }
 
-  return (
+  const input = (
     <input
       aria-label={label}
       type="number"
@@ -68,7 +71,19 @@ export function NumberField({
           commit();
         }
       }}
-      className={`${inputClass} disabled:cursor-not-allowed disabled:opacity-50`}
+      className={`${inputClass} disabled:cursor-not-allowed disabled:opacity-50 ${suffix ? "pr-10" : ""}`}
     />
+  );
+  if (!suffix) return input;
+  return (
+    <span className="relative block">
+      {input}
+      <span
+        aria-hidden="true"
+        className="text-muted-foreground pointer-events-none absolute top-1 right-3 bottom-0 flex items-center text-xs"
+      >
+        {suffix}
+      </span>
+    </span>
   );
 }
