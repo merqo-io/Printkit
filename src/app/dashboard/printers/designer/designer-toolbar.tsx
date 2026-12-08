@@ -22,6 +22,7 @@ export function DesignerToolbar({
   onSave,
   onRender,
   onPrint,
+  phone = false,
 }: {
   template: StickerTemplate;
   onResize: (value: StickerTemplate) => void;
@@ -39,7 +40,36 @@ export function DesignerToolbar({
   onSave: () => void;
   onRender: () => void;
   onPrint: () => void;
+  /** Phones keep only Undo, Reset and Save here; size, Preview and Print live in the bottom bar. */
+  phone?: boolean;
 }) {
+  if (phone) {
+    return (
+      <div
+        role="toolbar"
+        aria-label="Label design"
+        className="bg-card flex min-w-0 shrink-0 items-center gap-2 rounded-xl border px-3 py-2 shadow-sm"
+      >
+        <HistoryButtons
+          labelled
+          canUndo={canUndo}
+          onUndo={onUndo}
+          onReset={onReset}
+        />
+        {canSave && (
+          <Button
+            type="button"
+            className="ml-auto h-11"
+            aria-label="Save design"
+            disabled={saving}
+            onClick={onSave}
+          >
+            {saving ? "Saving…" : "Save"}
+          </Button>
+        )}
+      </div>
+    );
+  }
   const divider = (
     <div aria-hidden="true" className="bg-border hidden h-6 w-px sm:block" />
   );

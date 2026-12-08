@@ -1,0 +1,47 @@
+import type { ReactNode } from "react";
+import {
+  Button,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@merqo/ui/primitives";
+
+/**
+ * Bottom sheet for the phone editor. It is the shared Dialog anchored to the
+ * bottom edge, so Esc, backdrop tap, focus trapping and focus return come
+ * from the same primitive as the rest of the app.
+ */
+export function PhoneSheet({
+  title,
+  open,
+  onOpenChange,
+  children,
+}: {
+  title: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  children: ReactNode;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        showCloseButton={false}
+        aria-describedby={undefined}
+        data-phone-sheet
+        className="top-auto! bottom-0! left-0! max-h-[85dvh] w-full max-w-full! translate-x-0! translate-y-0! gap-3 overflow-y-auto rounded-t-2xl rounded-b-none p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+      >
+        <DialogHeader className="flex-row items-center justify-between gap-2">
+          <DialogTitle>{title}</DialogTitle>
+          <DialogClose asChild>
+            <Button type="button" variant="outline" className="h-11">
+              Close
+            </Button>
+          </DialogClose>
+        </DialogHeader>
+        {children}
+      </DialogContent>
+    </Dialog>
+  );
+}
