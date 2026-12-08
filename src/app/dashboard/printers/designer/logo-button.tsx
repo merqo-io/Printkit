@@ -111,7 +111,7 @@ export function LogoButton({
         type="button"
         variant="outline"
         data-dragging={dragging}
-        className="data-[dragging=true]:bg-muted data-[dragging=true]:border-foreground h-9 pointer-coarse:h-11"
+        className="data-[dragging=true]:bg-muted data-[dragging=true]:border-foreground h-9 max-sm:w-9 max-sm:px-0 pointer-coarse:h-11 max-sm:pointer-coarse:w-11"
         title={hasLogo ? "Replace or remove the logo" : LOGO_HINT}
         aria-label={label}
         aria-describedby={hasLogo ? undefined : LOGO_HINT_ID}
@@ -121,7 +121,9 @@ export function LogoButton({
         onClick={hasLogo ? () => setOpen((value) => !value) : pickFile}
       >
         <Upload aria-hidden="true" className="size-4" />
-        {uploading ? "Uploading…" : "Logo"}
+        <span className="max-sm:sr-only">
+          {uploading ? "Uploading…" : "Logo"}
+        </span>
       </Button>
       <input
         ref={input}

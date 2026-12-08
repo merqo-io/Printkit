@@ -68,10 +68,19 @@ export function PrinterStatusPill({
   return (
     <span
       role="status"
-      className="bg-muted text-foreground inline-flex h-9 pointer-coarse:h-11 items-center gap-2 rounded-full pr-1.5 pl-3 text-sm font-medium"
+      className="bg-muted text-foreground inline-flex h-9 shrink-0 items-center gap-2 rounded-full pr-1.5 pl-3 text-sm font-medium whitespace-nowrap pointer-coarse:h-11"
     >
       <span aria-hidden="true" className={`size-2 rounded-full ${dot}`} />
-      {label}
+      <span>
+        {label.startsWith("Printer ") ? (
+          <>
+            <span className="max-sm:hidden">Printer </span>
+            {label.slice(8)}
+          </>
+        ) : (
+          label
+        )}
+      </span>
       {offline && onCheckAgain ? (
         <button
           type="button"
