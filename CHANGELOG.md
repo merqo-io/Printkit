@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Label designer: drag a layer row to reorder it, like Canva. The row follows the pointer and the others slide aside; it works with mouse, pen and touch (long-press), auto-scrolls the list, and Escape cancels. One drop is one Undo step.
+
 ### Fixed
 
 - Label designer: a sticker that fits the canvas by height no longer shows a 1px vertical scrollbar (the canvas height now leaves room for the border); zooming in still scrolls.

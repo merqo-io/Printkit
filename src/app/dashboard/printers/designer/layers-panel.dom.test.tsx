@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -19,6 +20,7 @@ import {
   MAX_CUSTOM_TEXTS,
 } from "@/lib/sticker-template";
 import { elementName } from "./element-name";
+import { LayersPanel } from "./layers-panel";
 import { StickerDesigner } from "./sticker-designer";
 
 const names = defaultStickerTemplate.elements.map(elementName);
@@ -129,15 +131,227 @@ describe("layers panel", () => {
     await waitFor(() => expect(row()).toHaveFocus());
     fireEvent.click(undo());
     expect(layerNames()).toEqual(front);
+  });
 
-    const items = layers();
-    fireEvent.dragStart(items[items.length - 1]);
-    fireEvent.dragOver(items[0]);
-    fireEvent.drop(items[0]);
-    expect(layerNames()[0]).toBe(last);
-    fireEvent.click(undo());
-    expect(layerNames()).toEqual(front);
-    expect(undo()).toBeDisabled();
+  describe("pointer drag", () => {
+    // Rows are 30px tall and stacked from y=0.
+    function layout() {
+      layers().forEach((row, i) => {
+        row.getBoundingClientRect = () =>
+          ({ top: i * 30, bottom: i * 30 + 30, height: 30 }) as DOMRect;
+      });
+      const list = screen.getByRole("list", { name: "Layers" });
+      list.getBoundingClientRect = () =>
+        ({ top: 0, bottom: 1000, height: 1000 }) as DOMRect;
+    }
+    const rowOf = (name: string) =>
+      layers().find(
+        (row) => row.querySelector(".sr-only")?.textContent === name,
+      )!;
+    const lastRow = () => front[front.length - 1];
+    function press(name: string, y: number, pointerType = "mouse") {
+      layout();
+      const row = rowOf(name);
+      fireEvent.pointerDown(row, {
+        clientX: 10,
+        clientY: y,
+        pointerId: 1,
+        pointerType,
+        button: 0,
+      });
+      return row;
+    }
+    const lowest = front.length * 30 - 15;
+
+    it("reorders on drop, rows slide to open a gap, one Undo step", () => {
+      render(<StickerDesigner />);
+      const row = press(lastRow(), lowest);
+      fireEvent.pointerMove(row, { clientX: 10, clientY: 2, pointerId: 1 });
+      expect(row.style.transform).toMatch(/translateY\(-/);
+      expect(layers()[0].style.transform).toMatch(/translateY\(34px\)/);
+      fireEvent.pointerUp(row, { clientY: 2, pointerId: 1 });
+      expect(layers()[0].style.transform).toBe("");
+      expect(layerNames()[0]).toBe(lastRow());
+      fireEvent.click(undo());
+      expect(layerNames()).toEqual(front);
+      expect(undo()).toBeDisabled();
+    });
+
+    it("drops below the last row", () => {
+      render(<StickerDesigner />);
+      const row = press(front[0], 5);
+      fireEvent.pointerMove(row, { clientX: 10, clientY: 999, pointerId: 1 });
+      fireEvent.pointerUp(row, { clientY: 999, pointerId: 1 });
+      expect(layerNames()[front.length - 1]).toBe(front[0]);
+    });
+
+    it("cancels on Escape and adds no Undo entry", () => {
+      render(<StickerDesigner />);
+      const row = press(lastRow(), lowest);
+      fireEvent.pointerMove(row, { clientX: 10, clientY: 2, pointerId: 1 });
+      fireEvent.keyDown(window, { key: "Escape" });
+      expect(row.style.transform).toBe("");
+      fireEvent.pointerUp(row, { clientY: 2, pointerId: 1 });
+      expect(layerNames()).toEqual(front);
+      expect(undo()).toBeDisabled();
+    });
+
+    it("makes no Undo entry when dropped in place", () => {
+      render(<StickerDesigner />);
+      const row = press(front[1], 45);
+      fireEvent.pointerMove(row, { clientX: 10, clientY: 50, pointerId: 1 });
+      fireEvent.pointerUp(row, { clientY: 50, pointerId: 1 });
+      expect(layerNames()).toEqual(front);
+      expect(undo()).toBeDisabled();
+    });
+
+    it("selects on a plain click without reordering", () => {
+      render(<StickerDesigner />);
+      const row = press("Item name", 45);
+      fireEvent.pointerMove(row, { clientX: 11, clientY: 47, pointerId: 1 });
+      fireEvent.pointerUp(row, { clientY: 47, pointerId: 1 });
+      fireEvent.click(screen.getByRole("button", { name: "Item name" }));
+      expect(screen.getByRole("button", { name: "Item name" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      expect(layerNames()).toEqual(front);
+      expect(undo()).toBeDisabled();
+    });
+
+    it("does not start a drag from the eye or lock buttons", () => {
+      render(<StickerDesigner />);
+      layout();
+      const eye = screen.getByRole("button", { name: "Hide Item name" });
+      fireEvent.pointerDown(eye, { clientY: 45, pointerId: 1, button: 0 });
+      fireEvent.pointerMove(rowOf("Item name"), {
+        clientX: 10,
+        clientY: 200,
+        pointerId: 1,
+      });
+      fireEvent.pointerUp(rowOf("Item name"), { clientY: 200, pointerId: 1 });
+      expect(layerNames()).toEqual(front);
+      fireEvent.click(eye);
+      expect(
+        screen.getByRole("button", { name: "Show Item name" }),
+      ).toBeInTheDocument();
+    });
+
+    it("starts a touch drag only after a long-press", () => {
+      vi.useFakeTimers();
+      try {
+        render(<StickerDesigner />);
+        const swipe = press(lastRow(), lowest, "touch");
+        fireEvent.pointerMove(swipe, { clientX: 10, clientY: 2, pointerId: 1 });
+        fireEvent.pointerUp(swipe, { clientY: 2, pointerId: 1 });
+        expect(layerNames()).toEqual(front);
+
+        const row = press(lastRow(), lowest, "touch");
+        act(() => {
+          vi.advanceTimersByTime(300);
+        });
+        fireEvent.pointerMove(row, { clientX: 10, clientY: 2, pointerId: 1 });
+        fireEvent.pointerUp(row, { clientY: 2, pointerId: 1 });
+        expect(layerNames()[0]).toBe(lastRow());
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("auto-scrolls the list when the pointer is held near its edge", () => {
+      vi.useFakeTimers();
+      try {
+        render(<StickerDesigner />);
+        const row = press(front[0], 5);
+        const list = screen.getByRole("list", { name: "Layers" });
+        list.getBoundingClientRect = () =>
+          ({ top: 0, bottom: 150, height: 150 }) as DOMRect;
+        fireEvent.pointerMove(row, { clientX: 10, clientY: 140, pointerId: 1 });
+        act(() => {
+          vi.advanceTimersByTime(100);
+        });
+        expect(list.scrollTop).toBeGreaterThan(0);
+        fireEvent.keyDown(window, { key: "Escape" });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("lets the next click work after a drag ends in pointercancel", () => {
+      render(<StickerDesigner />);
+      const row = press(lastRow(), lowest);
+      fireEvent.pointerMove(row, { clientX: 10, clientY: 2, pointerId: 1 });
+      fireEvent.pointerCancel(row, { pointerId: 1 });
+      fireEvent.click(screen.getByRole("button", { name: "Hide Item name" }));
+      expect(
+        screen.getByRole("button", { name: "Show Item name" }),
+      ).toBeInTheDocument();
+    });
+
+    it("swallows the click that follows a real drop", () => {
+      render(<StickerDesigner />);
+      const row = press("Item name", 45);
+      fireEvent.pointerMove(row, { clientX: 10, clientY: 140, pointerId: 1 });
+      fireEvent.pointerUp(row, { clientY: 140, pointerId: 1 });
+      fireEvent.click(screen.getByRole("button", { name: "Item name" }));
+      expect(screen.getByRole("button", { name: "Item name" })).toHaveAttribute(
+        "aria-pressed",
+        "false",
+      );
+    });
+
+    it("selects from a click on the row padding", () => {
+      render(<StickerDesigner />);
+      fireEvent.click(rowOf("Item name"));
+      expect(screen.getByRole("button", { name: "Item name" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+    });
+
+    it("ignores a second press while a drag is active", () => {
+      render(<StickerDesigner />);
+      const row = press(lastRow(), lowest);
+      fireEvent.pointerMove(row, { clientX: 10, clientY: 2, pointerId: 1 });
+      fireEvent.pointerDown(rowOf(front[0]), {
+        clientY: 5,
+        pointerId: 2,
+        button: 0,
+      });
+      fireEvent.pointerUp(row, { clientY: 2, pointerId: 1 });
+      expect(layerNames()[0]).toBe(lastRow());
+    });
+
+    it("does not move when the layers change mid-drag", () => {
+      const onMove = vi.fn();
+      const props = {
+        selectedId: "",
+        onSelect: vi.fn(),
+        onToggle: vi.fn(),
+        onMove,
+        onRemove: vi.fn(),
+      };
+      const { rerender } = render(
+        <LayersPanel elements={defaultStickerTemplate.elements} {...props} />,
+      );
+      const row = press(lastRow(), lowest);
+      fireEvent.pointerMove(row, { clientX: 10, clientY: 2, pointerId: 1 });
+      rerender(
+        <LayersPanel
+          elements={defaultStickerTemplate.elements.slice(0, -1)}
+          {...props}
+        />,
+      );
+      fireEvent.pointerUp(row, { clientY: 2, pointerId: 1 });
+      expect(onMove).not.toHaveBeenCalled();
+    });
+
+    it("describes the reorder shortcut on each row", () => {
+      render(<StickerDesigner />);
+      expect(
+        screen.getByRole("button", { name: front[0] }),
+      ).toHaveAccessibleDescription("Drag, or press Alt+Up/Down");
+    });
   });
 
   it("adds custom text, edits its content with a counter, and caps it", () => {
