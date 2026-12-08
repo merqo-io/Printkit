@@ -683,9 +683,19 @@ describe("sticker designer prototype", () => {
     it("toggles bold and sets alignment from buttons", () => {
       render(<StickerDesigner />);
       const bold = screen.getByRole("button", { name: "Bold" });
-      const before = bold.getAttribute("aria-pressed");
+      expect(
+        screen.queryByRole("heading", { name: "Text" }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("spinbutton", { name: "Text size" }),
+      ).toBeVisible();
+      const start = bold.getAttribute("aria-pressed");
+      expect(["true", "false"]).toContain(start);
+      const flipped = start === "true" ? "false" : "true";
       fireEvent.click(bold);
-      expect(bold.getAttribute("aria-pressed")).not.toBe(before);
+      expect(bold).toHaveAttribute("aria-pressed", flipped);
+      fireEvent.click(bold);
+      expect(bold).toHaveAttribute("aria-pressed", start);
       fireEvent.click(screen.getByRole("button", { name: "Align right" }));
       expect(
         screen.getByRole("button", { name: "Align right" }),

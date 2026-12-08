@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Label designer: the field editor's Text section is compact. The "Text" heading is gone, and the size input, Bold (now an icon toggle) and alignment sit on one row.
 - Label designer: a sticker that fits the canvas by height no longer shows a 1px vertical scrollbar (the canvas height now leaves room for the border); zooming in still scrolls.
 - Label designer: the toolbar no longer overflows horizontally (Save spilled past the card at 1920px) or clips the Length input under the printer status pill on phones. It now holds editing actions only and wraps instead of clipping.
 - Label designer: the sticker preview fits the canvas by width and height for every allowed size, so a tall 50 x 100 mm label no longer needs scrolling.
