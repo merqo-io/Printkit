@@ -44,6 +44,35 @@ describe("text style rendering", () => {
     ).toBe(false);
   });
 
+  it("draws the fill block even when the text is empty", () => {
+    const render = (fill: string) =>
+      renderStickerTemplate(
+        {
+          ...base,
+          elements: [
+            {
+              ...el({ fill }),
+              kind: "field",
+              field: "customer_name",
+              text: undefined,
+            },
+          ],
+        },
+        {},
+        203,
+        "fit",
+      );
+    const filled = render("black");
+    const plain = render("none");
+    if (!filled.ok || !plain.ok) throw new Error("render failed");
+    expect(filled.png.equals(plain.png)).toBe(false);
+  });
+
+  it("keeps a clamped, skew-covering underline inside a tight box", () => {
+    const tight = { heightMm: 2.5, fontSizeMm: 2, underline: true };
+    expect(png({ ...tight, italic: true }).equals(png(tight))).toBe(false);
+  });
+
   it("anchors the underline for centred and right text", () => {
     for (const align of ["center", "right"]) {
       expect(png({ underline: true, align }).equals(png({ align }))).toBe(

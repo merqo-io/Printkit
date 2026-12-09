@@ -241,7 +241,7 @@ function TextOptions({
           onChange={onChange}
         />
       )}
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <div className="w-20 shrink-0">
           <NumberField
             label="Text size"
@@ -304,18 +304,26 @@ function TextOptions({
             ["white", "White text", "bg-white"],
           ]}
           disabled={disabled}
-          onPick={(color) => onChange({ color })}
+          onPick={(color) =>
+            onChange(color === "white" ? { color, fill: "black" } : { color })
+          }
         />
         <Swatches
           label="Fill"
-          hint="A black fill puts a solid block behind the text. Pair it with white text."
+          hint="A black fill puts a solid block behind the text. White text needs it, so choosing white turns it on."
           current={element.fill ?? "none"}
           options={[
             ["none", "No fill", "bg-white"],
             ["black", "Black fill", "bg-black"],
           ]}
           disabled={disabled}
-          onPick={(fill) => onChange({ fill })}
+          onPick={(fill) =>
+            onChange(
+              fill === "none" && element.color === "white"
+                ? { fill, color: "black" }
+                : { fill },
+            )
+          }
         />
       </div>
     </section>

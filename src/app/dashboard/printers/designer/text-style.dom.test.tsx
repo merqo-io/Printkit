@@ -34,13 +34,19 @@ describe("Editing card text styling", () => {
     expect(press("Black text")).toBe("true");
     expect(press("No fill")).toBe("true");
     click("White text");
-    click("Black fill");
     expect(press("White text")).toBe("true");
     expect(press("Black fill")).toBe("true");
     fireEvent.click(undo());
+    expect(press("Black text")).toBe("true");
+    expect(press("No fill")).toBe("true");
+    click("Black fill");
+    click("White text");
+    click("No fill");
+    expect(press("Black text")).toBe("true");
     expect(press("No fill")).toBe("true");
     fireEvent.click(undo());
-    expect(press("Black text")).toBe("true");
+    expect(press("White text")).toBe("true");
+    expect(press("Black fill")).toBe("true");
     expect(screen.getByRole("group", { name: "Text colour" })).toHaveAttribute(
       "title",
       expect.stringContaining("1-bit"),
