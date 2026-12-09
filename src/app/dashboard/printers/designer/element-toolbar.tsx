@@ -12,11 +12,13 @@ import {
   AlignLeft,
   AlignRight,
   Bold,
+  Italic,
   Lock,
   Minus,
   MoreHorizontal,
   Plus,
   Trash2,
+  Underline,
 } from "lucide-react";
 import { cn } from "@merqo/ui/primitives";
 import type { StickerTemplate } from "@/lib/sticker-template";
@@ -207,6 +209,18 @@ function DesktopControls({
               icon={Bold}
               pressed={text.bold}
               onClick={() => onChange({ bold: !text.bold })}
+            />
+            <ToolButton
+              label="Toggle italic"
+              icon={Italic}
+              pressed={text.italic === true}
+              onClick={() => onChange({ italic: text.italic !== true })}
+            />
+            <ToolButton
+              label="Toggle underline"
+              icon={Underline}
+              pressed={text.underline === true}
+              onClick={() => onChange({ underline: text.underline !== true })}
             />
             <Divider />
             {alignments.map(([value, label, Icon]) => (

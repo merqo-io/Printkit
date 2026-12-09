@@ -764,9 +764,7 @@ describe("sticker designer prototype", () => {
     it("toggles bold and sets alignment from buttons", () => {
       render(<StickerDesigner />);
       const bold = screen.getByRole("button", { name: "Bold" });
-      expect(
-        screen.queryByRole("heading", { name: "Text" }),
-      ).not.toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Text" })).toBeVisible();
       expect(
         screen.getByRole("spinbutton", { name: "Text size" }),
       ).toBeVisible();

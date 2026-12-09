@@ -7,6 +7,7 @@ import { ElementToolbar } from "./element-toolbar";
 import type { DesignerPrinter } from "./designer-printer";
 import { mmToPx } from "@/lib/mm";
 import { needsBoldFace } from "@/lib/print-legibility";
+import { fillInk, textInk } from "@/lib/sticker-color";
 
 type Element = StickerTemplate["elements"][number];
 
@@ -46,8 +47,8 @@ function textLook(field: Extract<Element, { kind: "field" | "text" }>) {
   return {
     fontStyle: field.italic ? "italic" : undefined,
     textDecoration: field.underline ? "underline" : undefined,
-    color: field.color === "white" ? "white" : undefined,
-    backgroundColor: field.fill === "black" ? "black" : undefined,
+    color: textInk(field.color) === "white" ? "white" : undefined,
+    backgroundColor: fillInk(field.fill) === "black" ? "black" : undefined,
   } as const;
 }
 

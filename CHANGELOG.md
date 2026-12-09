@@ -21,6 +21,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Label designer: text colour and fill take any colour from a Docs-style picker (an "A" over a bar for text, a paint bucket for fill; presets plus a custom colour). Printers stay black and white, so dark colours print black and light ones white; older designs are unchanged. Each choice shows what it prints as, and the fill palette offers only colours that print. Text can go down to 1.0 mm, with an "Under 1.5 mm may not print clearly." hint, and the quick toolbar gains Italic and Underline.
+- Label designer: "Align on sticker" is two labelled rows of three (horizontal, then vertical) instead of a wrapping row.
 - Label designer: the Editing card has two text rows, size with Bold, Italic and Underline, then align, text colour (black or white) and fill (none or black), drawn in the preview and on the printed label. Older designs are unchanged. Font size now moves in 0.1 mm steps, the side panel keeps its width when Layers collapses, and the Layers list scrolls after about 7 rows.
 
 - Label designer: a Canva-style editor on phones (below the `sm` breakpoint). The canvas fills the screen and a bottom bar of labelled icons changes with the selection (Add, Layers, Label size, Preview, Print test; or Text size, Bold, Align, Position, Align on sticker, Delete, Done). Each opens a bottom sheet with the existing panels, the floating toolbar becomes a Delete / More chip, and a disabled Print test explains why when tapped. Tablet and desktop layouts are unchanged.
