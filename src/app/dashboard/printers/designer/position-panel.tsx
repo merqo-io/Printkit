@@ -242,7 +242,7 @@ function TextOptions({
         />
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="w-20 shrink-0">
+        <div className="w-24 shrink-0">
           <NumberField
             label="Text size"
             min="1.5"
