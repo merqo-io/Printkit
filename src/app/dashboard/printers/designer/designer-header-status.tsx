@@ -16,7 +16,7 @@ export function DesignerHeaderStatus({
   hasPrinter: boolean;
   offline: boolean;
 }) {
-  const recheck = useOfflineRecheck(offline);
+  const { recheck, checking } = useOfflineRecheck(offline);
   const current = booths.find((booth) => booth.id === locationId);
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
@@ -42,6 +42,7 @@ export function DesignerHeaderStatus({
         hasPrinter={hasPrinter}
         offline={offline}
         onCheckAgain={hasPrinter && offline ? recheck : undefined}
+        checking={checking}
       />
     </div>
   );

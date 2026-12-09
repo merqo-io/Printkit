@@ -12,20 +12,35 @@ import {
   AlignLeft,
   AlignRight,
   Bold,
+  Check,
   Italic,
   Lock,
+  LockOpen,
   Minus,
+  Move,
   MoreHorizontal,
+  Palette,
   Plus,
   Trash2,
+  Type,
   Underline,
 } from "lucide-react";
-import { cn } from "@merqo/ui/primitives";
+import {
+  cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@merqo/ui/primitives";
 import type { StickerTemplate } from "@/lib/sticker-template";
 import { deleteBlockedReason, elementName } from "./element-name";
 import { stepFontSize } from "./element-edit";
 import { placeToolbar } from "./toolbar-placement";
-import { PhoneChipContext } from "./use-phone";
+import { PhoneChipContext, type FieldSheet } from "./use-phone";
 
 type Element = StickerTemplate["elements"][number];
 
@@ -109,6 +124,147 @@ function ChipButton({
   );
 }
 
+const menuItem = "pointer-coarse:min-h-11";
+
+/** A checkable menu entry; the shared menu has no checkbox item, so the role and tick are set here. */
+function ToggleItem({
+  label,
+  on,
+  onToggle,
+}: {
+  label: string;
+  on: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <DropdownMenuItem
+      role="menuitemcheckbox"
+      aria-checked={on}
+      className={cn(menuItem, "justify-between")}
+      onSelect={onToggle}
+    >
+      {label}
+      {on && <Check aria-hidden="true" />}
+    </DropdownMenuItem>
+  );
+}
+
+/**
+ * Every action for the selected element in one menu. Items that need room
+ * (text style, colour, position) hand off to the bottom bar's sheets.
+ */
+function MoreMenu({
+  element,
+  blocked,
+  onChange,
+  onRemove,
+  openSheet,
+}: ControlsProps & { openSheet: (sheet: FieldSheet) => void }) {
+  const name = elementName(element);
+  const locked = Boolean(element.locked);
+  const text = element.kind === "logo" ? null : element;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={`More options for ${name}`}
+          className="focus-visible:ring-ring hover:bg-muted inline-flex h-10 items-center gap-1 rounded-md px-2 text-xs font-medium focus-visible:ring-2"
+        >
+          <MoreHorizontal aria-hidden="true" className="size-4" />
+          More
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-56">
+        <DropdownMenuLabel className="truncate">{name}</DropdownMenuLabel>
+        {text && !locked && (
+          <>
+            <DropdownMenuItem
+              className={menuItem}
+              onSelect={() => openSheet("textStyle")}
+            >
+              <Type aria-hidden="true" />
+              Text style
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              className={menuItem}
+              onSelect={() => openSheet("textColor")}
+            >
+              <Palette aria-hidden="true" />
+              Text colour
+            </DropdownMenuItem>
+            <ToggleItem
+              label="Bold"
+              on={text.bold}
+              onToggle={() => onChange({ bold: !text.bold })}
+            />
+            <ToggleItem
+              label="Italic"
+              on={text.italic === true}
+              onToggle={() => onChange({ italic: text.italic !== true })}
+            />
+            <ToggleItem
+              label="Underline"
+              on={text.underline === true}
+              onToggle={() => onChange({ underline: text.underline !== true })}
+            />
+            <DropdownMenuSeparator />
+            <DropdownMenuRadioGroup
+              value={text.align}
+              onValueChange={(align) =>
+                onChange({ align: align as "left" | "center" | "right" })
+              }
+            >
+              {alignments.map(([value, label]) => (
+                <DropdownMenuRadioItem
+                  key={value}
+                  value={value}
+                  className={menuItem}
+                >
+                  {label}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+            <DropdownMenuSeparator />
+          </>
+        )}
+        <DropdownMenuItem
+          className={menuItem}
+          onSelect={() => openSheet("position")}
+        >
+          <Move aria-hidden="true" />
+          Position
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          className={menuItem}
+          onSelect={() => onChange({ locked: !locked })}
+        >
+          {locked ? (
+            <LockOpen aria-hidden="true" />
+          ) : (
+            <Lock aria-hidden="true" />
+          )}
+          {locked ? "Unlock" : "Lock"}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          className={menuItem}
+          disabled={Boolean(blocked)}
+          title={blocked || undefined}
+          onSelect={onRemove}
+        >
+          <Trash2 aria-hidden="true" />
+          Delete
+          {blocked && (
+            <span className="text-muted-foreground ml-1 text-xs">
+              ({blocked})
+            </span>
+          )}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 const Divider = () => (
   <span aria-hidden="true" className="bg-border mx-0.5 h-5 w-px" />
 );
@@ -125,8 +281,8 @@ function ChipControls({
   blocked,
   onChange,
   onRemove,
-  onMore,
-}: ControlsProps & { onMore: () => void }) {
+  openSheet,
+}: ControlsProps & { openSheet: (sheet: FieldSheet) => void }) {
   const name = elementName(element);
   const [explain, setExplain] = useState(false);
   return (
@@ -152,11 +308,12 @@ function ChipControls({
       >
         {explain && blocked}
       </span>
-      <ChipButton
-        label="More"
-        ariaLabel={`More options for ${name}`}
-        icon={MoreHorizontal}
-        onClick={onMore}
+      <MoreMenu
+        element={element}
+        blocked={blocked}
+        onChange={onChange}
+        onRemove={onRemove}
+        openSheet={openSheet}
       />
     </>
   );
@@ -335,7 +492,7 @@ export function ElementToolbar({
           blocked={blocked}
           onChange={onChange}
           onRemove={onRemove}
-          onMore={phone.onMore}
+          openSheet={phone.openSheet}
         />
       ) : (
         <DesktopControls

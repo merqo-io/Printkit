@@ -1,4 +1,5 @@
 import { RefreshCw } from "lucide-react";
+import { cn } from "@merqo/ui/primitives";
 import type { SendTestPrintResult } from "../actions";
 import { LabelsUpgradeMessage } from "@/components/labels-upgrade-message";
 
@@ -56,10 +57,13 @@ export function PrinterStatusPill({
   hasPrinter,
   offline,
   onCheckAgain,
+  checking = false,
 }: {
   hasPrinter: boolean;
   offline: boolean;
   onCheckAgain?: () => void;
+  /** True while a manual re-check is in flight. */
+  checking?: boolean;
 }) {
   let state: keyof typeof PILL = "online";
   if (!hasPrinter) state = "none";
@@ -86,14 +90,25 @@ export function PrinterStatusPill({
           type="button"
           aria-label="Check again"
           title="Check again"
+          disabled={checking}
+          aria-busy={checking}
           onClick={onCheckAgain}
-          className="hover:bg-background inline-flex size-7 items-center justify-center rounded-full pointer-coarse:size-11"
+          className="hover:bg-background inline-flex size-7 items-center justify-center rounded-full disabled:cursor-progress pointer-coarse:size-11"
         >
-          <RefreshCw aria-hidden="true" className="size-3.5" />
+          <RefreshCw
+            aria-hidden="true"
+            className={cn(
+              "size-3.5",
+              checking && "animate-spin motion-reduce:animate-none",
+            )}
+          />
         </button>
       ) : (
         <span className="pr-1.5" aria-hidden="true" />
       )}
+      <span className="sr-only">
+        {checking ? "Checking printer status…" : ""}
+      </span>
     </span>
   );
 }

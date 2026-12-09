@@ -1,17 +1,16 @@
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import {
   AlignCenter,
   AlignLeft,
   AlignRight,
   ChevronDown,
+  Minus,
+  Plus,
   Trash2,
 } from "lucide-react";
 import { InfoTooltip } from "@merqo/ui";
 import { Button, cn } from "@merqo/ui/primitives";
-import {
-  CUSTOM_TEXT_MAX_LENGTH,
-  type StickerTemplate,
-} from "@/lib/sticker-template";
+import { type StickerTemplate } from "@/lib/sticker-template";
 import {
   BLACK_HEX,
   fillInk,
@@ -24,8 +23,10 @@ import { deleteBlockedReason, elementName } from "./element-name";
 import {
   MAX_FONT_MM,
   MIN_FONT_MM,
+  stepFontSize,
   type StickerAlignment,
 } from "./element-edit";
+import { TextContent } from "./text-content";
 import { AlignGrid } from "./align-grid";
 import {
   ColorButton,
@@ -113,66 +114,6 @@ function NumberFields({
   );
 }
 
-/**
- * Keeps the typed text as a draft and only reports it while it is valid, so an
- * empty or over-long entry never reaches the schema; the previous text stays.
- */
-function textProblem(text: string): string {
-  if (text.trim().length === 0) return "Enter at least 1 character.";
-  return /\p{Cc}/u.test(text)
-    ? "Line breaks and control characters are not allowed."
-    : "";
-}
-
-function TextContent({
-  value,
-  disabled,
-  onChange,
-}: {
-  value: string;
-  disabled: boolean;
-  onChange: (values: Partial<Element>, continuing?: boolean) => void;
-}) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const reported = useRef(false);
-  const text = draft ?? value;
-  const problem = textProblem(text);
-  return (
-    <div>
-      <input
-        aria-label="Text content"
-        type="text"
-        value={text}
-        maxLength={CUSTOM_TEXT_MAX_LENGTH}
-        disabled={disabled}
-        aria-invalid={Boolean(problem)}
-        aria-describedby="text-content-hint"
-        onChange={(event) => {
-          const next = event.target.value;
-          setDraft(next);
-          if (textProblem(next)) return;
-          onChange({ text: next }, reported.current);
-          reported.current = true;
-        }}
-        onBlur={() => {
-          setDraft(null);
-          reported.current = false;
-        }}
-        className="border-input bg-background w-full rounded-md border px-3 py-2 disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:min-h-11"
-      />
-      <p
-        id="text-content-hint"
-        className="text-muted-foreground mt-1 flex justify-between text-xs"
-      >
-        <span role={problem ? "alert" : undefined}>{problem}</span>
-        <span>
-          {text.length}/{CUSTOM_TEXT_MAX_LENGTH}
-        </span>
-      </p>
-    </div>
-  );
-}
-
 const round1 = (value: number) => Math.round(value * 10) / 10;
 
 type Change = (values: Partial<Element>, continuing?: boolean) => void;
@@ -210,16 +151,24 @@ export function colorNote(kind: ColorKind, change: Partial<Element>): string {
   return "";
 }
 
+const stepButton =
+  "border-input hover:bg-muted focus-visible:ring-ring inline-flex size-9 shrink-0 items-center justify-center rounded-md border focus-visible:ring-2 disabled:opacity-50 pointer-coarse:size-11";
+
 function TextOptions({
   element,
   onChange,
   disabled,
+  stepper = false,
+  initialPalette = null,
 }: {
   element: FieldElement;
   onChange: Change;
   disabled: boolean;
+  /** Minus and plus around the size field, for thumbs on the phone sheet. */
+  stepper?: boolean;
+  initialPalette?: ColorKind | null;
 }) {
-  const [palette, setPalette] = useState<ColorKind | null>(null);
+  const [palette, setPalette] = useState<ColorKind | null>(initialPalette);
   const paletteId = useId();
   const textColor = toHex(element.color, BLACK_HEX);
   const fillColor =
@@ -244,6 +193,19 @@ function TextOptions({
         />
       )}
       <div className="flex flex-wrap items-center gap-2">
+        {stepper && (
+          <button
+            type="button"
+            aria-label="Decrease font size"
+            disabled={disabled || element.fontSizeMm <= MIN_FONT_MM}
+            onClick={() =>
+              onChange({ fontSizeMm: stepFontSize(element.fontSizeMm, -1) })
+            }
+            className={stepButton}
+          >
+            <Minus aria-hidden="true" className="size-4" />
+          </button>
+        )}
         <div className="w-24 shrink-0">
           <NumberField
             label="Text size"
@@ -260,6 +222,19 @@ function TextOptions({
             }
           />
         </div>
+        {stepper && (
+          <button
+            type="button"
+            aria-label="Increase font size"
+            disabled={disabled || element.fontSizeMm >= MAX_FONT_MM}
+            onClick={() =>
+              onChange({ fontSizeMm: stepFontSize(element.fontSizeMm, 1) })
+            }
+            className={stepButton}
+          >
+            <Plus aria-hidden="true" className="size-4" />
+          </button>
+        )}
         <TextStyleButtons
           bold={element.bold}
           italic={element.italic === true}
@@ -408,6 +383,78 @@ function PositionAndSize({
         />
       </div>
     </section>
+  );
+}
+
+/** The phone sheet for a text field's look: size, B/I/U, alignment, colour and fill. */
+export function TextStylePanel({
+  element,
+  onChange,
+  openColor = false,
+}: {
+  element: FieldElement;
+  onChange: Change;
+  /** Opens with the text colour palette showing, for the bar's Colour button. */
+  openColor?: boolean;
+}) {
+  return (
+    <TextOptions
+      element={element}
+      onChange={onChange}
+      disabled={Boolean(element.locked)}
+      stepper
+      initialPalette={openColor ? "text" : null}
+    />
+  );
+}
+
+/**
+ * The phone sheet for where a field sits: snapping to the sticker's edges and
+ * centre, then exact numbers. Both live in one sheet so "Position" is one idea.
+ */
+export function PositionSheetPanel({
+  selected,
+  accepts,
+  onChange,
+  onAlign,
+}: {
+  selected: Element;
+  accepts: BoxAccepts;
+  onChange: Change;
+  onAlign: (alignment: StickerAlignment) => void;
+}) {
+  const locked = Boolean(selected.locked);
+  return (
+    <div className="space-y-4">
+      {locked && (
+        <p className="text-muted-foreground text-xs">
+          This layer is locked. Unlock it in the Layers list to edit it.
+        </p>
+      )}
+      <Section title="Snap to sticker">
+        <AlignGrid disabled={locked} onAlign={onAlign} />
+      </Section>
+      <Section title="Exact position and size">
+        <p className="text-muted-foreground text-xs">
+          X and Y are the distance from the top-left corner of the sticker, in
+          mm.
+        </p>
+        <NumberFields
+          rows={position}
+          disabled={locked}
+          selected={selected}
+          accepts={accepts}
+          onChange={onChange}
+        />
+        <NumberFields
+          rows={size}
+          disabled={locked}
+          selected={selected}
+          accepts={accepts}
+          onChange={onChange}
+        />
+      </Section>
+    </div>
   );
 }
 

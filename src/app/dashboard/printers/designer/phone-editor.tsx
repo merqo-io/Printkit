@@ -5,7 +5,7 @@ import { alignOnSticker } from "./element-edit";
 import { LayersCard } from "./layers-card";
 import { PhoneAddList } from "./phone-add-list";
 import { PhoneEditorBar } from "./phone-editor-bar";
-import { PositionPanel } from "./position-panel";
+import { PositionSheetPanel, TextStylePanel } from "./position-panel";
 import { clampEdit } from "./sticker-move";
 import { StickerSize } from "./sticker-size";
 import type { DesignerPrinter } from "./designer-printer";
@@ -30,7 +30,6 @@ export function PhoneEditor({
   onSelect,
   onAdd,
   onResize,
-  onMatch,
   onChange,
   onRemove,
   onToggle,
@@ -54,7 +53,7 @@ export function PhoneEditor({
     | "saving"
     | "printDisabled"
     | "printBlocker"
-    | "moreSignal"
+    | "sheetRequest"
     | "onRender"
     | "onPrint"
     | "onDone"
@@ -62,7 +61,6 @@ export function PhoneEditor({
   onSelect: (id: string) => void;
   onAdd: (element: Element) => void;
   onResize: (value: StickerTemplate) => void;
-  onMatch?: () => void;
   onChange: (
     element: Element,
     values: Partial<Element>,
@@ -74,7 +72,7 @@ export function PhoneEditor({
   onLogoFile: (file: File) => void;
   onLogoRemove: () => void;
 }) {
-  const canRemove = template.elements.length > 1;
+  const textField = selected && selected.kind !== "logo" ? selected : undefined;
   const sheetLogo = logo && {
     ...logo,
     onFile: onLogoFile,
@@ -86,10 +84,8 @@ export function PhoneEditor({
       <PhoneEditorBar
         {...bar}
         selected={selected}
-        canRemove={canRemove}
         canSave={Boolean(logo)}
         onChange={(values) => selected && onChange(selected, values)}
-        onRemove={() => selected && onRemove(selected)}
         onLogoFile={onLogoFile}
         sheets={{
           add: (
@@ -113,13 +109,28 @@ export function PhoneEditor({
               template={template}
               onChange={onResize}
               printer={printer}
-              onMatch={onMatch}
+            />
+          ),
+          textStyle: textField && (
+            <TextStylePanel
+              element={textField}
+              onChange={(values, continuing) =>
+                onChange(textField, values, continuing)
+              }
+            />
+          ),
+          textColor: textField && (
+            <TextStylePanel
+              openColor
+              element={textField}
+              onChange={(values, continuing) =>
+                onChange(textField, values, continuing)
+              }
             />
           ),
           position: selected && (
-            <PositionPanel
+            <PositionSheetPanel
               selected={selected}
-              canRemove={canRemove}
               accepts={(key, value) =>
                 // Finished when clamping would not change what was typed.
                 clampEdit(template, selected, { [key]: value })[key] === value
@@ -127,7 +138,6 @@ export function PhoneEditor({
               onChange={(values, continuing) =>
                 onChange(selected, values, continuing)
               }
-              onRemove={() => onRemove(selected)}
               onAlign={(alignment) =>
                 onChange(
                   selected,
