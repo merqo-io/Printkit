@@ -200,10 +200,10 @@ describe("sendTestPrint", () => {
     });
   });
 
-  it("counts a virtual printer seen two minutes ago as online", async () => {
+  it("counts a virtual printer seen four minutes ago as online", async () => {
     state.printer = {
       display_name: "Virtual",
-      last_seen_at: new Date(Date.now() - 2 * 60_000).toISOString(),
+      last_seen_at: new Date(Date.now() - 4 * 60_000).toISOString(),
       catalog_id: "virtual",
     };
     expect(await sendTestPrint(L)).toMatchObject({ ok: true, offline: false });

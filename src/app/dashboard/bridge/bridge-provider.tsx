@@ -61,7 +61,8 @@ export type BridgeContextValue = {
   testPrint: (sample?: "b1-40x60") => void;
 };
 
-const HEARTBEAT_MS = 20_000;
+// Well inside the 150 s online window in lib/printers.ts; each beat is two server-action invocations.
+const HEARTBEAT_MS = 60_000;
 // Prefix of the ensureBridgePrinter error for a booth that uses another printer.
 const OTHER_PRINTER_ERROR = "This booth has another printer configured.";
 const LAST_BOOTH_KEY = "printkit:bridge-last-booth";

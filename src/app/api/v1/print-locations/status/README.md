@@ -59,7 +59,7 @@ It comes from `locationManageUrl` (`../../../../lib/manage-url.ts`). Its
 origin is `publicSiteUrl()`, or the origin the request arrived on when no
 public origin is configured.
 
-`state` is `online` when the printer was seen inside the last 60 seconds,
+`state` is `online` when the printer was seen inside the last 150 seconds,
 otherwise `offline`. `hardware_verified` is false until merqo has tested
 that model's driver on a real unit, so a kit can label it honestly.
 
@@ -78,4 +78,4 @@ Reads `../../../../lib/printers.ts` (printer row and health),
 
 Per-IP before authentication: 300 requests per 60 seconds (`kit-ip:<ip>`, from the Vercel/real-IP/last-forwarded hop; skipped when no IP is resolvable). Per kit after authentication: 600 per 60 seconds (`kit:<slug>`). Over either: 429 with `Retry-After: 60`. A limiter outage fails open so orders still print.
 
-The `state` field uses the same per-catalog online window as the dashboard: 60 seconds for real connectors, 5 minutes for the `virtual` catalog entry.
+The `state` field uses the same per-catalog online window as the dashboard: 150 seconds for real connectors, 5 minutes for the `virtual` catalog entry.

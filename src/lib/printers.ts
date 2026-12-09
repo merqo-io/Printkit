@@ -8,7 +8,8 @@ export type PrinterRow = Database["printkit"]["Tables"]["printers"]["Row"];
 
 export type PrinterState = "online" | "offline" | "not_set_up";
 
-const HEALTH_ONLINE_MS = 60_000;
+// Must stay above two bridge heartbeats (60 s) so one dropped beat does not flip a printer offline.
+const HEALTH_ONLINE_MS = 150_000;
 /**
  * The virtual printer is a browser tab; if the worker clock is unavailable
  * the tab's timers are throttled to once a minute when hidden, so it gets a
