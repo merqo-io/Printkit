@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - Printers: the printer card is tighter. The booth name now has its status beside it, with the model and connection type underneath. Remove printer is a small trash icon at the top right of the card instead of a button in the action row. The test actions sit in one "Test this printer" group (beside the actions on large screens) that says what each prints: "Print test label" is one sample sticker, "Print test receipt" (was "Send test receipt") is a sample order printed as a customer receipt and a kitchen copy. Each printer shows only the test that fits it, and the offline note appears once.
+- Moved @merqo/ui to v0.74.0. The footer no longer reserves bottom space for BackToTop unless asked, so it is shorter on phones; the landing page and the Bluetooth printers guide, which render BackToTop, pass `reserveBackToTop`.
 
 ### Fixed
 

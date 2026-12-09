@@ -37,7 +37,7 @@ for this project.
 - `layout.tsx` — `RootLayout`. Loads `Fraunces`/`Inter`/`JetBrains_Mono` via `next/font/google`, sets `metadata` (title template `PrintKit | %s`, default `PrintKit`, noindex/nofollow robots), wraps children in `next-themes`' `ThemeProvider` (`attribute="class"`, system default), then `TooltipProvider` and `AppLinks` (`@/components/app-link-provider`, so shared client components get `next/link`) around the children and `Toaster`.
 - `login/` — sign-in page (no sign-up; new vendors start with QKit), including the "Forgot password?" flow — see its own README.
 - `page-titles.test.ts` — checks every page exports its own `metadata.title`, matching its heading, including the two `dev/ui-states/` previews. The label design page ("Label design") and the Bluetooth printer page ("Connect a Bluetooth printer") are covered there too.
-- `page.tsx` — `Home`. The public landing at `/` for signed-out visitors (`@/components/landing/*` inside `SiteNav`/`SiteFooter`, plus the shared `BackToTop`); a signed-in vendor (`supabase.auth.getUser()`) is redirected to `/dashboard`. Its `metadata.robots` is index/follow, the only page that lifts the layout's noindex.
+- `page.tsx` — `Home`. The public landing at `/` for signed-out visitors (`@/components/landing/*` inside `SiteNav`/`SiteFooter`, plus the shared `BackToTop`, with the footer passing `reserveBackToTop`); a signed-in vendor (`supabase.auth.getUser()`) is redirected to `/dashboard`. Its `metadata.robots` is index/follow, the only page that lifts the layout's noindex.
 
 ## Connectivity
 
