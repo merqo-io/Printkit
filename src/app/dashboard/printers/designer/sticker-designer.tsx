@@ -457,7 +457,7 @@ function Designer({
         {!phone && (
           <section
             aria-label="Sticker settings"
-            className="min-w-0 space-y-4 lg:min-h-0 lg:overflow-y-auto lg:pr-1"
+            className="min-w-0 space-y-4 lg:min-h-0 lg:overflow-y-auto lg:pr-1 lg:[scrollbar-gutter:stable]"
           >
             {selected ? (
               <PositionPanel

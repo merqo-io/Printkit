@@ -11,6 +11,8 @@ import {
   AlignVerticalJustifyCenter,
   Bold,
   ChevronDown,
+  Italic,
+  Underline,
   Trash2,
   type LucideIcon,
 } from "lucide-react";
@@ -166,6 +168,60 @@ function TextContent({
   );
 }
 
+function Swatches<T extends string>({
+  label,
+  hint,
+  current,
+  options,
+  disabled,
+  onPick,
+}: {
+  label: string;
+  hint: string;
+  current: T;
+  options: readonly (readonly [T, string, string])[];
+  disabled: boolean;
+  onPick: (value: T) => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      title={hint}
+      className="border-input inline-flex overflow-hidden rounded-md border"
+    >
+      {options.map(([value, optionLabel, swatch]) => (
+        <button
+          key={value}
+          type="button"
+          aria-label={optionLabel}
+          title={optionLabel}
+          aria-pressed={current === value}
+          disabled={disabled}
+          onClick={() => onPick(value)}
+          className="focus-visible:ring-ring hover:bg-muted aria-pressed:bg-muted inline-flex size-8 items-center justify-center focus-visible:z-10 focus-visible:ring-2 disabled:opacity-50 aria-pressed:[&>span]:ring-2 aria-pressed:[&>span]:ring-blue-600 pointer-coarse:size-11"
+        >
+          <span
+            aria-hidden="true"
+            className={cn("border-input size-4 rounded-sm border", swatch)}
+          />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const toggleClass =
+  "focus-visible:ring-ring hover:bg-muted border-input aria-pressed:bg-foreground aria-pressed:text-background inline-flex size-9 shrink-0 items-center justify-center rounded-md border focus-visible:ring-2 disabled:opacity-50 pointer-coarse:size-11";
+
+const styleToggles = [
+  ["bold", "Bold", Bold],
+  ["italic", "Italic", Italic],
+  ["underline", "Underline", Underline],
+] as const;
+
+const round1 = (value: number) => Math.round(value * 10) / 10;
+
 function TextOptions({
   element,
   onChange,
@@ -185,31 +241,38 @@ function TextOptions({
           onChange={onChange}
         />
       )}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-center gap-2">
         <div className="w-20 shrink-0">
           <NumberField
             label="Text size"
             min="1.5"
+            step="0.1"
+            decimals={1}
             suffix="mm"
             accepts={(value) => value >= 1.5 && value <= 30}
             value={element.fontSizeMm}
             disabled={disabled}
             onCommit={(value, continuing) =>
-              onChange({ fontSizeMm: value }, continuing)
+              onChange({ fontSizeMm: round1(value) }, continuing)
             }
           />
         </div>
-        <button
-          type="button"
-          aria-label="Bold"
-          title="Bold"
-          aria-pressed={element.bold}
-          disabled={disabled}
-          onClick={() => onChange({ bold: !element.bold })}
-          className="focus-visible:ring-ring hover:bg-muted border-input aria-pressed:bg-foreground aria-pressed:text-background inline-flex size-9 shrink-0 items-center justify-center rounded-md border focus-visible:ring-2 disabled:opacity-50 pointer-coarse:size-11"
-        >
-          <Bold aria-hidden="true" className="size-4" />
-        </button>
+        {styleToggles.map(([key, label, Icon]) => (
+          <button
+            key={key}
+            type="button"
+            aria-label={label}
+            title={label}
+            aria-pressed={element[key] === true}
+            disabled={disabled}
+            onClick={() => onChange({ [key]: element[key] !== true })}
+            className={toggleClass}
+          >
+            <Icon aria-hidden="true" className="size-4" />
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
         <div
           role="group"
           aria-label="Alignment"
@@ -224,7 +287,7 @@ function TextOptions({
               disabled={disabled}
               onClick={() => onChange({ align: value })}
               className={cn(
-                "focus-visible:ring-ring inline-flex size-9 items-center justify-center focus-visible:z-10 focus-visible:ring-2 pointer-coarse:size-11",
+                "focus-visible:ring-ring inline-flex size-8 items-center justify-center focus-visible:z-10 focus-visible:ring-2 pointer-coarse:size-11",
                 "hover:bg-muted aria-pressed:bg-foreground aria-pressed:text-background disabled:opacity-50",
               )}
             >
@@ -232,6 +295,28 @@ function TextOptions({
             </button>
           ))}
         </div>
+        <Swatches
+          label="Text colour"
+          hint="Black or white only: labels print in 1-bit black and white, so a grey would vanish or print solid."
+          current={element.color ?? "black"}
+          options={[
+            ["black", "Black text", "bg-black"],
+            ["white", "White text", "bg-white"],
+          ]}
+          disabled={disabled}
+          onPick={(color) => onChange({ color })}
+        />
+        <Swatches
+          label="Fill"
+          hint="A black fill puts a solid block behind the text. Pair it with white text."
+          current={element.fill ?? "none"}
+          options={[
+            ["none", "No fill", "bg-white"],
+            ["black", "Black fill", "bg-black"],
+          ]}
+          disabled={disabled}
+          onPick={(fill) => onChange({ fill })}
+        />
       </div>
     </section>
   );

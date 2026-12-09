@@ -192,7 +192,7 @@ function DesktopControls({
               aria-label="Font size in millimetres"
               className="min-w-9 text-center text-xs tabular-nums"
             >
-              {text.fontSizeMm}
+              {text.fontSizeMm.toFixed(1)}
             </output>
             <ToolButton
               label="Increase font size"

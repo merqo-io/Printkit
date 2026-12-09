@@ -4,7 +4,7 @@ type Element = StickerTemplate["elements"][number];
 
 export const MIN_FONT_MM = 1.5;
 export const MAX_FONT_MM = 30;
-export const FONT_STEP_MM = 0.5;
+export const FONT_STEP_MM = 0.1;
 
 const round1 = (value: number) => Math.round(value * 10) / 10;
 

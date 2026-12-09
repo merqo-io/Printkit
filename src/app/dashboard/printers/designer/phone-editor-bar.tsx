@@ -251,7 +251,7 @@ function TextSizeSheet({
         aria-label="Font size in millimetres"
         className="min-w-12 text-center text-lg tabular-nums"
       >
-        {text.fontSizeMm}
+        {text.fontSizeMm.toFixed(1)}
       </output>
       <Button
         type="button"
