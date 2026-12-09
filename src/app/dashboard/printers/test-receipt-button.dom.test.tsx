@@ -12,7 +12,7 @@ beforeEach(() => vi.resetAllMocks());
 afterEach(cleanup);
 
 const click = () =>
-  userEvent.click(screen.getByRole("button", { name: "Send test receipt" }));
+  userEvent.click(screen.getByRole("button", { name: "Print test receipt" }));
 
 it("confirms both copies were sent", async () => {
   m.send.mockResolvedValue({ ok: true, offline: false });
@@ -64,6 +64,6 @@ it("shows plain errors and a thrown action", async () => {
 it("disables the button while the printer is offline", () => {
   render(<TestReceiptButton locationId="loc-1" offline />);
   expect(
-    screen.getByRole("button", { name: "Send test receipt" }),
+    screen.getByRole("button", { name: "Print test receipt" }),
   ).toBeDisabled();
 });

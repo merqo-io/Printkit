@@ -17,17 +17,18 @@ is online or it is not.
   one action that makes sense next. A booth with no printer offers only
   "Choose a printer". A booth with a printer shows its main action (Printer
   address, Edit serial and key, or, for a Bluetooth printer, the inline Connect printer / Disconnect control from the dashboard-wide bridge provider) and a visible Design label button
-  (not for `vendor_cloud` receipt printers) and a "More" group with View setup steps and Use a different printer, followed by a visible red Remove printer button with a trash icon
-  (`printer-actions.tsx`; the confirm is the shared `ConfirmDialog`, Escape or Cancel closes it; the More menu is the shared `DropdownMenu` and focus returns to the control that opened it (More or Remove printer), and a failed removal shows its message in the dialog, and "Make a new address" in cloud setup asks the same way). An offline printer also shows
-  a one-line check for its type (the virtual printer is told to press Start on its page instead of checking WiFi). With no booths the page lists three numbered
+  (not for `vendor_cloud` receipt printers) and a "More" group with Use a different printer (setup steps have one entry point: the main action button, or the "View setup steps" link in the offline hint). Remove printer is a quiet trash icon button (aria-label and tooltip "Remove printer") at the top right of the card header, apart from the status, turning red on hover
+  (`printer-actions.tsx`; the confirm is the shared `ConfirmDialog`, Escape or Cancel closes it; the More menu is the shared `DropdownMenu` and focus returns to the control that opened it (More or the header icon), and a failed removal shows its message in the dialog, and "Make a new address" in cloud setup asks the same way). The card header (`printer-headline.tsx`) puts the booth name with its status beside it and the model, connection type and "still being checked" badge underneath; the card is one header row, then the actions on the left and the "Test this printer" box on the right (stacked below `md`). An offline printer also shows
+  a one-line check for its type (the virtual printer is told to press Start on its page instead of checking WiFi).
+- The "Test this printer" group (an h3 under the booth's h2, split off by a divider rather than a nested card) says what each test prints. A label printer gets only "Print test label" (one sample sticker with the saved design). A receipt printer (Feie FP-N80WC) gets only "Print test receipt" (a sample order printed twice, customer receipt and kitchen copy) because it has no stickers. The virtual printer gets both. When the printer is offline the group shows one note ("Tests are available once the printer is back online.") and the buttons point at it with `aria-describedby`. With no booths the page lists three numbered
   steps, linking to QKit (`NEXT_PUBLIC_QKIT_URL`, default `https://qkit.merqo.io`); step 1 adds "Signed in as <email>. Use the same account in QKit." when the email is known.
 - `actions.ts` `sendTestPrint` refuses a second test within 15 seconds and returns `retryAfterSeconds`; the online check uses the printer's catalog id, so a virtual printer gets its longer window.
 - `actions.ts` `sendTestReceipt` queues a sample order (CJK item, long name, notes, Unpaid) as the customer and kitchen pair through `insertReceiptPair`, sharing the test-print cooldown.
-- `test-receipt-button.tsx` - the "Send test receipt" button, shown for receipt printers and the virtual printer.
-- `test-print-button.tsx` - the "Print test label" button on each printer row and the setup wizard's connected state; takes an `offline` prop (from `last_seen_at` health) that disables it with a plain note; shows sent, queued and error messages inline and disables itself while sending.
+- `test-receipt-button.tsx` - the "Print test receipt" button, shown for receipt printers and the virtual printer.
+- `test-print-button.tsx` - the "Print test label" button on each printer row and the setup wizard's connected state; takes an `offline` prop (from `last_seen_at` health) that disables it with a plain note (or, with `offlineNoteId`, points at the parent's single note); shows sent, queued and error messages inline and disables itself while sending.
 - Booths are owned by QKit: the page shows a note and an "Add a booth in QKit" link (`safeQkitUrl`) above the list. printkit never creates or deletes booths; QKit hides one by turning printing off.
 - A Bluetooth pair or lost error (`BridgeConnect inRow`) takes its own full-width line above the buttons; the buttons stay in one row.
-- Phone layout: the row buttons (Choose a printer, setup, More, test print, test receipt, Connect printer) are at least 44px tall below `md`.
+- Phone layout: the card buttons (Choose a printer, setup, More, test print, test receipt, Connect printer) and the header Remove printer icon are at least 44px tall below `md`.
 - `actions.ts` — `removePrinter`: vendor session, Zod-checked booth id, delete
   scoped to the vendor, `admin_audit` entry `printer_removed` (detail: booth,
   type, model). A 4G printer is first unregistered from the maker's account,
@@ -84,7 +85,7 @@ vendor-cloud driver. Links out to `/guides/bluetooth-printers` and
 
 `designer/` is an unfinished booth-scoped sticker editor candidate; saved templates are not yet used by order printing.
 
-The Printers header carries a "Printers" eyebrow, as do its child pages (designer, new, setup, and bridge).
+The Printers list header has no eyebrow (it would repeat the title); its child pages (designer, new, setup, and bridge) have none either.
 
 When label access is denied, `sendTestPrint` also returns `upgradeUrl` (the merqo dashboard) and `TestPrintButton` renders the message with a real upgrade link. The `error` text is unchanged.
 

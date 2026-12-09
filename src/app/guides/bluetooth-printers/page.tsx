@@ -283,7 +283,7 @@ export default async function BluetoothPrintersGuide() {
           <TextLink href="/dashboard/printers">set up a printer</TextLink>.
         </p>
       </main>
-      <SiteFooter showSignIn />
+      <SiteFooter showSignIn reserveBackToTop />
       <BackToTop />
     </>
   );
