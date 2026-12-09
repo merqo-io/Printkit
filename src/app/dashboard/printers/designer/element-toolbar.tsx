@@ -116,7 +116,7 @@ function ChipButton({
       aria-label={ariaLabel}
       aria-disabled={blockedReason ? true : undefined}
       onClick={blockedReason ? onBlocked : onClick}
-      className="focus-visible:ring-ring hover:bg-muted inline-flex h-10 items-center gap-1 rounded-md px-2 text-xs font-medium focus-visible:ring-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+      className="focus-visible:ring-ring hover:bg-muted inline-flex h-11 items-center gap-1 rounded-md px-2 text-xs font-medium focus-visible:ring-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
     >
       <Icon aria-hidden={true} className="size-4" />
       {label}
@@ -129,10 +129,12 @@ const menuItem = "pointer-coarse:min-h-11";
 /** A checkable menu entry; the shared menu has no checkbox item, so the role and tick are set here. */
 function ToggleItem({
   label,
+  icon: Icon,
   on,
   onToggle,
 }: {
   label: string;
+  icon: ComponentType<{ "aria-hidden"?: boolean }>;
   on: boolean;
   onToggle: () => void;
 }) {
@@ -140,11 +142,12 @@ function ToggleItem({
     <DropdownMenuItem
       role="menuitemcheckbox"
       aria-checked={on}
-      className={cn(menuItem, "justify-between")}
+      className={menuItem}
       onSelect={onToggle}
     >
+      <Icon aria-hidden={true} />
       {label}
-      {on && <Check aria-hidden="true" />}
+      {on && <Check aria-hidden="true" className="ml-auto" />}
     </DropdownMenuItem>
   );
 }
@@ -163,48 +166,66 @@ function MoreMenu({
   const name = elementName(element);
   const locked = Boolean(element.locked);
   const text = element.kind === "logo" ? null : element;
+  // Radix returns focus to the trigger as the menu closes, which would race
+  // the sheet's own focus handling; sheet hand-offs skip that return.
+  const handingOff = useRef(false);
+  const handOff = (sheet: FieldSheet) => {
+    handingOff.current = true;
+    openSheet(sheet);
+  };
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
           type="button"
           aria-label={`More options for ${name}`}
-          className="focus-visible:ring-ring hover:bg-muted inline-flex h-10 items-center gap-1 rounded-md px-2 text-xs font-medium focus-visible:ring-2"
+          className="focus-visible:ring-ring hover:bg-muted inline-flex h-11 items-center gap-1 rounded-md px-2 text-xs font-medium focus-visible:ring-2"
         >
           <MoreHorizontal aria-hidden="true" className="size-4" />
           More
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-56">
+      <DropdownMenuContent
+        align="end"
+        className="max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-56 overflow-y-auto"
+        onCloseAutoFocus={(event) => {
+          if (!handingOff.current) return;
+          handingOff.current = false;
+          event.preventDefault();
+        }}
+      >
         <DropdownMenuLabel className="truncate">{name}</DropdownMenuLabel>
         {text && !locked && (
           <>
             <DropdownMenuItem
               className={menuItem}
-              onSelect={() => openSheet("textStyle")}
+              onSelect={() => handOff("textStyle")}
             >
               <Type aria-hidden="true" />
               Text style
             </DropdownMenuItem>
             <DropdownMenuItem
               className={menuItem}
-              onSelect={() => openSheet("textColor")}
+              onSelect={() => handOff("textColor")}
             >
               <Palette aria-hidden="true" />
               Text colour
             </DropdownMenuItem>
             <ToggleItem
               label="Bold"
+              icon={Bold}
               on={text.bold}
               onToggle={() => onChange({ bold: !text.bold })}
             />
             <ToggleItem
               label="Italic"
+              icon={Italic}
               on={text.italic === true}
               onToggle={() => onChange({ italic: text.italic !== true })}
             />
             <ToggleItem
               label="Underline"
+              icon={Underline}
               on={text.underline === true}
               onToggle={() => onChange({ underline: text.underline !== true })}
             />
@@ -230,7 +251,7 @@ function MoreMenu({
         )}
         <DropdownMenuItem
           className={menuItem}
-          onSelect={() => openSheet("position")}
+          onSelect={() => handOff("position")}
         >
           <Move aria-hidden="true" />
           Position

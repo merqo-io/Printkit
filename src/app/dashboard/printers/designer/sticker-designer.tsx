@@ -379,7 +379,7 @@ function Designer({
       ref={shellRef}
       tabIndex={-1}
       onKeyDown={(e) => undoOnShortcut(e, history.length > 0, undoEdit)}
-      className={`flex min-w-0 flex-col gap-2 outline-none ${byPhone(phone, "pb-[calc(7rem+env(safe-area-inset-bottom))]", "")} lg:h-[calc(100dvh-var(--designer-top,14rem)-1rem)] lg:min-h-[28rem]`}
+      className={`flex min-w-0 flex-col gap-2 outline-none ${byPhone(phone, "pb-[var(--designer-bar,calc(5rem+env(safe-area-inset-bottom)))]", "")} lg:h-[calc(100dvh-var(--designer-top,14rem)-1rem)] lg:min-h-[28rem]`}
     >
       <DesignerToolbar
         template={template}

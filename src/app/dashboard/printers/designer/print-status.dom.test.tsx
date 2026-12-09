@@ -15,8 +15,11 @@ describe("printer status pill re-check", () => {
       />,
     );
     const button = screen.getByRole("button", { name: "Check again" });
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-disabled", "true");
     expect(button).toHaveAttribute("aria-busy", "true");
+    button.focus();
+    fireEvent.click(button);
+    expect(button).toHaveFocus();
     expect(button.querySelector("svg")?.getAttribute("class")).toMatch(
       /animate-spin.*motion-reduce:animate-none/,
     );
@@ -33,7 +36,7 @@ describe("printer status pill re-check", () => {
       <PrinterStatusPill hasPrinter offline onCheckAgain={onCheckAgain} />,
     );
     const button = screen.getByRole("button", { name: "Check again" });
-    expect(button).toBeEnabled();
+    expect(button).not.toHaveAttribute("aria-disabled");
     expect(button.querySelector("svg")?.getAttribute("class")).not.toMatch(
       /animate-spin/,
     );

@@ -90,10 +90,13 @@ export function PrinterStatusPill({
           type="button"
           aria-label="Check again"
           title="Check again"
-          disabled={checking}
+          aria-disabled={checking ? true : undefined}
           aria-busy={checking}
-          onClick={onCheckAgain}
-          className="hover:bg-background inline-flex size-7 items-center justify-center rounded-full disabled:cursor-progress pointer-coarse:size-11"
+          onClick={() => {
+            // aria-disabled, not disabled, so focus stays on the button.
+            if (!checking) onCheckAgain();
+          }}
+          className="hover:bg-background focus-visible:ring-ring inline-flex size-7 items-center justify-center rounded-full focus-visible:ring-2 aria-disabled:cursor-progress pointer-coarse:size-11"
         >
           <RefreshCw
             aria-hidden="true"

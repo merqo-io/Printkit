@@ -1,4 +1,11 @@
-import { useRef, useState, type ComponentType, type ReactNode } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import {
   Bold,
   Check,
@@ -12,7 +19,6 @@ import {
   Printer,
   Ruler,
   Type,
-  Underline,
 } from "lucide-react";
 import type { StickerTemplate } from "@/lib/sticker-template";
 import { elementName } from "./element-name";
@@ -95,7 +101,7 @@ function IdleItems({
   onBlocked: (text: string) => void;
 }) {
   return (
-    <>
+    <div className="grid min-w-0 flex-1 auto-cols-fr grid-flow-col gap-1">
       <BarButton label="Add" icon={Plus} onClick={() => openSheet("add")} />
       <BarButton
         label="Layers"
@@ -124,7 +130,7 @@ function IdleItems({
           onClick={() => (printBlocked ? onBlocked(reason) : onPrint())}
         />
       )}
-    </>
+    </div>
   );
 }
 
@@ -150,12 +156,6 @@ function TextItems({
         icon={Italic}
         pressed={text.italic === true}
         onClick={() => onChange({ italic: text.italic !== true })}
-      />
-      <BarButton
-        label="Underline"
-        icon={Underline}
-        pressed={text.underline === true}
-        onClick={() => onChange({ underline: text.underline !== true })}
       />
       <BarButton
         label="Colour"
@@ -189,18 +189,27 @@ function SelectedItems({
   const locked = Boolean(selected.locked);
   return (
     <>
-      {selected.kind !== "logo" && !locked && (
-        <TextItems text={selected} onChange={onChange} openSheet={openSheet} />
-      )}
-      {selected.kind === "logo" && !locked && canSave && (
-        <BarButton label="Replace" icon={ImageUp} onClick={onReplaceLogo} />
-      )}
-      <BarButton
-        label="Position"
-        icon={Move}
-        onClick={() => openSheet("position")}
-      />
-      <BarButton label="Done" icon={Check} onClick={onDone} />
+      <div className="grid min-w-0 flex-1 auto-cols-fr grid-flow-col gap-1">
+        {selected.kind !== "logo" && !locked && (
+          <TextItems
+            text={selected}
+            onChange={onChange}
+            openSheet={openSheet}
+          />
+        )}
+        {selected.kind === "logo" && !locked && canSave && (
+          <BarButton label="Replace" icon={ImageUp} onClick={onReplaceLogo} />
+        )}
+        <BarButton
+          label="Position"
+          icon={Move}
+          onClick={() => openSheet("position")}
+        />
+      </div>
+      {/* Pinned so it never scrolls or clips away at 360px. */}
+      <div className="border-border ml-1 shrink-0 border-l pl-2">
+        <BarButton label="Done" icon={Check} onClick={onDone} />
+      </div>
     </>
   );
 }
@@ -210,6 +219,31 @@ function sheetTitle(sheet: SheetId | null, selected: Element | undefined) {
   return FIELD_SHEETS.includes(sheet) && selected
     ? `${SHEET_TITLE[sheet]}: ${elementName(selected)}`
     : SHEET_TITLE[sheet];
+}
+
+/**
+ * The canvas and the page's bottom padding are sized from the bar's real
+ * height (it grows with the safe area and the notice line), so it is
+ * published rather than guessed.
+ */
+function usePublishBarHeight(ref: RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    const root = document.documentElement;
+    const publish = () =>
+      root.style.setProperty("--designer-bar", `${node.offsetHeight}px`);
+    publish();
+    const observer =
+      typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver(publish);
+    observer?.observe(node);
+    return () => {
+      observer?.disconnect();
+      root.style.removeProperty("--designer-bar");
+    };
+  }, [ref]);
 }
 
 function SheetBody({
@@ -265,6 +299,7 @@ export function PhoneEditorBar({
   const [shown, setShown] = useState<SheetId | null>(null);
   const [shownTitle, setShownTitle] = useState("");
   const nav = useRef<HTMLElement>(null);
+  usePublishBarHeight(nav);
   const [notice, setNotice] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const selectedId = selected?.id;
@@ -308,7 +343,7 @@ export function PhoneEditorBar({
         >
           {notice}
         </p>
-        <div className="grid auto-cols-fr grid-flow-col gap-1 overflow-x-auto overscroll-x-contain px-2 py-1 [scrollbar-width:none]">
+        <div className="flex items-stretch gap-1 px-2 py-1">
           {selected ? (
             <SelectedItems
               selected={selected}

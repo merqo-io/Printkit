@@ -137,7 +137,6 @@ describe("phone editor", () => {
     for (const label of [
       "Bold",
       "Italic",
-      "Underline",
       "Colour",
       "Text",
       "Position",
@@ -145,6 +144,10 @@ describe("phone editor", () => {
     ]) {
       expect(tool(label)).toBeTruthy();
     }
+    // Underline lives in the Text sheet and More menu so the bar fits 360px.
+    expect(
+      within(bar()).queryByRole("button", { name: "Underline" }),
+    ).toBeNull();
     expect(
       within(bar()).queryByRole("button", { name: "Align on sticker" }),
     ).toBeNull();
@@ -154,10 +157,10 @@ describe("phone editor", () => {
     expect(within(bar()).queryByRole("button", { name: "Done" })).toBeNull();
   });
 
-  it("toggles bold, italic and underline, each as one Undo step", () => {
+  it("toggles bold and italic, each as one Undo step", () => {
     render(<StickerDesigner locationId="b1" printer={online} />);
     selectFirst();
-    for (const label of ["Bold", "Italic", "Underline"]) {
+    for (const label of ["Bold", "Italic"]) {
       const before = tool(label).getAttribute("aria-pressed");
       fireEvent.click(tool(label));
       expect(tool(label).getAttribute("aria-pressed")).not.toBe(before);
@@ -233,6 +236,39 @@ describe("phone editor", () => {
     expect(
       within(sheet).getByRole("group", { name: "Text colour" }),
     ).toBeTruthy();
+    expect(
+      within(sheet).getByRole("button", { name: /^Fill colour/ }),
+    ).toBeTruthy();
+    // Only colours: none of the Text style sheet's controls.
+    expect(within(sheet).queryByLabelText("Text size")).toBeNull();
+    expect(within(sheet).queryByRole("button", { name: "Bold" })).toBeNull();
+  });
+
+  it("shows a visible Size label and a separate style row in the Text style sheet", async () => {
+    const user = userEvent.setup();
+    render(<StickerDesigner locationId="b1" printer={online} />);
+    selectFirst();
+    await user.click(tool("Text"));
+    const sheet = screen.getByRole("dialog", { name: /^Text style/ });
+    expect(within(sheet).getByText("Size")).toBeTruthy();
+    expect(
+      within(sheet).getByRole("heading", { name: "Text", hidden: true })
+        .className,
+    ).toContain("sr-only");
+    const boldRow = within(sheet).getByRole("button", {
+      name: "Bold",
+    }).parentElement;
+    expect(
+      within(boldRow as HTMLElement).queryByLabelText("Text size"),
+    ).toBeNull();
+  });
+
+  it("pins Done beside the tools instead of scrolling it", () => {
+    render(<StickerDesigner locationId="b1" printer={online} />);
+    selectFirst();
+    const done = tool("Done");
+    expect(done.closest("[class*='border-l']")).not.toBeNull();
+    expect(bar().innerHTML).not.toContain("overflow-x-auto");
   });
 
   it("has one Position sheet with the align grid and exact fields", async () => {
@@ -280,6 +316,12 @@ describe("phone editor", () => {
       within(menu).getByRole("menuitem", { name: "Text style" }),
     );
     expect(screen.getByRole("dialog", { name: /^Text style/ })).toBeTruthy();
+    // The sheet owns focus after a hand-off; the menu must not pull it back to the chip.
+    expect(
+      document.activeElement?.closest(
+        "[role='group'][aria-label^='Quick edit']",
+      ),
+    ).toBeNull();
     await user.keyboard("{Escape}");
     const before = tool("Bold").getAttribute("aria-pressed");
     await user.click(
@@ -437,14 +479,32 @@ describe("phone editor", () => {
     expect(titleOf(screen.getByRole("dialog", { hidden: true }))).toBe(title);
   });
 
-  it("puts the bar's safe-area padding and the shell's bottom space in place", () => {
-    render(<StickerDesigner locationId="b1" printer={online} />);
+  it("sizes the page's bottom space from the bar's published height", () => {
+    const { unmount } = render(
+      <StickerDesigner locationId="b1" printer={online} />,
+    );
     expect(bar().className).toContain("pb-[env(safe-area-inset-bottom)]");
     expect(
-      document.querySelector(
-        "[class*='pb-[calc(7rem+env(safe-area-inset-bottom))]']",
-      ),
+      document.querySelector("[class*='pb-[var(--designer-bar,']"),
     ).not.toBeNull();
+    expect(
+      document.documentElement.style.getPropertyValue("--designer-bar"),
+    ).toMatch(/^\d+px$/);
+    unmount();
+    expect(
+      document.documentElement.style.getPropertyValue("--designer-bar"),
+    ).toBe("");
+  });
+
+  it("publishes the preview area's top edge as --designer-top on phones", () => {
+    render(<StickerDesigner locationId="b1" printer={online} />);
+    const shell = document.querySelector<HTMLElement>(
+      "[class*='pb-[var(--designer-bar,']",
+    );
+    expect(shell?.style.getPropertyValue("--designer-top")).toMatch(/px$/);
+    expect(document.querySelector("[data-canvas-area]")?.className).toContain(
+      "var(--designer-bar,",
+    );
   });
 
   it("keeps an empty status region mounted in the bar", () => {

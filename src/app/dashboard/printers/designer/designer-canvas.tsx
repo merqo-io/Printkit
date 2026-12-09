@@ -45,11 +45,12 @@ export function DesignerCanvas({
     <div className="relative flex min-h-0 min-w-0 flex-col">
       <section
         ref={areaRef}
+        data-canvas-area
         aria-label="Sticker preview"
         onClick={deselectOnBareTap(phone, () => onSelect(""))}
         className={`bg-muted/60 flex min-h-0 [scrollbar-gutter:stable] overflow-auto lg:h-auto lg:flex-1 lg:[--canvas-h:calc(max(100dvh-var(--designer-top,14rem),29rem)-11rem-4px)] ${byPhone(
           phone,
-          "h-[max(18rem,calc(100dvh-16.5rem))] [--canvas-h:max(15rem,calc(100dvh-16.5rem-1.5rem-4px))] p-0",
+          "h-[max(18rem,calc(100dvh-var(--designer-top,11rem)-var(--designer-bar,5rem)-0.5rem))] [--canvas-h:max(15rem,calc(100dvh-var(--designer-top,11rem)-var(--designer-bar,5rem)-2rem-4px))] p-0",
           "h-[28rem] [--canvas-h:calc(24rem-4px)] rounded-xl border p-8",
         )}`}
       >

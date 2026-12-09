@@ -6,6 +6,7 @@ import { LayersCard } from "./layers-card";
 import { PhoneAddList } from "./phone-add-list";
 import { PhoneEditorBar } from "./phone-editor-bar";
 import { PositionSheetPanel, TextStylePanel } from "./position-panel";
+import { TextColorPanel } from "./text-colour-controls";
 import { clampEdit } from "./sticker-move";
 import { StickerSize } from "./sticker-size";
 import type { DesignerPrinter } from "./designer-printer";
@@ -120,8 +121,7 @@ export function PhoneEditor({
             />
           ),
           textColor: textField && (
-            <TextStylePanel
-              openColor
+            <TextColorPanel
               element={textField}
               onChange={(values, continuing) =>
                 onChange(textField, values, continuing)

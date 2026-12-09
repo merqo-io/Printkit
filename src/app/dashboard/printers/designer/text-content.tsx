@@ -6,10 +6,7 @@ import {
 
 type Element = StickerTemplate["elements"][number];
 
-/**
- * Keeps the typed text as a draft and only reports it while it is valid, so an
- * empty or over-long entry never reaches the schema; the previous text stays.
- */
+/** Why the text cannot be used, or an empty string when it can. */
 function textProblem(text: string): string {
   if (text.trim().length === 0) return "Enter at least 1 character.";
   return /\p{Cc}/u.test(text)
@@ -17,6 +14,10 @@ function textProblem(text: string): string {
     : "";
 }
 
+/**
+ * Keeps the typed text as a draft and only reports it while it is valid, so an
+ * empty or over-long entry never reaches the schema; the previous text stays.
+ */
 export function TextContent({
   value,
   disabled,

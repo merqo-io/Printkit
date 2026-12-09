@@ -1,23 +1,8 @@
 import { useId, useState, type ReactNode } from "react";
-import {
-  AlignCenter,
-  AlignLeft,
-  AlignRight,
-  ChevronDown,
-  Minus,
-  Plus,
-  Trash2,
-} from "lucide-react";
+import { ChevronDown, Minus, Plus, Trash2 } from "lucide-react";
 import { InfoTooltip } from "@merqo/ui";
 import { Button, cn } from "@merqo/ui/primitives";
 import { type StickerTemplate } from "@/lib/sticker-template";
-import {
-  BLACK_HEX,
-  fillInk,
-  isDarkColor,
-  textInk,
-  toHex,
-} from "@/lib/sticker-color";
 import { NumberField } from "./number-field";
 import { deleteBlockedReason, elementName } from "./element-name";
 import {
@@ -27,13 +12,9 @@ import {
   type StickerAlignment,
 } from "./element-edit";
 import { TextContent } from "./text-content";
+import type { Change, FieldElement } from "./text-colour-controls";
 import { AlignGrid } from "./align-grid";
-import {
-  ColorButton,
-  ColorPalette,
-  colorResult,
-  type ColorKind,
-} from "./color-control";
+import { ColorControls, AlignButtons } from "./text-colour-controls";
 import {
   SMALL_TEXT_HINT_ID,
   SmallTextHint,
@@ -41,7 +22,6 @@ import {
 } from "./text-style-buttons";
 
 type Element = StickerTemplate["elements"][number];
-type FieldElement = Extract<Element, { kind: "field" | "text" }>;
 
 const position = [
   ["xMm", "X", "Left (mm)"],
@@ -53,21 +33,29 @@ const size = [
   ["heightMm", "Height", "Field height (mm)"],
 ] as const;
 
-const alignments = [
-  ["left", "Align left", AlignLeft],
-  ["center", "Align center", AlignCenter],
-  ["right", "Align right", AlignRight],
-] as const;
-
 export type BoxAccepts = (
   key: "xMm" | "yMm" | "widthMm" | "heightMm",
   value: number,
 ) => boolean;
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({
+  title,
+  hideTitle = false,
+  children,
+}: {
+  title: string;
+  /** For a panel whose sheet title already names it. */
+  hideTitle?: boolean;
+  children: ReactNode;
+}) {
   return (
     <section aria-label={title} className="space-y-2">
-      <h3 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+      <h3
+        className={cn(
+          "text-muted-foreground text-xs font-semibold tracking-wide uppercase",
+          hideTitle && "sr-only",
+        )}
+      >
         {title}
       </h3>
       {children}
@@ -116,41 +104,6 @@ function NumberFields({
 
 const round1 = (value: number) => Math.round(value * 10) / 10;
 
-type Change = (values: Partial<Element>, continuing?: boolean) => void;
-
-/**
- * A light text colour prints white, which is invisible without a dark block
- * behind it, so the two choices are kept consistent: picking light text turns
- * the fill on, and clearing the fill turns light text back to black.
- */
-export function colorChange(
-  element: FieldElement,
-  kind: ColorKind,
-  picked: string | null,
-): Partial<Element> {
-  if (kind === "text") {
-    const color = picked ?? BLACK_HEX;
-    return isDarkColor(color) || fillInk(element.fill) === "black"
-      ? { color }
-      : { color, fill: BLACK_HEX };
-  }
-  if (picked === null || !isDarkColor(picked)) {
-    return textInk(element.color) === "white"
-      ? { fill: picked ?? "none", color: BLACK_HEX }
-      : { fill: picked ?? "none" };
-  }
-  return { fill: picked };
-}
-
-/** Says out loud when a pick also moved the other setting. */
-export function colorNote(kind: ColorKind, change: Partial<Element>): string {
-  if (kind === "text" && "fill" in change)
-    return "Added a black fill so white text shows.";
-  if (kind === "fill" && "color" in change)
-    return "Text turned black because white text needs a black fill.";
-  return "";
-}
-
 const stepButton =
   "border-input hover:bg-muted focus-visible:ring-ring inline-flex size-9 shrink-0 items-center justify-center rounded-md border focus-visible:ring-2 disabled:opacity-50 pointer-coarse:size-11";
 
@@ -159,31 +112,24 @@ function TextOptions({
   onChange,
   disabled,
   stepper = false,
-  initialPalette = null,
 }: {
   element: FieldElement;
   onChange: Change;
   disabled: boolean;
-  /** Minus and plus around the size field, for thumbs on the phone sheet. */
+  /** The phone sheet: size steppers and its own B/I/U row, no heading above the sheet's title. */
   stepper?: boolean;
-  initialPalette?: ColorKind | null;
 }) {
-  const [palette, setPalette] = useState<ColorKind | null>(initialPalette);
-  const paletteId = useId();
-  const textColor = toHex(element.color, BLACK_HEX);
-  const fillColor =
-    element.fill === undefined || element.fill === "none"
-      ? null
-      : toHex(element.fill, BLACK_HEX);
-  const [note, setNote] = useState("");
-  const textResult = colorResult("text", textColor, element.fill);
-  const fillResult = colorResult("fill", fillColor);
-  const toggle = (kind: ColorKind) => {
-    setNote("");
-    setPalette((open) => (open === kind ? null : kind));
-  };
+  const styleButtons = (
+    <TextStyleButtons
+      bold={element.bold}
+      italic={element.italic === true}
+      underline={element.underline === true}
+      disabled={disabled}
+      onToggle={(key) => onChange({ [key]: element[key] !== true })}
+    />
+  );
   return (
-    <Section title="Text">
+    <Section title="Text" hideTitle={stepper}>
       {element.kind === "text" && (
         <TextContent
           key={element.id}
@@ -193,6 +139,11 @@ function TextOptions({
         />
       )}
       <div className="flex flex-wrap items-center gap-2">
+        {stepper && (
+          <span aria-hidden="true" className="text-sm font-medium">
+            Size
+          </span>
+        )}
         {stepper && (
           <button
             type="button"
@@ -235,78 +186,24 @@ function TextOptions({
             <Plus aria-hidden="true" className="size-4" />
           </button>
         )}
-        <TextStyleButtons
-          bold={element.bold}
-          italic={element.italic === true}
-          underline={element.underline === true}
-          disabled={disabled}
-          onToggle={(key) => onChange({ [key]: element[key] !== true })}
-        />
+        {!stepper && styleButtons}
       </div>
-      <SmallTextHint sizeMm={element.fontSizeMm} />
-      <div className="flex flex-wrap items-center gap-2">
-        <div
-          role="group"
-          aria-label="Text alignment"
-          className="border-input inline-flex overflow-hidden rounded-md border"
-        >
-          {alignments.map(([value, label, Icon]) => (
-            <button
-              key={value}
-              type="button"
-              aria-label={label}
-              title={label}
-              aria-pressed={element.align === value}
-              disabled={disabled}
-              onClick={() => onChange({ align: value })}
-              className={cn(
-                "focus-visible:ring-ring inline-flex size-8 items-center justify-center focus-visible:z-10 focus-visible:ring-2 pointer-coarse:size-11",
-                "hover:bg-muted aria-pressed:bg-foreground aria-pressed:text-background disabled:opacity-50",
-              )}
-            >
-              <Icon aria-hidden="true" className="size-4" />
-            </button>
-          ))}
-        </div>
-        <ColorButton
-          kind="text"
-          label="Text colour"
-          color={textColor}
-          result={textResult}
-          expanded={palette === "text"}
-          controls={paletteId}
-          disabled={disabled}
-          onClick={() => toggle("text")}
-        />
-        <ColorButton
-          kind="fill"
-          label="Fill colour"
-          color={fillColor}
-          result={fillResult}
-          expanded={palette === "fill"}
-          controls={paletteId}
-          disabled={disabled}
-          onClick={() => toggle("fill")}
-        />
-      </div>
-      {palette && (
-        <ColorPalette
-          key={palette}
-          id={paletteId}
-          label={palette === "text" ? "Text colour" : "Fill colour"}
-          value={palette === "text" ? textColor : fillColor}
-          kind={palette}
-          result={palette === "text" ? textResult : fillResult}
-          note={note}
-          allowNone={palette === "fill"}
-          disabled={disabled}
-          onChange={(picked, continuing) => {
-            const change = colorChange(element, palette, picked);
-            setNote(colorNote(palette, change));
-            onChange(change, continuing);
-          }}
-        />
+      {stepper && (
+        <div className="flex flex-wrap items-center gap-2">{styleButtons}</div>
       )}
+      <SmallTextHint sizeMm={element.fontSizeMm} />
+      <ColorControls
+        element={element}
+        onChange={onChange}
+        disabled={disabled}
+        leading={
+          <AlignButtons
+            value={element.align}
+            disabled={disabled}
+            onChange={onChange}
+          />
+        }
+      />
     </Section>
   );
 }
@@ -390,12 +287,9 @@ function PositionAndSize({
 export function TextStylePanel({
   element,
   onChange,
-  openColor = false,
 }: {
   element: FieldElement;
   onChange: Change;
-  /** Opens with the text colour palette showing, for the bar's Colour button. */
-  openColor?: boolean;
 }) {
   return (
     <TextOptions
@@ -403,7 +297,6 @@ export function TextStylePanel({
       onChange={onChange}
       disabled={Boolean(element.locked)}
       stepper
-      initialPalette={openColor ? "text" : null}
     />
   );
 }
