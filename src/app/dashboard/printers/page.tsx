@@ -14,10 +14,10 @@ import {
 import { TextLink } from "@/components/text-link";
 import { PrinterOfflineHint } from "@/components/printer-offline-hint";
 import { PrinterStatusRow } from "@/components/printer-status-row";
-import { Badge } from "@merqo/ui/primitives";
 import { Button } from "@merqo/ui/primitives";
 import { AutoRefresh } from "../auto-refresh";
 import { PrinterActions } from "./printer-actions";
+import { PrinterHeadline } from "./printer-headline";
 
 export const metadata: Metadata = {
   title: "Printers",
@@ -46,7 +46,6 @@ export default async function PrintersPage() {
       <AutoRefresh />
       <PageHeader
         responsive
-        eyebrow="Printers"
         title="Printers"
         description="One printer per booth. New orders print by themselves once a booth has a printer that is online."
       />
@@ -82,43 +81,46 @@ export default async function PrintersPage() {
               id={locationRowId(location.id)}
               className="target:ring-ring scroll-mt-4 target:ring-2"
             >
-              <PrinterStatusRow
-                label={location.label}
-                printerName={printer?.display_name ?? null}
-                state={state}
-                lastSeenAt={printer?.last_seen_at ?? null}
-              />
-
-              {state === "offline" && printer && (
-                <PrinterOfflineHint
-                  className="text-muted-foreground mt-3 text-sm"
-                  printer={printer}
-                  href={setupStepsHref(location.id, printer.catalog_id)}
-                  linkLabel="View setup steps"
-                />
-              )}
-
-              <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t pt-4">
-                {printer ? (
-                  <>
-                    <span className="text-muted-foreground text-sm">
-                      {CONNECTOR_LABEL[printer.connector] ?? printer.connector}
-                    </span>
-                    {!getCatalogEntry(printer.catalog_id)?.hardwareVerified && (
-                      <Badge variant="outline">
-                        New model, still being checked
-                      </Badge>
-                    )}
-                    <span className="grow" />
-                    <PrinterActions
-                      locationId={location.id}
-                      boothLabel={location.label}
-                      catalogId={printer.catalog_id}
-                      connector={printer.connector}
-                      offline={state === "offline"}
+              {printer ? (
+                <PrinterActions
+                  locationId={location.id}
+                  boothLabel={location.label}
+                  catalogId={printer.catalog_id}
+                  connector={printer.connector}
+                  offline={state === "offline"}
+                  headline={
+                    <PrinterHeadline
+                      label={location.label}
+                      printerName={printer.display_name}
+                      connectorLabel={
+                        CONNECTOR_LABEL[printer.connector] ?? printer.connector
+                      }
+                      verified={
+                        !!getCatalogEntry(printer.catalog_id)?.hardwareVerified
+                      }
+                      state={state}
+                      lastSeenAt={printer.last_seen_at}
                     />
-                  </>
-                ) : (
+                  }
+                  offlineHint={
+                    state === "offline" ? (
+                      <PrinterOfflineHint
+                        className="text-muted-foreground text-sm"
+                        printer={printer}
+                        href={setupStepsHref(location.id, printer.catalog_id)}
+                        linkLabel="View setup steps"
+                      />
+                    ) : null
+                  }
+                />
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+                  <PrinterStatusRow
+                    label={location.label}
+                    printerName={null}
+                    state={state}
+                    lastSeenAt={null}
+                  />
                   <Button asChild size="sm" className="min-h-11 md:min-h-0">
                     <Link
                       href={`/dashboard/printers/new?location=${encodeURIComponent(
@@ -128,8 +130,8 @@ export default async function PrintersPage() {
                       Choose a printer
                     </Link>
                   </Button>
-                )}
-              </div>
+                </div>
+              )}
             </Panel>
           ))}
         </ul>

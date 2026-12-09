@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ConfirmDialog } from "@merqo/ui";
@@ -14,7 +14,7 @@ import {
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { removePrinter } from "./actions";
-import { getCatalogEntry, isReceiptPrinter } from "@/lib/printer-catalog";
+import { getCatalogEntry } from "@/lib/printer-catalog";
 import { BridgeConnect } from "../bridge/bridge-connect";
 import { TestPrintButton } from "./test-print-button";
 import { TestReceiptButton } from "./test-receipt-button";
@@ -25,6 +25,10 @@ export type PrinterActionsProps = {
   catalogId: string;
   connector: string;
   offline?: boolean;
+  /** Booth name, status and model, drawn at the top-left of the card. */
+  headline?: ReactNode;
+  /** The "what to do" line for an offline printer, shown under the header. */
+  offlineHint?: ReactNode;
 };
 
 type Pending = "remove" | "change" | null;
@@ -32,10 +36,14 @@ type Pending = "remove" | "change" | null;
 // Coarse pointers get the 44px touch target the rest of the page uses.
 const ITEM = "pointer-coarse:h-11";
 
-// The virtual printer previews receipts at 80mm, so it takes them too.
-function handlesReceipts(catalogId: string): boolean {
+// A receipt printer prints receipts, not stickers. The virtual printer is a
+// label printer that previews receipts at 80mm, so it takes both. An unknown
+// catalog id keeps the label test the page always offered.
+function testsFor(catalogId: string): { label: boolean; receipt: boolean } {
   const entry = getCatalogEntry(catalogId);
-  return !!entry && (isReceiptPrinter(entry) || entry.id === "virtual");
+  if (!entry) return { label: true, receipt: false };
+  if (entry.kind === "receipt") return { label: false, receipt: true };
+  return { label: true, receipt: entry.id === "virtual" };
 }
 
 const PRIMARY: Record<string, string> = {
@@ -43,10 +51,22 @@ const PRIMARY: Record<string, string> = {
   vendor_cloud: "Edit serial and key",
 };
 
+function TestRow({ help, children }: { help: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      {children}
+      <p className="text-muted-foreground min-w-0 flex-1 basis-48 text-sm">
+        {help}
+      </p>
+    </div>
+  );
+}
+
 /**
- * One action group per booth printer: the connector's main task stays
- * visible, secondary links sit under "More", and the destructive Remove
- * printer stays a visible button after it so vendors can find it.
+ * One card body per booth printer: the header (booth, status, quiet remove
+ * icon), the connector's main task and "More" links on the left, and a single
+ * test cluster that says what each test prints. Remove printer lives in the
+ * header, apart from the status, and still asks before it acts.
  */
 export function PrinterActions(props: PrinterActionsProps) {
   const router = useRouter();
@@ -54,9 +74,12 @@ export function PrinterActions(props: PrinterActionsProps) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const removeRef = useRef<HTMLButtonElement>(null);
   const opener = useRef<Exclude<Pending, null>>("remove");
+  const offlineNoteId = useId();
+  const testHeadingId = useId();
   const location = encodeURIComponent(props.locationId);
   const setupHref = `/dashboard/printers/setup?location=${location}&model=${encodeURIComponent(props.catalogId)}`;
   const primaryLabel = PRIMARY[props.connector];
+  const tests = testsFor(props.catalogId);
 
   const ask = (kind: Exclude<Pending, null>) => {
     opener.current = kind;
@@ -67,7 +90,7 @@ export function PrinterActions(props: PrinterActionsProps) {
 
   // Focus returns to the control that opened the dialog once it has closed;
   // doing it earlier is undone by the dialog's focus trap. "Use a different
-  // printer" opens from the More menu, "Remove printer" from its own button.
+  // printer" opens from the More menu, "Remove printer" from the header icon.
   const wasPending = useRef(false);
   useEffect(() => {
     if (wasPending.current && pending === null) {
@@ -100,76 +123,115 @@ export function PrinterActions(props: PrinterActionsProps) {
     pending === "change" ? "Remove and choose another" : "Remove printer";
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      {props.connector === "bridge" && (
-        <div className="contents max-md:[&_button]:min-h-11">
-          <BridgeConnect
-            locationId={props.locationId}
-            label={props.boothLabel}
-            size="sm"
-            inRow
-          />
+    <div className="space-y-4">
+      <div className="flex items-start justify-between gap-3">
+        {props.headline}
+        <Button
+          ref={removeRef}
+          variant="ghost"
+          size="icon"
+          className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive -mt-1 -mr-1 ml-auto size-11 shrink-0 md:size-8"
+          aria-label="Remove printer"
+          title="Remove printer"
+          onClick={() => ask("remove")}
+        >
+          <Trash2 aria-hidden className="size-4" />
+        </Button>
+      </div>
+
+      <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:gap-6 lg:space-y-0">
+        <div className="space-y-3">
+          {props.offlineHint}
+          <div className="flex flex-wrap items-center gap-2">
+            {props.connector === "bridge" && (
+              <div className="contents max-md:[&_button]:min-h-11">
+                <BridgeConnect
+                  locationId={props.locationId}
+                  label={props.boothLabel}
+                  size="sm"
+                  inRow
+                />
+              </div>
+            )}
+            {primaryLabel && (
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="min-h-11 md:min-h-0"
+              >
+                <Link href={setupHref}>{primaryLabel}</Link>
+              </Button>
+            )}
+            {props.connector !== "vendor_cloud" && (
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="min-h-11 md:min-h-0"
+              >
+                <Link
+                  href={`/dashboard/printers/designer?location=${location}`}
+                >
+                  Design label
+                </Link>
+              </Button>
+            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  ref={triggerRef}
+                  variant="outline"
+                  size="sm"
+                  className="min-h-11 md:min-h-0"
+                >
+                  More
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-48">
+                <DropdownMenuItem
+                  className={ITEM}
+                  onSelect={() => ask("change")}
+                >
+                  Use a different printer
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
-      )}
-      {primaryLabel && (
-        <Button
-          asChild
-          variant="outline"
-          size="sm"
-          className="min-h-11 md:min-h-0"
+
+        <section
+          aria-labelledby={testHeadingId}
+          className="space-y-3 border-t pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6"
         >
-          <Link href={setupHref}>{primaryLabel}</Link>
-        </Button>
-      )}
-      {props.connector !== "vendor_cloud" && (
-        <Button
-          asChild
-          variant="outline"
-          size="sm"
-          className="min-h-11 md:min-h-0"
-        >
-          <Link href={`/dashboard/printers/designer?location=${location}`}>
-            Design label
-          </Link>
-        </Button>
-      )}
-      <TestPrintButton locationId={props.locationId} offline={props.offline} />
-      {handlesReceipts(props.catalogId) && (
-        <TestReceiptButton
-          locationId={props.locationId}
-          offline={props.offline}
-        />
-      )}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            ref={triggerRef}
-            variant="outline"
-            size="sm"
-            className="min-h-11 md:min-h-0"
-          >
-            More
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-48">
-          <DropdownMenuItem asChild className={ITEM}>
-            <Link href={setupHref}>View setup steps</Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem className={ITEM} onSelect={() => ask("change")}>
-            Use a different printer
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <Button
-        ref={removeRef}
-        variant="outline"
-        size="sm"
-        className={`${ITEM} text-destructive hover:bg-destructive/10 hover:text-destructive`}
-        onClick={() => ask("remove")}
-      >
-        <Trash2 aria-hidden className="size-4" />
-        Remove printer
-      </Button>
+          <h3 id={testHeadingId} className="text-sm font-medium">
+            Test this printer
+          </h3>
+          {props.offline && (
+            <p id={offlineNoteId} className="text-muted-foreground text-sm">
+              Tests are available once the printer is back online.
+            </p>
+          )}
+          {tests.label && (
+            <TestRow help="One sample sticker, using your saved label design.">
+              <TestPrintButton
+                locationId={props.locationId}
+                offline={props.offline}
+                offlineNoteId={offlineNoteId}
+              />
+            </TestRow>
+          )}
+          {tests.receipt && (
+            <TestRow help="A sample order printed twice: the customer receipt and the kitchen copy.">
+              <TestReceiptButton
+                locationId={props.locationId}
+                offline={props.offline}
+                offlineNoteId={offlineNoteId}
+              />
+            </TestRow>
+          )}
+        </section>
+      </div>
 
       <ConfirmDialog
         open={pending !== null}

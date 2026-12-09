@@ -111,8 +111,11 @@ it.each([
   expect(screen.getByRole("button", { name: "Remove printer" })).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "More" }));
   expect(
-    await screen.findByRole("menuitem", { name: "View setup steps" }),
+    await screen.findByRole("menuitem", { name: "Use a different printer" }),
   ).toBeTruthy();
+  expect(
+    screen.queryByRole("menuitem", { name: "View setup steps" }),
+  ).toBeNull();
   expect(screen.queryByRole("menuitem", { name: "Design label" })).toBeNull();
   expect(screen.queryByRole("menuitem", { name: "Remove printer" })).toBeNull();
   expect(
