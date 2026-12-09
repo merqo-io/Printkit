@@ -339,7 +339,7 @@ export function LayersPanel({
       <ul
         ref={listRef}
         aria-label="Layers"
-        className="mt-3 max-h-80 space-y-1 overflow-y-auto pr-1 lg:max-h-none lg:overflow-visible"
+        className="mt-3 max-h-60 space-y-1 overflow-y-auto pr-1"
       >
         {rows.map(({ element, index }, row) => {
           const name = layerLabel(element);

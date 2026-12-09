@@ -355,6 +355,56 @@ function drawLogo(
   });
 }
 
+// No italic face is bundled, so italic is a synthetic shear about the line's
+// baseline, which keeps the text on its left/right/centre anchor.
+const ITALIC_SKEW = 0.2;
+
+type LineStyle = {
+  italic: boolean;
+  underline: boolean;
+  align: "left" | "center" | "right";
+  fontSize: number;
+  /** Lowest y the underline may reach, so it never bleeds into the next line or out of the box. */
+  limitY: number;
+};
+
+// Text is drawn with a "top" baseline, so the real baseline is measured from a
+// flat-bottomed glyph; the fallback is a typical ascent share of the em.
+function baselineOffset(ctx: Ctx, fontSize: number): number {
+  const measured = ctx.measureText("H").actualBoundingBoxDescent;
+  return Number.isFinite(measured) && measured > 0 ? measured : fontSize * 0.8;
+}
+
+function drawStyledLine(
+  ctx: Ctx,
+  line: string,
+  { x, y }: { x: number; y: number },
+  style: LineStyle,
+) {
+  const { italic, underline, align, fontSize } = style;
+  const baseline = y + baselineOffset(ctx, fontSize);
+  if (italic) {
+    ctx.save();
+    ctx.transform(1, 0, -ITALIC_SKEW, 1, ITALIC_SKEW * baseline, 0);
+    ctx.fillText(line, x, y);
+    ctx.restore();
+  } else {
+    ctx.fillText(line, x, y);
+  }
+  if (!underline) return;
+  const width = ctx.measureText(line).width;
+  // The sheared top leans right by about skew * ascent, so the line extends to cover it.
+  const overhang = italic ? ITALIC_SKEW * (baseline - y) : 0;
+  let left = x;
+  if (align === "center") left = x - width / 2;
+  if (align === "right") left = x - width;
+  const lineY = Math.min(baseline + fontSize * 0.12, style.limitY);
+  ctx.beginPath();
+  ctx.moveTo(left, lineY);
+  ctx.lineTo(left + width + overhang, lineY);
+  ctx.stroke();
+}
+
 function drawElements(
   ctx: Ctx,
   template: StickerTemplate,
@@ -367,7 +417,7 @@ function drawElements(
   },
 ): Exclude<StickerRenderResult, { ok: true }> | null {
   const { dpi, overflow, placement, logos } = opts;
-  const { offsetX, offsetY, scale } = placement;
+  const { scale } = placement;
   // Array order is the z-order, so a later element paints over an earlier one.
   for (const element of template.elements) {
     if (element.hidden) continue;
@@ -375,27 +425,74 @@ function drawElements(
       drawLogo(ctx, element, logos, { dpi, placement });
       continue;
     }
+    // The fill block is part of the design, so it is drawn even when the text is empty or does not fit.
+    drawFill(ctx, element, { dpi, placement });
     const text = elementText(element, values);
     const fitted = layoutField(ctx, element, text, { dpi, overflow, scale });
     if (!fitted) {
       if (overflow === "fit") continue;
       return { ok: false, error: "text_overflow", elementId: element.id };
     }
-    const availableWidth = mmToPx(element.widthMm, dpi);
-    ctx.textAlign = element.align;
-    let offset = 0;
-    if (element.align === "center") offset = availableWidth / 2;
-    if (element.align === "right") offset = availableWidth;
-    const x = mmToPx(element.xMm, dpi) + offset;
-    const y = mmToPx(element.yMm, dpi);
-    const { lineHeight } = fitted;
-    ctx.save();
-    ctx.translate(offsetX, offsetY);
-    ctx.scale(scale, scale);
-    fitted.lines.forEach((line, index) =>
-      ctx.fillText(line, x, y + index * lineHeight),
-    );
-    ctx.restore();
+    drawTextElement(ctx, element, fitted, { dpi, placement });
   }
   return null;
+}
+
+function drawFill(
+  ctx: Ctx,
+  element: FieldElement,
+  opts: { dpi: number; placement: Placement },
+) {
+  if (element.fill !== "black") return;
+  const { dpi, placement } = opts;
+  ctx.save();
+  ctx.translate(placement.offsetX, placement.offsetY);
+  ctx.scale(placement.scale, placement.scale);
+  ctx.fillStyle = "black";
+  ctx.fillRect(
+    mmToPx(element.xMm, dpi),
+    mmToPx(element.yMm, dpi),
+    mmToPx(element.widthMm, dpi),
+    mmToPx(element.heightMm, dpi),
+  );
+  ctx.restore();
+}
+
+function drawTextElement(
+  ctx: Ctx,
+  element: FieldElement,
+  fitted: Fitted,
+  opts: { dpi: number; placement: Placement },
+) {
+  const { dpi, placement } = opts;
+  const availableWidth = mmToPx(element.widthMm, dpi);
+  ctx.textAlign = element.align;
+  let offset = 0;
+  if (element.align === "center") offset = availableWidth / 2;
+  if (element.align === "right") offset = availableWidth;
+  const x = mmToPx(element.xMm, dpi) + offset;
+  const y = mmToPx(element.yMm, dpi);
+  const boxBottom = y + mmToPx(element.heightMm, dpi);
+  ctx.save();
+  ctx.translate(placement.offsetX, placement.offsetY);
+  ctx.scale(placement.scale, placement.scale);
+  ctx.fillStyle = element.color === "white" ? "white" : "black";
+  ctx.strokeStyle = ctx.fillStyle;
+  ctx.lineWidth = Math.max(1, fitted.fontSize / 14);
+  fitted.lines.forEach((line, index) => {
+    const top = y + index * fitted.lineHeight;
+    drawStyledLine(
+      ctx,
+      line,
+      { x, y: top },
+      {
+        italic: element.italic === true,
+        underline: element.underline === true,
+        align: element.align,
+        fontSize: fitted.fontSize,
+        limitY: Math.min(top + fitted.lineHeight, boxBottom) - ctx.lineWidth,
+      },
+    );
+  });
+  ctx.restore();
 }

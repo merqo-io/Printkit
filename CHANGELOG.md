@@ -15,6 +15,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Label designer: the Editing card has two text rows, size with Bold, Italic and Underline, then align, text colour (black or white) and fill (none or black), drawn in the preview and on the printed label. Older designs are unchanged. Font size now moves in 0.1 mm steps, the side panel keeps its width when Layers collapses, and the Layers list scrolls after about 7 rows.
+
 - Label designer: a Canva-style editor on phones (below the `sm` breakpoint). The canvas fills the screen and a bottom bar of labelled icons changes with the selection (Add, Layers, Label size, Preview, Print test; or Text size, Bold, Align, Position, Align on sticker, Delete, Done). Each opens a bottom sheet with the existing panels, the floating toolbar becomes a Delete / More chip, and a disabled Print test explains why when tapped. Tablet and desktop layouts are unchanged.
 - Label designer: drag a layer row to reorder it, like Canva. The row follows the pointer and the others slide aside; it works with mouse, pen and touch (long-press), auto-scrolls the list, and Escape cancels. One drop is one Undo step.
 
