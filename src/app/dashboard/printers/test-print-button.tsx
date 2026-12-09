@@ -20,13 +20,17 @@ export function TestPrintButton({
   locationId,
   size = "sm",
   offline = false,
+  offlineNoteId,
 }: {
   locationId: string;
   size?: "sm" | "default";
   /** From printers.last_seen_at health, read by the server page. */
   offline?: boolean;
+  /** When a parent already shows the offline note, point at it instead of repeating it. */
+  offlineNoteId?: string;
 }) {
-  const offlineId = useId();
+  const ownId = useId();
+  const offlineId = offlineNoteId ?? ownId;
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome>(null);
 
@@ -72,7 +76,7 @@ export function TestPrintButton({
       >
         {busy ? "Sending…" : "Print test label"}
       </Button>
-      {offline && (
+      {offline && !offlineNoteId && (
         <p id={offlineId} className="text-muted-foreground w-full text-sm">
           The printer is offline. Test printing is off until it is back online.
         </p>

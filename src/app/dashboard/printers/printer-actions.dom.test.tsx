@@ -20,6 +20,7 @@ const m = vi.hoisted(() => ({
 vi.mock("./actions", () => ({
   removePrinter: m.remove,
   sendTestPrint: m.test,
+  sendTestReceipt: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: m.push, refresh: m.refresh }),
@@ -279,5 +280,63 @@ it("returns focus to More after cancelling Use a different printer", async () =>
   );
   await waitFor(() =>
     expect(screen.getByRole("button", { name: "More" })).toHaveFocus(),
+  );
+});
+
+it("offers only the label test on a label printer and says what it prints", () => {
+  render(<PrinterActions {...props} />);
+  expect(
+    screen.getByRole("button", { name: "Print test label" }),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole("button", { name: "Print test receipt" }),
+  ).toBeNull();
+  expect(screen.getByText(/One sample sticker/)).toBeVisible();
+});
+
+it("offers only the receipt test on a receipt printer", () => {
+  render(
+    <PrinterActions
+      {...props}
+      catalogId="feie-fp-n80wc"
+      connector="vendor_cloud"
+    />,
+  );
+  expect(
+    screen.getByRole("button", { name: "Print test receipt" }),
+  ).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Print test label" })).toBeNull();
+  expect(
+    screen.getByText(/customer receipt and the kitchen copy/),
+  ).toBeVisible();
+});
+
+it("offers both tests on the virtual printer", () => {
+  render(<PrinterActions {...props} catalogId="virtual" />);
+  expect(
+    screen.getByRole("button", { name: "Print test label" }),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "Print test receipt" }),
+  ).toBeVisible();
+});
+
+it("explains the disabled tests once when the printer is offline", () => {
+  render(<PrinterActions {...props} catalogId="virtual" offline />);
+  expect(screen.getAllByText(/The printer is offline/)).toHaveLength(1);
+  const note = screen.getByText(/The printer is offline/);
+  for (const name of ["Print test label", "Print test receipt"]) {
+    const button = screen.getByRole("button", { name });
+    expect(button).toBeDisabled();
+    expect(button.getAttribute("aria-describedby")).toBe(note.id);
+  }
+});
+
+it("puts a labelled remove icon in the header next to the headline", () => {
+  render(<PrinterActions {...props} headline={<h3>Stall</h3>} />);
+  const remove = screen.getByRole("button", { name: "Remove printer" });
+  expect(remove).toHaveAttribute("title", "Remove printer");
+  expect(remove.parentElement).toContainElement(
+    screen.getByRole("heading", { name: "Stall" }),
   );
 });

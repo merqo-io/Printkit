@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Printers: the printer card is tighter. The booth name now has its status beside it, with the model and connection type underneath. Remove printer is a small trash icon at the top right of the card instead of a button in the action row. The test actions sit in one "Test this printer" box that says what each prints: "Print test label" is one sample sticker, "Print test receipt" (was "Send test receipt") is a sample order printed as a customer receipt and a kitchen copy. Each printer shows only the test that fits it, and the offline note appears once.
+
 ### Fixed
 
 - Label designer: the Text size field in the Editing card is wide enough to show values like 2.3 and 30.0 in full next to the mm suffix, and its number spinner no longer takes space.
