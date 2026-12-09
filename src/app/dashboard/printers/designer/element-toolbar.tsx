@@ -1,6 +1,7 @@
 import {
   useEffect,
   useId,
+  useContext,
   useLayoutEffect,
   useRef,
   useState,
@@ -13,6 +14,7 @@ import {
   Bold,
   Lock,
   Minus,
+  MoreHorizontal,
   Plus,
   Trash2,
 } from "lucide-react";
@@ -21,6 +23,7 @@ import type { StickerTemplate } from "@/lib/sticker-template";
 import { deleteBlockedReason, elementName } from "./element-name";
 import { stepFontSize } from "./element-edit";
 import { placeToolbar } from "./toolbar-placement";
+import { PhoneChipContext } from "./use-phone";
 
 type Element = StickerTemplate["elements"][number];
 
@@ -73,92 +76,101 @@ function ToolButton({
   );
 }
 
+/** Phone chip button: a tap target with its name written out, since touch has no tooltips. */
+function ChipButton({
+  label,
+  ariaLabel,
+  icon: Icon,
+  blockedReason,
+  onClick,
+  onBlocked,
+}: {
+  label: string;
+  ariaLabel?: string;
+  icon: ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
+  blockedReason?: string;
+  onClick: () => void;
+  /** Tapping a blocked button explains itself; touch has no hover to do it. */
+  onBlocked?: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={ariaLabel}
+      aria-disabled={blockedReason ? true : undefined}
+      onClick={blockedReason ? onBlocked : onClick}
+      className="focus-visible:ring-ring hover:bg-muted inline-flex h-10 items-center gap-1 rounded-md px-2 text-xs font-medium focus-visible:ring-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+    >
+      <Icon aria-hidden={true} className="size-4" />
+      {label}
+    </button>
+  );
+}
+
 const Divider = () => (
   <span aria-hidden="true" className="bg-border mx-0.5 h-5 w-px" />
 );
 
-/**
- * Quick controls floating above the selected element. Only the controls that
- * apply to the element show; a locked element offers just Unlock and a
- * disabled Delete so nothing can be edited by accident.
- */
-export function ElementToolbar({
-  element,
-  canRemove,
-  onChange,
-  onRemove,
-}: {
+type ControlsProps = {
   element: Element;
-  canRemove: boolean;
+  blocked: string;
   onChange: (values: Partial<Element>) => void;
   onRemove: () => void;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState<{
-    left: number;
-    top: number;
-    maxWidth?: number;
-  } | null>(null);
+};
+
+function ChipControls({
+  element,
+  blocked,
+  onChange,
+  onRemove,
+  onMore,
+}: ControlsProps & { onMore: () => void }) {
+  const name = elementName(element);
+  const [explain, setExplain] = useState(false);
+  return (
+    <>
+      {element.locked && (
+        <ChipButton
+          label="Unlock"
+          icon={Lock}
+          onClick={() => onChange({ locked: false })}
+        />
+      )}
+      <ChipButton
+        label="Delete"
+        ariaLabel={`Delete ${name}`}
+        icon={Trash2}
+        blockedReason={blocked}
+        onClick={onRemove}
+        onBlocked={() => setExplain(true)}
+      />
+      <span
+        role="status"
+        className="text-muted-foreground max-w-48 text-xs whitespace-normal empty:hidden"
+      >
+        {explain && blocked}
+      </span>
+      <ChipButton
+        label="More"
+        ariaLabel={`More options for ${name}`}
+        icon={MoreHorizontal}
+        onClick={onMore}
+      />
+    </>
+  );
+}
+
+function DesktopControls({
+  element,
+  blocked,
+  onChange,
+  onRemove,
+}: ControlsProps) {
   const locked = Boolean(element.locked);
   const text = element.kind === "logo" ? null : element;
   const name = elementName(element);
-  const blocked = deleteBlockedReason(element, canRemove ? 2 : 1);
-
-  function measure() {
-    const node = ref.current;
-    const canvas = node?.offsetParent;
-    const area = canvas?.closest("section");
-    const target = canvas?.querySelector(`[data-element-id="${element.id}"]`);
-    if (!node) return;
-    // Without layout (no offset parent) the toolbar still has to be reachable.
-    if (!canvas || !area || !target) {
-      setPlace((prev) => prev ?? { left: 0, top: 0 });
-      return;
-    }
-    const origin = canvas.getBoundingClientRect();
-    const next = placeToolbar({
-      element: target.getBoundingClientRect(),
-      toolbar: { width: node.offsetWidth, height: node.offsetHeight },
-      visible: area.getBoundingClientRect(),
-      origin,
-    });
-    setPlace((prev) =>
-      prev &&
-      prev.left === next.left &&
-      prev.top === next.top &&
-      prev.maxWidth === next.maxWidth
-        ? prev
-        : next,
-    );
-  }
-
-  // Placement depends on layout (zoom, scroll, wrapping), so it is re-read
-  // after every render and on scroll or resize rather than derived from props.
-  useLayoutEffect(measure);
-  useEffect(() => {
-    const area = ref.current?.offsetParent?.closest("section");
-    window.addEventListener("resize", measure);
-    area?.addEventListener("scroll", measure);
-    return () => {
-      window.removeEventListener("resize", measure);
-      area?.removeEventListener("scroll", measure);
-    };
-  });
-
   return (
-    <div
-      ref={ref}
-      role="group"
-      aria-label={`Quick edit ${name}`}
-      data-element-toolbar
-      className="bg-popover text-popover-foreground absolute z-20 flex w-max flex-nowrap items-center gap-0.5 overflow-x-auto overscroll-x-contain rounded-lg border p-1 shadow-md [scrollbar-width:none] [&>*]:shrink-0"
-      style={{
-        left: place?.left ?? 0,
-        top: place?.top ?? 0,
-        maxWidth: place?.maxWidth,
-        visibility: place ? "visible" : "hidden",
-      }}
-    >
+    <>
       {locked ? (
         <ToolButton
           label="Unlock to edit"
@@ -217,6 +229,108 @@ export function ElementToolbar({
         blockedReason={blocked}
         onClick={onRemove}
       />
+    </>
+  );
+}
+
+/**
+ * Quick controls floating above the selected element. Only the controls that
+ * apply to the element show; a locked element offers just Unlock and a
+ * disabled Delete so nothing can be edited by accident.
+ */
+export function ElementToolbar({
+  element,
+  canRemove,
+  onChange,
+  onRemove,
+}: {
+  element: Element;
+  canRemove: boolean;
+  onChange: (values: Partial<Element>) => void;
+  onRemove: () => void;
+}) {
+  const phone = useContext(PhoneChipContext);
+  const ref = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState<{
+    left: number;
+    top: number;
+    maxWidth?: number;
+  } | null>(null);
+  const name = elementName(element);
+  const blocked = deleteBlockedReason(element, canRemove ? 2 : 1);
+
+  function measure() {
+    const node = ref.current;
+    const canvas = node?.offsetParent;
+    const area = canvas?.closest("section");
+    const target = canvas?.querySelector(`[data-element-id="${element.id}"]`);
+    if (!node) return;
+    // Without layout (no offset parent) the toolbar still has to be reachable.
+    if (!canvas || !area || !target) {
+      setPlace((prev) => prev ?? { left: 0, top: 0 });
+      return;
+    }
+    const origin = canvas.getBoundingClientRect();
+    const next = placeToolbar({
+      element: target.getBoundingClientRect(),
+      toolbar: { width: node.offsetWidth, height: node.offsetHeight },
+      visible: area.getBoundingClientRect(),
+      origin,
+    });
+    setPlace((prev) =>
+      prev &&
+      prev.left === next.left &&
+      prev.top === next.top &&
+      prev.maxWidth === next.maxWidth
+        ? prev
+        : next,
+    );
+  }
+
+  // Placement depends on layout (zoom, scroll, wrapping), so it is re-read
+  // after every render and on scroll or resize rather than derived from props.
+  useLayoutEffect(measure);
+  useEffect(() => {
+    const area = ref.current?.offsetParent?.closest("section");
+    window.addEventListener("resize", measure);
+    area?.addEventListener("scroll", measure);
+    return () => {
+      window.removeEventListener("resize", measure);
+      area?.removeEventListener("scroll", measure);
+    };
+  });
+
+  return (
+    <div
+      ref={ref}
+      role="group"
+      aria-label={`Quick edit ${name}`}
+      data-element-toolbar
+      className="bg-popover text-popover-foreground absolute z-20 flex w-max flex-nowrap items-center gap-0.5 overflow-x-auto overscroll-x-contain rounded-lg border p-1 shadow-md [scrollbar-width:none] [&>*]:shrink-0"
+      style={{
+        left: place?.left ?? 0,
+        top: place?.top ?? 0,
+        maxWidth: place?.maxWidth,
+        visibility: place ? "visible" : "hidden",
+      }}
+    >
+      {phone ? (
+        <ChipControls
+          key={element.id}
+          element={element}
+          blocked={blocked}
+          onChange={onChange}
+          onRemove={onRemove}
+          onMore={phone.onMore}
+        />
+      ) : (
+        <DesktopControls
+          element={element}
+          blocked={blocked}
+          onChange={onChange}
+          onRemove={onRemove}
+        />
+      )}
     </div>
   );
 }

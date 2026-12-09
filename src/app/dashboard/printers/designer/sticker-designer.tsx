@@ -2,7 +2,6 @@
 
 import { alignOnSticker } from "./element-edit";
 import { FormError } from "@merqo/ui";
-import { CanvasElement } from "./canvas-element";
 import { DesignerToolbar } from "./designer-toolbar";
 import { PositionPanel } from "./position-panel";
 import {
@@ -25,7 +24,6 @@ import { useResizeDrag } from "./use-resize-drag";
 import { useCanvasDrag } from "./use-canvas-drag";
 import { fitElementsToSize, fitTemplateToSize } from "@/lib/sticker-fit";
 import { useCanvasZoom } from "./canvas-zoom";
-import { ZoomControls } from "./zoom-controls";
 import { startTemplateFor } from "@/lib/sticker-start";
 import { LogoHint } from "./logo-button";
 import { PreviewDialog } from "./preview-dialog";
@@ -42,7 +40,9 @@ import {
   type KeyboardEvent,
 } from "react";
 import { useViewportFill } from "./use-viewport-fill";
-import { MoveHint } from "./move-hint";
+import { PhoneEditor } from "./phone-editor";
+import { DesignerCanvas } from "./designer-canvas";
+import { PhoneChipContext, byPhone, usePhoneEditor } from "./use-phone";
 import {
   stickerTemplateSchema,
   type StickerTemplate,
@@ -50,17 +50,35 @@ import {
 
 type Element = StickerTemplate["elements"][number];
 
-export function StickerDesigner({
-  locationId,
-  initialTemplate,
-  initialLogoUrls = {},
-  printer,
-}: {
+type DesignerProps = {
   printer?: DesignerPrinter;
   locationId?: string;
   initialTemplate?: StickerTemplate;
   initialLogoUrls?: Record<string, string>;
-}) {
+};
+
+/** Provides the phone chip context to the canvas, which sits several levels below the designer's state. */
+export function StickerDesigner(props: DesignerProps) {
+  const phoneEditor = usePhoneEditor();
+  return (
+    <PhoneChipContext.Provider value={phoneEditor.chip}>
+      <Designer {...props} phoneEditor={phoneEditor} />
+    </PhoneChipContext.Provider>
+  );
+}
+
+function defaultSelection(phone: boolean, template: StickerTemplate) {
+  return phone ? "" : template.elements[0].id;
+}
+
+function Designer({
+  phoneEditor,
+  locationId,
+  initialTemplate,
+  initialLogoUrls = {},
+  printer,
+}: DesignerProps & { phoneEditor: ReturnType<typeof usePhoneEditor> }) {
+  const { phone } = phoneEditor;
   const [logoUrls, setLogoUrls] = useState(initialLogoUrls);
   const [uploading, setUploading] = useState(false);
   const start = useMemo(
@@ -68,7 +86,10 @@ export function StickerDesigner({
     [initialTemplate, printer],
   );
   const [template, setTemplate] = useState<StickerTemplate>(start);
-  const [selectedId, setSelectedId] = useState(start.elements[0].id);
+  // Undefined until the user picks or deselects; "" is an explicit deselect. Until then the first
+  // field is selected on desktop and nothing is on a phone, which needs no effect and so no flash.
+  const [picked, setSelectedId] = useState<string>();
+  const selectedId = picked ?? defaultSelection(phone, start);
   const [error, setError] = useState("");
   const [logoError, setLogoError] = useState("");
   const [history, setHistory] = useState<StickerTemplate[]>([]);
@@ -89,7 +110,7 @@ export function StickerDesigner({
   const areaRef = useRef<HTMLElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
   useViewportFill(shellRef);
-  const zoom = useCanvasZoom(areaRef, template.widthMm, template.heightMm);
+  const zoom = useCanvasZoom(areaRef, template, phone);
   const selected = template.elements.find(
     (element) => element.id === selectedId,
   );
@@ -235,6 +256,17 @@ export function StickerDesigner({
 
   const printBlocker = printBlockReason(printer);
 
+  const matchPrinter = printer
+    ? () =>
+        update(
+          fitTemplateToSize(
+            template,
+            printer.labelWidthMm,
+            printer.labelHeightMm,
+          ),
+        )
+    : undefined;
+
   function updateElement(
     id: string,
     values: Partial<Element>,
@@ -302,6 +334,11 @@ export function StickerDesigner({
     setSelectedId(added.id);
   }
 
+  function addElement(element: Element) {
+    update({ ...template, elements: [...template.elements, element] });
+    setSelectedId(element.id);
+  }
+
   // Removal goes through update(), so it lands on the Undo history like any other edit.
   function removeElement(target: Element) {
     if (template.elements.length < 2 || target.locked) return;
@@ -353,7 +390,7 @@ export function StickerDesigner({
       ref={shellRef}
       tabIndex={-1}
       onKeyDown={(e) => undoOnShortcut(e, history.length > 0, undoEdit)}
-      className="flex min-w-0 flex-col gap-2 outline-none lg:h-[calc(100dvh-var(--designer-top,14rem)-1rem)] lg:min-h-[28rem]"
+      className={`flex min-w-0 flex-col gap-2 outline-none ${byPhone(phone, "pb-[calc(7rem+env(safe-area-inset-bottom))]", "")} lg:h-[calc(100dvh-var(--designer-top,14rem)-1rem)] lg:min-h-[28rem]`}
     >
       <DesignerToolbar
         template={template}
@@ -370,19 +407,9 @@ export function StickerDesigner({
         onSave={() => void save()}
         onRender={renderPreview}
         onPrint={() => void printTest()}
+        phone={phone}
         printer={printer}
-        onMatch={
-          printer
-            ? () =>
-                update(
-                  fitTemplateToSize(
-                    template,
-                    printer.labelWidthMm,
-                    printer.labelHeightMm,
-                  ),
-                )
-            : undefined
-        }
+        onMatch={matchPrinter}
       />
       {/* One line is always reserved so a status or error never shifts the editor. */}
       <div className="min-h-5 shrink-0 space-y-1 px-1">
@@ -412,116 +439,105 @@ export function StickerDesigner({
         heightMm={template.heightMm}
       />
       <div className="grid min-h-0 grid-cols-[minmax(0,1fr)] gap-4 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[minmax(0,1fr)]">
-        <div className="relative flex min-h-0 min-w-0 flex-col">
+        <DesignerCanvas
+          areaRef={areaRef}
+          phone={phone}
+          template={template}
+          printer={printer}
+          selectedId={selectedId}
+          logoUrls={logoUrls}
+          zoom={zoom}
+          dragging={dragging}
+          resizing={resizing}
+          onSelect={setSelectedId}
+          onNudge={nudge}
+          onChange={changeElement}
+          onRemove={removeElement}
+        />
+        {!phone && (
           <section
-            ref={areaRef}
-            aria-label="Sticker preview"
-            className="bg-muted/60 flex h-[28rem] min-h-0 [--canvas-h:calc(24rem-4px)] [scrollbar-gutter:stable] overflow-auto rounded-xl border p-8 lg:h-auto lg:flex-1 lg:[--canvas-h:calc(max(100dvh-var(--designer-top,14rem),29rem)-11rem-4px)]"
+            aria-label="Sticker settings"
+            className="min-w-0 space-y-4 lg:min-h-0 lg:overflow-y-auto lg:pr-1"
           >
-            <div
-              aria-label={`Sticker preview, ${template.widthMm} by ${template.heightMm} millimetres`}
-              data-sticker-canvas
-              data-zoom={zoom.zoom}
-              className="relative m-auto shrink-0 bg-white text-black shadow-lg"
-              style={{
-                aspectRatio: `${template.widthMm} / ${template.heightMm}`,
-                containerType: "inline-size",
-                width:
-                  zoom.canvasWidthPx ??
-                  `min(100%, calc(var(--canvas-h) * ${template.widthMm} / ${template.heightMm}))`,
-              }}
-            >
-              <MoveHint />
-              {template.elements
-                .filter((element) => !element.hidden)
-                .map((element) => (
-                  <CanvasElement
-                    key={element.id}
-                    template={template}
-                    printer={printer}
-                    element={element}
-                    pressed={selectedId === element.id}
-                    logoUrls={logoUrls}
-                    onKeyDown={(event) => nudge(event, element)}
-                    onPointerDown={(event) => dragging.start(event, element)}
-                    onPointerMove={dragging.move}
-                    onPointerEnd={dragging.end}
-                    onSelect={() => setSelectedId(element.id)}
-                    onResizeStart={(event, handle) =>
-                      resizing.start(event, element, handle)
+            {selected ? (
+              <PositionPanel
+                selected={selected}
+                canRemove={template.elements.length > 1}
+                accepts={(key, value) =>
+                  // Finished when clamping would not change what was typed.
+                  clampEdit(template, selected, { [key]: value })[key] === value
+                }
+                onChange={(values, continuing) =>
+                  changeElement(selected, values, continuing)
+                }
+                onRemove={() => removeElement(selected)}
+                onAlign={(alignment) =>
+                  changeElement(
+                    selected,
+                    alignOnSticker(template, selected, alignment),
+                  )
+                }
+              />
+            ) : null}
+            <LayersCard
+              template={template}
+              onAdd={addElement}
+              logo={
+                locationId
+                  ? {
+                      hasLogo: Boolean(logo),
+                      uploading,
+                      onFile: (file) => void chooseLogo(file),
+                      onRemove: () => logo && removeElement(logo),
                     }
-                    onResizeMove={resizing.move}
-                    onResizeEnd={resizing.end}
-                    canRemove={template.elements.length > 1}
-                    onChange={(values) => changeElement(element, values)}
-                    onRemove={() => removeElement(element)}
-                  />
-                ))}
+                  : undefined
+              }
+              elements={template.elements}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              onToggle={toggleLayer}
+              onMove={moveElement}
+              onRemove={removeElement}
+            />
+            {/* Space is always reserved so a message never pushes the page taller. */}
+            <div className="h-[4.5rem] overflow-y-auto">
+              {!previewOpen && <FormError message={error} />}
             </div>
           </section>
-          <ZoomControls
-            zoom={zoom.zoom}
-            onZoomIn={zoom.zoomIn}
-            onZoomOut={zoom.zoomOut}
-            onFit={zoom.reset}
-          />
-        </div>
-        <section
-          aria-label="Sticker settings"
-          className="min-w-0 space-y-4 lg:min-h-0 lg:overflow-y-auto lg:pr-1"
-        >
-          {selected ? (
-            <PositionPanel
-              selected={selected}
-              canRemove={template.elements.length > 1}
-              accepts={(key, value) =>
-                // Finished when clamping would not change what was typed.
-                clampEdit(template, selected, { [key]: value })[key] === value
-              }
-              onChange={(values, continuing) =>
-                changeElement(selected, values, continuing)
-              }
-              onRemove={() => removeElement(selected)}
-              onAlign={(alignment) =>
-                changeElement(
-                  selected,
-                  alignOnSticker(template, selected, alignment),
-                )
-              }
-            />
-          ) : null}
-          <LayersCard
-            template={template}
-            onAdd={(element) => {
-              update({
-                ...template,
-                elements: [...template.elements, element],
-              });
-              setSelectedId(element.id);
-            }}
-            logo={
-              locationId
-                ? {
-                    hasLogo: Boolean(logo),
-                    uploading,
-                    onFile: (file) => void chooseLogo(file),
-                    onRemove: () => logo && removeElement(logo),
-                  }
-                : undefined
-            }
-            elements={template.elements}
-            selectedId={selectedId}
-            onSelect={setSelectedId}
-            onToggle={toggleLayer}
-            onMove={moveElement}
-            onRemove={removeElement}
-          />
-          {/* Space is always reserved so a message never pushes the page taller. */}
-          <div className="h-[4.5rem] overflow-y-auto">
-            {!previewOpen && <FormError message={error} />}
-          </div>
-        </section>
+        )}
       </div>
+      {phone && (
+        <PhoneEditor
+          template={template}
+          selected={selected}
+          selectedId={selectedId}
+          printer={printer}
+          logo={locationId ? { hasLogo: Boolean(logo), uploading } : undefined}
+          error={error}
+          previewOpen={previewOpen}
+          bar={{
+            rendering,
+            printing,
+            saving,
+            printDisabled: Boolean(printBlocker),
+            printBlocker: locationId ? printBlocker : "",
+            moreSignal: phoneEditor.moreSignal,
+            onRender: () => void renderPreview(),
+            onPrint: () => void printTest(),
+            onDone: () => setSelectedId(""),
+          }}
+          onSelect={setSelectedId}
+          onAdd={addElement}
+          onResize={update}
+          onMatch={matchPrinter}
+          onChange={changeElement}
+          onRemove={removeElement}
+          onToggle={toggleLayer}
+          onMove={moveElement}
+          onLogoFile={(file) => void chooseLogo(file)}
+          onLogoRemove={() => logo && removeElement(logo)}
+        />
+      )}
     </div>
   );
 }
