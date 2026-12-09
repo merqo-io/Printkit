@@ -46,7 +46,6 @@ export default async function PrintersPage() {
       <AutoRefresh />
       <PageHeader
         responsive
-        eyebrow="Printers"
         title="Printers"
         description="One printer per booth. New orders print by themselves once a booth has a printer that is online."
       />

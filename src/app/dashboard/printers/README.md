@@ -17,10 +17,10 @@ is online or it is not.
   one action that makes sense next. A booth with no printer offers only
   "Choose a printer". A booth with a printer shows its main action (Printer
   address, Edit serial and key, or, for a Bluetooth printer, the inline Connect printer / Disconnect control from the dashboard-wide bridge provider) and a visible Design label button
-  (not for `vendor_cloud` receipt printers) and a "More" group with View setup steps and Use a different printer. Remove printer is a quiet trash icon button (aria-label and tooltip "Remove printer") at the top right of the card header, apart from the status, turning red on hover
+  (not for `vendor_cloud` receipt printers) and a "More" group with Use a different printer (setup steps have one entry point: the main action button, or the "View setup steps" link in the offline hint). Remove printer is a quiet trash icon button (aria-label and tooltip "Remove printer") at the top right of the card header, apart from the status, turning red on hover
   (`printer-actions.tsx`; the confirm is the shared `ConfirmDialog`, Escape or Cancel closes it; the More menu is the shared `DropdownMenu` and focus returns to the control that opened it (More or the header icon), and a failed removal shows its message in the dialog, and "Make a new address" in cloud setup asks the same way). The card header (`printer-headline.tsx`) puts the booth name with its status beside it and the model, connection type and "still being checked" badge underneath; the card is one header row, then the actions on the left and the "Test this printer" box on the right (stacked below `md`). An offline printer also shows
   a one-line check for its type (the virtual printer is told to press Start on its page instead of checking WiFi).
-- The "Test this printer" box says what each test prints. A label printer gets only "Print test label" (one sample sticker with the saved design). A receipt printer (Feie FP-N80WC) gets only "Print test receipt" (a sample order printed twice, customer receipt and kitchen copy) because it has no stickers. The virtual printer gets both. When the printer is offline the box shows one note and the buttons point at it with `aria-describedby`. With no booths the page lists three numbered
+- The "Test this printer" group (an h3 under the booth's h2, split off by a divider rather than a nested card) says what each test prints. A label printer gets only "Print test label" (one sample sticker with the saved design). A receipt printer (Feie FP-N80WC) gets only "Print test receipt" (a sample order printed twice, customer receipt and kitchen copy) because it has no stickers. The virtual printer gets both. When the printer is offline the group shows one note ("Tests are available once the printer is back online.") and the buttons point at it with `aria-describedby`. With no booths the page lists three numbered
   steps, linking to QKit (`NEXT_PUBLIC_QKIT_URL`, default `https://qkit.merqo.io`); step 1 adds "Signed in as <email>. Use the same account in QKit." when the email is known.
 - `actions.ts` `sendTestPrint` refuses a second test within 15 seconds and returns `retryAfterSeconds`; the online check uses the printer's catalog id, so a virtual printer gets its longer window.
 - `actions.ts` `sendTestReceipt` queues a sample order (CJK item, long name, notes, Unpaid) as the customer and kitchen pair through `insertReceiptPair`, sharing the test-print cooldown.
@@ -85,7 +85,7 @@ vendor-cloud driver. Links out to `/guides/bluetooth-printers` and
 
 `designer/` is an unfinished booth-scoped sticker editor candidate; saved templates are not yet used by order printing.
 
-The Printers header carries a "Printers" eyebrow, as do its child pages (designer, new, setup, and bridge).
+The Printers list header has no eyebrow (it would repeat the title); its child pages (designer, new, setup, and bridge) have none either.
 
 When label access is denied, `sendTestPrint` also returns `upgradeUrl` (the merqo dashboard) and `TestPrintButton` renders the message with a real upgrade link. The `error` text is unchanged.
 

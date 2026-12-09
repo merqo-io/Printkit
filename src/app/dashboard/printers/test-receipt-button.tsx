@@ -72,8 +72,8 @@ export function TestReceiptButton({
           role={outcome.tone === "error" ? "alert" : "status"}
           className={
             outcome.tone === "error"
-              ? "text-destructive w-full text-sm"
-              : "text-success-text w-full text-sm"
+              ? "text-destructive order-last w-full text-sm"
+              : "text-success-text order-last w-full text-sm"
           }
         >
           {outcome.upgradeUrl ? (

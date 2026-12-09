@@ -33,7 +33,7 @@ export function PrinterHeadline(props: PrinterHeadlineProps) {
   return (
     <div className="min-w-0">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h3 className="text-base font-semibold">{props.label}</h3>
+        <h2 className="text-base font-semibold">{props.label}</h2>
         <span className="flex items-center gap-2">
           <span
             aria-hidden

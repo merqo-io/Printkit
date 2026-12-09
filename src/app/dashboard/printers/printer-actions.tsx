@@ -138,75 +138,78 @@ export function PrinterActions(props: PrinterActionsProps) {
           <Trash2 aria-hidden className="size-4" />
         </Button>
       </div>
-      {props.offlineHint}
 
-      <div className="flex flex-wrap items-start gap-x-6 gap-y-4">
-        <div className="flex flex-wrap items-center gap-2">
-          {props.connector === "bridge" && (
-            <div className="contents max-md:[&_button]:min-h-11">
-              <BridgeConnect
-                locationId={props.locationId}
-                label={props.boothLabel}
-                size="sm"
-                inRow
-              />
-            </div>
-          )}
-          {primaryLabel && (
-            <Button
-              asChild
-              variant="outline"
-              size="sm"
-              className="min-h-11 md:min-h-0"
-            >
-              <Link href={setupHref}>{primaryLabel}</Link>
-            </Button>
-          )}
-          {props.connector !== "vendor_cloud" && (
-            <Button
-              asChild
-              variant="outline"
-              size="sm"
-              className="min-h-11 md:min-h-0"
-            >
-              <Link href={`/dashboard/printers/designer?location=${location}`}>
-                Design label
-              </Link>
-            </Button>
-          )}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
+      <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:gap-6 lg:space-y-0">
+        <div className="space-y-3">
+          {props.offlineHint}
+          <div className="flex flex-wrap items-center gap-2">
+            {props.connector === "bridge" && (
+              <div className="contents max-md:[&_button]:min-h-11">
+                <BridgeConnect
+                  locationId={props.locationId}
+                  label={props.boothLabel}
+                  size="sm"
+                  inRow
+                />
+              </div>
+            )}
+            {primaryLabel && (
               <Button
-                ref={triggerRef}
+                asChild
                 variant="outline"
                 size="sm"
                 className="min-h-11 md:min-h-0"
               >
-                More
+                <Link href={setupHref}>{primaryLabel}</Link>
               </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-48">
-              <DropdownMenuItem asChild className={ITEM}>
-                <Link href={setupHref}>View setup steps</Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem className={ITEM} onSelect={() => ask("change")}>
-                Use a different printer
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+            )}
+            {props.connector !== "vendor_cloud" && (
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="min-h-11 md:min-h-0"
+              >
+                <Link
+                  href={`/dashboard/printers/designer?location=${location}`}
+                >
+                  Design label
+                </Link>
+              </Button>
+            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  ref={triggerRef}
+                  variant="outline"
+                  size="sm"
+                  className="min-h-11 md:min-h-0"
+                >
+                  More
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-48">
+                <DropdownMenuItem
+                  className={ITEM}
+                  onSelect={() => ask("change")}
+                >
+                  Use a different printer
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
 
         <section
           aria-labelledby={testHeadingId}
-          className="bg-muted/40 w-full max-w-md space-y-3 rounded-lg border p-3 md:ml-auto"
+          className="space-y-3 border-t pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6"
         >
-          <h4 id={testHeadingId} className="text-sm font-medium">
+          <h3 id={testHeadingId} className="text-sm font-medium">
             Test this printer
-          </h4>
+          </h3>
           {props.offline && (
             <p id={offlineNoteId} className="text-muted-foreground text-sm">
-              The printer is offline. Test printing is off until it is back
-              online.
+              Tests are available once the printer is back online.
             </p>
           )}
           {tests.label && (
