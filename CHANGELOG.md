@@ -16,7 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- Label designer: text colour and fill take any colour from a Docs-style picker (an "A" over a bar for text, a paint bucket for fill; presets plus a custom colour). Printers stay black and white, so dark colours print black and light ones white; older designs are unchanged. Text can go down to 1.0 mm, with a "May not print clearly" hint below 1.5 mm, and the quick toolbar gains Italic and Underline.
+- Label designer: text colour and fill take any colour from a Docs-style picker (an "A" over a bar for text, a paint bucket for fill; presets plus a custom colour). Printers stay black and white, so dark colours print black and light ones white; older designs are unchanged. Each choice shows what it prints as, and the fill palette offers only colours that print. Text can go down to 1.0 mm, with an "Under 1.5 mm may not print clearly." hint, and the quick toolbar gains Italic and Underline.
 - Label designer: "Align on sticker" is two labelled rows of three (horizontal, then vertical) instead of a wrapping row.
 - Label designer: the Editing card has two text rows, size with Bold, Italic and Underline, then align, text colour (black or white) and fill (none or black), drawn in the preview and on the printed label. Older designs are unchanged. Font size now moves in 0.1 mm steps, the side panel keeps its width when Layers collapses, and the Layers list scrolls after about 7 rows.
 

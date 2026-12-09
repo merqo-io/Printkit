@@ -27,8 +27,17 @@ import {
   type StickerAlignment,
 } from "./element-edit";
 import { AlignGrid } from "./align-grid";
-import { ColorButton, ColorPalette, type ColorKind } from "./color-control";
-import { SmallTextHint, TextStyleButtons } from "./text-style-buttons";
+import {
+  ColorButton,
+  ColorPalette,
+  colorResult,
+  type ColorKind,
+} from "./color-control";
+import {
+  SMALL_TEXT_HINT_ID,
+  SmallTextHint,
+  TextStyleButtons,
+} from "./text-style-buttons";
 
 type Element = StickerTemplate["elements"][number];
 type FieldElement = Extract<Element, { kind: "field" | "text" }>;
@@ -92,6 +101,7 @@ function NumberFields({
             value={selected[key]}
             disabled={disabled}
             suffix="mm"
+            describedBy={SMALL_TEXT_HINT_ID}
             accepts={(value) => accepts(key, value)}
             onCommit={(value, continuing) =>
               onChange({ [key]: value }, continuing)
@@ -191,6 +201,15 @@ export function colorChange(
   return { fill: picked };
 }
 
+/** Says out loud when a pick also moved the other setting. */
+export function colorNote(kind: ColorKind, change: Partial<Element>): string {
+  if (kind === "text" && "fill" in change)
+    return "Added a black fill so white text shows.";
+  if (kind === "fill" && "color" in change)
+    return "Text turned black because white text needs a black fill.";
+  return "";
+}
+
 function TextOptions({
   element,
   onChange,
@@ -207,10 +226,15 @@ function TextOptions({
     element.fill === undefined || element.fill === "none"
       ? null
       : toHex(element.fill, BLACK_HEX);
-  const toggle = (kind: ColorKind) =>
+  const [note, setNote] = useState("");
+  const textResult = colorResult("text", textColor, element.fill);
+  const fillResult = colorResult("fill", fillColor);
+  const toggle = (kind: ColorKind) => {
+    setNote("");
     setPalette((open) => (open === kind ? null : kind));
+  };
   return (
-    <section aria-label="Text" className="space-y-2">
+    <Section title="Text">
       {element.kind === "text" && (
         <TextContent
           key={element.id}
@@ -227,6 +251,7 @@ function TextOptions({
             step="0.1"
             decimals={1}
             suffix="mm"
+            describedBy={SMALL_TEXT_HINT_ID}
             accepts={(value) => value >= MIN_FONT_MM && value <= MAX_FONT_MM}
             value={element.fontSizeMm}
             disabled={disabled}
@@ -247,7 +272,7 @@ function TextOptions({
       <div className="flex flex-wrap items-center gap-2">
         <div
           role="group"
-          aria-label="Alignment"
+          aria-label="Text alignment"
           className="border-input inline-flex overflow-hidden rounded-md border"
         >
           {alignments.map(([value, label, Icon]) => (
@@ -255,6 +280,7 @@ function TextOptions({
               key={value}
               type="button"
               aria-label={label}
+              title={label}
               aria-pressed={element.align === value}
               disabled={disabled}
               onClick={() => onChange({ align: value })}
@@ -271,6 +297,7 @@ function TextOptions({
           kind="text"
           label="Text colour"
           color={textColor}
+          result={textResult}
           expanded={palette === "text"}
           controls={paletteId}
           disabled={disabled}
@@ -280,6 +307,7 @@ function TextOptions({
           kind="fill"
           label="Fill colour"
           color={fillColor}
+          result={fillResult}
           expanded={palette === "fill"}
           controls={paletteId}
           disabled={disabled}
@@ -292,14 +320,19 @@ function TextOptions({
           id={paletteId}
           label={palette === "text" ? "Text colour" : "Fill colour"}
           value={palette === "text" ? textColor : fillColor}
+          kind={palette}
+          result={palette === "text" ? textResult : fillResult}
+          note={note}
           allowNone={palette === "fill"}
           disabled={disabled}
-          onChange={(picked, continuing) =>
-            onChange(colorChange(element, palette, picked), continuing)
-          }
+          onChange={(picked, continuing) => {
+            const change = colorChange(element, palette, picked);
+            setNote(colorNote(palette, change));
+            onChange(change, continuing);
+          }}
         />
       )}
-    </section>
+    </Section>
   );
 }
 

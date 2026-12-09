@@ -2,7 +2,7 @@
 import { useRef } from "react";
 import { PaintBucket } from "lucide-react";
 import { cn } from "@merqo/ui/primitives";
-import { BLACK_HEX } from "@/lib/sticker-color";
+import { BLACK_HEX, fillInk, isDarkColor, textInk } from "@/lib/sticker-color";
 
 export type ColorKind = "text" | "fill";
 
@@ -19,8 +19,32 @@ const presets = [
   ["#9334e6", "Purple"],
 ] as const;
 
+// Selected uses a foreground ring and keyboard focus an outline, so the two never look alike.
 const swatchBase =
-  "border-input focus-visible:ring-ring inline-flex size-7 items-center justify-center rounded-full border focus-visible:ring-2 disabled:opacity-50 aria-pressed:ring-2 aria-pressed:ring-blue-600 aria-pressed:ring-offset-1 pointer-coarse:size-11";
+  "border-input focus-visible:outline-ring focus-within:outline-ring inline-flex size-7 items-center justify-center rounded-full border focus-visible:outline-2 focus-visible:outline-offset-2 focus-within:outline-2 focus-within:outline-offset-2 disabled:opacity-50 aria-pressed:ring-foreground aria-pressed:ring-offset-background aria-pressed:ring-2 aria-pressed:ring-offset-2 pointer-coarse:size-11";
+
+/**
+ * What a colour comes out as on the 1-bit head, lower case so it reads in
+ * a sentence ("Text colour #e11d48, prints black") and as a footer line.
+ */
+export function colorResult(
+  kind: ColorKind,
+  color: string | null,
+  fill?: string,
+): string {
+  if (kind === "text") {
+    if (textInk(color ?? undefined) === "black") return "prints black";
+    return fillInk(fill) === "black"
+      ? "prints white on a black block"
+      : "prints white";
+  }
+  if (color === null) return "no fill";
+  return fillInk(color) === "black"
+    ? "prints a black block"
+    : "this fill prints nothing";
+}
+
+const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** An "A" over a colour bar, the shape Docs-style editors use for text colour. */
 function TextColorIcon() {
@@ -42,12 +66,14 @@ function TextColorIcon() {
 
 /**
  * Button that shows the current colour as a bar under its icon: "A" for text,
- * a paint bucket for the fill behind it, so the two never read alike.
+ * a paint bucket for the fill behind it, so the two never read alike. Its name
+ * carries the colour and what it prints as, since the bar alone says neither.
  */
 export function ColorButton({
   kind,
   color,
   label,
+  result,
   expanded,
   controls,
   disabled = false,
@@ -57,16 +83,19 @@ export function ColorButton({
   /** #rrggbb, or null for "no fill". */
   color: string | null;
   label: string;
+  /** From `colorResult`. */
+  result: string;
   expanded: boolean;
   controls?: string;
   disabled?: boolean;
   onClick: () => void;
 }) {
+  const name = `${label} ${color ?? "none"}, ${result}`;
   return (
     <button
       type="button"
-      aria-label={label}
-      title={label}
+      aria-label={name}
+      title={name}
       aria-expanded={expanded}
       aria-controls={controls}
       disabled={disabled}
@@ -92,22 +121,30 @@ export function ColorButton({
 }
 
 /**
- * Preset swatches plus a native colour input. Printers are 1-bit, so the
- * footer says how a colour will come out; the swatches stay full colour so
- * the choice still reads on screen.
+ * Preset swatches plus a native colour input. The footer states what the
+ * current colour prints as and updates while the picker is dragged. Fill
+ * presets leave out light colours: they print the same as no fill.
  */
 export function ColorPalette({
   id,
+  kind = "text",
   label,
   value,
+  result,
+  note = "",
   allowNone = false,
   disabled = false,
   onChange,
 }: {
   id?: string;
+  kind?: ColorKind;
   label: string;
   /** #rrggbb, or null for "no fill". */
   value: string | null;
+  /** From `colorResult`. */
+  result: string;
+  /** Set when the pick also changed the other setting, so it is never silent. */
+  note?: string;
   allowNone?: boolean;
   disabled?: boolean;
   /** `continuing` is true after the first change in one picker drag, so callers can fold them into one Undo step. */
@@ -115,7 +152,8 @@ export function ColorPalette({
 }) {
   const reported = useRef(false);
   const current = value?.toLowerCase() ?? null;
-  const isPreset = presets.some(([hex]) => hex === current);
+  const shown = presets.filter(([hex]) => kind === "text" || isDarkColor(hex));
+  const isPreset = shown.some(([hex]) => hex === current);
   return (
     <div
       id={id}
@@ -140,7 +178,7 @@ export function ColorPalette({
             />
           </button>
         )}
-        {presets.map(([hex, name]) => (
+        {shown.map(([hex, name]) => (
           <button
             key={hex}
             type="button"
@@ -160,7 +198,7 @@ export function ColorPalette({
             "relative cursor-pointer overflow-hidden",
             !isPreset &&
               current !== null &&
-              "ring-2 ring-blue-600 ring-offset-1",
+              "ring-foreground ring-offset-background ring-2 ring-offset-2",
           )}
           style={{
             background:
@@ -184,7 +222,8 @@ export function ColorPalette({
         </label>
       </div>
       <p className="text-muted-foreground text-xs">
-        Prints in black and white: dark colours print black, light ones white.
+        <span>{sentence(result)}.</span>
+        <span role="status">{note && ` ${note}`}</span>
       </p>
     </div>
   );

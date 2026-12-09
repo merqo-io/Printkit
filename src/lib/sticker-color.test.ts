@@ -14,6 +14,8 @@ describe("sticker colour rule", () => {
 
   it("maps text colour to black or white, keeping legacy names", () => {
     expect(textInk(undefined)).toBe("black");
+    expect(textInk("not-a-colour" as never)).toBe("black");
+    expect(fillInk("not-a-colour" as never)).toBe("none");
     expect(textInk("black")).toBe("black");
     expect(textInk("white")).toBe("white");
     expect(textInk("#188038")).toBe("black");

@@ -28,7 +28,9 @@ export function isDarkColor(hex: string): boolean {
 export function textInk(color: string | undefined): "black" | "white" {
   if (color === undefined || color === "black") return "black";
   if (color === "white") return "white";
-  return isDarkColor(color) ? "black" : "white";
+  return HEX_COLOR_PATTERN.test(color) && !isDarkColor(color)
+    ? "white"
+    : "black";
 }
 
 /** Fill block: dark colours print a black block, light ones print nothing. */

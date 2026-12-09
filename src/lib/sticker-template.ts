@@ -25,15 +25,18 @@ const boxSchema = z.object({
 
 const hexColorSchema = z.string().regex(HEX_COLOR_PATTERN);
 
+// Below 1.5 mm (about 12 dots at 203 dpi) text may print unclearly, but it is allowed.
+export const MIN_FONT_MM = 1;
+
 const textStyleSchema = boxSchema.extend({
-  fontSizeMm: z.number().finite().min(1).max(30),
+  fontSizeMm: z.number().finite().min(MIN_FONT_MM).max(30),
   bold: z.boolean(),
   // Optional so templates saved before these existed still parse; missing means
   // not italic, not underlined, black text, no fill.
   italic: z.boolean().optional(),
   underline: z.boolean().optional(),
-  // Only pure black or white: the label is thresholded to 1 bit, so a grey
-  // would print as either nothing or a solid block.
+  // Any hex is stored as picked; the renderer reduces it to 1 bit (sticker-color.ts),
+  // so a grey would otherwise print as either nothing or a solid block.
   color: z.union([z.enum(["black", "white"]), hexColorSchema]).optional(),
   fill: z.union([z.enum(["none", "black"]), hexColorSchema]).optional(),
   align: z.enum(["left", "center", "right"]),

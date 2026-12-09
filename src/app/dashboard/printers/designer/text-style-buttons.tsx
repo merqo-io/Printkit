@@ -47,12 +47,21 @@ export function TextStyleButtons({
   );
 }
 
-/** Quiet warning under the size field; 1.5 mm is about 12 dots on a 203 dpi head. */
+export const SMALL_TEXT_HINT_ID = "small-text-hint";
+
+/**
+ * Quiet warning under the size field; 1.5 mm is about 12 dots on a 203 dpi
+ * head. The live region stays mounted and only its text changes, so screen
+ * readers announce the change.
+ */
 export function SmallTextHint({ sizeMm }: { sizeMm: number }) {
-  if (sizeMm >= LEGIBLE_FONT_MM) return null;
   return (
-    <p role="status" className="text-muted-foreground text-xs">
-      May not print clearly
+    <p
+      id={SMALL_TEXT_HINT_ID}
+      role="status"
+      className="text-muted-foreground text-xs empty:hidden"
+    >
+      {sizeMm < LEGIBLE_FONT_MM && "Under 1.5 mm may not print clearly."}
     </p>
   );
 }

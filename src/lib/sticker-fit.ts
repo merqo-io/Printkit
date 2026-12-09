@@ -1,9 +1,8 @@
-import type { StickerTemplate } from "@/lib/sticker-template";
+import { MIN_FONT_MM, type StickerTemplate } from "@/lib/sticker-template";
 
 type Element = StickerTemplate["elements"][number];
 
 const MIN_BOX_MM = 2;
-const MIN_FONT_MM = 1.5;
 const MAX_FONT_MM = 30;
 // Absorbs float error so a box that exactly touches the margin is not read as past it.
 const EPSILON = 1e-9;

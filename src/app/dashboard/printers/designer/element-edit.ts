@@ -1,8 +1,8 @@
-import type { StickerTemplate } from "@/lib/sticker-template";
+import { MIN_FONT_MM, type StickerTemplate } from "@/lib/sticker-template";
 
 type Element = StickerTemplate["elements"][number];
 
-export const MIN_FONT_MM = 1;
+export { MIN_FONT_MM };
 // Under this the thermal head has too few dots per glyph to stay legible.
 export const LEGIBLE_FONT_MM = 1.5;
 export const MAX_FONT_MM = 30;

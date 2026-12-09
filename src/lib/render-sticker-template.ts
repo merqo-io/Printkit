@@ -1,6 +1,7 @@
 import path from "node:path";
 import { createCanvas, GlobalFonts, type Image } from "@napi-rs/canvas";
 import {
+  MIN_FONT_MM,
   stickerTemplateSchema,
   type StickerTemplate,
 } from "@/lib/sticker-template";
@@ -12,8 +13,7 @@ import { drawLogoBitmap } from "@/lib/sticker-logo-bitmap";
 const NORMAL = "StickerTemplateNormal";
 const BOLD = "StickerTemplateBold";
 const CJK = "StickerTemplateCJK";
-// 1 mm is the schema floor; below 1.5 mm (about 12 dots at 203 dpi) text may print unclearly.
-const MIN_FONT_MM = 1;
+
 const MIN_FONT_RATIO = 0.6;
 let ready = false;
 

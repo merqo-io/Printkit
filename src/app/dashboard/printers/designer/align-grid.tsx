@@ -1,3 +1,4 @@
+import { useId } from "react";
 import {
   AlignEndHorizontal,
   AlignEndVertical,
@@ -43,14 +44,22 @@ export function AlignGrid({
   disabled?: boolean;
   onAlign: (alignment: StickerAlignment) => void;
 }) {
+  const prefix = useId();
   return (
-    <div
-      role="group"
-      aria-label="Align on sticker buttons"
-      className="space-y-1"
-    >
+    <div role="group" aria-label="Align on sticker" className="space-y-1">
       {rows.map(({ label, buttons }) => (
-        <div key={label} className="flex items-center gap-2">
+        <div
+          key={label}
+          role="group"
+          aria-labelledby={`${prefix}-${label}`}
+          className="flex items-center gap-2"
+        >
+          <span
+            id={`${prefix}-${label}`}
+            className="text-muted-foreground w-16 text-xs"
+          >
+            {label}
+          </span>
           <div className="grid grid-cols-3 gap-1">
             {buttons.map(([value, text, Icon]) => (
               <button
@@ -66,7 +75,6 @@ export function AlignGrid({
               </button>
             ))}
           </div>
-          <span className="text-muted-foreground text-xs">{label}</span>
         </div>
       ))}
     </div>
