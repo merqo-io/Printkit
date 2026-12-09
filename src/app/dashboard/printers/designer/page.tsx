@@ -84,7 +84,7 @@ export default async function DesignerPage({
   const printerRow = await getPrinterByLocation(location.id);
   const printer = printerRow ? designerPrinter(printerRow) : undefined;
   return (
-    <div className="mx-auto max-w-7xl space-y-6 lg:space-y-4">
+    <div className="mx-auto max-w-7xl space-y-2 sm:space-y-6 lg:space-y-4">
       <PageHeader
         responsive
         title="Label design"

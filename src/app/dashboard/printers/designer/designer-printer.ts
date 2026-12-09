@@ -28,18 +28,3 @@ export function sizeBounds(printer?: DesignerPrinter): {
 
 export const outOfRange = (value: number, range: Range) =>
   !Number.isFinite(value) || value < range.min || value > range.max;
-
-const close = (a: number, b: number) => Math.abs(a - b) < 0.05;
-
-/** A Feie printer prints the standard label, so only label printers can mismatch. */
-export function printerSizeMismatch(
-  printer: DesignerPrinter | undefined,
-  widthMm: number,
-  heightMm: number,
-): boolean {
-  if (!printer || printer.connector === "vendor_cloud") return false;
-  return !(
-    close(printer.labelWidthMm, widthMm) &&
-    close(printer.labelHeightMm, heightMm)
-  );
-}

@@ -135,32 +135,38 @@ describe("phone editor", () => {
     render(<StickerDesigner locationId="b1" printer={online} />);
     selectFirst();
     for (const label of [
-      "Text size",
       "Bold",
+      "Italic",
+      "Colour",
+      "Text",
       "Position",
-      "Align on sticker",
-      "Delete",
       "Done",
     ]) {
       expect(tool(label)).toBeTruthy();
     }
+    // Underline lives in the Text sheet and More menu so the bar fits 360px.
+    expect(
+      within(bar()).queryByRole("button", { name: "Underline" }),
+    ).toBeNull();
+    expect(
+      within(bar()).queryByRole("button", { name: "Align on sticker" }),
+    ).toBeNull();
     expect(within(bar()).queryByRole("button", { name: "Add" })).toBeNull();
     fireEvent.click(tool("Done"));
     expect(tool("Layers")).toBeTruthy();
     expect(within(bar()).queryByRole("button", { name: "Done" })).toBeNull();
   });
 
-  it("cycles alignment and toggles bold, each as one Undo step", () => {
+  it("toggles bold and italic, each as one Undo step", () => {
     render(<StickerDesigner locationId="b1" printer={online} />);
     selectFirst();
-    fireEvent.click(tool("Align Left"));
-    expect(tool("Align Center")).toBeTruthy();
-    const before = tool("Bold").getAttribute("aria-pressed");
-    fireEvent.click(tool("Bold"));
-    expect(tool("Bold").getAttribute("aria-pressed")).not.toBe(before);
-    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-    expect(tool("Bold").getAttribute("aria-pressed")).toBe(before);
-    expect(tool("Align Center")).toBeTruthy();
+    for (const label of ["Bold", "Italic"]) {
+      const before = tool(label).getAttribute("aria-pressed");
+      fireEvent.click(tool(label));
+      expect(tool(label).getAttribute("aria-pressed")).not.toBe(before);
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+      expect(tool(label).getAttribute("aria-pressed")).toBe(before);
+    }
   });
 
   it("opens a sheet for each tool and closes it with Escape or Close", async () => {
@@ -192,31 +198,147 @@ describe("phone editor", () => {
     expect(tool("Done")).toBeTruthy();
   });
 
-  it("edits the text size from its sheet", async () => {
+  it("edits size, alignment and colour from the Text style sheet", async () => {
     const user = userEvent.setup();
     render(<StickerDesigner locationId="b1" printer={online} />);
     selectFirst();
-    await user.click(tool("Text size"));
-    const sheet = screen.getByRole("dialog", { name: "Text size" });
-    const size = within(sheet).getByLabelText("Font size in millimetres");
-    const before = Number(size.textContent);
-    await user.click(within(sheet).getByRole("button", { name: "Larger" }));
-    expect(Number(size.textContent)).toBeGreaterThan(before);
+    await user.click(tool("Text"));
+    const sheet = screen.getByRole("dialog", { name: /^Text style/ });
+    const size = within(sheet).getByLabelText("Text size") as HTMLInputElement;
+    const before = Number(size.value);
+    await user.click(
+      within(sheet).getByRole("button", { name: "Increase font size" }),
+    );
+    expect(Number(size.value)).toBeGreaterThan(before);
+    await user.click(
+      within(sheet).getByRole("button", { name: "Align center" }),
+    );
+    expect(
+      within(sheet)
+        .getByRole("button", { name: "Align center" })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
+    expect(
+      within(sheet).getByRole("button", { name: /^Fill colour/ }),
+    ).toBeTruthy();
+    expect(within(sheet).getByRole("button", { name: "Italic" })).toBeTruthy();
+    expect(
+      within(sheet).queryByRole("group", { name: "Text colour" }),
+    ).toBeNull();
   });
 
-  it("shows the field chip with Delete and More, and Delete removes the field", async () => {
+  it("opens the text colour palette from the bar's Colour button", async () => {
     const user = userEvent.setup();
     render(<StickerDesigner locationId="b1" printer={online} />);
     selectFirst();
-    const chip = screen.getByRole("group", { name: /Quick edit/ });
+    await user.click(tool("Colour"));
+    const sheet = screen.getByRole("dialog", { name: /^Text colour/ });
     expect(
-      within(chip).queryByRole("button", { name: /font size/i }),
+      within(sheet).getByRole("group", { name: "Text colour" }),
+    ).toBeTruthy();
+    expect(
+      within(sheet).getByRole("button", { name: /^Fill colour/ }),
+    ).toBeTruthy();
+    // Only colours: none of the Text style sheet's controls.
+    expect(within(sheet).queryByLabelText("Text size")).toBeNull();
+    expect(within(sheet).queryByRole("button", { name: "Bold" })).toBeNull();
+  });
+
+  it("shows a visible Size label and a separate style row in the Text style sheet", async () => {
+    const user = userEvent.setup();
+    render(<StickerDesigner locationId="b1" printer={online} />);
+    selectFirst();
+    await user.click(tool("Text"));
+    const sheet = screen.getByRole("dialog", { name: /^Text style/ });
+    expect(within(sheet).getByText("Size")).toBeTruthy();
+    expect(
+      within(sheet).getByRole("heading", { name: "Text", hidden: true })
+        .className,
+    ).toContain("sr-only");
+    const boldRow = within(sheet).getByRole("button", {
+      name: "Bold",
+    }).parentElement;
+    expect(
+      within(boldRow as HTMLElement).queryByLabelText("Text size"),
     ).toBeNull();
+  });
+
+  it("pins Done beside the tools instead of scrolling it", () => {
+    render(<StickerDesigner locationId="b1" printer={online} />);
+    selectFirst();
+    const done = tool("Done");
+    expect(done.closest("[class*='border-l']")).not.toBeNull();
+    expect(bar().innerHTML).not.toContain("overflow-x-auto");
+  });
+
+  it("has one Position sheet with the align grid and exact fields", async () => {
+    const user = userEvent.setup();
+    render(<StickerDesigner locationId="b1" printer={online} />);
+    selectFirst();
+    await user.click(tool("Position"));
+    const sheet = screen.getByRole("dialog", { name: /^Position/ });
+    expect(
+      within(sheet).getByRole("group", { name: "Align on sticker" }),
+    ).toBeTruthy();
+    expect(within(sheet).getByLabelText("Left (mm)")).toBeTruthy();
+    expect(within(sheet).getByLabelText("Top (mm)")).toBeTruthy();
+  });
+
+  it("lists every action in the More menu and opens sheets from it", async () => {
+    const user = userEvent.setup();
+    render(<StickerDesigner locationId="b1" printer={online} />);
+    selectFirst();
+    const chip = () => screen.getByRole("group", { name: /Quick edit/ });
     await user.click(
-      within(chip).getByRole("button", { name: /More options/ }),
+      within(chip()).getByRole("button", { name: /More options/ }),
     );
-    expect(screen.getByRole("dialog", { name: "Text size" })).toBeTruthy();
+    const menu = screen.getByRole("menu");
+    for (const name of [
+      "Text style",
+      "Text colour",
+      "Bold",
+      "Italic",
+      "Underline",
+      "Align text left",
+      "Align text center",
+      "Align text right",
+      "Position",
+      "Lock",
+      "Delete",
+    ]) {
+      expect(
+        within(menu).queryByRole("menuitem", { name }) ??
+          within(menu).queryByRole("menuitemcheckbox", { name }) ??
+          within(menu).queryByRole("menuitemradio", { name }),
+      ).toBeTruthy();
+    }
+    await user.click(
+      within(menu).getByRole("menuitem", { name: "Text style" }),
+    );
+    expect(screen.getByRole("dialog", { name: /^Text style/ })).toBeTruthy();
+    // The sheet owns focus after a hand-off; the menu must not pull it back to the chip.
+    expect(
+      document.activeElement?.closest(
+        "[role='group'][aria-label^='Quick edit']",
+      ),
+    ).toBeNull();
     await user.keyboard("{Escape}");
+    const before = tool("Bold").getAttribute("aria-pressed");
+    await user.click(
+      within(chip()).getByRole("button", { name: /More options/ }),
+    );
+    await user.click(
+      within(screen.getByRole("menu")).getByRole("menuitemcheckbox", {
+        name: "Bold",
+      }),
+    );
+    expect(tool("Bold").getAttribute("aria-pressed")).not.toBe(before);
+  });
+
+  it("deletes from the chip", async () => {
+    const user = userEvent.setup();
+    render(<StickerDesigner locationId="b1" printer={online} />);
+    selectFirst();
     const count = screen.getAllByRole("button", { name: /^Select / }).length;
     await user.click(
       within(screen.getByRole("group", { name: /Quick edit/ })).getByRole(
@@ -357,14 +479,32 @@ describe("phone editor", () => {
     expect(titleOf(screen.getByRole("dialog", { hidden: true }))).toBe(title);
   });
 
-  it("puts the bar's safe-area padding and the shell's bottom space in place", () => {
-    render(<StickerDesigner locationId="b1" printer={online} />);
+  it("sizes the page's bottom space from the bar's published height", () => {
+    const { unmount } = render(
+      <StickerDesigner locationId="b1" printer={online} />,
+    );
     expect(bar().className).toContain("pb-[env(safe-area-inset-bottom)]");
     expect(
-      document.querySelector(
-        "[class*='pb-[calc(7rem+env(safe-area-inset-bottom))]']",
-      ),
+      document.querySelector("[class*='pb-[var(--designer-bar,']"),
     ).not.toBeNull();
+    expect(
+      document.documentElement.style.getPropertyValue("--designer-bar"),
+    ).toMatch(/^\d+px$/);
+    unmount();
+    expect(
+      document.documentElement.style.getPropertyValue("--designer-bar"),
+    ).toBe("");
+  });
+
+  it("publishes the preview area's top edge as --designer-top on phones", () => {
+    render(<StickerDesigner locationId="b1" printer={online} />);
+    const shell = document.querySelector<HTMLElement>(
+      "[class*='pb-[var(--designer-bar,']",
+    );
+    expect(shell?.style.getPropertyValue("--designer-top")).toMatch(/px$/);
+    expect(document.querySelector("[data-canvas-area]")?.className).toContain(
+      "var(--designer-bar,",
+    );
   });
 
   it("keeps an empty status region mounted in the bar", () => {

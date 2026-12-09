@@ -1,38 +1,20 @@
-import { useId, useRef, useState, type ReactNode } from "react";
-import {
-  AlignCenter,
-  AlignLeft,
-  AlignRight,
-  ChevronDown,
-  Trash2,
-} from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
+import { ChevronDown, Minus, Plus, Trash2 } from "lucide-react";
 import { InfoTooltip } from "@merqo/ui";
 import { Button, cn } from "@merqo/ui/primitives";
-import {
-  CUSTOM_TEXT_MAX_LENGTH,
-  type StickerTemplate,
-} from "@/lib/sticker-template";
-import {
-  BLACK_HEX,
-  fillInk,
-  isDarkColor,
-  textInk,
-  toHex,
-} from "@/lib/sticker-color";
+import { type StickerTemplate } from "@/lib/sticker-template";
 import { NumberField } from "./number-field";
 import { deleteBlockedReason, elementName } from "./element-name";
 import {
   MAX_FONT_MM,
   MIN_FONT_MM,
+  stepFontSize,
   type StickerAlignment,
 } from "./element-edit";
+import { TextContent } from "./text-content";
+import type { Change, FieldElement } from "./text-colour-controls";
 import { AlignGrid } from "./align-grid";
-import {
-  ColorButton,
-  ColorPalette,
-  colorResult,
-  type ColorKind,
-} from "./color-control";
+import { ColorControls, AlignButtons } from "./text-colour-controls";
 import {
   SMALL_TEXT_HINT_ID,
   SmallTextHint,
@@ -40,7 +22,6 @@ import {
 } from "./text-style-buttons";
 
 type Element = StickerTemplate["elements"][number];
-type FieldElement = Extract<Element, { kind: "field" | "text" }>;
 
 const position = [
   ["xMm", "X", "Left (mm)"],
@@ -52,21 +33,29 @@ const size = [
   ["heightMm", "Height", "Field height (mm)"],
 ] as const;
 
-const alignments = [
-  ["left", "Align left", AlignLeft],
-  ["center", "Align center", AlignCenter],
-  ["right", "Align right", AlignRight],
-] as const;
-
 export type BoxAccepts = (
   key: "xMm" | "yMm" | "widthMm" | "heightMm",
   value: number,
 ) => boolean;
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({
+  title,
+  hideTitle = false,
+  children,
+}: {
+  title: string;
+  /** For a panel whose sheet title already names it. */
+  hideTitle?: boolean;
+  children: ReactNode;
+}) {
   return (
     <section aria-label={title} className="space-y-2">
-      <h3 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+      <h3
+        className={cn(
+          "text-muted-foreground text-xs font-semibold tracking-wide uppercase",
+          hideTitle && "sr-only",
+        )}
+      >
         {title}
       </h3>
       {children}
@@ -113,128 +102,34 @@ function NumberFields({
   );
 }
 
-/**
- * Keeps the typed text as a draft and only reports it while it is valid, so an
- * empty or over-long entry never reaches the schema; the previous text stays.
- */
-function textProblem(text: string): string {
-  if (text.trim().length === 0) return "Enter at least 1 character.";
-  return /\p{Cc}/u.test(text)
-    ? "Line breaks and control characters are not allowed."
-    : "";
-}
-
-function TextContent({
-  value,
-  disabled,
-  onChange,
-}: {
-  value: string;
-  disabled: boolean;
-  onChange: (values: Partial<Element>, continuing?: boolean) => void;
-}) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const reported = useRef(false);
-  const text = draft ?? value;
-  const problem = textProblem(text);
-  return (
-    <div>
-      <input
-        aria-label="Text content"
-        type="text"
-        value={text}
-        maxLength={CUSTOM_TEXT_MAX_LENGTH}
-        disabled={disabled}
-        aria-invalid={Boolean(problem)}
-        aria-describedby="text-content-hint"
-        onChange={(event) => {
-          const next = event.target.value;
-          setDraft(next);
-          if (textProblem(next)) return;
-          onChange({ text: next }, reported.current);
-          reported.current = true;
-        }}
-        onBlur={() => {
-          setDraft(null);
-          reported.current = false;
-        }}
-        className="border-input bg-background w-full rounded-md border px-3 py-2 disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:min-h-11"
-      />
-      <p
-        id="text-content-hint"
-        className="text-muted-foreground mt-1 flex justify-between text-xs"
-      >
-        <span role={problem ? "alert" : undefined}>{problem}</span>
-        <span>
-          {text.length}/{CUSTOM_TEXT_MAX_LENGTH}
-        </span>
-      </p>
-    </div>
-  );
-}
-
 const round1 = (value: number) => Math.round(value * 10) / 10;
 
-type Change = (values: Partial<Element>, continuing?: boolean) => void;
-
-/**
- * A light text colour prints white, which is invisible without a dark block
- * behind it, so the two choices are kept consistent: picking light text turns
- * the fill on, and clearing the fill turns light text back to black.
- */
-export function colorChange(
-  element: FieldElement,
-  kind: ColorKind,
-  picked: string | null,
-): Partial<Element> {
-  if (kind === "text") {
-    const color = picked ?? BLACK_HEX;
-    return isDarkColor(color) || fillInk(element.fill) === "black"
-      ? { color }
-      : { color, fill: BLACK_HEX };
-  }
-  if (picked === null || !isDarkColor(picked)) {
-    return textInk(element.color) === "white"
-      ? { fill: picked ?? "none", color: BLACK_HEX }
-      : { fill: picked ?? "none" };
-  }
-  return { fill: picked };
-}
-
-/** Says out loud when a pick also moved the other setting. */
-export function colorNote(kind: ColorKind, change: Partial<Element>): string {
-  if (kind === "text" && "fill" in change)
-    return "Added a black fill so white text shows.";
-  if (kind === "fill" && "color" in change)
-    return "Text turned black because white text needs a black fill.";
-  return "";
-}
+const stepButton =
+  "border-input hover:bg-muted focus-visible:ring-ring inline-flex size-9 shrink-0 items-center justify-center rounded-md border focus-visible:ring-2 disabled:opacity-50 pointer-coarse:size-11";
 
 function TextOptions({
   element,
   onChange,
   disabled,
+  stepper = false,
 }: {
   element: FieldElement;
   onChange: Change;
   disabled: boolean;
+  /** The phone sheet: size steppers and its own B/I/U row, no heading above the sheet's title. */
+  stepper?: boolean;
 }) {
-  const [palette, setPalette] = useState<ColorKind | null>(null);
-  const paletteId = useId();
-  const textColor = toHex(element.color, BLACK_HEX);
-  const fillColor =
-    element.fill === undefined || element.fill === "none"
-      ? null
-      : toHex(element.fill, BLACK_HEX);
-  const [note, setNote] = useState("");
-  const textResult = colorResult("text", textColor, element.fill);
-  const fillResult = colorResult("fill", fillColor);
-  const toggle = (kind: ColorKind) => {
-    setNote("");
-    setPalette((open) => (open === kind ? null : kind));
-  };
+  const styleButtons = (
+    <TextStyleButtons
+      bold={element.bold}
+      italic={element.italic === true}
+      underline={element.underline === true}
+      disabled={disabled}
+      onToggle={(key) => onChange({ [key]: element[key] !== true })}
+    />
+  );
   return (
-    <Section title="Text">
+    <Section title="Text" hideTitle={stepper}>
       {element.kind === "text" && (
         <TextContent
           key={element.id}
@@ -244,6 +139,24 @@ function TextOptions({
         />
       )}
       <div className="flex flex-wrap items-center gap-2">
+        {stepper && (
+          <span aria-hidden="true" className="text-sm font-medium">
+            Size
+          </span>
+        )}
+        {stepper && (
+          <button
+            type="button"
+            aria-label="Decrease font size"
+            disabled={disabled || element.fontSizeMm <= MIN_FONT_MM}
+            onClick={() =>
+              onChange({ fontSizeMm: stepFontSize(element.fontSizeMm, -1) })
+            }
+            className={stepButton}
+          >
+            <Minus aria-hidden="true" className="size-4" />
+          </button>
+        )}
         <div className="w-24 shrink-0">
           <NumberField
             label="Text size"
@@ -260,78 +173,37 @@ function TextOptions({
             }
           />
         </div>
-        <TextStyleButtons
-          bold={element.bold}
-          italic={element.italic === true}
-          underline={element.underline === true}
-          disabled={disabled}
-          onToggle={(key) => onChange({ [key]: element[key] !== true })}
-        />
+        {stepper && (
+          <button
+            type="button"
+            aria-label="Increase font size"
+            disabled={disabled || element.fontSizeMm >= MAX_FONT_MM}
+            onClick={() =>
+              onChange({ fontSizeMm: stepFontSize(element.fontSizeMm, 1) })
+            }
+            className={stepButton}
+          >
+            <Plus aria-hidden="true" className="size-4" />
+          </button>
+        )}
+        {!stepper && styleButtons}
       </div>
-      <SmallTextHint sizeMm={element.fontSizeMm} />
-      <div className="flex flex-wrap items-center gap-2">
-        <div
-          role="group"
-          aria-label="Text alignment"
-          className="border-input inline-flex overflow-hidden rounded-md border"
-        >
-          {alignments.map(([value, label, Icon]) => (
-            <button
-              key={value}
-              type="button"
-              aria-label={label}
-              title={label}
-              aria-pressed={element.align === value}
-              disabled={disabled}
-              onClick={() => onChange({ align: value })}
-              className={cn(
-                "focus-visible:ring-ring inline-flex size-8 items-center justify-center focus-visible:z-10 focus-visible:ring-2 pointer-coarse:size-11",
-                "hover:bg-muted aria-pressed:bg-foreground aria-pressed:text-background disabled:opacity-50",
-              )}
-            >
-              <Icon aria-hidden="true" className="size-4" />
-            </button>
-          ))}
-        </div>
-        <ColorButton
-          kind="text"
-          label="Text colour"
-          color={textColor}
-          result={textResult}
-          expanded={palette === "text"}
-          controls={paletteId}
-          disabled={disabled}
-          onClick={() => toggle("text")}
-        />
-        <ColorButton
-          kind="fill"
-          label="Fill colour"
-          color={fillColor}
-          result={fillResult}
-          expanded={palette === "fill"}
-          controls={paletteId}
-          disabled={disabled}
-          onClick={() => toggle("fill")}
-        />
-      </div>
-      {palette && (
-        <ColorPalette
-          key={palette}
-          id={paletteId}
-          label={palette === "text" ? "Text colour" : "Fill colour"}
-          value={palette === "text" ? textColor : fillColor}
-          kind={palette}
-          result={palette === "text" ? textResult : fillResult}
-          note={note}
-          allowNone={palette === "fill"}
-          disabled={disabled}
-          onChange={(picked, continuing) => {
-            const change = colorChange(element, palette, picked);
-            setNote(colorNote(palette, change));
-            onChange(change, continuing);
-          }}
-        />
+      {stepper && (
+        <div className="flex flex-wrap items-center gap-2">{styleButtons}</div>
       )}
+      <SmallTextHint sizeMm={element.fontSizeMm} />
+      <ColorControls
+        element={element}
+        onChange={onChange}
+        disabled={disabled}
+        leading={
+          <AlignButtons
+            value={element.align}
+            disabled={disabled}
+            onChange={onChange}
+          />
+        }
+      />
     </Section>
   );
 }
@@ -408,6 +280,74 @@ function PositionAndSize({
         />
       </div>
     </section>
+  );
+}
+
+/** The phone sheet for a text field's look: size, B/I/U, alignment, colour and fill. */
+export function TextStylePanel({
+  element,
+  onChange,
+}: {
+  element: FieldElement;
+  onChange: Change;
+}) {
+  return (
+    <TextOptions
+      element={element}
+      onChange={onChange}
+      disabled={Boolean(element.locked)}
+      stepper
+    />
+  );
+}
+
+/**
+ * The phone sheet for where a field sits: snapping to the sticker's edges and
+ * centre, then exact numbers. Both live in one sheet so "Position" is one idea.
+ */
+export function PositionSheetPanel({
+  selected,
+  accepts,
+  onChange,
+  onAlign,
+}: {
+  selected: Element;
+  accepts: BoxAccepts;
+  onChange: Change;
+  onAlign: (alignment: StickerAlignment) => void;
+}) {
+  const locked = Boolean(selected.locked);
+  return (
+    <div className="space-y-4">
+      {locked && (
+        <p className="text-muted-foreground text-xs">
+          This layer is locked. Unlock it in the Layers list to edit it.
+        </p>
+      )}
+      <Section title="Snap to sticker">
+        <AlignGrid disabled={locked} onAlign={onAlign} />
+      </Section>
+      <Section title="Exact position and size">
+        <p className="text-muted-foreground text-xs">
+          X and Y are the distance from the top-left corner of the sticker, in
+          mm.
+        </p>
+        <NumberFields
+          rows={position}
+          disabled={locked}
+          selected={selected}
+          accepts={accepts}
+          onChange={onChange}
+        />
+        <NumberFields
+          rows={size}
+          disabled={locked}
+          selected={selected}
+          accepts={accepts}
+          onChange={onChange}
+        />
+      </Section>
+    </div>
   );
 }
 
