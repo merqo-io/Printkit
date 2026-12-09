@@ -38,7 +38,7 @@ export default async function Home() {
         <LandingFaq />
         <LandingClosing />
       </main>
-      <SiteFooter showSignIn />
+      <SiteFooter showSignIn reserveBackToTop />
       <BackToTop />
     </div>
   );
