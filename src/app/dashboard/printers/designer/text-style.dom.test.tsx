@@ -64,4 +64,13 @@ describe("Editing card text styling", () => {
     expect(within(toolbar).getByRole("status")).toHaveTextContent("3.5");
     expect(input).toHaveValue(3.5);
   });
+
+  it("keeps the size field wide enough for 30.0 with the mm suffix", () => {
+    render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
+    const input = screen.getByRole("spinbutton", { name: "Text size" });
+    // jsdom has no layout, so pin the classes that give the content box room (about 39px for "2.3").
+    expect(input.closest(".w-24")).not.toBeNull();
+    expect(input).toHaveClass("pr-10");
+    expect(input.className).toContain("appearance:textfield");
+  });
 });

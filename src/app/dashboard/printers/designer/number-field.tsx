@@ -77,7 +77,7 @@ export function NumberField({
           commit();
         }
       }}
-      className={`${inputClass} disabled:cursor-not-allowed disabled:opacity-50 ${suffix ? "pr-10" : ""}`}
+      className={`${inputClass} disabled:cursor-not-allowed disabled:opacity-50 ${suffix ? "pr-10 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" : ""}`}
     />
   );
   if (!suffix) return input;
