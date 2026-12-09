@@ -14,6 +14,7 @@ export function NumberField({
   label,
   value,
   step = "0.5",
+  decimals,
   min,
   accepts = () => true,
   disabled = false,
@@ -23,6 +24,8 @@ export function NumberField({
   label: string;
   value: number;
   step?: string;
+  /** Fixed decimals shown while not editing, e.g. 1 renders 3 as "3.0". */
+  decimals?: number;
   min?: string;
   /** A typed number that is already fine is applied at once; others wait for blur or Enter. */
   accepts?: (value: number) => boolean;
@@ -62,7 +65,10 @@ export function NumberField({
       step={step}
       min={min}
       disabled={disabled}
-      value={draft ?? String(value)}
+      value={
+        draft ??
+        (decimals === undefined ? String(value) : value.toFixed(decimals))
+      }
       onChange={(event) => type(event.target.value)}
       onBlur={commit}
       onKeyDown={(event) => {
@@ -71,7 +77,7 @@ export function NumberField({
           commit();
         }
       }}
-      className={`${inputClass} disabled:cursor-not-allowed disabled:opacity-50 ${suffix ? "pr-10" : ""}`}
+      className={`${inputClass} disabled:cursor-not-allowed disabled:opacity-50 ${suffix ? "pr-10 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" : ""}`}
     />
   );
   if (!suffix) return input;

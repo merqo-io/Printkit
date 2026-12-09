@@ -39,11 +39,17 @@ export function undoOnShortcut(
 const iconButton =
   "border-input hover:bg-muted text-foreground inline-flex size-9 items-center justify-center rounded-md border disabled:opacity-40 pointer-coarse:size-11";
 
+const labelledButton =
+  "border-input hover:bg-muted text-foreground inline-flex h-11 min-w-12 flex-col items-center justify-center gap-0.5 rounded-md border px-2 disabled:opacity-40";
+
 export function HistoryButtons({
   canUndo,
   onUndo,
   onReset,
+  labelled = false,
 }: {
+  /** Writes each name under its icon; touch screens have no tooltips. */
+  labelled?: boolean;
   canUndo: boolean;
   onUndo: () => void;
   onReset: () => void;
@@ -56,19 +62,21 @@ export function HistoryButtons({
         title="Undo the last change (Ctrl+Z)"
         aria-keyshortcuts="Control+Z Meta+Z"
         disabled={!canUndo}
-        className={iconButton}
+        className={labelled ? labelledButton : iconButton}
         onClick={onUndo}
       >
         <Undo2 aria-hidden="true" className="size-4" />
+        {labelled && <span className="text-[11px] leading-none">Undo</span>}
       </button>
       <button
         type="button"
         aria-label="Reset preview"
         title="Reset to the starting design"
-        className={iconButton}
+        className={labelled ? labelledButton : iconButton}
         onClick={onReset}
       >
         <RotateCcw aria-hidden="true" className="size-4" />
+        {labelled && <span className="text-[11px] leading-none">Reset</span>}
       </button>
     </div>
   );

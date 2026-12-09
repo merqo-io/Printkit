@@ -9,6 +9,7 @@ vi.mock("./actions", () => ({
   removeStickerLogo: vi.fn(),
 }));
 import { StickerDesigner } from "./sticker-designer";
+import { PHONE_QUERY } from "./use-phone";
 
 type Listener = () => void;
 const media = {
@@ -27,9 +28,9 @@ function setup({ matches = true, top = 180, height = 900 } = {}) {
   media.matches = matches;
   media.add = vi.fn((_: string, fn: Listener) => media.listeners.add(fn));
   media.remove = vi.fn((_: string, fn: Listener) => media.listeners.delete(fn));
-  window.matchMedia = vi.fn().mockImplementation(() => ({
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
     get matches() {
-      return media.matches;
+      return query === PHONE_QUERY ? false : media.matches;
     },
     addEventListener: media.add,
     removeEventListener: media.remove,

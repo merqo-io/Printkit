@@ -29,13 +29,21 @@ describe("alignOnSticker", () => {
 });
 
 describe("stepFontSize", () => {
-  it("steps by half a millimetre", () => {
-    expect(stepFontSize(6, 1)).toBe(6.5);
-    expect(stepFontSize(6, -1)).toBe(5.5);
+  it("steps by a tenth of a millimetre without float drift", () => {
+    expect(stepFontSize(6, 1)).toBeCloseTo(6.1, 10);
+    expect(stepFontSize(6, -1)).toBeCloseTo(5.9, 10);
   });
 
   it("stops at the schema limits", () => {
     expect(stepFontSize(30, 1)).toBe(30);
     expect(stepFontSize(1.5, -1)).toBe(1.5);
+  });
+});
+
+describe("stepFontSize rounding", () => {
+  it("never accumulates float drift over repeated steps", () => {
+    let size = 3;
+    for (let i = 0; i < 5; i += 1) size = stepFontSize(size, 1);
+    expect(size).toBe(3.5);
   });
 });

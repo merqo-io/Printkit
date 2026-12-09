@@ -6,6 +6,8 @@ const STEP = 1.25;
 const WHEEL_STEP = 1.1;
 // Room kept around the label at Fit so its shadow and handles are not cut off.
 export const CANVAS_PADDING_PX = 32;
+// Phones spend almost the whole width on the label; the gutter keeps its shadow visible.
+export const PHONE_GUTTER_PX = 10;
 
 export const clampZoom = (zoom: number) =>
   Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
@@ -24,9 +26,10 @@ export function fitWidthPx(
   area: { width: number; height: number },
   widthMm: number,
   heightMm: number,
-  padding = CANVAS_PADDING_PX,
+  { padding = CANVAS_PADDING_PX, widthOnly = false } = {},
 ): number {
   const availW = area.width - padding * 2;
+  if (widthOnly) return Math.max(availW, 0);
   const availH = area.height - padding * 2;
   if (availW <= 0 || availH <= 0) return 0;
   return Math.min(availW, (availH * widthMm) / heightMm);
@@ -35,8 +38,8 @@ export function fitWidthPx(
 /** Tracks the preview area and owns the zoom level, 1 being Fit. */
 export function useCanvasZoom(
   areaRef: RefObject<HTMLElement | null>,
-  widthMm: number,
-  heightMm: number,
+  { widthMm, heightMm }: { widthMm: number; heightMm: number },
+  phone = false,
 ) {
   const [zoom, setZoom] = useState(1);
   const [area, setArea] = useState({ width: 0, height: 0 });
@@ -67,7 +70,12 @@ export function useCanvasZoom(
     return () => node.removeEventListener("wheel", onWheel);
   }, [areaRef]);
 
-  const fit = fitWidthPx(area, widthMm, heightMm);
+  const fit = phone
+    ? fitWidthPx(area, widthMm, heightMm, {
+        padding: PHONE_GUTTER_PX,
+        widthOnly: true,
+      })
+    : fitWidthPx(area, widthMm, heightMm);
   const zoomIn = useCallback(() => setZoom((z) => zoomStep(z, 1)), []);
   const zoomOut = useCallback(() => setZoom((z) => zoomStep(z, -1)), []);
   const reset = useCallback(() => setZoom(1), []);

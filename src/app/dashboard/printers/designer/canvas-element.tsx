@@ -42,6 +42,15 @@ const handles: { id: ResizeHandle; place: string }[] = [
   { id: "w", place: "left-0 top-1/2 cursor-ew-resize" },
 ];
 
+function textLook(field: Extract<Element, { kind: "field" | "text" }>) {
+  return {
+    fontStyle: field.italic ? "italic" : undefined,
+    textDecoration: field.underline ? "underline" : undefined,
+    color: field.color === "white" ? "white" : undefined,
+    backgroundColor: field.fill === "black" ? "black" : undefined,
+  } as const;
+}
+
 export function CanvasElement({
   template,
   element,
@@ -110,6 +119,7 @@ export function CanvasElement({
             : "12px",
           fontWeight: field && boldFace(field, template, printer) ? 700 : 400,
           textAlign: field ? field.align : "center",
+          ...(field ? textLook(field) : {}),
         }}
       >
         <ElementFace element={element} logoUrls={logoUrls} />

@@ -69,18 +69,18 @@ describe("element mini-toolbar", () => {
 
   it("steps the font size as one Undo entry per click", () => {
     render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
-    expect(fontSize()).toHaveTextContent("6");
+    expect(fontSize()).toHaveTextContent("6.0");
     fireEvent.click(inToolbar("Increase font size"));
-    expect(fontSize()).toHaveTextContent("6.5");
+    expect(fontSize()).toHaveTextContent("6.1");
     fireEvent.click(inToolbar("Decrease font size"));
     fireEvent.click(inToolbar("Decrease font size"));
-    expect(fontSize()).toHaveTextContent("5.5");
+    expect(fontSize()).toHaveTextContent("5.9");
     fireEvent.click(undo());
-    expect(fontSize()).toHaveTextContent("6");
+    expect(fontSize()).toHaveTextContent("6.0");
     fireEvent.click(undo());
-    expect(fontSize()).toHaveTextContent("6.5");
+    expect(fontSize()).toHaveTextContent("6.1");
     fireEvent.click(undo());
-    expect(fontSize()).toHaveTextContent("6");
+    expect(fontSize()).toHaveTextContent("6.0");
   });
 
   it("toggles bold in one Undo step", () => {

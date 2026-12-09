@@ -1,6 +1,7 @@
 import {
   useEffect,
   useId,
+  useContext,
   useLayoutEffect,
   useRef,
   useState,
@@ -13,6 +14,7 @@ import {
   Bold,
   Lock,
   Minus,
+  MoreHorizontal,
   Plus,
   Trash2,
 } from "lucide-react";
@@ -21,6 +23,7 @@ import type { StickerTemplate } from "@/lib/sticker-template";
 import { deleteBlockedReason, elementName } from "./element-name";
 import { stepFontSize } from "./element-edit";
 import { placeToolbar } from "./toolbar-placement";
+import { PhoneChipContext } from "./use-phone";
 
 type Element = StickerTemplate["elements"][number];
 
@@ -73,9 +76,162 @@ function ToolButton({
   );
 }
 
+/** Phone chip button: a tap target with its name written out, since touch has no tooltips. */
+function ChipButton({
+  label,
+  ariaLabel,
+  icon: Icon,
+  blockedReason,
+  onClick,
+  onBlocked,
+}: {
+  label: string;
+  ariaLabel?: string;
+  icon: ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
+  blockedReason?: string;
+  onClick: () => void;
+  /** Tapping a blocked button explains itself; touch has no hover to do it. */
+  onBlocked?: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={ariaLabel}
+      aria-disabled={blockedReason ? true : undefined}
+      onClick={blockedReason ? onBlocked : onClick}
+      className="focus-visible:ring-ring hover:bg-muted inline-flex h-10 items-center gap-1 rounded-md px-2 text-xs font-medium focus-visible:ring-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+    >
+      <Icon aria-hidden={true} className="size-4" />
+      {label}
+    </button>
+  );
+}
+
 const Divider = () => (
   <span aria-hidden="true" className="bg-border mx-0.5 h-5 w-px" />
 );
+
+type ControlsProps = {
+  element: Element;
+  blocked: string;
+  onChange: (values: Partial<Element>) => void;
+  onRemove: () => void;
+};
+
+function ChipControls({
+  element,
+  blocked,
+  onChange,
+  onRemove,
+  onMore,
+}: ControlsProps & { onMore: () => void }) {
+  const name = elementName(element);
+  const [explain, setExplain] = useState(false);
+  return (
+    <>
+      {element.locked && (
+        <ChipButton
+          label="Unlock"
+          icon={Lock}
+          onClick={() => onChange({ locked: false })}
+        />
+      )}
+      <ChipButton
+        label="Delete"
+        ariaLabel={`Delete ${name}`}
+        icon={Trash2}
+        blockedReason={blocked}
+        onClick={onRemove}
+        onBlocked={() => setExplain(true)}
+      />
+      <span
+        role="status"
+        className="text-muted-foreground max-w-48 text-xs whitespace-normal empty:hidden"
+      >
+        {explain && blocked}
+      </span>
+      <ChipButton
+        label="More"
+        ariaLabel={`More options for ${name}`}
+        icon={MoreHorizontal}
+        onClick={onMore}
+      />
+    </>
+  );
+}
+
+function DesktopControls({
+  element,
+  blocked,
+  onChange,
+  onRemove,
+}: ControlsProps) {
+  const locked = Boolean(element.locked);
+  const text = element.kind === "logo" ? null : element;
+  const name = elementName(element);
+  return (
+    <>
+      {locked ? (
+        <ToolButton
+          label="Unlock to edit"
+          title="Locked. Unlock to edit."
+          icon={Lock}
+          onClick={() => onChange({ locked: false })}
+        />
+      ) : (
+        text && (
+          <>
+            <ToolButton
+              label="Decrease font size"
+              icon={Minus}
+              onClick={() =>
+                onChange({ fontSizeMm: stepFontSize(text.fontSizeMm, -1) })
+              }
+            />
+            <output
+              aria-label="Font size in millimetres"
+              className="min-w-9 text-center text-xs tabular-nums"
+            >
+              {text.fontSizeMm.toFixed(1)}
+            </output>
+            <ToolButton
+              label="Increase font size"
+              icon={Plus}
+              onClick={() =>
+                onChange({ fontSizeMm: stepFontSize(text.fontSizeMm, 1) })
+              }
+            />
+            <Divider />
+            <ToolButton
+              label="Toggle bold"
+              icon={Bold}
+              pressed={text.bold}
+              onClick={() => onChange({ bold: !text.bold })}
+            />
+            <Divider />
+            {alignments.map(([value, label, Icon]) => (
+              <ToolButton
+                key={value}
+                label={label}
+                icon={Icon}
+                pressed={text.align === value}
+                onClick={() => onChange({ align: value })}
+              />
+            ))}
+          </>
+        )
+      )}
+      {(locked || text) && <Divider />}
+      <ToolButton
+        label={`Delete ${name}`}
+        title={`Delete ${name}`}
+        icon={Trash2}
+        blockedReason={blocked}
+        onClick={onRemove}
+      />
+    </>
+  );
+}
 
 /**
  * Quick controls floating above the selected element. Only the controls that
@@ -93,14 +249,13 @@ export function ElementToolbar({
   onChange: (values: Partial<Element>) => void;
   onRemove: () => void;
 }) {
+  const phone = useContext(PhoneChipContext);
   const ref = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<{
     left: number;
     top: number;
     maxWidth?: number;
   } | null>(null);
-  const locked = Boolean(element.locked);
-  const text = element.kind === "logo" ? null : element;
   const name = elementName(element);
   const blocked = deleteBlockedReason(element, canRemove ? 2 : 1);
 
@@ -159,64 +314,23 @@ export function ElementToolbar({
         visibility: place ? "visible" : "hidden",
       }}
     >
-      {locked ? (
-        <ToolButton
-          label="Unlock to edit"
-          title="Locked. Unlock to edit."
-          icon={Lock}
-          onClick={() => onChange({ locked: false })}
+      {phone ? (
+        <ChipControls
+          key={element.id}
+          element={element}
+          blocked={blocked}
+          onChange={onChange}
+          onRemove={onRemove}
+          onMore={phone.onMore}
         />
       ) : (
-        text && (
-          <>
-            <ToolButton
-              label="Decrease font size"
-              icon={Minus}
-              onClick={() =>
-                onChange({ fontSizeMm: stepFontSize(text.fontSizeMm, -1) })
-              }
-            />
-            <output
-              aria-label="Font size in millimetres"
-              className="min-w-9 text-center text-xs tabular-nums"
-            >
-              {text.fontSizeMm}
-            </output>
-            <ToolButton
-              label="Increase font size"
-              icon={Plus}
-              onClick={() =>
-                onChange({ fontSizeMm: stepFontSize(text.fontSizeMm, 1) })
-              }
-            />
-            <Divider />
-            <ToolButton
-              label="Toggle bold"
-              icon={Bold}
-              pressed={text.bold}
-              onClick={() => onChange({ bold: !text.bold })}
-            />
-            <Divider />
-            {alignments.map(([value, label, Icon]) => (
-              <ToolButton
-                key={value}
-                label={label}
-                icon={Icon}
-                pressed={text.align === value}
-                onClick={() => onChange({ align: value })}
-              />
-            ))}
-          </>
-        )
+        <DesktopControls
+          element={element}
+          blocked={blocked}
+          onChange={onChange}
+          onRemove={onRemove}
+        />
       )}
-      {(locked || text) && <Divider />}
-      <ToolButton
-        label={`Delete ${name}`}
-        title={`Delete ${name}`}
-        icon={Trash2}
-        blockedReason={blocked}
-        onClick={onRemove}
-      />
     </div>
   );
 }

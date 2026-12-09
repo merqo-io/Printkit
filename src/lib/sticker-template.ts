@@ -25,6 +25,14 @@ const boxSchema = z.object({
 const textStyleSchema = boxSchema.extend({
   fontSizeMm: z.number().finite().min(1.5).max(30),
   bold: z.boolean(),
+  // Optional so templates saved before these existed still parse; missing means
+  // not italic, not underlined, black text, no fill.
+  italic: z.boolean().optional(),
+  underline: z.boolean().optional(),
+  // Only pure black or white: the label is thresholded to 1 bit, so a grey
+  // would print as either nothing or a solid block.
+  color: z.enum(["black", "white"]).optional(),
+  fill: z.enum(["none", "black"]).optional(),
   align: z.enum(["left", "center", "right"]),
 });
 
