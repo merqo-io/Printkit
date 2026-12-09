@@ -29,3 +29,14 @@ it("passes PrintKit's name and hides sign-in by default", () => {
     "/dashboard",
   );
 });
+
+it("reserves BackToTop space only when asked", () => {
+  render(<SiteFooter />);
+  expect(footerProps).toHaveBeenLastCalledWith(
+    expect.objectContaining({ reserveBackToTop: false }),
+  );
+  render(<SiteFooter reserveBackToTop />);
+  expect(footerProps).toHaveBeenLastCalledWith(
+    expect.objectContaining({ reserveBackToTop: true }),
+  );
+});

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Moved @merqo/ui to v0.74.0. The footer no longer reserves bottom space for BackToTop unless asked, so it is shorter on phones; the landing page and the Bluetooth printers guide, which render BackToTop, pass `reserveBackToTop`.
+
 ### Fixed
 
 - Label designer: the Text size field in the Editing card is wide enough to show values like 2.3 and 30.0 in full next to the mm suffix, and its number spinner no longer takes space.
