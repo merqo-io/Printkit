@@ -29,28 +29,85 @@ describe("Editing card text styling", () => {
     }
   });
 
-  it("picks text colour and fill, each one Undo step", () => {
+  it("picks text colour and fill from the palette, each one Undo step", () => {
     render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
-    expect(press("Black text")).toBe("true");
-    expect(press("No fill")).toBe("true");
-    click("White text");
-    expect(press("White text")).toBe("true");
-    expect(press("Black fill")).toBe("true");
+    const bar = (kind: string) =>
+      screen.getByTestId(`${kind}-color-bar`).style.backgroundColor;
+    expect(bar("text")).toBe("rgb(0, 0, 0)");
+    expect(press("Fill colour")).toBeNull();
+    click("Text colour");
+    expect(screen.getByRole("group", { name: "Text colour" })).toBeVisible();
+    expect(press("Black")).toBe("true");
+    click("White");
+    expect(bar("text")).toBe("rgb(255, 255, 255)");
+    // Light text is invisible without a block behind it, so the fill follows.
+    expect(bar("fill")).toBe("rgb(0, 0, 0)");
     fireEvent.click(undo());
-    expect(press("Black text")).toBe("true");
-    expect(press("No fill")).toBe("true");
-    click("Black fill");
-    click("White text");
+    expect(bar("text")).toBe("rgb(0, 0, 0)");
+    expect(screen.getByTestId("fill-color-bar").style.backgroundColor).toBe("");
+  });
+
+  it("clears the fill and darkens light text with it", () => {
+    render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
+    click("Text colour");
+    click("White");
+    click("Fill colour");
     click("No fill");
-    expect(press("Black text")).toBe("true");
-    expect(press("No fill")).toBe("true");
-    fireEvent.click(undo());
-    expect(press("White text")).toBe("true");
-    expect(press("Black fill")).toBe("true");
-    expect(screen.getByRole("group", { name: "Text colour" })).toHaveAttribute(
-      "title",
-      expect.stringContaining("1-bit"),
+    expect(screen.getByTestId("text-color-bar").style.backgroundColor).toBe(
+      "rgb(0, 0, 0)",
     );
+    expect(press("No fill")).toBe("true");
+  });
+
+  it("takes a custom colour from the native picker as one Undo step", () => {
+    render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
+    click("Fill colour");
+    const custom = screen.getByLabelText("Custom fill colour");
+    fireEvent.change(custom, { target: { value: "#1a73e8" } });
+    fireEvent.change(custom, { target: { value: "#1a73e9" } });
+    expect(screen.getByTestId("fill-color-bar").style.backgroundColor).toBe(
+      "rgb(26, 115, 233)",
+    );
+    fireEvent.click(undo());
+    expect(screen.getByTestId("fill-color-bar").style.backgroundColor).toBe("");
+  });
+
+  it("keeps text colour and fill apart: A-and-bar versus bucket", () => {
+    render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
+    const text = screen.getByRole("button", { name: "Text colour" });
+    const fill = screen.getByRole("button", { name: "Fill colour" });
+    expect(text.querySelector("svg path")).not.toBeNull();
+    expect(fill.querySelector("svg.lucide-paint-bucket")).not.toBeNull();
+  });
+
+  it("lays the sticker alignment buttons out as two rows of three", () => {
+    render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
+    const grid = screen.getByRole("group", {
+      name: "Align on sticker buttons",
+    });
+    const rows = Array.from(grid.children);
+    expect(rows).toHaveLength(2);
+    for (const row of rows)
+      expect(within(row as HTMLElement).getAllByRole("button")).toHaveLength(3);
+    expect(grid).toHaveTextContent("Horizontal");
+    expect(grid).toHaveTextContent("Vertical");
+  });
+
+  it("allows 1.0 mm text and warns below 1.5 mm", () => {
+    render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
+    const input = screen.getByRole("spinbutton", { name: "Text size" });
+    expect(input).toHaveAttribute("min", "1");
+    expect(screen.queryByText("May not print clearly")).toBeNull();
+    fireEvent.change(input, { target: { value: "1" } });
+    fireEvent.blur(input);
+    expect(input).toHaveValue(1);
+    expect(screen.getByText("May not print clearly")).toBeVisible();
+    fireEvent.change(input, { target: { value: "1.5" } });
+    fireEvent.blur(input);
+    expect(screen.queryByText("May not print clearly")).toBeNull();
+    fireEvent.change(input, { target: { value: "0.9" } });
+    fireEvent.blur(input);
+    expect(input).toHaveValue(1.5);
   });
 
   it("shows the size with one decimal and rounds typed values", () => {

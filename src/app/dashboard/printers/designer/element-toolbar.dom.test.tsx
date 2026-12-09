@@ -96,6 +96,17 @@ describe("element mini-toolbar", () => {
     expect(inToolbar("Toggle bold")).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("toggles italic and underline from the toolbar, each one Undo step", () => {
+    render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
+    for (const name of ["Toggle italic", "Toggle underline"]) {
+      expect(inToolbar(name)).toHaveAttribute("aria-pressed", "false");
+      fireEvent.click(inToolbar(name));
+      expect(inToolbar(name)).toHaveAttribute("aria-pressed", "true");
+      fireEvent.click(undo());
+      expect(inToolbar(name)).toHaveAttribute("aria-pressed", "false");
+    }
+  });
+
   it("changes the text alignment in one Undo step", () => {
     render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
     fireEvent.click(inToolbar("Align text center"));

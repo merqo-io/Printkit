@@ -45,8 +45,21 @@ describe("text style options", () => {
     ).toBe(true);
   });
 
-  it("rejects greys and other fills", () => {
+  it("rejects colour names and malformed hex", () => {
     expect(parse({ color: "grey" }).success).toBe(false);
     expect(parse({ fill: "white" }).success).toBe(false);
+    expect(parse({ color: "#fff" }).success).toBe(false);
+    expect(parse({ fill: "#12345g" }).success).toBe(false);
+  });
+
+  it("accepts any #rrggbb for text colour and fill, and the legacy names", () => {
+    expect(parse({ color: "#1A73e8", fill: "#fbbc04" }).success).toBe(true);
+    expect(parse({ color: "black", fill: "none" }).success).toBe(true);
+    expect(parse({ color: "white", fill: "black" }).success).toBe(true);
+  });
+
+  it("allows 1 mm text and rejects anything smaller", () => {
+    expect(parse({ fontSizeMm: 1 }).success).toBe(true);
+    expect(parse({ fontSizeMm: 0.9 }).success).toBe(false);
   });
 });

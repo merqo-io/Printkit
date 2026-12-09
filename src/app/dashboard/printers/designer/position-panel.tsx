@@ -1,20 +1,10 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import {
   AlignCenter,
-  AlignEndHorizontal,
-  AlignEndVertical,
-  AlignHorizontalJustifyCenter,
   AlignLeft,
   AlignRight,
-  AlignStartHorizontal,
-  AlignStartVertical,
-  AlignVerticalJustifyCenter,
-  Bold,
   ChevronDown,
-  Italic,
-  Underline,
   Trash2,
-  type LucideIcon,
 } from "lucide-react";
 import { InfoTooltip } from "@merqo/ui";
 import { Button, cn } from "@merqo/ui/primitives";
@@ -22,9 +12,23 @@ import {
   CUSTOM_TEXT_MAX_LENGTH,
   type StickerTemplate,
 } from "@/lib/sticker-template";
+import {
+  BLACK_HEX,
+  fillInk,
+  isDarkColor,
+  textInk,
+  toHex,
+} from "@/lib/sticker-color";
 import { NumberField } from "./number-field";
 import { deleteBlockedReason, elementName } from "./element-name";
-import type { StickerAlignment } from "./element-edit";
+import {
+  MAX_FONT_MM,
+  MIN_FONT_MM,
+  type StickerAlignment,
+} from "./element-edit";
+import { AlignGrid } from "./align-grid";
+import { ColorButton, ColorPalette, type ColorKind } from "./color-control";
+import { SmallTextHint, TextStyleButtons } from "./text-style-buttons";
 
 type Element = StickerTemplate["elements"][number];
 type FieldElement = Extract<Element, { kind: "field" | "text" }>;
@@ -38,15 +42,6 @@ const size = [
   ["widthMm", "Width", "Field width (mm)"],
   ["heightMm", "Height", "Field height (mm)"],
 ] as const;
-
-const stickerAlignments: readonly [StickerAlignment, string, LucideIcon][] = [
-  ["left", "Place at left of sticker", AlignStartVertical],
-  ["center", "Center horizontally on sticker", AlignHorizontalJustifyCenter],
-  ["right", "Place at right of sticker", AlignEndVertical],
-  ["top", "Place at top of sticker", AlignStartHorizontal],
-  ["middle", "Center vertically on sticker", AlignVerticalJustifyCenter],
-  ["bottom", "Place at bottom of sticker", AlignEndHorizontal],
-];
 
 const alignments = [
   ["left", "Align left", AlignLeft],
@@ -168,59 +163,33 @@ function TextContent({
   );
 }
 
-function Swatches<T extends string>({
-  label,
-  hint,
-  current,
-  options,
-  disabled,
-  onPick,
-}: {
-  label: string;
-  hint: string;
-  current: T;
-  options: readonly (readonly [T, string, string])[];
-  disabled: boolean;
-  onPick: (value: T) => void;
-}) {
-  return (
-    <div
-      role="group"
-      aria-label={label}
-      title={hint}
-      className="border-input inline-flex overflow-hidden rounded-md border"
-    >
-      {options.map(([value, optionLabel, swatch]) => (
-        <button
-          key={value}
-          type="button"
-          aria-label={optionLabel}
-          title={optionLabel}
-          aria-pressed={current === value}
-          disabled={disabled}
-          onClick={() => onPick(value)}
-          className="focus-visible:ring-ring hover:bg-muted aria-pressed:bg-muted inline-flex size-8 items-center justify-center focus-visible:z-10 focus-visible:ring-2 disabled:opacity-50 aria-pressed:[&>span]:ring-2 aria-pressed:[&>span]:ring-blue-600 pointer-coarse:size-11"
-        >
-          <span
-            aria-hidden="true"
-            className={cn("border-input size-4 rounded-sm border", swatch)}
-          />
-        </button>
-      ))}
-    </div>
-  );
-}
-
-const toggleClass =
-  "focus-visible:ring-ring hover:bg-muted border-input aria-pressed:bg-foreground aria-pressed:text-background inline-flex size-9 shrink-0 items-center justify-center rounded-md border focus-visible:ring-2 disabled:opacity-50 pointer-coarse:size-11";
-
-const styleToggles = [
-  ["bold", "Bold", Bold],
-  ["italic", "Italic", Italic],
-  ["underline", "Underline", Underline],
-] as const;
-
 const round1 = (value: number) => Math.round(value * 10) / 10;
+
+type Change = (values: Partial<Element>, continuing?: boolean) => void;
+
+/**
+ * A light text colour prints white, which is invisible without a dark block
+ * behind it, so the two choices are kept consistent: picking light text turns
+ * the fill on, and clearing the fill turns light text back to black.
+ */
+export function colorChange(
+  element: FieldElement,
+  kind: ColorKind,
+  picked: string | null,
+): Partial<Element> {
+  if (kind === "text") {
+    const color = picked ?? BLACK_HEX;
+    return isDarkColor(color) || fillInk(element.fill) === "black"
+      ? { color }
+      : { color, fill: BLACK_HEX };
+  }
+  if (picked === null || !isDarkColor(picked)) {
+    return textInk(element.color) === "white"
+      ? { fill: picked ?? "none", color: BLACK_HEX }
+      : { fill: picked ?? "none" };
+  }
+  return { fill: picked };
+}
 
 function TextOptions({
   element,
@@ -228,9 +197,18 @@ function TextOptions({
   disabled,
 }: {
   element: FieldElement;
-  onChange: (values: Partial<Element>, continuing?: boolean) => void;
+  onChange: Change;
   disabled: boolean;
 }) {
+  const [palette, setPalette] = useState<ColorKind | null>(null);
+  const paletteId = useId();
+  const textColor = toHex(element.color, BLACK_HEX);
+  const fillColor =
+    element.fill === undefined || element.fill === "none"
+      ? null
+      : toHex(element.fill, BLACK_HEX);
+  const toggle = (kind: ColorKind) =>
+    setPalette((open) => (open === kind ? null : kind));
   return (
     <section aria-label="Text" className="space-y-2">
       {element.kind === "text" && (
@@ -245,11 +223,11 @@ function TextOptions({
         <div className="w-24 shrink-0">
           <NumberField
             label="Text size"
-            min="1.5"
+            min={String(MIN_FONT_MM)}
             step="0.1"
             decimals={1}
             suffix="mm"
-            accepts={(value) => value >= 1.5 && value <= 30}
+            accepts={(value) => value >= MIN_FONT_MM && value <= MAX_FONT_MM}
             value={element.fontSizeMm}
             disabled={disabled}
             onCommit={(value, continuing) =>
@@ -257,21 +235,15 @@ function TextOptions({
             }
           />
         </div>
-        {styleToggles.map(([key, label, Icon]) => (
-          <button
-            key={key}
-            type="button"
-            aria-label={label}
-            title={label}
-            aria-pressed={element[key] === true}
-            disabled={disabled}
-            onClick={() => onChange({ [key]: element[key] !== true })}
-            className={toggleClass}
-          >
-            <Icon aria-hidden="true" className="size-4" />
-          </button>
-        ))}
+        <TextStyleButtons
+          bold={element.bold}
+          italic={element.italic === true}
+          underline={element.underline === true}
+          disabled={disabled}
+          onToggle={(key) => onChange({ [key]: element[key] !== true })}
+        />
       </div>
+      <SmallTextHint sizeMm={element.fontSizeMm} />
       <div className="flex flex-wrap items-center gap-2">
         <div
           role="group"
@@ -295,37 +267,38 @@ function TextOptions({
             </button>
           ))}
         </div>
-        <Swatches
+        <ColorButton
+          kind="text"
           label="Text colour"
-          hint="Black or white only: labels print in 1-bit black and white, so a grey would vanish or print solid."
-          current={element.color ?? "black"}
-          options={[
-            ["black", "Black text", "bg-black"],
-            ["white", "White text", "bg-white"],
-          ]}
+          color={textColor}
+          expanded={palette === "text"}
+          controls={paletteId}
           disabled={disabled}
-          onPick={(color) =>
-            onChange(color === "white" ? { color, fill: "black" } : { color })
-          }
+          onClick={() => toggle("text")}
         />
-        <Swatches
-          label="Fill"
-          hint="A black fill puts a solid block behind the text. White text needs it, so choosing white turns it on."
-          current={element.fill ?? "none"}
-          options={[
-            ["none", "No fill", "bg-white"],
-            ["black", "Black fill", "bg-black"],
-          ]}
+        <ColorButton
+          kind="fill"
+          label="Fill colour"
+          color={fillColor}
+          expanded={palette === "fill"}
+          controls={paletteId}
           disabled={disabled}
-          onPick={(fill) =>
-            onChange(
-              fill === "none" && element.color === "white"
-                ? { fill, color: "black" }
-                : { fill },
-            )
-          }
+          onClick={() => toggle("fill")}
         />
       </div>
+      {palette && (
+        <ColorPalette
+          key={palette}
+          id={paletteId}
+          label={palette === "text" ? "Text colour" : "Fill colour"}
+          value={palette === "text" ? textColor : fillColor}
+          allowNone={palette === "fill"}
+          disabled={disabled}
+          onChange={(picked, continuing) =>
+            onChange(colorChange(element, palette, picked), continuing)
+          }
+        />
+      )}
     </section>
   );
 }
@@ -339,25 +312,7 @@ function AlignOnSticker({
 }) {
   return (
     <Section title="Align on sticker">
-      <div
-        role="group"
-        aria-label="Align on sticker buttons"
-        className="flex flex-wrap gap-1"
-      >
-        {stickerAlignments.map(([value, label, Icon]) => (
-          <button
-            key={value}
-            type="button"
-            aria-label={label}
-            title={label}
-            disabled={disabled}
-            onClick={() => onAlign(value)}
-            className="border-input focus-visible:ring-ring hover:bg-muted inline-flex size-9 items-center justify-center rounded-md border focus-visible:ring-2 disabled:opacity-50 pointer-coarse:size-11"
-          >
-            <Icon aria-hidden="true" className="size-4" />
-          </button>
-        ))}
-      </div>
+      <AlignGrid disabled={disabled} onAlign={onAlign} />
     </Section>
   );
 }
