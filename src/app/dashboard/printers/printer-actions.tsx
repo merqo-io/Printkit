@@ -201,7 +201,7 @@ export function PrinterActions(props: PrinterActionsProps) {
           aria-labelledby={testHeadingId}
           className="space-y-4 border-t pt-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:grid lg:grid-rows-subgrid lg:space-y-0 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6"
         >
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 lg:self-end">
             <h3 id={testHeadingId} className="text-sm font-medium">
               Test this printer
             </h3>
