@@ -17,8 +17,8 @@ export type InfoTopic =
   | "label_width"
   | "monthly_cost"
   | "recommended"
-  | "test-label"
-  | "test-receipt";
+  | "test_label"
+  | "test_receipt";
 
 export const INFO_COPY: Record<InfoTopic, { title: string; body: string }> = {
   ipad_alone: {
@@ -65,11 +65,11 @@ export const INFO_COPY: Record<InfoTopic, { title: string; body: string }> = {
     title: "Recommended",
     body: "Works with just your iPad and costs nothing more after you buy it. Nothing extra to keep charged next to it, and no monthly bill.",
   },
-  "test-label": {
+  test_label: {
     title: "Print test label",
     body: "One sample sticker, using your saved label design.",
   },
-  "test-receipt": {
+  test_receipt: {
     title: "Print test receipt",
     body: "A sample order printed twice: the customer receipt and the kitchen copy.",
   },

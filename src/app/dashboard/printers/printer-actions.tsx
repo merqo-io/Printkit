@@ -55,8 +55,9 @@ const PRIMARY: Record<string, string> = {
 /**
  * One card body per booth printer: the header (booth, status, quiet remove
  * icon), the connector's main task and "More" links on the left, and a single
- * test row whose buttons each carry an (i) saying what they print. Remove printer lives in the
- * header, apart from the status, and still asks before it acts.
+ * test row whose buttons each carry an (i) saying what they print. Remove
+ * printer lives in the header, apart from the status, and still asks before it
+ * acts.
  */
 export function PrinterActions(props: PrinterActionsProps) {
   const router = useRouter();
@@ -210,7 +211,7 @@ export function PrinterActions(props: PrinterActionsProps) {
                   offline={props.offline}
                   offlineNoteId={offlineNoteId}
                 />
-                <InfoButton topic="test-label" />
+                <InfoButton topic="test_label" />
               </div>
             )}
             {tests.receipt && (
@@ -220,7 +221,7 @@ export function PrinterActions(props: PrinterActionsProps) {
                   offline={props.offline}
                   offlineNoteId={offlineNoteId}
                 />
-                <InfoButton topic="test-receipt" />
+                <InfoButton topic="test_receipt" />
               </div>
             )}
           </div>
