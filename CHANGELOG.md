@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Moved @merqo/ui to v0.74.1. Dialog and alert dialog content now default to a `minmax(0,1fr)` grid column, so a wide child can no longer widen the dialog. The print preview dialog image already has `max-w-full`, so nothing clips.
 - Moved @merqo/ui to v0.74.0. The footer no longer reserves bottom space for BackToTop unless asked, so it is shorter on phones; the landing page and the Bluetooth printers guide, which render BackToTop, pass `reserveBackToTop`.
 
 ### Fixed
