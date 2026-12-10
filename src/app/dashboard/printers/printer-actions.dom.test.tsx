@@ -201,10 +201,32 @@ it("disables the test button and says the printer is offline", () => {
   expect(
     screen.getByRole("button", { name: "Print test label" }),
   ).toBeDisabled();
-  expect(screen.getByText(/back online/i)).toBeVisible();
   expect(
     screen.getByRole("button", { name: "Print test label" }),
   ).toHaveAccessibleDescription(/back online/i);
+});
+
+it("puts the offline reason in an info tooltip beside the heading, not inline", () => {
+  render(<PrinterActions {...props} offline />);
+  const heading = screen.getByRole("heading", { name: "Test this printer" });
+  const trigger = screen.getByRole("button", {
+    name: "Why are tests unavailable?",
+  });
+  expect(heading.parentElement).toContainElement(trigger);
+  const note = screen.getByText(/back online/i);
+  expect(note).toHaveClass("sr-only");
+  expect(note.id).not.toBe("");
+  expect(
+    screen.getByRole("button", { name: "Print test label" }),
+  ).toHaveAttribute("aria-describedby", note.id);
+});
+
+it("shows no offline tooltip or note for an online printer", () => {
+  render(<PrinterActions {...props} />);
+  expect(
+    screen.queryByRole("button", { name: "Why are tests unavailable?" }),
+  ).toBeNull();
+  expect(screen.queryByText(/back online/i)).toBeNull();
 });
 
 it("opens the More menu by keyboard, closes on Escape and returns focus", async () => {
@@ -335,6 +357,7 @@ it("explains the disabled tests once when the printer is offline", () => {
   render(<PrinterActions {...props} catalogId="virtual" offline />);
   expect(screen.getAllByText(/back online/)).toHaveLength(1);
   const note = screen.getByText(/back online/);
+  expect(note).toHaveClass("sr-only");
   for (const name of ["Print test label", "Print test receipt"]) {
     const button = screen.getByRole("button", { name });
     expect(button).toBeDisabled();
