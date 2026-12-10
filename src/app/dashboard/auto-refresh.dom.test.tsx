@@ -33,13 +33,13 @@ describe("AutoRefresh", () => {
     expect(refresh).not.toHaveBeenCalled();
   });
 
-  it("refreshes every 30 seconds while visible", () => {
+  it("refreshes every 60 seconds while visible", () => {
     render(<AutoRefresh />);
-    act(() => vi.advanceTimersByTime(29_999));
+    act(() => vi.advanceTimersByTime(59_999));
     expect(refresh).not.toHaveBeenCalled();
     act(() => vi.advanceTimersByTime(1));
     expect(refresh).toHaveBeenCalledTimes(1);
-    act(() => vi.advanceTimersByTime(30_000));
+    act(() => vi.advanceTimersByTime(60_000));
     expect(refresh).toHaveBeenCalledTimes(2);
   });
 

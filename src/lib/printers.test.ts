@@ -56,12 +56,12 @@ beforeEach(() => {
 describe("printerState", () => {
   const now = new Date("2026-09-20T10:00:00.000Z");
 
-  it("is online inside the 60 second window", () => {
-    expect(printerState("2026-09-20T09:59:30.000Z", now)).toBe("online");
+  it("is online inside the 150 second window", () => {
+    expect(printerState("2026-09-20T09:57:45.000Z", now)).toBe("online");
   });
 
   it("is offline outside the window", () => {
-    expect(printerState("2026-09-20T09:58:00.000Z", now)).toBe("offline");
+    expect(printerState("2026-09-20T09:57:00.000Z", now)).toBe("offline");
   });
 
   it("gives the virtual printer a five minute grace window", () => {
