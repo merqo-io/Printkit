@@ -373,3 +373,70 @@ it("puts a labelled remove icon in the header next to the headline", () => {
     screen.getByRole("heading", { name: "Stall" }),
   );
 });
+
+it("lays the actions out as an even two-column grid below md", () => {
+  render(<PrinterActions {...props} />);
+  const row = screen.getByRole("link", { name: "Design label" }).parentElement;
+  expect(row).toHaveClass("grid", "grid-cols-2", "gap-2", "md:flex");
+  for (const el of [
+    screen.getByRole("link", { name: "Printer address" }),
+    screen.getByRole("link", { name: "Design label" }),
+    screen.getByRole("button", { name: "More" }),
+  ]) {
+    expect(el).toHaveClass("max-md:w-full");
+  }
+});
+
+it("spans the last action across both columns when the count is odd", () => {
+  const { unmount } = render(<PrinterActions {...props} />);
+  expect(screen.getByRole("button", { name: "More" })).toHaveClass(
+    "max-md:col-span-2",
+  );
+  unmount();
+  render(
+    <PrinterActions
+      {...props}
+      catalogId="feie-fp-n80wc"
+      connector="vendor_cloud"
+    />,
+  );
+  expect(screen.getByRole("button", { name: "More" })).not.toHaveClass(
+    "max-md:col-span-2",
+  );
+});
+
+it("lays the tests out as a two-column grid with the info button beside each", () => {
+  render(
+    <PrinterActions {...props} catalogId="virtual" connector="cloud_poll" />,
+  );
+  const cell = screen.getByRole("button", {
+    name: "Print test label",
+  }).parentElement!;
+  expect(cell.parentElement).toHaveClass("grid", "grid-cols-2", "gap-2");
+  expect(cell).not.toHaveClass("max-md:col-span-2");
+  expect(cell.className).toContain("max-md:[&>button:first-child]:flex-1");
+  expect(cell).toContainElement(
+    screen.getByRole("button", { name: 'What does "Print test label" mean?' }),
+  );
+});
+
+it("lets a lone test span both columns", () => {
+  render(<PrinterActions {...props} />);
+  expect(
+    screen.getByRole("button", { name: "Print test label" }).parentElement,
+  ).toHaveClass("max-md:col-span-2");
+});
+
+it("wraps each test cell so an outcome message sits under the button and info", async () => {
+  const user = userEvent.setup();
+  m.test.mockResolvedValue({ ok: true, offline: false });
+  render(<PrinterActions {...props} />);
+  const cell = screen.getByRole("button", {
+    name: "Print test label",
+  }).parentElement!;
+  expect(cell).toHaveClass("flex-wrap", "gap-y-2");
+  await user.click(screen.getByRole("button", { name: "Print test label" }));
+  const note = await screen.findByRole("status");
+  expect(cell).toContainElement(note);
+  expect(note).toHaveClass("w-full", "order-last");
+});

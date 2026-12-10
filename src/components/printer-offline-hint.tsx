@@ -43,7 +43,7 @@ export function PrinterOfflineHint({
       {offlineHintText(printer)}{" "}
       <Link
         href={href}
-        className="text-foreground -my-3 inline-block py-3 underline"
+        className="text-foreground -my-3 inline-block py-3 underline max-md:whitespace-nowrap"
       >
         {linkLabel}
       </Link>
