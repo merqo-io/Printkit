@@ -96,9 +96,9 @@ describe("phone editor", () => {
     expect(container.querySelector("[data-designer-phone]")).toBeNull();
     const layout = readFileSync("src/app/dashboard/layout.tsx", "utf8");
     for (const cls of [
-      "max-sm:has-[[data-designer-phone]]:h-dvh",
-      "max-sm:has-[[data-designer-phone]]:min-h-0",
-      "max-sm:has-[[data-designer-phone]]:overflow-y-auto",
+      "max-sm:has-[[data-designer-phone]]:min-h-dvh",
+      "max-sm:group-has-[[data-designer-phone]]/dash:hidden",
+      "max-sm:group-has-[[data-designer-phone]]/dash:py-0",
     ]) {
       expect(layout).toContain(cls);
     }

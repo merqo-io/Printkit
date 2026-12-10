@@ -20,8 +20,8 @@ export default async function DashboardLayout({
 
   return (
     <BridgeProvider vendorId={user.id}>
-      {/* The phone designer marks itself; the wrapper then equals the viewport so the footer and main padding cannot add page scroll. */}
-      <div className="flex min-h-screen flex-col max-sm:has-[[data-designer-phone]]:h-dvh max-sm:has-[[data-designer-phone]]:min-h-0 max-sm:has-[[data-designer-phone]]:overflow-y-auto">
+      {/* The phone designer marks itself; the footer and main padding then drop out so the page is exactly one viewport tall. */}
+      <div className="group/dash flex min-h-screen flex-col max-sm:has-[[data-designer-phone]]:min-h-dvh">
         <div className="contents print:hidden">
           <DashboardNav
             signOut={signOutAction}
@@ -29,10 +29,10 @@ export default async function DashboardLayout({
             avatarUrl={avatarUrl}
           />
         </div>
-        <main className="mx-auto w-full max-w-7xl flex-1 px-5 py-7">
+        <main className="mx-auto w-full max-w-7xl flex-1 px-5 py-7 max-sm:group-has-[[data-designer-phone]]/dash:py-0">
           {children}
         </main>
-        <div className="contents print:hidden">
+        <div className="contents print:hidden max-sm:group-has-[[data-designer-phone]]/dash:hidden">
           <SiteFooter />
         </div>
       </div>

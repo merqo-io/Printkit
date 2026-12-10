@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- Label designer on phones no longer scrolls the page: the dashboard wrapper is exactly the viewport height while the designer is open, so the footer and padding below the editor no longer add scroll.
+- Label designer on phones no longer scrolls the page: the footer and main padding are dropped while the designer is open, so the page is exactly one viewport tall.
 
 ### Changed
 
