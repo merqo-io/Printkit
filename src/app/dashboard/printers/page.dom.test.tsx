@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
@@ -109,18 +108,8 @@ it.each([
     );
   }
   expect(screen.getByRole("button", { name: "Remove printer" })).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: "More" }));
-  expect(
-    await screen.findByRole("menuitem", { name: "Use a different printer" }),
-  ).toBeTruthy();
-  expect(
-    screen.queryByRole("menuitem", { name: "View setup steps" }),
-  ).toBeNull();
-  expect(screen.queryByRole("menuitem", { name: "Design label" })).toBeNull();
-  expect(screen.queryByRole("menuitem", { name: "Remove printer" })).toBeNull();
-  expect(
-    screen.getByRole("menuitem", { name: "Use a different printer" }),
-  ).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Change printer" })).toBeTruthy();
+  expect(screen.queryByRole("menuitem")).toBeNull();
 });
 it("explains booths come from QKit and links to add one", async () => {
   vi.stubEnv("NEXT_PUBLIC_QKIT_URL", "https://qkit.test");

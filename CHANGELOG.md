@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Printers: the "More" menu on each printer card, which held a single item, is now a direct "Change printer" button, and on phones each test button gets its own full-width row with normal padding and its (i) beside it. Tablet and desktop layouts are unchanged.
 - Printers: tidier printer card on phones. The action buttons and test buttons sit in even two-column grids (an odd last button spans both columns, each test keeps its (i) beside it), long booth and printer names truncate instead of pushing the remove icon, and the "View setup steps" link no longer breaks mid-phrase. Tablet and desktop are unchanged.
 - Printers: the offline note in "Test this printer" is now an (i) tooltip beside the heading, and on wide screens the action buttons line up with the test buttons.
 - CI: the mutation check skips staging -> main promote PRs and no longer fails on a 10-minute cap for large lib diffs; `staging-sync` now opens a "sync main into staging" PR when main and staging diverge.
