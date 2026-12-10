@@ -10,7 +10,6 @@ export function DesignerToolbar({
   onResize,
   canSave,
   printer,
-  onMatch,
   saving,
   rendering,
   printing,
@@ -28,7 +27,6 @@ export function DesignerToolbar({
   onResize: (value: StickerTemplate) => void;
   canSave: boolean;
   printer?: DesignerPrinter;
-  onMatch?: () => void;
   saving: boolean;
   rendering: boolean;
   printing: boolean;
@@ -48,7 +46,7 @@ export function DesignerToolbar({
       <div
         role="toolbar"
         aria-label="Label design"
-        className="bg-card flex min-w-0 shrink-0 items-center gap-2 rounded-xl border px-3 py-2 shadow-sm"
+        className="flex min-w-0 shrink-0 items-center gap-2"
       >
         <HistoryButtons
           labelled
@@ -81,12 +79,7 @@ export function DesignerToolbar({
       aria-label="Label design"
       className="bg-card flex min-w-0 shrink-0 flex-col gap-3 rounded-xl border px-3 py-3 shadow-sm sm:flex-row sm:flex-wrap sm:items-start sm:gap-x-4 sm:px-4"
     >
-      <StickerSize
-        template={template}
-        onChange={onResize}
-        printer={printer}
-        onMatch={onMatch}
-      />
+      <StickerSize template={template} onChange={onResize} printer={printer} />
       <div className="flex min-w-0 flex-wrap items-center gap-1 sm:flex-1 sm:basis-96 sm:gap-2">
         {divider}
         <HistoryButtons canUndo={canUndo} onUndo={onUndo} onReset={onReset} />

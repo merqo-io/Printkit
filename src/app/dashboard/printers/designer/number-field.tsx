@@ -19,6 +19,7 @@ export function NumberField({
   accepts = () => true,
   disabled = false,
   suffix,
+  describedBy,
   onCommit,
 }: {
   label: string;
@@ -32,6 +33,7 @@ export function NumberField({
   disabled?: boolean;
   /** Unit shown inside the field, for sighted users only; the label carries it for others. */
   suffix?: string;
+  describedBy?: string;
   onCommit: (value: number, continuing: boolean) => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
@@ -61,6 +63,7 @@ export function NumberField({
   const input = (
     <input
       aria-label={label}
+      aria-describedby={describedBy}
       type="number"
       step={step}
       min={min}

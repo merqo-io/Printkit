@@ -23,9 +23,15 @@ export function usePhone() {
   return useSyncExternalStore(subscribe, snapshot, () => false);
 }
 
+/** The field sheets the chip's More menu can ask the bottom bar to open. */
+export type FieldSheet = "textStyle" | "textColor" | "position";
+
+/** `count` changes on every request, so asking for the same sheet twice still reaches the bar. */
+export type SheetRequest = { sheet: FieldSheet | null; count: number };
+
 /** Set by the designer on phones; the floating element toolbar then renders as a small chip. */
 export const PhoneChipContext = createContext<{
-  onMore: () => void;
+  openSheet: (sheet: FieldSheet) => void;
 } | null>(null);
 
 /** Keeps phone-only conditionals out of the designer's own branching. */
@@ -33,14 +39,22 @@ export const byPhone = <T>(phone: boolean, onPhone: T, otherwise: T) =>
   phone ? onPhone : otherwise;
 
 /**
- * Phone flag, the chip context value, and a counter the bottom bar watches
- * so the chip's More button can open the selected field's sheet.
+ * Phone flag, the chip context value, and the latest sheet request the bottom
+ * bar watches so the chip's More menu can open a field's sheet.
  */
 export function usePhoneEditor() {
   const phone = usePhone();
-  const [moreSignal, setMoreSignal] = useState(0);
-  const chip = phone ? { onMore: () => setMoreSignal((n) => n + 1) } : null;
-  return { phone, moreSignal, chip };
+  const [sheetRequest, setSheetRequest] = useState<SheetRequest>({
+    sheet: null,
+    count: 0,
+  });
+  const chip = phone
+    ? {
+        openSheet: (sheet: FieldSheet) =>
+          setSheetRequest((last) => ({ sheet, count: last.count + 1 })),
+      }
+    : null;
+  return { phone, sheetRequest, chip };
 }
 
 /** Taps on the bare canvas (not a field) clear the selection on phones, like Canva. */

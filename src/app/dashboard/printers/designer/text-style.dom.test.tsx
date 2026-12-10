@@ -14,7 +14,7 @@ import { StickerDesigner } from "./sticker-designer";
 const undo = () => screen.getByRole("button", { name: "Undo" });
 const press = (name: string) =>
   screen.getByRole("button", { name }).getAttribute("aria-pressed");
-const click = (name: string) =>
+const click = (name: string | RegExp) =>
   fireEvent.click(screen.getByRole("button", { name }));
 
 describe("Editing card text styling", () => {
@@ -29,28 +29,122 @@ describe("Editing card text styling", () => {
     }
   });
 
-  it("picks text colour and fill, each one Undo step", () => {
+  it("picks text colour and fill from the palette, each one Undo step", () => {
     render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
-    expect(press("Black text")).toBe("true");
-    expect(press("No fill")).toBe("true");
-    click("White text");
-    expect(press("White text")).toBe("true");
-    expect(press("Black fill")).toBe("true");
-    fireEvent.click(undo());
-    expect(press("Black text")).toBe("true");
-    expect(press("No fill")).toBe("true");
-    click("Black fill");
-    click("White text");
-    click("No fill");
-    expect(press("Black text")).toBe("true");
-    expect(press("No fill")).toBe("true");
-    fireEvent.click(undo());
-    expect(press("White text")).toBe("true");
-    expect(press("Black fill")).toBe("true");
-    expect(screen.getByRole("group", { name: "Text colour" })).toHaveAttribute(
-      "title",
-      expect.stringContaining("1-bit"),
+    const bar = (kind: string) =>
+      screen.getByTestId(`${kind}-color-bar`).style.backgroundColor;
+    expect(bar("text")).toBe("rgb(0, 0, 0)");
+    expect(bar("fill")).toBe("");
+    click(/^Text colour #000000, prints black$/);
+    const palette = screen.getByRole("group", { name: "Text colour" });
+    expect(within(palette).getByText("Prints black.")).toBeVisible();
+    expect(press("Black")).toBe("true");
+    click("White");
+    expect(bar("text")).toBe("rgb(255, 255, 255)");
+    // Light text is invisible without a block behind it, so the fill follows, and says so.
+    expect(bar("fill")).toBe("rgb(0, 0, 0)");
+    expect(palette).toHaveTextContent(
+      "Added a black fill so white text shows.",
     );
+    expect(palette).toHaveTextContent("Prints white on a black block.");
+    fireEvent.click(undo());
+    expect(bar("text")).toBe("rgb(0, 0, 0)");
+    expect(bar("fill")).toBe("");
+  });
+
+  it("clears the fill and darkens light text with it, saying so", () => {
+    render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
+    click(/^Text colour /);
+    click("White");
+    click(/^Fill colour /);
+    click("No fill");
+    expect(screen.getByTestId("text-color-bar").style.backgroundColor).toBe(
+      "rgb(0, 0, 0)",
+    );
+    expect(press("No fill")).toBe("true");
+    expect(
+      screen.getByRole("group", { name: "Fill colour" }),
+    ).toHaveTextContent("Text turned black");
+  });
+
+  it("offers only dark fill presets and calls light fills out", () => {
+    render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
+    click(/^Fill colour /);
+    const palette = screen.getByRole("group", { name: "Fill colour" });
+    for (const name of ["Black", "Red", "Blue"])
+      expect(within(palette).getByRole("button", { name })).toBeVisible();
+    for (const name of ["White", "Yellow", "Orange", "Light grey"])
+      expect(within(palette).queryByRole("button", { name })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Custom fill colour"), {
+      target: { value: "#ffee00" },
+    });
+    expect(palette).toHaveTextContent("This fill prints nothing.");
+  });
+
+  it("takes a custom colour from the native picker live, as one Undo step", () => {
+    render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
+    click(/^Fill colour /);
+    const custom = screen.getByLabelText("Custom fill colour");
+    fireEvent.change(custom, { target: { value: "#1a73e8" } });
+    expect(
+      screen.getByRole("group", { name: "Fill colour" }),
+    ).toHaveTextContent("Prints a black block.");
+    fireEvent.change(custom, { target: { value: "#1a73e9" } });
+    expect(screen.getByTestId("fill-color-bar").style.backgroundColor).toBe(
+      "rgb(26, 115, 233)",
+    );
+    expect(
+      screen.getByRole("button", {
+        name: "Fill colour #1a73e9, prints a black block",
+      }),
+    ).toBeVisible();
+    fireEvent.click(undo());
+    expect(screen.getByTestId("fill-color-bar").style.backgroundColor).toBe("");
+  });
+
+  it("keeps text colour and fill apart: A-and-bar versus bucket", () => {
+    render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
+    const text = screen.getByRole("button", { name: /^Text colour / });
+    const fill = screen.getByRole("button", { name: /^Fill colour / });
+    expect(text.querySelector("svg path")).not.toBeNull();
+    expect(fill.querySelector("svg.lucide-paint-bucket")).not.toBeNull();
+  });
+
+  it("lays the sticker alignment buttons out as two labelled rows of three", () => {
+    render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
+    const grid = screen.getByRole("group", { name: "Align on sticker" });
+    for (const name of ["Horizontal", "Vertical"]) {
+      const row = within(grid).getByRole("group", { name });
+      expect(within(row).getAllByRole("button")).toHaveLength(3);
+    }
+    expect(
+      screen.getByRole("group", { name: "Text alignment" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Text", level: 3 }),
+    ).toBeVisible();
+  });
+
+  it("allows 1.0 mm text and warns below 1.5 mm", () => {
+    render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
+    const input = screen.getByRole("spinbutton", { name: "Text size" });
+    const hint = "Under 1.5 mm may not print clearly.";
+    expect(input).toHaveAttribute("min", "1");
+    expect(input).toHaveAttribute("aria-describedby", "small-text-hint");
+    const region = document.getElementById("small-text-hint");
+    expect(region).toHaveAttribute("role", "status");
+    expect(region).toHaveTextContent("");
+    fireEvent.change(input, { target: { value: "1" } });
+    fireEvent.blur(input);
+    expect(input).toHaveValue(1);
+    expect(document.getElementById("small-text-hint")).toBe(region);
+    expect(region).toHaveTextContent(hint);
+    fireEvent.change(input, { target: { value: "1.5" } });
+    fireEvent.blur(input);
+    expect(region).toHaveTextContent("");
+    fireEvent.change(input, { target: { value: "0.9" } });
+    fireEvent.blur(input);
+    expect(input).toHaveValue(1.5);
   });
 
   it("shows the size with one decimal and rounds typed values", () => {

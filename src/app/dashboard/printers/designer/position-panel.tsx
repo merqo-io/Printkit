@@ -1,33 +1,27 @@
-import { useId, useRef, useState, type ReactNode } from "react";
-import {
-  AlignCenter,
-  AlignEndHorizontal,
-  AlignEndVertical,
-  AlignHorizontalJustifyCenter,
-  AlignLeft,
-  AlignRight,
-  AlignStartHorizontal,
-  AlignStartVertical,
-  AlignVerticalJustifyCenter,
-  Bold,
-  ChevronDown,
-  Italic,
-  Underline,
-  Trash2,
-  type LucideIcon,
-} from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
+import { ChevronDown, Minus, Plus, Trash2 } from "lucide-react";
 import { InfoTooltip } from "@merqo/ui";
 import { Button, cn } from "@merqo/ui/primitives";
-import {
-  CUSTOM_TEXT_MAX_LENGTH,
-  type StickerTemplate,
-} from "@/lib/sticker-template";
+import { type StickerTemplate } from "@/lib/sticker-template";
 import { NumberField } from "./number-field";
 import { deleteBlockedReason, elementName } from "./element-name";
-import type { StickerAlignment } from "./element-edit";
+import {
+  MAX_FONT_MM,
+  MIN_FONT_MM,
+  stepFontSize,
+  type StickerAlignment,
+} from "./element-edit";
+import { TextContent } from "./text-content";
+import type { Change, FieldElement } from "./text-colour-controls";
+import { AlignGrid } from "./align-grid";
+import { ColorControls, AlignButtons } from "./text-colour-controls";
+import {
+  SMALL_TEXT_HINT_ID,
+  SmallTextHint,
+  TextStyleButtons,
+} from "./text-style-buttons";
 
 type Element = StickerTemplate["elements"][number];
-type FieldElement = Extract<Element, { kind: "field" | "text" }>;
 
 const position = [
   ["xMm", "X", "Left (mm)"],
@@ -39,30 +33,29 @@ const size = [
   ["heightMm", "Height", "Field height (mm)"],
 ] as const;
 
-const stickerAlignments: readonly [StickerAlignment, string, LucideIcon][] = [
-  ["left", "Place at left of sticker", AlignStartVertical],
-  ["center", "Center horizontally on sticker", AlignHorizontalJustifyCenter],
-  ["right", "Place at right of sticker", AlignEndVertical],
-  ["top", "Place at top of sticker", AlignStartHorizontal],
-  ["middle", "Center vertically on sticker", AlignVerticalJustifyCenter],
-  ["bottom", "Place at bottom of sticker", AlignEndHorizontal],
-];
-
-const alignments = [
-  ["left", "Align left", AlignLeft],
-  ["center", "Align center", AlignCenter],
-  ["right", "Align right", AlignRight],
-] as const;
-
 export type BoxAccepts = (
   key: "xMm" | "yMm" | "widthMm" | "heightMm",
   value: number,
 ) => boolean;
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({
+  title,
+  hideTitle = false,
+  children,
+}: {
+  title: string;
+  /** For a panel whose sheet title already names it. */
+  hideTitle?: boolean;
+  children: ReactNode;
+}) {
   return (
     <section aria-label={title} className="space-y-2">
-      <h3 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+      <h3
+        className={cn(
+          "text-muted-foreground text-xs font-semibold tracking-wide uppercase",
+          hideTitle && "sr-only",
+        )}
+      >
         {title}
       </h3>
       {children}
@@ -97,6 +90,7 @@ function NumberFields({
             value={selected[key]}
             disabled={disabled}
             suffix="mm"
+            describedBy={SMALL_TEXT_HINT_ID}
             accepts={(value) => accepts(key, value)}
             onCommit={(value, continuing) =>
               onChange({ [key]: value }, continuing)
@@ -108,131 +102,34 @@ function NumberFields({
   );
 }
 
-/**
- * Keeps the typed text as a draft and only reports it while it is valid, so an
- * empty or over-long entry never reaches the schema; the previous text stays.
- */
-function textProblem(text: string): string {
-  if (text.trim().length === 0) return "Enter at least 1 character.";
-  return /\p{Cc}/u.test(text)
-    ? "Line breaks and control characters are not allowed."
-    : "";
-}
-
-function TextContent({
-  value,
-  disabled,
-  onChange,
-}: {
-  value: string;
-  disabled: boolean;
-  onChange: (values: Partial<Element>, continuing?: boolean) => void;
-}) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const reported = useRef(false);
-  const text = draft ?? value;
-  const problem = textProblem(text);
-  return (
-    <div>
-      <input
-        aria-label="Text content"
-        type="text"
-        value={text}
-        maxLength={CUSTOM_TEXT_MAX_LENGTH}
-        disabled={disabled}
-        aria-invalid={Boolean(problem)}
-        aria-describedby="text-content-hint"
-        onChange={(event) => {
-          const next = event.target.value;
-          setDraft(next);
-          if (textProblem(next)) return;
-          onChange({ text: next }, reported.current);
-          reported.current = true;
-        }}
-        onBlur={() => {
-          setDraft(null);
-          reported.current = false;
-        }}
-        className="border-input bg-background w-full rounded-md border px-3 py-2 disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:min-h-11"
-      />
-      <p
-        id="text-content-hint"
-        className="text-muted-foreground mt-1 flex justify-between text-xs"
-      >
-        <span role={problem ? "alert" : undefined}>{problem}</span>
-        <span>
-          {text.length}/{CUSTOM_TEXT_MAX_LENGTH}
-        </span>
-      </p>
-    </div>
-  );
-}
-
-function Swatches<T extends string>({
-  label,
-  hint,
-  current,
-  options,
-  disabled,
-  onPick,
-}: {
-  label: string;
-  hint: string;
-  current: T;
-  options: readonly (readonly [T, string, string])[];
-  disabled: boolean;
-  onPick: (value: T) => void;
-}) {
-  return (
-    <div
-      role="group"
-      aria-label={label}
-      title={hint}
-      className="border-input inline-flex overflow-hidden rounded-md border"
-    >
-      {options.map(([value, optionLabel, swatch]) => (
-        <button
-          key={value}
-          type="button"
-          aria-label={optionLabel}
-          title={optionLabel}
-          aria-pressed={current === value}
-          disabled={disabled}
-          onClick={() => onPick(value)}
-          className="focus-visible:ring-ring hover:bg-muted aria-pressed:bg-muted inline-flex size-8 items-center justify-center focus-visible:z-10 focus-visible:ring-2 disabled:opacity-50 aria-pressed:[&>span]:ring-2 aria-pressed:[&>span]:ring-blue-600 pointer-coarse:size-11"
-        >
-          <span
-            aria-hidden="true"
-            className={cn("border-input size-4 rounded-sm border", swatch)}
-          />
-        </button>
-      ))}
-    </div>
-  );
-}
-
-const toggleClass =
-  "focus-visible:ring-ring hover:bg-muted border-input aria-pressed:bg-foreground aria-pressed:text-background inline-flex size-9 shrink-0 items-center justify-center rounded-md border focus-visible:ring-2 disabled:opacity-50 pointer-coarse:size-11";
-
-const styleToggles = [
-  ["bold", "Bold", Bold],
-  ["italic", "Italic", Italic],
-  ["underline", "Underline", Underline],
-] as const;
-
 const round1 = (value: number) => Math.round(value * 10) / 10;
+
+const stepButton =
+  "border-input hover:bg-muted focus-visible:ring-ring inline-flex size-9 shrink-0 items-center justify-center rounded-md border focus-visible:ring-2 disabled:opacity-50 pointer-coarse:size-11";
 
 function TextOptions({
   element,
   onChange,
   disabled,
+  stepper = false,
 }: {
   element: FieldElement;
-  onChange: (values: Partial<Element>, continuing?: boolean) => void;
+  onChange: Change;
   disabled: boolean;
+  /** The phone sheet: size steppers and its own B/I/U row, no heading above the sheet's title. */
+  stepper?: boolean;
 }) {
+  const styleButtons = (
+    <TextStyleButtons
+      bold={element.bold}
+      italic={element.italic === true}
+      underline={element.underline === true}
+      disabled={disabled}
+      onToggle={(key) => onChange({ [key]: element[key] !== true })}
+    />
+  );
   return (
-    <section aria-label="Text" className="space-y-2">
+    <Section title="Text" hideTitle={stepper}>
       {element.kind === "text" && (
         <TextContent
           key={element.id}
@@ -242,14 +139,33 @@ function TextOptions({
         />
       )}
       <div className="flex flex-wrap items-center gap-2">
+        {stepper && (
+          <span aria-hidden="true" className="text-sm font-medium">
+            Size
+          </span>
+        )}
+        {stepper && (
+          <button
+            type="button"
+            aria-label="Decrease font size"
+            disabled={disabled || element.fontSizeMm <= MIN_FONT_MM}
+            onClick={() =>
+              onChange({ fontSizeMm: stepFontSize(element.fontSizeMm, -1) })
+            }
+            className={stepButton}
+          >
+            <Minus aria-hidden="true" className="size-4" />
+          </button>
+        )}
         <div className="w-24 shrink-0">
           <NumberField
             label="Text size"
-            min="1.5"
+            min={String(MIN_FONT_MM)}
             step="0.1"
             decimals={1}
             suffix="mm"
-            accepts={(value) => value >= 1.5 && value <= 30}
+            describedBy={SMALL_TEXT_HINT_ID}
+            accepts={(value) => value >= MIN_FONT_MM && value <= MAX_FONT_MM}
             value={element.fontSizeMm}
             disabled={disabled}
             onCommit={(value, continuing) =>
@@ -257,76 +173,38 @@ function TextOptions({
             }
           />
         </div>
-        {styleToggles.map(([key, label, Icon]) => (
+        {stepper && (
           <button
-            key={key}
             type="button"
-            aria-label={label}
-            title={label}
-            aria-pressed={element[key] === true}
-            disabled={disabled}
-            onClick={() => onChange({ [key]: element[key] !== true })}
-            className={toggleClass}
+            aria-label="Increase font size"
+            disabled={disabled || element.fontSizeMm >= MAX_FONT_MM}
+            onClick={() =>
+              onChange({ fontSizeMm: stepFontSize(element.fontSizeMm, 1) })
+            }
+            className={stepButton}
           >
-            <Icon aria-hidden="true" className="size-4" />
+            <Plus aria-hidden="true" className="size-4" />
           </button>
-        ))}
+        )}
+        {!stepper && styleButtons}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <div
-          role="group"
-          aria-label="Alignment"
-          className="border-input inline-flex overflow-hidden rounded-md border"
-        >
-          {alignments.map(([value, label, Icon]) => (
-            <button
-              key={value}
-              type="button"
-              aria-label={label}
-              aria-pressed={element.align === value}
-              disabled={disabled}
-              onClick={() => onChange({ align: value })}
-              className={cn(
-                "focus-visible:ring-ring inline-flex size-8 items-center justify-center focus-visible:z-10 focus-visible:ring-2 pointer-coarse:size-11",
-                "hover:bg-muted aria-pressed:bg-foreground aria-pressed:text-background disabled:opacity-50",
-              )}
-            >
-              <Icon aria-hidden="true" className="size-4" />
-            </button>
-          ))}
-        </div>
-        <Swatches
-          label="Text colour"
-          hint="Black or white only: labels print in 1-bit black and white, so a grey would vanish or print solid."
-          current={element.color ?? "black"}
-          options={[
-            ["black", "Black text", "bg-black"],
-            ["white", "White text", "bg-white"],
-          ]}
-          disabled={disabled}
-          onPick={(color) =>
-            onChange(color === "white" ? { color, fill: "black" } : { color })
-          }
-        />
-        <Swatches
-          label="Fill"
-          hint="A black fill puts a solid block behind the text. White text needs it, so choosing white turns it on."
-          current={element.fill ?? "none"}
-          options={[
-            ["none", "No fill", "bg-white"],
-            ["black", "Black fill", "bg-black"],
-          ]}
-          disabled={disabled}
-          onPick={(fill) =>
-            onChange(
-              fill === "none" && element.color === "white"
-                ? { fill, color: "black" }
-                : { fill },
-            )
-          }
-        />
-      </div>
-    </section>
+      {stepper && (
+        <div className="flex flex-wrap items-center gap-2">{styleButtons}</div>
+      )}
+      <SmallTextHint sizeMm={element.fontSizeMm} />
+      <ColorControls
+        element={element}
+        onChange={onChange}
+        disabled={disabled}
+        leading={
+          <AlignButtons
+            value={element.align}
+            disabled={disabled}
+            onChange={onChange}
+          />
+        }
+      />
+    </Section>
   );
 }
 
@@ -339,25 +217,7 @@ function AlignOnSticker({
 }) {
   return (
     <Section title="Align on sticker">
-      <div
-        role="group"
-        aria-label="Align on sticker buttons"
-        className="flex flex-wrap gap-1"
-      >
-        {stickerAlignments.map(([value, label, Icon]) => (
-          <button
-            key={value}
-            type="button"
-            aria-label={label}
-            title={label}
-            disabled={disabled}
-            onClick={() => onAlign(value)}
-            className="border-input focus-visible:ring-ring hover:bg-muted inline-flex size-9 items-center justify-center rounded-md border focus-visible:ring-2 disabled:opacity-50 pointer-coarse:size-11"
-          >
-            <Icon aria-hidden="true" className="size-4" />
-          </button>
-        ))}
-      </div>
+      <AlignGrid disabled={disabled} onAlign={onAlign} />
     </Section>
   );
 }
@@ -420,6 +280,74 @@ function PositionAndSize({
         />
       </div>
     </section>
+  );
+}
+
+/** The phone sheet for a text field's look: size, B/I/U, alignment, colour and fill. */
+export function TextStylePanel({
+  element,
+  onChange,
+}: {
+  element: FieldElement;
+  onChange: Change;
+}) {
+  return (
+    <TextOptions
+      element={element}
+      onChange={onChange}
+      disabled={Boolean(element.locked)}
+      stepper
+    />
+  );
+}
+
+/**
+ * The phone sheet for where a field sits: snapping to the sticker's edges and
+ * centre, then exact numbers. Both live in one sheet so "Position" is one idea.
+ */
+export function PositionSheetPanel({
+  selected,
+  accepts,
+  onChange,
+  onAlign,
+}: {
+  selected: Element;
+  accepts: BoxAccepts;
+  onChange: Change;
+  onAlign: (alignment: StickerAlignment) => void;
+}) {
+  const locked = Boolean(selected.locked);
+  return (
+    <div className="space-y-4">
+      {locked && (
+        <p className="text-muted-foreground text-xs">
+          This layer is locked. Unlock it in the Layers list to edit it.
+        </p>
+      )}
+      <Section title="Snap to sticker">
+        <AlignGrid disabled={locked} onAlign={onAlign} />
+      </Section>
+      <Section title="Exact position and size">
+        <p className="text-muted-foreground text-xs">
+          X and Y are the distance from the top-left corner of the sticker, in
+          mm.
+        </p>
+        <NumberFields
+          rows={position}
+          disabled={locked}
+          selected={selected}
+          accepts={accepts}
+          onChange={onChange}
+        />
+        <NumberFields
+          rows={size}
+          disabled={locked}
+          selected={selected}
+          accepts={accepts}
+          onChange={onChange}
+        />
+      </Section>
+    </div>
   );
 }
 

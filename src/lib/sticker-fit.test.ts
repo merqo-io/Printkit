@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fitTemplateToSize } from "./sticker-fit";
 import {
   defaultStickerTemplate,
+  MIN_FONT_MM,
   stickerTemplateSchema,
   type StickerTemplate,
 } from "./sticker-template";
@@ -38,11 +39,27 @@ describe("fitTemplateToSize", () => {
     );
   });
 
+  it("floors at 1 mm, not 1.5 mm", () => {
+    const tiny = fitTemplateToSize(
+      {
+        ...defaultStickerTemplate,
+        elements: [
+          { ...defaultStickerTemplate.elements[0], fontSizeMm: 1.2 },
+        ] as StickerTemplate["elements"],
+      },
+      20,
+      4,
+    );
+    const only = tiny.elements[0];
+    expect(only.kind === "field" && only.fontSizeMm).toBeLessThan(1.5);
+    expect(only.kind === "field" && only.fontSizeMm).toBeGreaterThanOrEqual(1);
+  });
+
   it("clamps font size to the schema minimum and maximum", () => {
     const small = fitTemplateToSize(defaultStickerTemplate, 20, 20);
     for (const element of small.elements)
       if (element.kind === "field")
-        expect(element.fontSizeMm).toBeGreaterThanOrEqual(1.5);
+        expect(element.fontSizeMm).toBeGreaterThanOrEqual(MIN_FONT_MM);
     const big = fitTemplateToSize(
       {
         ...defaultStickerTemplate,

@@ -35,8 +35,8 @@ describe("stepFontSize", () => {
   });
 
   it("stops at the schema limits", () => {
-    expect(stepFontSize(30, 1)).toBe(30);
-    expect(stepFontSize(1.5, -1)).toBe(1.5);
+    expect(stepFontSize(30, 1)).toBeCloseTo(30, 5);
+    expect(stepFontSize(1, -1)).toBeCloseTo(1, 5);
   });
 });
 
