@@ -312,6 +312,17 @@ describe("phone editor", () => {
           within(menu).queryByRole("menuitemradio", { name }),
       ).toBeTruthy();
     }
+    for (const name of [
+      "Align text left",
+      "Align text center",
+      "Align text right",
+    ]) {
+      expect(
+        within(menu)
+          .getByRole("menuitemradio", { name })
+          .querySelector("svg.lucide"),
+      ).toBeTruthy();
+    }
     await user.click(
       within(menu).getByRole("menuitem", { name: "Text style" }),
     );
