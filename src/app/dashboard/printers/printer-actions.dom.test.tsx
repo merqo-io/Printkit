@@ -285,7 +285,7 @@ it("returns focus to More after cancelling Use a different printer", async () =>
   );
 });
 
-it("offers only the label test on a label printer and says what it prints", () => {
+it("offers only the label test on a label printer, described in a tooltip", () => {
   render(<PrinterActions {...props} />);
   expect(
     screen.getByRole("button", { name: "Print test label" }),
@@ -293,7 +293,10 @@ it("offers only the label test on a label printer and says what it prints", () =
   expect(
     screen.queryByRole("button", { name: "Print test receipt" }),
   ).toBeNull();
-  expect(screen.getByText(/One sample sticker/)).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: 'What does "Print test label" mean?' }),
+  ).toBeVisible();
+  expect(screen.queryByText(/One sample sticker/)).toBeNull();
 });
 
 it("offers only the receipt test on a receipt printer", () => {
@@ -309,8 +312,13 @@ it("offers only the receipt test on a receipt printer", () => {
   ).toBeVisible();
   expect(screen.queryByRole("button", { name: "Print test label" })).toBeNull();
   expect(
-    screen.getByText(/customer receipt and the kitchen copy/),
+    screen.getByRole("button", {
+      name: 'What does "Print test receipt" mean?',
+    }),
   ).toBeVisible();
+  expect(
+    screen.queryByText(/customer receipt and the kitchen copy/),
+  ).toBeNull();
 });
 
 it("offers both tests on the virtual printer", () => {

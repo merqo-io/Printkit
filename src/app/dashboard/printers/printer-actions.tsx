@@ -15,6 +15,7 @@ import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { removePrinter } from "./actions";
 import { getCatalogEntry } from "@/lib/printer-catalog";
+import { InfoButton } from "@/components/info-button";
 import { BridgeConnect } from "../bridge/bridge-connect";
 import { TestPrintButton } from "./test-print-button";
 import { TestReceiptButton } from "./test-receipt-button";
@@ -51,21 +52,10 @@ const PRIMARY: Record<string, string> = {
   vendor_cloud: "Edit serial and key",
 };
 
-function TestRow({ help, children }: { help: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      {children}
-      <p className="text-muted-foreground min-w-0 flex-1 basis-48 text-sm">
-        {help}
-      </p>
-    </div>
-  );
-}
-
 /**
  * One card body per booth printer: the header (booth, status, quiet remove
  * icon), the connector's main task and "More" links on the left, and a single
- * test cluster that says what each test prints. Remove printer lives in the
+ * test row whose buttons each carry an (i) saying what they print. Remove printer lives in the
  * header, apart from the status, and still asks before it acts.
  */
 export function PrinterActions(props: PrinterActionsProps) {
@@ -212,24 +202,28 @@ export function PrinterActions(props: PrinterActionsProps) {
               Tests are available once the printer is back online.
             </p>
           )}
-          {tests.label && (
-            <TestRow help="One sample sticker, using your saved label design.">
-              <TestPrintButton
-                locationId={props.locationId}
-                offline={props.offline}
-                offlineNoteId={offlineNoteId}
-              />
-            </TestRow>
-          )}
-          {tests.receipt && (
-            <TestRow help="A sample order printed twice: the customer receipt and the kitchen copy.">
-              <TestReceiptButton
-                locationId={props.locationId}
-                offline={props.offline}
-                offlineNoteId={offlineNoteId}
-              />
-            </TestRow>
-          )}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            {tests.label && (
+              <div className="flex items-center gap-1">
+                <TestPrintButton
+                  locationId={props.locationId}
+                  offline={props.offline}
+                  offlineNoteId={offlineNoteId}
+                />
+                <InfoButton topic="test-label" />
+              </div>
+            )}
+            {tests.receipt && (
+              <div className="flex items-center gap-1">
+                <TestReceiptButton
+                  locationId={props.locationId}
+                  offline={props.offline}
+                  offlineNoteId={offlineNoteId}
+                />
+                <InfoButton topic="test-receipt" />
+              </div>
+            )}
+          </div>
         </section>
       </div>
 

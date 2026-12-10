@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- "Test this printer" box is more compact: the test buttons sit in one row, and each one's description moved into an (i) tooltip beside it.
+
 ### Fixed
 
 - Label designer on phones no longer scrolls the page: the footer and main padding are dropped while the designer is open, so the page is exactly one viewport tall.
