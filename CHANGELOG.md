@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-10
+
 ### Fixed
 
 - Label designer on phones no longer scrolls the page: the footer and main padding are dropped while the designer is open, so the page is exactly one viewport tall.
