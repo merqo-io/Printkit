@@ -248,7 +248,7 @@ export function PrinterActions(props: PrinterActionsProps) {
             {tests.label && (
               <div
                 className={cn(
-                  "flex items-center gap-1 max-md:[&>button:first-child]:min-w-0 max-md:[&>button:first-child]:flex-1 max-md:[&>button:first-child]:px-2",
+                  "flex flex-wrap items-center gap-x-1 gap-y-2 max-md:[&>button:first-child]:min-w-0 max-md:[&>button:first-child]:flex-1 max-md:[&>button:first-child]:px-2",
                   testCount === 1 && SPAN,
                 )}
               >
@@ -263,7 +263,7 @@ export function PrinterActions(props: PrinterActionsProps) {
             {tests.receipt && (
               <div
                 className={cn(
-                  "flex items-center gap-1 max-md:[&>button:first-child]:min-w-0 max-md:[&>button:first-child]:flex-1 max-md:[&>button:first-child]:px-2",
+                  "flex flex-wrap items-center gap-x-1 gap-y-2 max-md:[&>button:first-child]:min-w-0 max-md:[&>button:first-child]:flex-1 max-md:[&>button:first-child]:px-2",
                   testCount === 1 && SPAN,
                 )}
               >

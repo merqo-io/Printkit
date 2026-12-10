@@ -426,3 +426,17 @@ it("lets a lone test span both columns", () => {
     screen.getByRole("button", { name: "Print test label" }).parentElement,
   ).toHaveClass("max-md:col-span-2");
 });
+
+it("wraps each test cell so an outcome message sits under the button and info", async () => {
+  const user = userEvent.setup();
+  m.test.mockResolvedValue({ ok: true, offline: false });
+  render(<PrinterActions {...props} />);
+  const cell = screen.getByRole("button", {
+    name: "Print test label",
+  }).parentElement!;
+  expect(cell).toHaveClass("flex-wrap", "gap-y-2");
+  await user.click(screen.getByRole("button", { name: "Print test label" }));
+  const note = await screen.findByRole("status");
+  expect(cell).toContainElement(note);
+  expect(note).toHaveClass("w-full", "order-last");
+});
