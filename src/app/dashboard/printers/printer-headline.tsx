@@ -33,7 +33,9 @@ export function PrinterHeadline(props: PrinterHeadlineProps) {
   return (
     <div className="min-w-0">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 className="text-base font-semibold">{props.label}</h2>
+        <h2 className="text-base font-semibold max-md:max-w-full max-md:truncate">
+          {props.label}
+        </h2>
         <span className="flex items-center gap-2">
           <span
             aria-hidden
@@ -55,10 +57,10 @@ export function PrinterHeadline(props: PrinterHeadlineProps) {
       </div>
       <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
         {props.printerName ? (
-          <>
-            <span>{props.printerName}</span>
+          <span className="flex min-w-0 gap-2">
+            <span className="max-md:truncate">{props.printerName}</span>
             <span aria-hidden>·</span>
-          </>
+          </span>
         ) : null}
         <span>{props.connectorLabel}</span>
         {!props.verified && (

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ConfirmDialog } from "@merqo/ui";
 import {
   Button,
+  cn,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -47,6 +48,27 @@ function testsFor(catalogId: string): { label: boolean; receipt: boolean } {
   return { label: true, receipt: entry.id === "virtual" };
 }
 
+// Below md the action buttons share an even two-column grid; md and up keep
+// the original wrapping row.
+const BTN = "max-md:w-full";
+const SPAN = "max-md:col-span-2";
+
+// An odd action count would leave the last button alone in its row, so it
+// spans both columns of the mobile grid.
+function layoutFor(
+  connector: string,
+  hasPrimary: boolean,
+  tests: { label: boolean; receipt: boolean },
+) {
+  const showDesign = connector !== "vendor_cloud";
+  const actions = (hasPrimary ? 1 : 0) + (showDesign ? 1 : 0) + 1;
+  return {
+    showDesign,
+    oddActions: actions % 2 === 1,
+    testCount: (tests.label ? 1 : 0) + (tests.receipt ? 1 : 0),
+  };
+}
+
 const PRIMARY: Record<string, string> = {
   cloud_poll: "Printer address",
   vendor_cloud: "Edit serial and key",
@@ -71,6 +93,11 @@ export function PrinterActions(props: PrinterActionsProps) {
   const setupHref = `/dashboard/printers/setup?location=${location}&model=${encodeURIComponent(props.catalogId)}`;
   const primaryLabel = PRIMARY[props.connector];
   const tests = testsFor(props.catalogId);
+  const { showDesign, oddActions, testCount } = layoutFor(
+    props.connector,
+    !!primaryLabel,
+    tests,
+  );
 
   const ask = (kind: Exclude<Pending, null>) => {
     opener.current = kind;
@@ -139,9 +166,9 @@ export function PrinterActions(props: PrinterActionsProps) {
               {props.offlineHint}
             </div>
           )}
-          <div className="flex flex-wrap items-center gap-2 lg:col-start-1 lg:row-start-2">
+          <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center lg:col-start-1 lg:row-start-2">
             {props.connector === "bridge" && (
-              <div className="contents max-md:[&_button]:min-h-11">
+              <div className="contents max-md:[&_button]:min-h-11 max-md:[&>*]:col-span-2">
                 <BridgeConnect
                   locationId={props.locationId}
                   label={props.boothLabel}
@@ -155,17 +182,17 @@ export function PrinterActions(props: PrinterActionsProps) {
                 asChild
                 variant="outline"
                 size="sm"
-                className="min-h-11 md:min-h-0"
+                className={cn("min-h-11 md:min-h-0", BTN)}
               >
                 <Link href={setupHref}>{primaryLabel}</Link>
               </Button>
             )}
-            {props.connector !== "vendor_cloud" && (
+            {showDesign && (
               <Button
                 asChild
                 variant="outline"
                 size="sm"
-                className="min-h-11 md:min-h-0"
+                className={cn("min-h-11 md:min-h-0", BTN)}
               >
                 <Link
                   href={`/dashboard/printers/designer?location=${location}`}
@@ -180,7 +207,7 @@ export function PrinterActions(props: PrinterActionsProps) {
                   ref={triggerRef}
                   variant="outline"
                   size="sm"
-                  className="min-h-11 md:min-h-0"
+                  className={cn("min-h-11 md:min-h-0", BTN, oddActions && SPAN)}
                 >
                   More
                 </Button>
@@ -217,9 +244,14 @@ export function PrinterActions(props: PrinterActionsProps) {
               </p>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center md:gap-x-4 md:gap-y-2">
             {tests.label && (
-              <div className="flex items-center gap-1">
+              <div
+                className={cn(
+                  "flex items-center gap-1 max-md:[&>button:first-child]:min-w-0 max-md:[&>button:first-child]:flex-1 max-md:[&>button:first-child]:px-2",
+                  testCount === 1 && SPAN,
+                )}
+              >
                 <TestPrintButton
                   locationId={props.locationId}
                   offline={props.offline}
@@ -229,7 +261,12 @@ export function PrinterActions(props: PrinterActionsProps) {
               </div>
             )}
             {tests.receipt && (
-              <div className="flex items-center gap-1">
+              <div
+                className={cn(
+                  "flex items-center gap-1 max-md:[&>button:first-child]:min-w-0 max-md:[&>button:first-child]:flex-1 max-md:[&>button:first-child]:px-2",
+                  testCount === 1 && SPAN,
+                )}
+              >
                 <TestReceiptButton
                   locationId={props.locationId}
                   offline={props.offline}
