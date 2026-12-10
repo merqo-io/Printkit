@@ -41,8 +41,7 @@ async function pick(user: ReturnType<typeof userEvent.setup>, name: string) {
     await user.click(screen.getByRole("button", { name }));
     return;
   }
-  await user.click(screen.getByRole("button", { name: "More" }));
-  await user.click(await screen.findByRole("menuitem", { name }));
+  await user.click(screen.getByRole("button", { name: "Change printer" }));
 }
 
 beforeEach(() => vi.resetAllMocks());
@@ -229,55 +228,40 @@ it("shows no offline tooltip or note for an online printer", () => {
   expect(screen.queryByText(/back online/i)).toBeNull();
 });
 
-it("opens the More menu by keyboard, closes on Escape and returns focus", async () => {
+it("opens the change dialog by keyboard, closes on Escape and returns focus", async () => {
   const user = userEvent.setup();
   render(<PrinterActions {...props} />);
-  const trigger = screen.getByRole("button", { name: "More" });
-  expect(trigger).toHaveAttribute("aria-expanded", "false");
+  const trigger = screen.getByRole("button", { name: "Change printer" });
 
   trigger.focus();
   await user.keyboard("{Enter}");
-  expect(await screen.findByRole("menu")).toBeVisible();
-  expect(trigger).toHaveAttribute("aria-expanded", "true");
+  expect(await screen.findByRole("alertdialog")).toBeVisible();
 
   await user.keyboard("{Escape}");
-  await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
-  expect(trigger).toHaveFocus();
-  expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  await waitFor(() => expect(trigger).toHaveFocus());
 });
 
-it("shows Design label as a visible row link, not a menu item", async () => {
-  const user = userEvent.setup();
+it("shows Design label as a visible row link", () => {
   render(<PrinterActions {...props} />);
   expect(screen.getByRole("link", { name: "Design label" })).toHaveAttribute(
     "href",
     "/dashboard/printers/designer?location=loc-1",
   );
-  await user.click(screen.getByRole("button", { name: "More" }));
-  await screen.findByRole("menuitem", { name: "Use a different printer" });
-  expect(screen.queryByRole("menuitem", { name: "Design label" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Change printer" })).toBeVisible();
+  expect(screen.queryByRole("menu")).toBeNull();
 });
 
-it("hides Design label for a vendor_cloud receipt printer", async () => {
-  const user = userEvent.setup();
+it("hides Design label for a vendor_cloud receipt printer", () => {
   render(<PrinterActions {...props} connector="vendor_cloud" />);
-  await user.click(screen.getByRole("button", { name: "More" }));
-  await screen.findByRole("menuitem", { name: "Use a different printer" });
   expect(screen.queryByRole("link", { name: "Design label" })).toBeNull();
 });
 
-it("keeps Remove printer as a visible row button, out of the More menu", async () => {
-  const user = userEvent.setup();
+it("keeps Remove printer as a visible row button, separate from Change printer", () => {
   render(<PrinterActions {...props} />);
   expect(screen.getByRole("button", { name: "Remove printer" })).toBeVisible();
-  await user.click(screen.getByRole("button", { name: "More" }));
-  expect(
-    await screen.findByRole("menuitem", { name: "Use a different printer" }),
-  ).toBeVisible();
-  expect(
-    screen.queryByRole("menuitem", { name: "View setup steps" }),
-  ).toBeNull();
-  expect(screen.queryByRole("menuitem", { name: "Remove printer" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Change printer" })).toBeVisible();
+  expect(screen.queryByRole("menuitem")).toBeNull();
 });
 
 it("opens the dialog from the visible Remove button and returns focus to it", async () => {
@@ -293,7 +277,7 @@ it("opens the dialog from the visible Remove button and returns focus to it", as
   await waitFor(() => expect(remove).toHaveFocus());
 });
 
-it("returns focus to More after cancelling Use a different printer", async () => {
+it("returns focus to Change printer after cancelling Use a different printer", async () => {
   const user = userEvent.setup();
   render(<PrinterActions {...props} />);
   await pick(user, "Use a different printer");
@@ -303,7 +287,9 @@ it("returns focus to More after cancelling Use a different printer", async () =>
     }),
   );
   await waitFor(() =>
-    expect(screen.getByRole("button", { name: "More" })).toHaveFocus(),
+    expect(
+      screen.getByRole("button", { name: "Change printer" }),
+    ).toHaveFocus(),
   );
 });
 
@@ -381,7 +367,7 @@ it("lays the actions out as an even two-column grid below md", () => {
   for (const el of [
     screen.getByRole("link", { name: "Printer address" }),
     screen.getByRole("link", { name: "Design label" }),
-    screen.getByRole("button", { name: "More" }),
+    screen.getByRole("button", { name: "Change printer" }),
   ]) {
     expect(el).toHaveClass("max-md:w-full");
   }
@@ -389,7 +375,7 @@ it("lays the actions out as an even two-column grid below md", () => {
 
 it("spans the last action across both columns when the count is odd", () => {
   const { unmount } = render(<PrinterActions {...props} />);
-  expect(screen.getByRole("button", { name: "More" })).toHaveClass(
+  expect(screen.getByRole("button", { name: "Change printer" })).toHaveClass(
     "max-md:col-span-2",
   );
   unmount();
@@ -400,31 +386,30 @@ it("spans the last action across both columns when the count is odd", () => {
       connector="vendor_cloud"
     />,
   );
-  expect(screen.getByRole("button", { name: "More" })).not.toHaveClass(
-    "max-md:col-span-2",
-  );
+  expect(
+    screen.getByRole("button", { name: "Change printer" }),
+  ).not.toHaveClass("max-md:col-span-2");
 });
 
-it("lays the tests out as a two-column grid with the info button beside each", () => {
+it("stacks the tests one per row below md with the info button beside each", () => {
   render(
     <PrinterActions {...props} catalogId="virtual" connector="cloud_poll" />,
   );
   const cell = screen.getByRole("button", {
     name: "Print test label",
   }).parentElement!;
-  expect(cell.parentElement).toHaveClass("grid", "grid-cols-2", "gap-2");
+  expect(cell.parentElement).toHaveClass(
+    "grid",
+    "grid-cols-1",
+    "gap-2",
+    "md:flex",
+  );
   expect(cell).not.toHaveClass("max-md:col-span-2");
+  expect(cell.className).not.toContain("px-2");
   expect(cell.className).toContain("max-md:[&>button:first-child]:flex-1");
   expect(cell).toContainElement(
     screen.getByRole("button", { name: 'What does "Print test label" mean?' }),
   );
-});
-
-it("lets a lone test span both columns", () => {
-  render(<PrinterActions {...props} />);
-  expect(
-    screen.getByRole("button", { name: "Print test label" }).parentElement,
-  ).toHaveClass("max-md:col-span-2");
 });
 
 it("wraps each test cell so an outcome message sits under the button and info", async () => {
