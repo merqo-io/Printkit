@@ -15,9 +15,12 @@ type Outcome = {
 export function TestReceiptButton({
   locationId,
   offline = false,
+  offlineNoteId,
 }: {
   locationId: string;
   offline?: boolean;
+  /** The parent's offline note that explains why the button is disabled. */
+  offlineNoteId?: string;
 }) {
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome>(null);
@@ -60,16 +63,17 @@ export function TestReceiptButton({
         className="min-h-11 md:min-h-0"
         onClick={send}
         disabled={busy || offline}
+        aria-describedby={offline ? offlineNoteId : undefined}
       >
-        {busy ? "Sending…" : "Send test receipt"}
+        {busy ? "Sending…" : "Print test receipt"}
       </Button>
       {outcome && (
         <p
           role={outcome.tone === "error" ? "alert" : "status"}
           className={
             outcome.tone === "error"
-              ? "text-destructive w-full text-sm"
-              : "text-success-text w-full text-sm"
+              ? "text-destructive order-last w-full text-sm"
+              : "text-success-text order-last w-full text-sm"
           }
         >
           {outcome.upgradeUrl ? (

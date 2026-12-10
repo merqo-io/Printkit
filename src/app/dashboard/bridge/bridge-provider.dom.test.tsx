@@ -301,6 +301,15 @@ describe("BridgeProvider with BridgePanel", () => {
     });
   });
 
+  it("beats every 60 seconds, inside the 150 second online window", async () => {
+    const spy = vi.spyOn(globalThis, "setInterval");
+    await connectPrinterUi();
+    await waitFor(() => {
+      expect(spy.mock.calls.some(([, ms]) => ms === 60_000)).toBe(true);
+    });
+    spy.mockRestore();
+  });
+
   it("tells the vendor when the printer drops and offers to reconnect", async () => {
     let dropped!: () => void;
     vi.mocked(onPrinterDisconnect).mockImplementationOnce((_client, cb) => {

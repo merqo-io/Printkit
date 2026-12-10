@@ -1,3 +1,4 @@
+import { HEX_COLOR_PATTERN } from "@/lib/sticker-color";
 import { z } from "zod";
 
 const fieldSchema = z.enum([
@@ -22,17 +23,22 @@ const boxSchema = z.object({
   locked: z.boolean().optional(),
 });
 
+const hexColorSchema = z.string().regex(HEX_COLOR_PATTERN);
+
+// Below 1.5 mm (about 12 dots at 203 dpi) text may print unclearly, but it is allowed.
+export const MIN_FONT_MM = 1;
+
 const textStyleSchema = boxSchema.extend({
-  fontSizeMm: z.number().finite().min(1.5).max(30),
+  fontSizeMm: z.number().finite().min(MIN_FONT_MM).max(30),
   bold: z.boolean(),
   // Optional so templates saved before these existed still parse; missing means
   // not italic, not underlined, black text, no fill.
   italic: z.boolean().optional(),
   underline: z.boolean().optional(),
-  // Only pure black or white: the label is thresholded to 1 bit, so a grey
-  // would print as either nothing or a solid block.
-  color: z.enum(["black", "white"]).optional(),
-  fill: z.enum(["none", "black"]).optional(),
+  // Any hex is stored as picked; the renderer reduces it to 1 bit (sticker-color.ts),
+  // so a grey would otherwise print as either nothing or a solid block.
+  color: z.union([z.enum(["black", "white"]), hexColorSchema]).optional(),
+  fill: z.union([z.enum(["none", "black"]), hexColorSchema]).optional(),
   align: z.enum(["left", "center", "right"]),
 });
 
@@ -212,7 +218,7 @@ export const defaultStickerTemplate: StickerTemplate = {
 };
 
 // Hand-laid for the 50x30 mm label every catalog printer ships with: fitting
-// the portrait default down to it would leave three fields at the 1.5 mm floor.
+// the portrait default down to it would leave three fields near the legibility floor.
 export const landscape50x30StickerTemplate: StickerTemplate = {
   version: 1,
   widthMm: 50,

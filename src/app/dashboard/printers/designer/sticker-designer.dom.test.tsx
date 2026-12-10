@@ -74,38 +74,21 @@ describe("sticker designer prototype", () => {
     expect(screen.getByLabelText("Width (mm)")).toHaveValue(50);
     expect(screen.getByLabelText("Length (mm)")).toHaveValue(30);
   });
-  it("shows a Match chip when the printer label size differs, and nothing when it matches", () => {
-    const printer = {
-      model: "FP-N20W",
-      connector: "cloud_poll",
-      labelWidthMm: 50,
-      labelHeightMm: 30,
-    };
-    const { rerender } = render(
+  it("never shows a printer-size notice, whatever the printer label is", () => {
+    render(
       <StickerDesigner
         initialTemplate={defaultStickerTemplate}
-        printer={printer}
-      />,
-    );
-    const chip = screen.getByRole("note");
-    expect(chip).toHaveTextContent("Printer label is 50×30 mm");
-    expect(chip).toHaveAttribute(
-      "title",
-      expect.stringMatching(
-        /label is 50 by 30 mm, but this sticker is 40 by 60/,
-      ),
-    );
-    expect(chip).toContainElement(
-      screen.getByRole("button", { name: "Match printer size" }),
-    );
-    expect(screen.queryByText(/scaled to fit the label/)).toBeNull();
-    rerender(
-      <StickerDesigner
-        initialTemplate={defaultStickerTemplate}
-        printer={{ ...printer, labelWidthMm: 40, labelHeightMm: 60 }}
+        printer={{
+          model: "FP-N20W",
+          connector: "cloud_poll",
+          labelWidthMm: 50,
+          labelHeightMm: 30,
+        }}
       />,
     );
     expect(screen.queryByRole("note")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Printer label is/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /Match/ })).toBeNull();
   });
   it("shrinks below the field extents without an error when a printer is paired", () => {
     render(
@@ -125,49 +108,6 @@ describe("sticker designer prototype", () => {
     fireEvent.blur(screen.getByLabelText("Width (mm)"));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Width (mm)")).toHaveValue(20);
-  });
-  it("fits the design to the printer label with Match printer size and saves it", async () => {
-    save.mockResolvedValueOnce({ ok: true });
-    render(
-      <StickerDesigner
-        initialTemplate={defaultStickerTemplate}
-        locationId="booth"
-        printer={{
-          model: "FP-N20W",
-          connector: "cloud_poll",
-          labelWidthMm: 50,
-          labelHeightMm: 30,
-        }}
-      />,
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Match printer size" }));
-    expect(screen.queryByRole("note")).not.toBeInTheDocument();
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Width (mm)")).toHaveValue(50);
-    expect(screen.getByLabelText("Length (mm)")).toHaveValue(30);
-    fireEvent.click(screen.getByRole("button", { name: "Save design" }));
-    await waitFor(() =>
-      expect(save).toHaveBeenCalledWith(
-        "booth",
-        expect.objectContaining({ widthMm: 50, heightMm: 30 }),
-      ),
-    );
-  });
-  it("offers no Match printer size button for a Feie printer", () => {
-    render(
-      <StickerDesigner
-        initialTemplate={defaultStickerTemplate}
-        printer={{
-          model: "Feie",
-          connector: "vendor_cloud",
-          labelWidthMm: 40,
-          labelHeightMm: 30,
-        }}
-      />,
-    );
-    expect(
-      screen.queryByRole("button", { name: "Match printer size" }),
-    ).not.toBeInTheDocument();
   });
   it("lets a vendor select a field and use accessible numeric position controls", () => {
     render(<StickerDesigner />);
@@ -764,9 +704,7 @@ describe("sticker designer prototype", () => {
     it("toggles bold and sets alignment from buttons", () => {
       render(<StickerDesigner />);
       const bold = screen.getByRole("button", { name: "Bold" });
-      expect(
-        screen.queryByRole("heading", { name: "Text" }),
-      ).not.toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Text" })).toBeVisible();
       expect(
         screen.getByRole("spinbutton", { name: "Text size" }),
       ).toBeVisible();

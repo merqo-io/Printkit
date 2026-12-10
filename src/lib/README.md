@@ -134,7 +134,9 @@ everything else sits flat here.
   plain-language explanation behind every badge, icon and filter a vendor
   meets while choosing a printer. One module because the same fact has to
   appear on the picker, in a setup wizard and in the Bluetooth guide, and a
-  vendor deciding what to buy should not meet three wordings of it.
+  vendor deciding what to buy should not meet three wordings of it. The
+  `test_label`/`test_receipt` topics are the (i) tooltips beside the test
+  buttons on a printer card, so those descriptions are not shown inline.
 - `ops-events.ts` — `recordOpsEvent(supabase, event)` appends one
   `ops_events` row (`print_failed` or `webhook_rejected`), truncating `ref`
   and `code` to 64 characters. It never throws: a failed insert logs
@@ -240,7 +242,7 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
 - `printers.ts` — `getPrinterByLocation`/`getPrinterByTokenHash`/
   `touchPrinterSeen`/`printerState`: reads of the `printers` table plus the
   one health signal every connector shares (`last_seen_at`, online inside
-  60s, or 5 minutes for the `virtual` catalog entry via `printerState`'s
+  150s, or 5 minutes for the `virtual` catalog entry via `printerState`'s
   optional `catalogId` argument, written at most once per 20s so a printer polling every few seconds
   does not write a row per request). New rows get `display_name` from
   `catalogName(entry)`; existing rows keep their stored name.
@@ -289,9 +291,9 @@ records a `print_failed` ops event.
 
 The B1 calibration sample uses the shared label renderer at 40 mm across by 60 mm along the feed; it is independent of saved order labels.
 
-`sticker-template.ts` defines a versioned, validated sticker geometry model. The template's optional `logo` element holds only a path inside the private `sticker-logos` bucket (`<vendor_id>/<booth_id>/<uuid>.png|jpg`), never a URL; `sticker-logos.ts` downloads them with the service role and `sticker-logo-bitmap.ts` decodes, fits (contain) and 4x4 ordered-dithers each into its box; a logo that is missing or undecodable is logged and skipped. `render-sticker-template.ts` renders it in two modes: `reject` (designer preview) reports `text_overflow` per field, and `fit` (live orders) wraps, shrinks to a floor of 60% of the design size (never below 1.5 mm), then truncates the last line with an ellipsis on a grapheme boundary, so text never fails a job.
+`sticker-template.ts` defines a versioned, validated sticker geometry model. The template's optional `logo` element holds only a path inside the private `sticker-logos` bucket (`<vendor_id>/<booth_id>/<uuid>.png|jpg`), never a URL; `sticker-logos.ts` downloads them with the service role and `sticker-logo-bitmap.ts` decodes, fits (contain) and 4x4 ordered-dithers each into its box; a logo that is missing or undecodable is logged and skipped. `render-sticker-template.ts` renders it in two modes: `reject` (designer preview) reports `text_overflow` per field, and `fit` (live orders) wraps, shrinks to a floor of 60% of the design size (never below `MIN_FONT_MM`, 1 mm, the same floor the schema and designer use), then truncates the last line with an ellipsis on a grapheme boundary, so text never fails a job.
 
-The template text elements also carry optional `italic`, `underline`, `color` (black or white only: output is thresholded to 1 bit) and `fill` (none or black) fields; `render-sticker-template.ts` draws the fill block first (even for empty text), then the text with a synthetic italic shear and an underline clamped inside its line, and older templates without them render unchanged.
+The template text elements also carry optional `italic`, `underline`, `color` and `fill` fields (any #rrggbb, or the legacy "black"/"white"/"none"; `sticker-color.ts` reduces them by luminance because output is thresholded to 1 bit: dark text black, light text white, dark fill a black block, light fill nothing); `render-sticker-template.ts` draws the fill block first (even for empty text), then the text with a synthetic italic shear and an underline clamped inside its line, and older templates without them render unchanged.
 
 `render-sticker-label.ts` renders a job from the `_printkit_sticker_template` snapshot that `create_label_batch` froze onto the job payload, in `fit` mode. `render-job.ts` uses it first for every raster path (cloud-poll PNG, bridge and bridge-agent label routes) and falls back to the default `label-layout.ts` label when there is no snapshot or it fails to validate or render. The designed PNG has the printer's configured label size: a design of another size is scaled to fit (contain) and centered. A `booth_name` line falls back to the location name when the order carries none, else stays empty. The `vendor_cloud` (Feie) path builds markup from `label-layout.ts` and never uses saved designs, because its label API takes markup rather than a verified raster.
 

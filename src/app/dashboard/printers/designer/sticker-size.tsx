@@ -1,11 +1,8 @@
 import { useState } from "react";
-import { TriangleAlert } from "lucide-react";
 import { InfoTooltip } from "@merqo/ui";
-import { Button } from "@merqo/ui/primitives";
 import type { StickerTemplate } from "@/lib/sticker-template";
 import {
   outOfRange,
-  printerSizeMismatch,
   sizeBounds,
   type DesignerPrinter,
 } from "./designer-printer";
@@ -24,21 +21,14 @@ export function StickerSize({
   template,
   onChange,
   printer,
-  onMatch,
 }: {
   template: StickerTemplate;
   onChange: (value: StickerTemplate) => void;
   printer?: DesignerPrinter;
-  onMatch?: () => void;
 }) {
   const bounds = sizeBounds(printer);
   // Tracks what is typed so an out-of-range value is flagged before the field commits on blur.
   const [draft, setDraft] = useState<Draft>({});
-  const mismatch = printerSizeMismatch(
-    printer,
-    template.widthMm,
-    template.heightMm,
-  );
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <div
@@ -125,32 +115,6 @@ export function StickerSize({
           );
         })}
       </div>
-      {mismatch && printer && (
-        <div
-          role="note"
-          title={`Your ${printer.model} label is ${printer.labelWidthMm} by ${printer.labelHeightMm} mm, but this sticker is ${template.widthMm} by ${template.heightMm} mm. It will be scaled to fit the label and centered. Match the size for the sharpest print.`}
-          className="bg-warning/10 inline-flex w-fit max-w-full items-center gap-1.5 rounded-md border px-2 py-1 text-xs"
-        >
-          <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0" />
-          <span>
-            Printer label is {printer.labelWidthMm}×{printer.labelHeightMm} mm
-          </span>
-          {onMatch && (
-            <>
-              <span aria-hidden="true">·</span>
-              <Button
-                type="button"
-                variant="link"
-                className="h-auto p-0 text-xs"
-                aria-label="Match printer size"
-                onClick={onMatch}
-              >
-                Match
-              </Button>
-            </>
-          )}
-        </div>
-      )}
     </div>
   );
 }

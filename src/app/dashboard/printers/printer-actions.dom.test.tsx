@@ -20,6 +20,7 @@ const m = vi.hoisted(() => ({
 vi.mock("./actions", () => ({
   removePrinter: m.remove,
   sendTestPrint: m.test,
+  sendTestReceipt: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: m.push, refresh: m.refresh }),
@@ -200,10 +201,10 @@ it("disables the test button and says the printer is offline", () => {
   expect(
     screen.getByRole("button", { name: "Print test label" }),
   ).toBeDisabled();
-  expect(screen.getByText(/printer is offline/i)).toBeVisible();
+  expect(screen.getByText(/back online/i)).toBeVisible();
   expect(
     screen.getByRole("button", { name: "Print test label" }),
-  ).toHaveAccessibleDescription(/printer is offline/i);
+  ).toHaveAccessibleDescription(/back online/i);
 });
 
 it("opens the More menu by keyboard, closes on Escape and returns focus", async () => {
@@ -231,7 +232,7 @@ it("shows Design label as a visible row link, not a menu item", async () => {
     "/dashboard/printers/designer?location=loc-1",
   );
   await user.click(screen.getByRole("button", { name: "More" }));
-  await screen.findByRole("menuitem", { name: "View setup steps" });
+  await screen.findByRole("menuitem", { name: "Use a different printer" });
   expect(screen.queryByRole("menuitem", { name: "Design label" })).toBeNull();
 });
 
@@ -239,7 +240,7 @@ it("hides Design label for a vendor_cloud receipt printer", async () => {
   const user = userEvent.setup();
   render(<PrinterActions {...props} connector="vendor_cloud" />);
   await user.click(screen.getByRole("button", { name: "More" }));
-  await screen.findByRole("menuitem", { name: "View setup steps" });
+  await screen.findByRole("menuitem", { name: "Use a different printer" });
   expect(screen.queryByRole("link", { name: "Design label" })).toBeNull();
 });
 
@@ -248,10 +249,12 @@ it("keeps Remove printer as a visible row button, out of the More menu", async (
   render(<PrinterActions {...props} />);
   expect(screen.getByRole("button", { name: "Remove printer" })).toBeVisible();
   await user.click(screen.getByRole("button", { name: "More" }));
-  await screen.findByRole("menuitem", { name: "View setup steps" });
   expect(
-    screen.getByRole("menuitem", { name: "Use a different printer" }),
+    await screen.findByRole("menuitem", { name: "Use a different printer" }),
   ).toBeVisible();
+  expect(
+    screen.queryByRole("menuitem", { name: "View setup steps" }),
+  ).toBeNull();
   expect(screen.queryByRole("menuitem", { name: "Remove printer" })).toBeNull();
 });
 
@@ -279,5 +282,71 @@ it("returns focus to More after cancelling Use a different printer", async () =>
   );
   await waitFor(() =>
     expect(screen.getByRole("button", { name: "More" })).toHaveFocus(),
+  );
+});
+
+it("offers only the label test on a label printer, described in a tooltip", () => {
+  render(<PrinterActions {...props} />);
+  expect(
+    screen.getByRole("button", { name: "Print test label" }),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole("button", { name: "Print test receipt" }),
+  ).toBeNull();
+  expect(
+    screen.getByRole("button", { name: 'What does "Print test label" mean?' }),
+  ).toBeVisible();
+  expect(screen.queryByText(/One sample sticker/)).toBeNull();
+});
+
+it("offers only the receipt test on a receipt printer", () => {
+  render(
+    <PrinterActions
+      {...props}
+      catalogId="feie-fp-n80wc"
+      connector="vendor_cloud"
+    />,
+  );
+  expect(
+    screen.getByRole("button", { name: "Print test receipt" }),
+  ).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Print test label" })).toBeNull();
+  expect(
+    screen.getByRole("button", {
+      name: 'What does "Print test receipt" mean?',
+    }),
+  ).toBeVisible();
+  expect(
+    screen.queryByText(/customer receipt and the kitchen copy/),
+  ).toBeNull();
+});
+
+it("offers both tests on the virtual printer", () => {
+  render(<PrinterActions {...props} catalogId="virtual" />);
+  expect(
+    screen.getByRole("button", { name: "Print test label" }),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "Print test receipt" }),
+  ).toBeVisible();
+});
+
+it("explains the disabled tests once when the printer is offline", () => {
+  render(<PrinterActions {...props} catalogId="virtual" offline />);
+  expect(screen.getAllByText(/back online/)).toHaveLength(1);
+  const note = screen.getByText(/back online/);
+  for (const name of ["Print test label", "Print test receipt"]) {
+    const button = screen.getByRole("button", { name });
+    expect(button).toBeDisabled();
+    expect(button.getAttribute("aria-describedby")).toBe(note.id);
+  }
+});
+
+it("puts a labelled remove icon in the header next to the headline", () => {
+  render(<PrinterActions {...props} headline={<h2>Stall</h2>} />);
+  const remove = screen.getByRole("button", { name: "Remove printer" });
+  expect(remove).toHaveAttribute("title", "Remove printer");
+  expect(remove.parentElement).toContainElement(
+    screen.getByRole("heading", { name: "Stall" }),
   );
 });

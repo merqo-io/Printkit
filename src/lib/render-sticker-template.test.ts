@@ -123,7 +123,7 @@ describe("sticker template rendering", () => {
         return result.png;
       };
       let differs = false;
-      for (let w = 5; w < 40 && !differs; w += 0.1)
+      for (let w = 2; w < 30 && !differs; w += 0.1)
         differs = !render(false, w).equals(render(true, w));
       expect(differs).toBe(true);
     });

@@ -38,6 +38,18 @@ describe("text style rendering", () => {
     ).toBe(true);
   });
 
+  it("prints hex colours by luminance, matching their legacy equivalents", () => {
+    expect(png({ color: "#1a73e8" }).equals(png({ color: "black" }))).toBe(
+      true,
+    );
+    expect(
+      png({ fill: "#188038", color: "#fbbc04" }).equals(
+        png({ fill: "black", color: "white" }),
+      ),
+    ).toBe(true);
+    expect(png({ fill: "#fbbc04" }).equals(png({ fill: "none" }))).toBe(true);
+  });
+
   it("draws white text on a black fill differently from black text", () => {
     expect(
       png({ fill: "black", color: "white" }).equals(png({ fill: "black" })),

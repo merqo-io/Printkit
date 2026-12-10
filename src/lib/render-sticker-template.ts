@@ -1,9 +1,11 @@
 import path from "node:path";
 import { createCanvas, GlobalFonts, type Image } from "@napi-rs/canvas";
 import {
+  MIN_FONT_MM,
   stickerTemplateSchema,
   type StickerTemplate,
 } from "@/lib/sticker-template";
+import { fillInk, textInk } from "@/lib/sticker-color";
 import { mmToPx } from "@/lib/mm";
 import { needsBoldFace } from "@/lib/print-legibility";
 import { drawLogoBitmap } from "@/lib/sticker-logo-bitmap";
@@ -11,7 +13,7 @@ import { drawLogoBitmap } from "@/lib/sticker-logo-bitmap";
 const NORMAL = "StickerTemplateNormal";
 const BOLD = "StickerTemplateBold";
 const CJK = "StickerTemplateCJK";
-const MIN_FONT_MM = 1.5;
+
 const MIN_FONT_RATIO = 0.6;
 let ready = false;
 
@@ -443,7 +445,7 @@ function drawFill(
   element: FieldElement,
   opts: { dpi: number; placement: Placement },
 ) {
-  if (element.fill !== "black") return;
+  if (fillInk(element.fill) !== "black") return;
   const { dpi, placement } = opts;
   ctx.save();
   ctx.translate(placement.offsetX, placement.offsetY);
@@ -476,7 +478,7 @@ function drawTextElement(
   ctx.save();
   ctx.translate(placement.offsetX, placement.offsetY);
   ctx.scale(placement.scale, placement.scale);
-  ctx.fillStyle = element.color === "white" ? "white" : "black";
+  ctx.fillStyle = textInk(element.color);
   ctx.strokeStyle = ctx.fillStyle;
   ctx.lineWidth = Math.max(1, fitted.fontSize / 14);
   fitted.lines.forEach((line, index) => {

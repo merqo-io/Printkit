@@ -22,7 +22,7 @@ import { arrowDelta, clampEdit, arrowChange, withValues } from "./sticker-move";
 import { selectionAfterUndo, undoOnShortcut } from "./history-buttons";
 import { useResizeDrag } from "./use-resize-drag";
 import { useCanvasDrag } from "./use-canvas-drag";
-import { fitElementsToSize, fitTemplateToSize } from "@/lib/sticker-fit";
+import { fitElementsToSize } from "@/lib/sticker-fit";
 import { useCanvasZoom } from "./canvas-zoom";
 import { startTemplateFor } from "@/lib/sticker-start";
 import { LogoHint } from "./logo-button";
@@ -256,17 +256,6 @@ function Designer({
 
   const printBlocker = printBlockReason(printer);
 
-  const matchPrinter = printer
-    ? () =>
-        update(
-          fitTemplateToSize(
-            template,
-            printer.labelWidthMm,
-            printer.labelHeightMm,
-          ),
-        )
-    : undefined;
-
   function updateElement(
     id: string,
     values: Partial<Element>,
@@ -389,8 +378,9 @@ function Designer({
     <div
       ref={shellRef}
       tabIndex={-1}
+      data-designer-phone={phone ? "" : undefined}
       onKeyDown={(e) => undoOnShortcut(e, history.length > 0, undoEdit)}
-      className={`flex min-w-0 flex-col gap-2 outline-none ${byPhone(phone, "pb-[calc(7rem+env(safe-area-inset-bottom))]", "")} lg:h-[calc(100dvh-var(--designer-top,14rem)-1rem)] lg:min-h-[28rem]`}
+      className={`flex min-w-0 flex-col gap-2 outline-none ${byPhone(phone, "pb-[var(--designer-bar,calc(5rem+env(safe-area-inset-bottom)))]", "")} lg:h-[calc(100dvh-var(--designer-top,14rem)-1rem)] lg:min-h-[28rem]`}
     >
       <DesignerToolbar
         template={template}
@@ -409,10 +399,9 @@ function Designer({
         onPrint={() => void printTest()}
         phone={phone}
         printer={printer}
-        onMatch={matchPrinter}
       />
       {/* One line is always reserved so a status or error never shifts the editor. */}
-      <div className="min-h-5 shrink-0 space-y-1 px-1">
+      <div className="shrink-0 space-y-1 px-1 sm:min-h-5">
         <PrintStatus
           blocker={locationId ? printBlocker : ""}
           standardLabelOnly={printer?.connector === "vendor_cloud"}
@@ -521,7 +510,7 @@ function Designer({
             saving,
             printDisabled: Boolean(printBlocker),
             printBlocker: locationId ? printBlocker : "",
-            moreSignal: phoneEditor.moreSignal,
+            sheetRequest: phoneEditor.sheetRequest,
             onRender: () => void renderPreview(),
             onPrint: () => void printTest(),
             onDone: () => setSelectedId(""),
@@ -529,7 +518,6 @@ function Designer({
           onSelect={setSelectedId}
           onAdd={addElement}
           onResize={update}
-          onMatch={matchPrinter}
           onChange={changeElement}
           onRemove={removeElement}
           onToggle={toggleLayer}
