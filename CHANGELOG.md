@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- CI: the mutation check skips staging -> main promote PRs and no longer fails on a 10-minute cap for large lib diffs; `staging-sync` now opens a "sync main into staging" PR when main and staging diverge.
+
 ## [0.15.0] - 2026-12-10
 
 ### Fixed
