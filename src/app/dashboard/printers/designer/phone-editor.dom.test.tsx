@@ -86,6 +86,24 @@ describe("phone editor", () => {
     vi.restoreAllMocks();
   });
 
+  it("marks the phone shell so the dashboard wrapper can fit the viewport", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { container } = render(
+      <StickerDesigner locationId="b1" printer={online} />,
+    );
+    expect(container.querySelector("[data-designer-phone]")).not.toBeNull();
+    flipViewport(false);
+    expect(container.querySelector("[data-designer-phone]")).toBeNull();
+    const layout = readFileSync("src/app/dashboard/layout.tsx", "utf8");
+    for (const cls of [
+      "max-sm:has-[[data-designer-phone]]:h-dvh",
+      "max-sm:has-[[data-designer-phone]]:min-h-0",
+      "max-sm:has-[[data-designer-phone]]:overflow-y-auto",
+    ]) {
+      expect(layout).toContain(cls);
+    }
+  });
+
   it("leaves the desktop layout alone above the phone breakpoint", () => {
     phoneViewport(false);
     render(<StickerDesigner locationId="b1" printer={online} />);

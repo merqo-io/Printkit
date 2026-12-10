@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Label designer on phones no longer scrolls the page: the dashboard wrapper is exactly the viewport height while the designer is open, so the footer and padding below the editor no longer add scroll.
+
 ### Changed
 
 - Background polling is slower to cut Vercel Active CPU: the bridge heartbeat runs every 60 s (was 20 s), the dashboard auto-refresh every 60 s (was 30 s), and a printer counts as online for 150 s after it was last seen (was 60 s), so an offline printer can take up to 150 s to show as offline.

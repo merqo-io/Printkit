@@ -20,7 +20,8 @@ export default async function DashboardLayout({
 
   return (
     <BridgeProvider vendorId={user.id}>
-      <div className="flex min-h-screen flex-col">
+      {/* The phone designer marks itself; the wrapper then equals the viewport so the footer and main padding cannot add page scroll. */}
+      <div className="flex min-h-screen flex-col max-sm:has-[[data-designer-phone]]:h-dvh max-sm:has-[[data-designer-phone]]:min-h-0 max-sm:has-[[data-designer-phone]]:overflow-y-auto">
         <div className="contents print:hidden">
           <DashboardNav
             signOut={signOutAction}
