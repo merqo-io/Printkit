@@ -125,6 +125,8 @@ function ChipButton({
 }
 
 const menuItem = "pointer-coarse:min-h-11";
+/** Grouped style toggles and alignments sit tighter (40px) so the menu scrolls less on a phone. */
+const groupedItem = "pointer-coarse:min-h-10";
 
 /** A checkable menu entry; the shared menu has no checkbox item, so the role and tick are set here. */
 function ToggleItem({
@@ -142,7 +144,7 @@ function ToggleItem({
     <DropdownMenuItem
       role="menuitemcheckbox"
       aria-checked={on}
-      className={menuItem}
+      className={groupedItem}
       onSelect={onToggle}
     >
       <Icon aria-hidden={true} />
@@ -187,6 +189,7 @@ function MoreMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
+        collisionPadding={8}
         className="max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-56 overflow-y-auto"
         onCloseAutoFocus={(event) => {
           if (!handingOff.current) return;
@@ -236,12 +239,13 @@ function MoreMenu({
                 onChange({ align: align as "left" | "center" | "right" })
               }
             >
-              {alignments.map(([value, label]) => (
+              {alignments.map(([value, label, Icon]) => (
                 <DropdownMenuRadioItem
                   key={value}
                   value={value}
-                  className={menuItem}
+                  className={groupedItem}
                 >
+                  <Icon aria-hidden="true" />
                   {label}
                 </DropdownMenuRadioItem>
               ))}
