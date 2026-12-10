@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Printers: the offline note in "Test this printer" is now an (i) tooltip beside the heading, and on wide screens the action buttons line up with the test buttons.
 - CI: the mutation check skips staging -> main promote PRs and no longer fails on a 10-minute cap for large lib diffs; `staging-sync` now opens a "sync main into staging" PR when main and staging diverge.
 
 ## [0.15.0] - 2026-12-10

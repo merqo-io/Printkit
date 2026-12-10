@@ -16,11 +16,11 @@ lastSeenAt })`: one booth's printer and whether it is reachable. On a phone the 
   cloud printer, a 4G printer and a Bluetooth bridge all report the same
   way. It replaced a presence-channel component that only a Bluetooth
   bridge could ever feed.
-- `info-button.tsx` — `InfoButton({ topic })`: the small "i" next to a badge
+- `info-button.tsx` — `InfoButton({ topic, ariaLabel? })`: the small "i" next to a badge
   or filter, opening that topic's plain-language explanation from
   `@/lib/printer-info-copy`. It composes shared InfoTooltip with a 24px trigger (44px on coarse pointers) and opens on tap rather than hover, because
   vendors read these on an iPad where a hover tooltip never appears, and the
-  trigger is a real button so it is reachable by keyboard.
+  trigger is a real button so it is reachable by keyboard. `ariaLabel` overrides the default "What does ... mean?" label when that reads badly.
 - `site-nav.tsx` — `SiteNav()`: `@merqo/ui`'s `LandingNav` with the PrintKit wordmark (to `/dashboard`), Guides and About (passed as `links`, so it folds into a burger below `sm`) and a "Sign in" button (to `/login`), the top bar of the public pages (`/about`, `/guides`, the Bluetooth guide). Given a `user` (the signed-in visitor as a `NavUser`, from `getNavUser()`), it shows `@merqo/ui`'s `LandingAccountNav` (Dashboard link, account menu) instead of Sign in; it stays a Server Component, so it passes no function props (such as `LinkComponent`) to the client account nav.
 - `app-link-provider.tsx` — `AppLinks({ children })`: `@merqo/ui`'s `AppLinkProvider` fed `next/link`, mounted once in the root layout so every shared client component (account menu, dashboard nav, login forms) navigates client-side. A function prop cannot cross from a Server Component into those client exports, so none passes `LinkComponent`.
 - `printers-back-link.tsx` — `PrintersBackLink()`: the `back` slot content for

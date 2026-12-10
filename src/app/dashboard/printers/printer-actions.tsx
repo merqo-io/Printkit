@@ -130,10 +130,16 @@ export function PrinterActions(props: PrinterActionsProps) {
         </Button>
       </div>
 
-      <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:gap-6 lg:space-y-0">
-        <div className="space-y-3">
-          {props.offlineHint}
-          <div className="flex flex-wrap items-center gap-2">
+      <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:gap-x-6 lg:gap-y-4 lg:space-y-0">
+        {/* lg:contents lifts the hint and button row into the shared grid so
+            the button row lands on the same row as the test buttons. */}
+        <div className="space-y-4 lg:contents">
+          {props.offlineHint && (
+            <div className="lg:col-start-1 lg:row-start-1">
+              {props.offlineHint}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-2 lg:col-start-1 lg:row-start-2">
             {props.connector === "bridge" && (
               <div className="contents max-md:[&_button]:min-h-11">
                 <BridgeConnect
@@ -193,16 +199,24 @@ export function PrinterActions(props: PrinterActionsProps) {
 
         <section
           aria-labelledby={testHeadingId}
-          className="space-y-3 border-t pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6"
+          className="space-y-4 border-t pt-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:grid lg:grid-rows-subgrid lg:space-y-0 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6"
         >
-          <h3 id={testHeadingId} className="text-sm font-medium">
-            Test this printer
-          </h3>
-          {props.offline && (
-            <p id={offlineNoteId} className="text-muted-foreground text-sm">
-              Tests are available once the printer is back online.
-            </p>
-          )}
+          <div className="flex items-center gap-1 lg:self-end">
+            <h3 id={testHeadingId} className="text-sm font-medium">
+              Test this printer
+            </h3>
+            {props.offline && (
+              <InfoButton
+                topic="tests_offline"
+                ariaLabel="Why are tests unavailable?"
+              />
+            )}
+            {props.offline && (
+              <p id={offlineNoteId} className="sr-only">
+                Tests are available once the printer is back online.
+              </p>
+            )}
+          </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             {tests.label && (
               <div className="flex items-center gap-1">
