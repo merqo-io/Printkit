@@ -134,7 +134,9 @@ everything else sits flat here.
   plain-language explanation behind every badge, icon and filter a vendor
   meets while choosing a printer. One module because the same fact has to
   appear on the picker, in a setup wizard and in the Bluetooth guide, and a
-  vendor deciding what to buy should not meet three wordings of it.
+  vendor deciding what to buy should not meet three wordings of it. The
+  `test_label`/`test_receipt` topics are the (i) tooltips beside the test
+  buttons on a printer card, so those descriptions are not shown inline.
 - `ops-events.ts` — `recordOpsEvent(supabase, event)` appends one
   `ops_events` row (`print_failed` or `webhook_rejected`), truncating `ref`
   and `code` to 64 characters. It never throws: a failed insert logs
