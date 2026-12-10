@@ -1,7 +1,9 @@
 name: staging sync
 
-# After a staging -> main promotion (merge commit), fast-forwards `staging` onto main's
-# commit. Fast-forward only: a diverged `staging` fails here instead of being overwritten.
+# On every push to `main`, keeps `staging` from drifting behind it. Fast-forwards `staging`
+# when it can (the usual case after a staging -> main promotion). If `staging` has diverged,
+# opens or updates a "chore: sync main into staging" PR instead, so drift from a direct
+# merge to main shows up now and not at the next promote. Never force-pushes.
 # Staging deploys through Vercel's git integration on pushes to `staging`, not from this job.
 # Pushes use the merqo-staging-sync app token because a ruleset limits pushes to `staging` to that app.
 on:
@@ -18,7 +20,7 @@ concurrency:
 
 jobs:
   sync:
-    name: fast-forward staging to main
+    name: sync main into staging
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -36,4 +38,39 @@ jobs:
           ref: main
           fetch-depth: 0
           token: ${{ steps.app-token.outputs.token }}
-      - run: git push origin HEAD:refs/heads/staging
+      - id: ff
+        run: |
+          git fetch origin staging
+          if git merge-base --is-ancestor origin/main origin/staging; then
+            echo "staging already contains main, nothing to sync."
+            echo "diverged=false" >> "$GITHUB_OUTPUT"
+          elif git merge-base --is-ancestor origin/staging origin/main; then
+            git push origin origin/main:refs/heads/staging
+            echo "diverged=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "staging has diverged from main, opening a sync PR."
+            echo "diverged=true" >> "$GITHUB_OUTPUT"
+          fi
+      # A PR opened with the app token (not GITHUB_TOKEN) so CI runs on it.
+      - id: pr-token
+        if: steps.ff.outputs.diverged == 'true'
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          app-id: ${{ secrets.STAGING_SYNC_APP_ID }}
+          private-key: ${{ secrets.STAGING_SYNC_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-pull-requests: write
+      - name: Open or update sync PR
+        if: steps.ff.outputs.diverged == 'true'
+        env:
+          GH_TOKEN: ${{ steps.pr-token.outputs.token }}
+        run: |
+          BODY="main has commits that staging lacks (for example a PR merged straight into main). Merge this with a merge commit, not squash, so staging picks up main's history. Latest main commit: ${GITHUB_SHA}."
+          EXISTING=$(gh pr list --repo "$GITHUB_REPOSITORY" --base staging --head main --state open --json number --jq '.[0].number')
+          if [ -n "$EXISTING" ]; then
+            gh pr edit "$EXISTING" --repo "$GITHUB_REPOSITORY" --body "$BODY"
+          else
+            gh pr create --repo "$GITHUB_REPOSITORY" --base staging --head main \
+              --title "chore: sync main into staging" --body "$BODY"
+          fi

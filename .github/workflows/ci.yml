@@ -98,9 +98,11 @@ jobs:
   mutation:
     name: mutation (changed lib)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    # PRs only, scoped to the src/lib files the PR touches. Advisory: the
+    timeout-minutes: 35
+    # Feature PRs only, scoped to the src/lib files the PR touches. Advisory: the
     # Stryker config sets break=null, so a low score never fails the check.
+    # A staging -> main promote would mutate the whole release, and each change
+    # was already mutation-tested on its own PR into staging.
     if: github.event_name == 'pull_request'
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
@@ -113,7 +115,16 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Mutation-test changed src/lib files
+        # A big diff hits this cap and warns instead of failing or cancelling the job.
+        timeout-minutes: 25
+        continue-on-error: true
+        env:
+          HEAD_REF: ${{ github.head_ref }}
         run: |
+          if [ "$HEAD_REF" = "staging" ] && [ "$GITHUB_BASE_REF" = "main" ]; then
+            echo "Promote PR (staging -> main): each change was mutation-tested on its own PR into staging, skipping."
+            exit 0
+          fi
           git fetch origin "$GITHUB_BASE_REF" --depth=1
           FILES=$(git diff --name-only --diff-filter=d "origin/$GITHUB_BASE_REF...HEAD" \
             | grep -E '^src/lib/.*\.ts$' \
