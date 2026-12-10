@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- CI: the mutation check skips staging -> main promote PRs and no longer fails on a 10-minute cap for large lib diffs; `staging-sync` now opens a "sync main into staging" PR when main and staging diverge.
 - "Test this printer" box is more compact: the test buttons sit in one row, and each one's description moved into an (i) tooltip beside it.
 
 ## [0.15.0] - 2026-12-10
