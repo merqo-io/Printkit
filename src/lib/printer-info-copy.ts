@@ -18,7 +18,8 @@ export type InfoTopic =
   | "monthly_cost"
   | "recommended"
   | "test_label"
-  | "test_receipt";
+  | "test_receipt"
+  | "tests_offline";
 
 export const INFO_COPY: Record<InfoTopic, { title: string; body: string }> = {
   ipad_alone: {
@@ -72,6 +73,10 @@ export const INFO_COPY: Record<InfoTopic, { title: string; body: string }> = {
   test_receipt: {
     title: "Print test receipt",
     body: "A sample order printed twice: the customer receipt and the kitchen copy.",
+  },
+  tests_offline: {
+    title: "Printer offline",
+    body: "Tests are available once the printer is back online.",
   },
 };
 

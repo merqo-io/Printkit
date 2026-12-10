@@ -4,13 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ConfirmDialog } from "@merqo/ui";
-import {
-  Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@merqo/ui/primitives";
+import { Button, cn } from "@merqo/ui/primitives";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { removePrinter } from "./actions";
@@ -34,9 +28,6 @@ export type PrinterActionsProps = {
 
 type Pending = "remove" | "change" | null;
 
-// Coarse pointers get the 44px touch target the rest of the page uses.
-const ITEM = "pointer-coarse:h-11";
-
 // A receipt printer prints receipts, not stickers. The virtual printer is a
 // label printer that previews receipts at 80mm, so it takes both. An unknown
 // catalog id keeps the label test the page always offered.
@@ -47,6 +38,22 @@ function testsFor(catalogId: string): { label: boolean; receipt: boolean } {
   return { label: true, receipt: entry.id === "virtual" };
 }
 
+// Below md the action buttons share an even two-column grid; md and up keep
+// the original wrapping row.
+const BTN = "max-md:w-full";
+const SPAN = "max-md:col-span-2";
+
+// An odd action count would leave the last button alone in its row, so it
+// spans both columns of the mobile grid.
+function layoutFor(connector: string, hasPrimary: boolean) {
+  const showDesign = connector !== "vendor_cloud";
+  const actions = (hasPrimary ? 1 : 0) + (showDesign ? 1 : 0) + 1;
+  return {
+    showDesign,
+    oddActions: actions % 2 === 1,
+  };
+}
+
 const PRIMARY: Record<string, string> = {
   cloud_poll: "Printer address",
   vendor_cloud: "Edit serial and key",
@@ -54,7 +61,7 @@ const PRIMARY: Record<string, string> = {
 
 /**
  * One card body per booth printer: the header (booth, status, quiet remove
- * icon), the connector's main task and "More" links on the left, and a single
+ * icon), the connector's main task and "Change printer" button on the left, and a single
  * test row whose buttons each carry an (i) saying what they print. Remove
  * printer lives in the header, apart from the status, and still asks before it
  * acts.
@@ -71,6 +78,7 @@ export function PrinterActions(props: PrinterActionsProps) {
   const setupHref = `/dashboard/printers/setup?location=${location}&model=${encodeURIComponent(props.catalogId)}`;
   const primaryLabel = PRIMARY[props.connector];
   const tests = testsFor(props.catalogId);
+  const { showDesign, oddActions } = layoutFor(props.connector, !!primaryLabel);
 
   const ask = (kind: Exclude<Pending, null>) => {
     opener.current = kind;
@@ -81,7 +89,8 @@ export function PrinterActions(props: PrinterActionsProps) {
 
   // Focus returns to the control that opened the dialog once it has closed;
   // doing it earlier is undone by the dialog's focus trap. "Use a different
-  // printer" opens from the More menu, "Remove printer" from the header icon.
+  // printer" opens from the Change printer button, "Remove printer" from the
+  // header icon.
   const wasPending = useRef(false);
   useEffect(() => {
     if (wasPending.current && pending === null) {
@@ -130,12 +139,18 @@ export function PrinterActions(props: PrinterActionsProps) {
         </Button>
       </div>
 
-      <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:gap-6 lg:space-y-0">
-        <div className="space-y-3">
-          {props.offlineHint}
-          <div className="flex flex-wrap items-center gap-2">
+      <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:gap-x-6 lg:gap-y-4 lg:space-y-0">
+        {/* lg:contents lifts the hint and button row into the shared grid so
+            the button row lands on the same row as the test buttons. */}
+        <div className="space-y-4 lg:contents">
+          {props.offlineHint && (
+            <div className="lg:col-start-1 lg:row-start-1">
+              {props.offlineHint}
+            </div>
+          )}
+          <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center lg:col-start-1 lg:row-start-2">
             {props.connector === "bridge" && (
-              <div className="contents max-md:[&_button]:min-h-11">
+              <div className="contents max-md:[&_button]:min-h-11 max-md:[&>*]:col-span-2">
                 <BridgeConnect
                   locationId={props.locationId}
                   label={props.boothLabel}
@@ -149,17 +164,17 @@ export function PrinterActions(props: PrinterActionsProps) {
                 asChild
                 variant="outline"
                 size="sm"
-                className="min-h-11 md:min-h-0"
+                className={cn("min-h-11 md:min-h-0", BTN)}
               >
                 <Link href={setupHref}>{primaryLabel}</Link>
               </Button>
             )}
-            {props.connector !== "vendor_cloud" && (
+            {showDesign && (
               <Button
                 asChild
                 variant="outline"
                 size="sm"
-                className="min-h-11 md:min-h-0"
+                className={cn("min-h-11 md:min-h-0", BTN)}
               >
                 <Link
                   href={`/dashboard/printers/designer?location=${location}`}
@@ -168,44 +183,41 @@ export function PrinterActions(props: PrinterActionsProps) {
                 </Link>
               </Button>
             )}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  ref={triggerRef}
-                  variant="outline"
-                  size="sm"
-                  className="min-h-11 md:min-h-0"
-                >
-                  More
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="min-w-48">
-                <DropdownMenuItem
-                  className={ITEM}
-                  onSelect={() => ask("change")}
-                >
-                  Use a different printer
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <Button
+              ref={triggerRef}
+              variant="outline"
+              size="sm"
+              className={cn("min-h-11 md:min-h-0", BTN, oddActions && SPAN)}
+              onClick={() => ask("change")}
+            >
+              Change printer
+            </Button>
           </div>
         </div>
 
         <section
           aria-labelledby={testHeadingId}
-          className="space-y-3 border-t pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6"
+          className="space-y-4 border-t pt-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:grid lg:grid-rows-subgrid lg:space-y-0 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6"
         >
-          <h3 id={testHeadingId} className="text-sm font-medium">
-            Test this printer
-          </h3>
-          {props.offline && (
-            <p id={offlineNoteId} className="text-muted-foreground text-sm">
-              Tests are available once the printer is back online.
-            </p>
-          )}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="flex items-center gap-1 lg:self-end">
+            <h3 id={testHeadingId} className="text-sm font-medium">
+              Test this printer
+            </h3>
+            {props.offline && (
+              <InfoButton
+                topic="tests_offline"
+                ariaLabel="Why are tests unavailable?"
+              />
+            )}
+            {props.offline && (
+              <p id={offlineNoteId} className="sr-only">
+                Tests are available once the printer is back online.
+              </p>
+            )}
+          </div>
+          <div className="grid grid-cols-1 gap-2 md:flex md:flex-wrap md:items-center md:gap-x-4 md:gap-y-2">
             {tests.label && (
-              <div className="flex items-center gap-1">
+              <div className="flex flex-wrap items-center gap-x-1 gap-y-2 max-md:[&>button:first-child]:min-w-0 max-md:[&>button:first-child]:flex-1">
                 <TestPrintButton
                   locationId={props.locationId}
                   offline={props.offline}
@@ -215,7 +227,7 @@ export function PrinterActions(props: PrinterActionsProps) {
               </div>
             )}
             {tests.receipt && (
-              <div className="flex items-center gap-1">
+              <div className="flex flex-wrap items-center gap-x-1 gap-y-2 max-md:[&>button:first-child]:min-w-0 max-md:[&>button:first-child]:flex-1">
                 <TestReceiptButton
                   locationId={props.locationId}
                   offline={props.offline}
