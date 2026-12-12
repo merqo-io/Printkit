@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Label designer: "Add text" now places the new text box in a free spot instead of on top of the order number, keeps it selected and in edit mode, does nothing once the text limit is reached, and gives each toolbar its own accessibility id.
 - Label designer: the canvas now shows the text and fill colours you pick instead of always black and white, so changing colour is visible. Printed output is unchanged (still 1-bit).
 
 ### Changed

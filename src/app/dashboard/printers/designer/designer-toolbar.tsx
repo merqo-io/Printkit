@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { Eye, Printer, ScanLine, Type } from "lucide-react";
 import { Button } from "@merqo/ui/primitives";
 import { HistoryButtons } from "./history-buttons";
@@ -186,6 +187,7 @@ function ShowAsPrintedToggle({
 }
 
 function AddTextButton({ full, onAdd }: { full: boolean; onAdd: () => void }) {
+  const reasonId = useId();
   return (
     <>
       <Button
@@ -193,14 +195,14 @@ function AddTextButton({ full, onAdd }: { full: boolean; onAdd: () => void }) {
         variant="outline"
         className="h-9 max-sm:w-9 max-sm:px-0 pointer-coarse:h-11 max-sm:pointer-coarse:w-11"
         aria-disabled={full || undefined}
-        aria-describedby="designer-add-text-reason"
+        aria-describedby={reasonId}
         title={full ? textFullReason : "Add your own text"}
         onClick={() => !full && onAdd()}
       >
         <Type aria-hidden="true" className="size-4" />
         <span className="max-sm:sr-only">Add text</span>
       </Button>
-      <span id="designer-add-text-reason" className="sr-only">
+      <span id={reasonId} className="sr-only">
         {full ? textFullReason : ""}
       </span>
     </>

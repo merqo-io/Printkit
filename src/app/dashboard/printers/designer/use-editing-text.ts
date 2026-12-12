@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { newTextElement } from "./add-field-elements";
+import { isTextFull, newTextElement } from "./add-field-elements";
 import { focusCanvasElement } from "./element-focus";
 import type { StickerTemplate } from "@/lib/sticker-template";
 
@@ -9,11 +9,12 @@ export function useEditingText() {
   return {
     editingId,
     startEdit: setEditingId,
-    /** Adds a custom text box through `add` (which selects it) and opens it for typing. */
+    /** Adds a custom text box through `add` (which selects it) and opens it for typing (Enter or Escape then returns focus to the box). No-op when the sticker is full. */
     addTextBox(
       template: StickerTemplate,
       add: (element: StickerTemplate["elements"][number]) => void,
     ) {
+      if (isTextFull(template)) return;
       const added = newTextElement(template);
       add(added);
       setEditingId(added.id);

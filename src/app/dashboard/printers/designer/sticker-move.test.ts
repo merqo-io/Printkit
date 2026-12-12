@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { defaultStickerTemplate } from "@/lib/sticker-template";
-import { findFreeSpot } from "./sticker-move";
+import { findFreeSpot, findOpenSpot } from "./sticker-move";
 
 describe("findFreeSpot", () => {
   it("uses the top-left margin corner on an empty area", () => {
@@ -22,5 +22,11 @@ describe("findFreeSpot", () => {
       xMm: 2,
       yMm: 2,
     });
+  });
+});
+
+describe("findOpenSpot", () => {
+  it("is null when nothing is free", () => {
+    expect(findOpenSpot(defaultStickerTemplate, 36, 56)).toBeNull();
   });
 });
