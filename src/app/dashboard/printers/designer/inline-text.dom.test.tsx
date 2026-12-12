@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("../actions", () => ({ sendTestPrint: vi.fn() }));
@@ -126,7 +126,7 @@ describe("inline text editing", () => {
 });
 
 describe("Add text", () => {
-  it("adds a selected text box already in edit mode", () => {
+  it("adds a selected text box in edit mode, and Enter hands focus back to it", async () => {
     render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
     fireEvent.click(screen.getByRole("button", { name: "Add text" }));
     expect(editor()).toBeTruthy();
@@ -135,6 +135,10 @@ describe("Add text", () => {
     expect(
       document.querySelector("[data-sticker-canvas]")?.textContent,
     ).toContain("My words");
+    const added = document.querySelector<HTMLElement>(
+      "[data-element-id]:not([data-element-id^='1000'])",
+    )!;
+    await waitFor(() => expect(document.activeElement).toBe(added));
   });
 
   it("is disabled with the reason when the sticker is full", () => {
@@ -150,12 +154,11 @@ describe("Add text", () => {
     render(<StickerDesigner initialTemplate={full} />);
     const button = screen.getByRole("button", { name: "Add text" });
     expect(button).toHaveAttribute("aria-disabled", "true");
-    expect(button.getAttribute("aria-describedby")).toBe(
-      "designer-add-text-reason",
+    const reasonId = button.getAttribute("aria-describedby")!;
+    expect(reasonId).toBeTruthy();
+    expect(document.getElementById(reasonId)?.textContent).toContain(
+      `at most ${MAX_CUSTOM_TEXTS}`,
     );
-    expect(
-      document.getElementById("designer-add-text-reason")?.textContent,
-    ).toContain(`at most ${MAX_CUSTOM_TEXTS}`);
     fireEvent.click(button);
     expect(screen.queryByLabelText("Edit text on the sticker")).toBeNull();
   });
