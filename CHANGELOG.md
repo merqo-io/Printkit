@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Label designer: an "Add text" button in the toolbar adds a text box and opens it for typing straight away, and double-clicking any custom text on the label edits it in place (Enter or clicking away saves, Escape cancels, one Undo step). Selecting an order field now says it is filled from each order and points to the text box for your own words. A "Print preview" toggle shows the label in black and white as it will print.
+
+### Fixed
+
+- Label designer: the canvas now shows the text and fill colours you pick instead of always black and white, so changing colour is visible. Printed output is unchanged (still 1-bit).
+
 ### Changed
 
 - Printers: the "More" menu on each printer card, which held a single item, is now a direct "Change printer" button, and on phones each test button gets its own full-width row with normal padding and its (i) beside it. Tablet and desktop layouts are unchanged.

@@ -26,6 +26,9 @@ function toolbar() {
       onSave={noop}
       onRender={noop}
       onPrint={noop}
+      printPreview={false}
+      onTogglePrintPreview={noop}
+      onAddText={noop}
     />
   );
 }
@@ -62,6 +65,8 @@ describe("designer toolbar layout", () => {
     expect(names).toEqual([
       "Undo",
       "Reset preview",
+      null,
+      "Print preview",
       "Render print preview",
       "Print test label",
       "Save design",

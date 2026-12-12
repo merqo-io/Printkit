@@ -17,6 +17,10 @@ export function DesignerCanvas({
   phone,
   template,
   printer,
+  printPreview,
+  editingId,
+  onEditStart,
+  onEditEnd,
   selectedId,
   logoUrls,
   zoom,
@@ -31,6 +35,10 @@ export function DesignerCanvas({
   phone: boolean;
   template: StickerTemplate;
   printer?: DesignerPrinter;
+  printPreview: boolean;
+  editingId: string;
+  onEditStart: (id: string) => void;
+  onEditEnd: () => void;
   selectedId: string;
   logoUrls: Record<string, string>;
   zoom: ReturnType<typeof useCanvasZoom>;
@@ -76,6 +84,10 @@ export function DesignerCanvas({
                 template={template}
                 printer={printer}
                 element={element}
+                printPreview={printPreview}
+                editing={editingId === element.id}
+                onEditStart={() => onEditStart(element.id)}
+                onEditEnd={onEditEnd}
                 pressed={selectedId === element.id}
                 logoUrls={logoUrls}
                 onKeyDown={(event) => onNudge(event, element)}

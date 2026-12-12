@@ -1,9 +1,10 @@
-import { Eye, Printer } from "lucide-react";
+import { Eye, Printer, ScanLine, Type } from "lucide-react";
 import { Button } from "@merqo/ui/primitives";
 import { HistoryButtons } from "./history-buttons";
 import { StickerSize } from "./sticker-size";
 import type { StickerTemplate } from "@/lib/sticker-template";
 import type { DesignerPrinter } from "./designer-printer";
+import { isTextFull, textFullReason } from "./add-field-elements";
 
 export function DesignerToolbar({
   template,
@@ -21,6 +22,9 @@ export function DesignerToolbar({
   onSave,
   onRender,
   onPrint,
+  printPreview,
+  onTogglePrintPreview,
+  onAddText,
   phone = false,
 }: {
   template: StickerTemplate;
@@ -38,6 +42,10 @@ export function DesignerToolbar({
   onSave: () => void;
   onRender: () => void;
   onPrint: () => void;
+  /** True while the canvas shows the 1-bit result instead of the picked colours. */
+  printPreview: boolean;
+  onTogglePrintPreview: () => void;
+  onAddText: () => void;
   /** Phones keep only Undo, Reset and Save here; size, Preview and Print live in the bottom bar. */
   phone?: boolean;
 }) {
@@ -54,6 +62,11 @@ export function DesignerToolbar({
           onUndo={onUndo}
           onReset={onReset}
         />
+        <PrintPreviewToggle
+          on={printPreview}
+          onToggle={onTogglePrintPreview}
+          className="h-11"
+        />
         {canSave && (
           <Button
             type="button"
@@ -68,6 +81,7 @@ export function DesignerToolbar({
       </div>
     );
   }
+  const textFull = isTextFull(template);
   const divider = (
     <div aria-hidden="true" className="bg-border hidden h-6 w-px sm:block" />
   );
@@ -83,6 +97,24 @@ export function DesignerToolbar({
       <div className="flex min-w-0 flex-wrap items-center gap-1 sm:flex-1 sm:basis-96 sm:gap-2">
         {divider}
         <HistoryButtons canUndo={canUndo} onUndo={onUndo} onReset={onReset} />
+        {divider}
+        <span title={textFull ? textFullReason : "Add your own text"}>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-9 pointer-coarse:h-11"
+            onClick={onAddText}
+            disabled={textFull}
+          >
+            <Type aria-hidden="true" className="size-4" />
+            Add text
+          </Button>
+        </span>
+        <PrintPreviewToggle
+          on={printPreview}
+          onToggle={onTogglePrintPreview}
+          className="h-9 max-sm:w-9 max-sm:px-0 pointer-coarse:h-11 max-sm:pointer-coarse:w-11"
+        />
         {divider}
         <Button
           type="button"
@@ -129,5 +161,30 @@ export function DesignerToolbar({
         )}
       </div>
     </div>
+  );
+}
+
+function PrintPreviewToggle({
+  on,
+  onToggle,
+  className,
+}: {
+  on: boolean;
+  onToggle: () => void;
+  className: string;
+}) {
+  return (
+    <Button
+      type="button"
+      variant={on ? "secondary" : "outline"}
+      className={className}
+      aria-pressed={on}
+      aria-label="Print preview"
+      title="Show the canvas in black and white, as it will print"
+      onClick={onToggle}
+    >
+      <ScanLine aria-hidden="true" className="size-4" />
+      <span className="max-sm:sr-only">Print preview</span>
+    </Button>
   );
 }

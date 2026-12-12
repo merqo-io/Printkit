@@ -130,6 +130,11 @@ function TextOptions({
   );
   return (
     <Section title="Text" hideTitle={stepper}>
+      {element.kind === "field" && (
+        <p className="text-muted-foreground text-xs">
+          Filled from each order. Add a text box for your own words.
+        </p>
+      )}
       {element.kind === "text" && (
         <TextContent
           key={element.id}
