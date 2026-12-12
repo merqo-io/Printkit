@@ -30,6 +30,7 @@ import { PreviewDialog } from "./preview-dialog";
 import { focusCanvasElement, neighbourId } from "./element-focus";
 import { rejectedEditMessage } from "./update-error";
 import { LayersCard } from "./layers-card";
+import { useEditingText } from "./use-editing-text";
 import { moveLayer } from "./layer-order";
 import { discardLogo, newLogoElement, uploadLogo } from "./logo-panel";
 import {
@@ -93,6 +94,8 @@ function Designer({
   const [error, setError] = useState("");
   const [logoError, setLogoError] = useState("");
   const [history, setHistory] = useState<StickerTemplate[]>([]);
+  const [printPreview, setPrintPreview] = useState(false);
+  const { editingId, startEdit, endEdit, addTextBox } = useEditingText();
   const [rendering, setRendering] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -328,6 +331,8 @@ function Designer({
     setSelectedId(element.id);
   }
 
+  const addText = () => addTextBox(template, addElement);
+
   // Removal goes through update(), so it lands on the Undo history like any other edit.
   function removeElement(target: Element) {
     if (template.elements.length < 2 || target.locked) return;
@@ -396,6 +401,9 @@ function Designer({
         onReset={resetEdits}
         onSave={() => void save()}
         onRender={renderPreview}
+        printPreview={printPreview}
+        onTogglePrintPreview={() => setPrintPreview((on) => !on)}
+        onAddText={addText}
         onPrint={() => void printTest()}
         phone={phone}
         printer={printer}
@@ -433,6 +441,10 @@ function Designer({
           phone={phone}
           template={template}
           printer={printer}
+          printPreview={printPreview}
+          editingId={editingId}
+          onEditStart={startEdit}
+          onEditEnd={endEdit}
           selectedId={selectedId}
           logoUrls={logoUrls}
           zoom={zoom}
@@ -471,6 +483,7 @@ function Designer({
             <LayersCard
               template={template}
               onAdd={addElement}
+              onAddText={addText}
               logo={
                 locationId
                   ? {
@@ -517,6 +530,7 @@ function Designer({
           }}
           onSelect={setSelectedId}
           onAdd={addElement}
+          onAddText={addText}
           onResize={update}
           onChange={changeElement}
           onRemove={removeElement}

@@ -1,9 +1,10 @@
-import { Eye, Printer } from "lucide-react";
+import { Eye, Printer, ScanLine, Type } from "lucide-react";
 import { Button } from "@merqo/ui/primitives";
 import { HistoryButtons } from "./history-buttons";
 import { StickerSize } from "./sticker-size";
 import type { StickerTemplate } from "@/lib/sticker-template";
 import type { DesignerPrinter } from "./designer-printer";
+import { isTextFull, textFullReason } from "./add-field-elements";
 
 export function DesignerToolbar({
   template,
@@ -21,6 +22,9 @@ export function DesignerToolbar({
   onSave,
   onRender,
   onPrint,
+  printPreview,
+  onTogglePrintPreview,
+  onAddText,
   phone = false,
 }: {
   template: StickerTemplate;
@@ -38,6 +42,10 @@ export function DesignerToolbar({
   onSave: () => void;
   onRender: () => void;
   onPrint: () => void;
+  /** True while the canvas shows the 1-bit result instead of the picked colours. */
+  printPreview: boolean;
+  onTogglePrintPreview: () => void;
+  onAddText: () => void;
   /** Phones keep only Undo, Reset and Save here; size, Preview and Print live in the bottom bar. */
   phone?: boolean;
 }) {
@@ -53,6 +61,11 @@ export function DesignerToolbar({
           canUndo={canUndo}
           onUndo={onUndo}
           onReset={onReset}
+        />
+        <ShowAsPrintedToggle
+          on={printPreview}
+          onToggle={onTogglePrintPreview}
+          stacked
         />
         {canSave && (
           <Button
@@ -83,6 +96,12 @@ export function DesignerToolbar({
       <div className="flex min-w-0 flex-wrap items-center gap-1 sm:flex-1 sm:basis-96 sm:gap-2">
         {divider}
         <HistoryButtons canUndo={canUndo} onUndo={onUndo} onReset={onReset} />
+        {divider}
+        <AddTextButton full={isTextFull(template)} onAdd={onAddText} />
+        <ShowAsPrintedToggle
+          on={printPreview}
+          onToggle={onTogglePrintPreview}
+        />
         {divider}
         <Button
           type="button"
@@ -129,5 +148,61 @@ export function DesignerToolbar({
         )}
       </div>
     </div>
+  );
+}
+
+function ShowAsPrintedToggle({
+  on,
+  onToggle,
+  stacked = false,
+}: {
+  on: boolean;
+  onToggle: () => void;
+  /** Phones write a short name under the icon, since touch screens have no tooltips. */
+  stacked?: boolean;
+}) {
+  return (
+    <Button
+      type="button"
+      variant={on ? "secondary" : "outline"}
+      className={
+        stacked
+          ? "h-11 min-w-12 flex-col gap-0.5 px-2"
+          : "h-9 max-sm:w-9 max-sm:px-0 pointer-coarse:h-11 max-sm:pointer-coarse:w-11"
+      }
+      aria-pressed={on}
+      aria-label="Show as printed"
+      title="Show the canvas in black and white, as it will print"
+      onClick={onToggle}
+    >
+      <ScanLine aria-hidden="true" className="size-4" />
+      {stacked ? (
+        <span className="text-[11px] leading-none">As printed</span>
+      ) : (
+        <span className="max-sm:sr-only">Show as printed</span>
+      )}
+    </Button>
+  );
+}
+
+function AddTextButton({ full, onAdd }: { full: boolean; onAdd: () => void }) {
+  return (
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        className="h-9 max-sm:w-9 max-sm:px-0 pointer-coarse:h-11 max-sm:pointer-coarse:w-11"
+        aria-disabled={full || undefined}
+        aria-describedby="designer-add-text-reason"
+        title={full ? textFullReason : "Add your own text"}
+        onClick={() => !full && onAdd()}
+      >
+        <Type aria-hidden="true" className="size-4" />
+        <span className="max-sm:sr-only">Add text</span>
+      </Button>
+      <span id="designer-add-text-reason" className="sr-only">
+        {full ? textFullReason : ""}
+      </span>
+    </>
   );
 }

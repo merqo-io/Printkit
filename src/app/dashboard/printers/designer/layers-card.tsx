@@ -14,7 +14,6 @@ import {
   addableFields,
   isTextFull,
   newFieldElement,
-  newTextElement,
   textFullReason,
 } from "./add-field-elements";
 import { deleteBlockedReason } from "./element-name";
@@ -53,11 +52,13 @@ const ITEM = "pointer-coarse:h-11";
 export function LayersCard({
   template,
   onAdd,
+  onAddText,
   logo,
   ...panel
 }: ComponentProps<typeof LayersPanel> & {
   template: StickerTemplate;
   onAdd: (element: Element) => void;
+  onAddText: () => void;
   logo?: {
     hasLogo: boolean;
     uploading: boolean;
@@ -68,6 +69,8 @@ export function LayersCard({
   const [open, setOpen] = useState(true);
   const bodyId = useId();
   const input = useRef<HTMLInputElement>(null);
+  // The menu returns focus to its trigger on close, which would end the new box's edit at once.
+  const addedText = useRef(false);
 
   // Storage is only readable after mount, so the saved choice is applied here rather than in the
   // initial state, which would differ between server and client render.
@@ -121,7 +124,15 @@ export function LayersCard({
               Add
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-48">
+          <DropdownMenuContent
+            align="end"
+            className="min-w-48"
+            onCloseAutoFocus={(event) => {
+              if (!addedText.current) return;
+              addedText.current = false;
+              event.preventDefault();
+            }}
+          >
             {addableFields(template).map((field) => (
               <DropdownMenuItem
                 key={field}
@@ -135,7 +146,10 @@ export function LayersCard({
               className={ITEM}
               disabled={textFull}
               title={textFull ? textFullReason : "Add your own text"}
-              onSelect={() => onAdd(newTextElement(template))}
+              onSelect={() => {
+                addedText.current = true;
+                onAddText();
+              }}
             >
               Text
             </DropdownMenuItem>

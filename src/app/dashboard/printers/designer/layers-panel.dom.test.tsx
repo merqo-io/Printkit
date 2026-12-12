@@ -367,6 +367,9 @@ describe("layers panel", () => {
   it("adds custom text, edits its content with a counter, and caps it", async () => {
     render(<StickerDesigner />);
     await addItem("Text");
+    fireEvent.keyDown(screen.getByLabelText("Edit text on the sticker"), {
+      key: "Escape",
+    });
     expect(layerNames()[0]).toBe('Text "Text"');
     const content = screen.getByLabelText("Text content");
     expect(content).toHaveValue("Text");
