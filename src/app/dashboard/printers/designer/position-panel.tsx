@@ -132,7 +132,10 @@ function TextOptions({
     <Section title="Text" hideTitle={stepper}>
       {element.kind === "field" && (
         <p className="text-muted-foreground text-xs">
-          Filled from each order. Add a text box for your own words.
+          {element.field === "booth_name"
+            ? "Filled from the booth or location."
+            : "Filled from each order."}{" "}
+          Use Add text for your own words.
         </p>
       )}
       {element.kind === "text" && (

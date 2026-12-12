@@ -40,11 +40,11 @@ const editor = () => screen.getByLabelText("Edit text on the sticker");
 const undo = () => screen.getByRole("button", { name: "Undo" });
 
 describe("canvas colours", () => {
-  it("shows the stored colours, and the mono result in Print preview", () => {
+  it("shows the stored colours, and the mono result in Show as printed", () => {
     render(<StickerDesigner initialTemplate={template} />);
     expect(canvasText().style.color).toBe("rgb(255, 0, 0)");
     expect(canvasText().style.backgroundColor).toBe("rgb(0, 0, 255)");
-    const toggle = screen.getByRole("button", { name: "Print preview" });
+    const toggle = screen.getByRole("button", { name: "Show as printed" });
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-pressed", "true");
     expect(canvasText().style.color).toBe("");
@@ -149,10 +149,15 @@ describe("Add text", () => {
     };
     render(<StickerDesigner initialTemplate={full} />);
     const button = screen.getByRole("button", { name: "Add text" });
-    expect(button).toBeDisabled();
-    expect(button.parentElement?.getAttribute("title")).toContain(
-      `at most ${MAX_CUSTOM_TEXTS}`,
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button.getAttribute("aria-describedby")).toBe(
+      "designer-add-text-reason",
     );
+    expect(
+      document.getElementById("designer-add-text-reason")?.textContent,
+    ).toContain(`at most ${MAX_CUSTOM_TEXTS}`);
+    fireEvent.click(button);
+    expect(screen.queryByLabelText("Edit text on the sticker")).toBeNull();
   });
 });
 
@@ -161,8 +166,24 @@ describe("order field hint", () => {
     render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
     expect(
       screen.getByText(
-        "Filled from each order. Add a text box for your own words.",
+        "Filled from each order. Use Add text for your own words.",
       ),
+    ).toBeTruthy();
+  });
+
+  it("names the booth for the booth field", () => {
+    const booth = {
+      ...defaultStickerTemplate,
+      elements: [
+        {
+          ...defaultStickerTemplate.elements[0],
+          field: "booth_name" as const,
+        },
+      ],
+    };
+    render(<StickerDesigner initialTemplate={booth} />);
+    expect(
+      screen.getByText(/Filled from the booth or location\./),
     ).toBeTruthy();
   });
 
@@ -170,5 +191,61 @@ describe("order field hint", () => {
     render(<StickerDesigner initialTemplate={template} />);
     fireEvent.click(canvasText());
     expect(screen.queryByText(/Filled from each order/)).toBeNull();
+  });
+});
+
+describe("editing details", () => {
+  it("edits with the editor in fixed black on white and hides the face", () => {
+    const light = {
+      ...template,
+      elements: [
+        ...defaultStickerTemplate.elements,
+        { ...textElement(textId, "Hello"), color: "#ffffff", fill: "none" },
+      ],
+    };
+    render(<StickerDesigner initialTemplate={light} />);
+    expect(canvasText().style.textShadow).not.toBe("");
+    fireEvent.doubleClick(canvasText());
+    expect(editor().style.color).toBe("black");
+    expect(editor().style.backgroundColor).toBe("white");
+    expect(canvasText().textContent).toBe("");
+  });
+
+  it("gives light text a halo only without a dark fill and in true colour", () => {
+    render(<StickerDesigner initialTemplate={template} />);
+    expect(canvasText().style.textShadow).toBe("");
+  });
+
+  it("starts editing on Enter and F2, and returns focus after Enter and Escape but not blur", async () => {
+    render(<StickerDesigner initialTemplate={template} />);
+    fireEvent.keyDown(canvasText(), { key: "Enter" });
+    expect(editor()).toBeTruthy();
+    fireEvent.keyDown(editor(), { key: "Escape" });
+    await vi.waitFor(() => expect(document.activeElement).toBe(canvasText()));
+    (document.activeElement as HTMLElement).blur();
+    fireEvent.keyDown(canvasText(), { key: "F2" });
+    expect(editor()).toBeTruthy();
+    fireEvent.blur(editor());
+    await new Promise((r) => requestAnimationFrame(r));
+    expect(document.activeElement).not.toBe(canvasText());
+  });
+
+  it("does not start editing on Enter for order fields", () => {
+    render(<StickerDesigner initialTemplate={template} />);
+    const field = document.querySelector<HTMLElement>(
+      `[data-element-id="${defaultStickerTemplate.elements[0].id}"]`,
+    )!;
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(screen.queryByLabelText("Edit text on the sticker")).toBeNull();
+  });
+
+  it("opens the new box for editing from the Layers card Text item", async () => {
+    render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
+    const add = screen.getByRole("button", { name: "Add field" });
+    add.focus();
+    fireEvent.keyDown(add, { key: "Enter" });
+    const item = await screen.findByRole("menuitem", { name: "Text" });
+    fireEvent.click(item);
+    expect(editor()).toBeTruthy();
   });
 });

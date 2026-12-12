@@ -9,7 +9,7 @@ import type { DesignerPrinter } from "./designer-printer";
 import { mmToPx } from "@/lib/mm";
 import { needsBoldFace } from "@/lib/print-legibility";
 import { textLook } from "./text-look";
-import { InlineTextEdit } from "./inline-text-edit";
+import { InlineTextEdit, startsEdit } from "./inline-text-edit";
 
 type Element = StickerTemplate["elements"][number];
 
@@ -80,7 +80,7 @@ export function CanvasElement({
   printPreview: boolean;
   editing: boolean;
   onEditStart: () => void;
-  onEditEnd: () => void;
+  onEditEnd: (refocus: boolean) => void;
   onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => void;
   onPointerDown: (event: PointerEvent<HTMLButtonElement>) => void;
   onPointerMove: (event: PointerEvent<HTMLButtonElement>) => void;
@@ -114,7 +114,12 @@ export function CanvasElement({
         aria-label={`Select ${field ? elementName(field) : "logo"}`}
         aria-describedby="designer-move-hint"
         aria-pressed={pressed}
-        onKeyDown={onKeyDown}
+        onKeyDown={(event) => {
+          if (editable && startsEdit(event)) {
+            event.preventDefault();
+            onEditStart();
+          } else onKeyDown(event);
+        }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerEnd}
@@ -129,7 +134,13 @@ export function CanvasElement({
           ...faceStyle(field, template, printer, printPreview),
         }}
       >
-        <ElementFace element={element} logoUrls={logoUrls} />
+        {!editing && (
+          <ElementFace
+            element={element}
+            logoUrls={logoUrls}
+            asPrinted={printPreview}
+          />
+        )}
       </button>
       {editing && element.kind === "text" && (
         <InlineTextEdit

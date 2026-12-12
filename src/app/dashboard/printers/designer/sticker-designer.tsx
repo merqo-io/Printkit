@@ -30,7 +30,7 @@ import { PreviewDialog } from "./preview-dialog";
 import { focusCanvasElement, neighbourId } from "./element-focus";
 import { rejectedEditMessage } from "./update-error";
 import { LayersCard } from "./layers-card";
-import { newTextElement } from "./add-field-elements";
+import { useEditingText } from "./use-editing-text";
 import { moveLayer } from "./layer-order";
 import { discardLogo, newLogoElement, uploadLogo } from "./logo-panel";
 import {
@@ -95,7 +95,7 @@ function Designer({
   const [logoError, setLogoError] = useState("");
   const [history, setHistory] = useState<StickerTemplate[]>([]);
   const [printPreview, setPrintPreview] = useState(false);
-  const [editingId, setEditingId] = useState("");
+  const { editingId, startEdit, endEdit, addTextBox } = useEditingText();
   const [rendering, setRendering] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -331,11 +331,7 @@ function Designer({
     setSelectedId(element.id);
   }
 
-  function addText() {
-    const added = newTextElement(template);
-    addElement(added);
-    setEditingId(added.id);
-  }
+  const addText = () => addTextBox(template, addElement);
 
   // Removal goes through update(), so it lands on the Undo history like any other edit.
   function removeElement(target: Element) {
@@ -447,8 +443,8 @@ function Designer({
           printer={printer}
           printPreview={printPreview}
           editingId={editingId}
-          onEditStart={setEditingId}
-          onEditEnd={() => setEditingId("")}
+          onEditStart={startEdit}
+          onEditEnd={endEdit}
           selectedId={selectedId}
           logoUrls={logoUrls}
           zoom={zoom}
@@ -487,6 +483,7 @@ function Designer({
             <LayersCard
               template={template}
               onAdd={addElement}
+              onAddText={addText}
               logo={
                 locationId
                   ? {
@@ -533,6 +530,7 @@ function Designer({
           }}
           onSelect={setSelectedId}
           onAdd={addElement}
+          onAddText={addText}
           onResize={update}
           onChange={changeElement}
           onRemove={removeElement}

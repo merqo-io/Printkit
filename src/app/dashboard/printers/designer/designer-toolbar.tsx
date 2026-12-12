@@ -62,10 +62,10 @@ export function DesignerToolbar({
           onUndo={onUndo}
           onReset={onReset}
         />
-        <PrintPreviewToggle
+        <ShowAsPrintedToggle
           on={printPreview}
           onToggle={onTogglePrintPreview}
-          className="h-11"
+          stacked
         />
         {canSave && (
           <Button
@@ -81,7 +81,6 @@ export function DesignerToolbar({
       </div>
     );
   }
-  const textFull = isTextFull(template);
   const divider = (
     <div aria-hidden="true" className="bg-border hidden h-6 w-px sm:block" />
   );
@@ -98,22 +97,10 @@ export function DesignerToolbar({
         {divider}
         <HistoryButtons canUndo={canUndo} onUndo={onUndo} onReset={onReset} />
         {divider}
-        <span title={textFull ? textFullReason : "Add your own text"}>
-          <Button
-            type="button"
-            variant="outline"
-            className="h-9 pointer-coarse:h-11"
-            onClick={onAddText}
-            disabled={textFull}
-          >
-            <Type aria-hidden="true" className="size-4" />
-            Add text
-          </Button>
-        </span>
-        <PrintPreviewToggle
+        <AddTextButton full={isTextFull(template)} onAdd={onAddText} />
+        <ShowAsPrintedToggle
           on={printPreview}
           onToggle={onTogglePrintPreview}
-          className="h-9 max-sm:w-9 max-sm:px-0 pointer-coarse:h-11 max-sm:pointer-coarse:w-11"
         />
         {divider}
         <Button
@@ -164,27 +151,58 @@ export function DesignerToolbar({
   );
 }
 
-function PrintPreviewToggle({
+function ShowAsPrintedToggle({
   on,
   onToggle,
-  className,
+  stacked = false,
 }: {
   on: boolean;
   onToggle: () => void;
-  className: string;
+  /** Phones write a short name under the icon, since touch screens have no tooltips. */
+  stacked?: boolean;
 }) {
   return (
     <Button
       type="button"
       variant={on ? "secondary" : "outline"}
-      className={className}
+      className={
+        stacked
+          ? "h-11 min-w-12 flex-col gap-0.5 px-2"
+          : "h-9 max-sm:w-9 max-sm:px-0 pointer-coarse:h-11 max-sm:pointer-coarse:w-11"
+      }
       aria-pressed={on}
-      aria-label="Print preview"
+      aria-label="Show as printed"
       title="Show the canvas in black and white, as it will print"
       onClick={onToggle}
     >
       <ScanLine aria-hidden="true" className="size-4" />
-      <span className="max-sm:sr-only">Print preview</span>
+      {stacked ? (
+        <span className="text-[11px] leading-none">As printed</span>
+      ) : (
+        <span className="max-sm:sr-only">Show as printed</span>
+      )}
     </Button>
+  );
+}
+
+function AddTextButton({ full, onAdd }: { full: boolean; onAdd: () => void }) {
+  return (
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        className="h-9 max-sm:w-9 max-sm:px-0 pointer-coarse:h-11 max-sm:pointer-coarse:w-11"
+        aria-disabled={full || undefined}
+        aria-describedby="designer-add-text-reason"
+        title={full ? textFullReason : "Add your own text"}
+        onClick={() => !full && onAdd()}
+      >
+        <Type aria-hidden="true" className="size-4" />
+        <span className="max-sm:sr-only">Add text</span>
+      </Button>
+      <span id="designer-add-text-reason" className="sr-only">
+        {full ? textFullReason : ""}
+      </span>
+    </>
   );
 }

@@ -16,22 +16,27 @@ export function InlineTextEdit({
   value: string;
   style: CSSProperties;
   onCommit: (text: string) => void;
-  onDone: () => void;
+  /** `refocus` is true when a key ended the edit, so the element takes focus back. */
+  onDone: (refocus: boolean) => void;
 }) {
   const ref = useRef<HTMLInputElement>(null);
   const finished = useRef(false);
+  // One frame later so a closing menu's focus trap has let go and cannot blur the editor.
   useEffect(() => {
-    ref.current?.focus();
-    ref.current?.select();
+    const frame = requestAnimationFrame(() => {
+      ref.current?.focus();
+      ref.current?.select();
+    });
+    return () => cancelAnimationFrame(frame);
   }, []);
 
-  function finish(commit: boolean) {
+  function finish(commit: boolean, refocus: boolean) {
     // Enter unmounts the input, and the browser may blur it on the way out.
     if (finished.current) return;
     finished.current = true;
     const text = ref.current?.value ?? value;
     if (commit && text !== value && !textProblem(text)) onCommit(text);
-    onDone();
+    onDone(refocus);
   }
 
   return (
@@ -46,18 +51,24 @@ export function InlineTextEdit({
         event.stopPropagation();
         if (event.key === "Enter") {
           event.preventDefault();
-          finish(true);
+          finish(true, true);
         } else if (event.key === "Escape") {
           event.preventDefault();
-          finish(false);
+          finish(false, true);
         }
       }}
       onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => event.stopPropagation()}
       onDoubleClick={(event) => event.stopPropagation()}
-      onBlur={() => finish(true)}
-      className="absolute z-20 min-w-0 bg-white/90 leading-tight text-black outline-2 outline-blue-600"
-      style={{ ...style, color: style.color ?? "black" }}
+      onBlur={() => finish(true, false)}
+      className="absolute z-20 min-w-0 leading-tight outline-2 outline-blue-600"
+      // Fixed ink so light or filled text stays legible while typing.
+      style={{ ...style, color: "black", backgroundColor: "white" }}
     />
   );
+}
+
+/** Enter or F2 on a focused custom text box starts editing it. */
+export function startsEdit(event: { key: string; repeat: boolean }): boolean {
+  return (event.key === "Enter" || event.key === "F2") && !event.repeat;
 }

@@ -66,7 +66,7 @@ describe("designer toolbar layout", () => {
       "Undo",
       "Reset preview",
       null,
-      "Print preview",
+      "Show as printed",
       "Render print preview",
       "Print test label",
       "Save design",
