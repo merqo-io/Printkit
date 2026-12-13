@@ -35,7 +35,7 @@ The designer page carries the tab title "Label design", matching its heading.
 
 A failed save shows its message through the shared `@merqo/ui` `FormError`.
 
-`loading.tsx` is the route's skeleton, built from the shared `Skeleton`, using the page's `max-w-7xl` cap and the same toolbar, canvas and side-panel proportions so the layout does not jump when data arrives; the shared skeleton pulses only when motion is allowed.
+`loading.tsx` is the route's skeleton, built from the shared `Skeleton`, using the page's `PageContainer` width `full` and the same toolbar, canvas and side-panel proportions so the layout does not jump when data arrives; the shared skeleton pulses only when motion is allowed.
 
 A booth with no saved design starts from `startTemplateFor(printer)` (`src/lib/sticker-start.ts`): the 50x30 landscape preset, the default fitted to other sizes, or the plain default for Feie or no printer. Reset preview returns to that same start. The canvas mirrors the renderer's small-text rule (`needsBoldFace`, `src/lib/print-legibility.ts`) using the printer's dpi and the contain-scale; it cannot mirror fit-mode shrinking. The Render preview route renders at scale 1, so text that is only bolded by scale-to-fit shows regular there.
 

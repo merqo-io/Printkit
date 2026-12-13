@@ -97,7 +97,7 @@ The Upgrade link uses `merqoUpgradeUrl` from `@/lib/upgrade-url`.
 
 ## Width
 
-The list page column is uncapped and fills the layout's `max-w-7xl`, like the Overview.
+The list page column is `PageContainer` width `full`: uncapped, filling the layout, like the Overview.
 
 Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.
 

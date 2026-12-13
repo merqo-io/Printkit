@@ -49,7 +49,7 @@ History controls take `Button`, `Select`, `Badge` and `cn` from `@merqo/ui/primi
 
 ## Width
 
-The page column is uncapped and fills the layout's `max-w-7xl`, like the Overview.
+The page column is `PageContainer` width `full`: uncapped, filling the layout, like the Overview.
 
 Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.
 

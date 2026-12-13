@@ -69,7 +69,7 @@ The virtual printer panel takes its primitives and `cn` from `@merqo/ui/primitiv
 
 ## Width
 
-The page column is `max-w-2xl` (form/flow tier).
+The page column is `PageContainer` width `form`.
 
 After Stop the printer can still read as online on the dashboard for up to 5 minutes, the length of the virtual printer's online window.
 

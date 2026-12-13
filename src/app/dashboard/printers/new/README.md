@@ -36,7 +36,7 @@ The printer picker takes its primitives and `cn` from `@merqo/ui/primitives`.
 
 ## Width
 
-The page column is `max-w-2xl` (form/flow tier).
+The page column is `PageContainer` width `form`.
 
 When the vendor has no booth with printing turned on, the page shows a shared `EmptyState` whose one action goes back to printers; its text and the header description link to QKit through `safeQkitUrl`, and its text ends with "Signed in as <email>. Use the same account in QKit." when the email is known.
 
