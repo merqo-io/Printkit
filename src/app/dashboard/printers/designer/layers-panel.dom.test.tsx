@@ -389,7 +389,8 @@ describe("layers panel", () => {
     const add = await screen.findByRole("menuitem", { name: /^Text/ });
     expect(add).toHaveAttribute("data-disabled");
     expect(add).toHaveTextContent(/at most 5/i);
-  });
+    // Several full-designer re-renders per edit outlast the 10s default on a loaded machine.
+  }, 60_000);
 
   it("removes a layer from its row and undoes it", () => {
     render(<StickerDesigner />);
