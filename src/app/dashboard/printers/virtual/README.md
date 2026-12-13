@@ -74,3 +74,5 @@ The page column is `max-w-2xl` (form/flow tier).
 After Stop the printer can still read as online on the dashboard for up to 5 minutes, the length of the virtual printer's online window.
 
 Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.
+
+The page and its `loading.tsx` wrap in `PageContainer` at width `form` from `@merqo/ui`; do not add a `max-w-*` class here (`../../page-width.test.ts` guards it).

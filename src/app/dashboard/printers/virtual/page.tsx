@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { PageHeader } from "@merqo/ui";
+import { PageContainer, PageHeader } from "@merqo/ui";
 import { PrintersBackLink } from "@/components/printers-back-link";
 import { isPlatformAdmin } from "@/lib/platform-admin";
 import { getVendorSession } from "@/lib/vendor-session";
@@ -22,7 +22,7 @@ export default async function VirtualPrinterPage() {
   const locations = await listActiveLocations(user.id);
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <PageContainer width="form" className="space-y-6">
       <PageHeader
         responsive
         eyebrow="Printers"
@@ -41,6 +41,6 @@ export default async function VirtualPrinterPage() {
           <VirtualPrinterPanel locations={locations} />
         )}
       </div>
-    </div>
+    </PageContainer>
   );
 }

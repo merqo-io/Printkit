@@ -109,3 +109,5 @@ Overview shows the shared offline hint, with a "Go to Printers" link, under any 
 The first-run panel's printer step links to the printer picker (/dashboard/printers/new), and its last step links to the Printers page and names the "Print test label" button there.
 
 Overview's "Needs a booth" count sweeps expired unrouted orders first, and its notice says that choosing a booth once teaches PrintKit that booth.
+
+`page-width.test.ts` fails when any `page.tsx` or `loading.tsx` below this folder contains a literal `max-w-*` class (via `@merqo/ui`'s `findPageWidthViolations`). Every page and its skeleton wrap in `PageContainer`: `full` (data and list pages: overview, printers, history, designer) or `form` (a centred column: bridge, printers/new, setup, virtual). A page and its `loading.tsx` use the same width so the skeleton does not jump; a route with no `loading.tsx` of its own falls back to its parent's, so `printers/new/loading.tsx` exists to keep the form width.

@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Dashboard: every signed-in page and its loading skeleton now wrap in the shared `PageContainer` at one of two widths (full for overview, printers, history and the label designer; a centred form width for Bluetooth, choose a printer, setup and virtual printer), so pages no longer change width between routes. The label designer is a canvas tool and now uses the full width instead of a `max-w-6xl` cap. A new test fails when a dashboard `page.tsx` or `loading.tsx` carries a `max-w-*` class.
 - Label designer: an "Add text" button in the toolbar adds a text box and opens it for typing straight away, and double-clicking any custom text on the label edits it in place (Enter or clicking away saves, Escape cancels, one Undo step). Selecting an order field now says it is filled from each order and points to the text box for your own words. A "Show as printed" toggle shows the label in black and white as it will print.
 
 ### Fixed
@@ -17,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Moved @merqo/ui to v0.76.0 (1f2df33). 0.75.0 adds an optional `onDestroyed` to the tour components and 0.76.0 adds `PageContainer` and `findPageWidthViolations`; neither changes anything this kit already used.
 - Printers: the "More" menu on each printer card, which held a single item, is now a direct "Change printer" button, and on phones each test button gets its own full-width row with normal padding and its (i) beside it. Tablet and desktop layouts are unchanged.
 - Printers: tidier printer card on phones. The action buttons and test buttons sit in even two-column grids (an odd last button spans both columns, each test keeps its (i) beside it), long booth and printer names truncate instead of pushing the remove icon, and the "View setup steps" link no longer breaks mid-phrase. Tablet and desktop are unchanged.
 - Printers: the offline note in "Test this printer" is now an (i) tooltip beside the heading, and on wide screens the action buttons line up with the test buttons.
