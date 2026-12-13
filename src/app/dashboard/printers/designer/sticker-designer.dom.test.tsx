@@ -775,11 +775,18 @@ describe("sticker designer prototype", () => {
       });
     };
 
-    it("opens the file picker from the Add menu Logo entry and shows the format hint as its tooltip", async () => {
+    it("opens the file picker from the Add menu Logo entry and describes the format limits to assistive tech", async () => {
       render(<StickerDesigner locationId="booth" />);
       openAdd();
       const entry = await screen.findByRole("menuitem", { name: "Logo" });
-      expect(entry).toHaveAttribute("title", expect.stringContaining("512 KB"));
+      expect(entry).toHaveAccessibleDescription(
+        expect.stringContaining("512 KB"),
+      );
+      const hint = document.getElementById(
+        entry.getAttribute("aria-describedby") ?? "",
+      );
+      expect(hint).not.toHaveClass("sr-only");
+      expect(hint).toBeVisible();
       const clicked = vi.spyOn(fileInput(), "click");
       fireEvent.click(entry);
       expect(clicked).toHaveBeenCalled();

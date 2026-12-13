@@ -12,11 +12,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Tests: the canvas zoom and layers panel text walk-throughs have a 60 second timeout, because each re-renders the whole designer many times and timed out under load. Run alone, the canvas zoom test takes 8.8 s here and 10.1 s (a failure) on staging, and the layers panel test 5.7 s here and 8.8 s on staging, so the timeouts do not hide a cost this branch added.
+
 - Label designer: "Add text" now places the new text box in a free spot instead of on top of the order number, keeps it selected and in edit mode, does nothing once the text limit is reached, and gives each toolbar its own accessibility id.
 - Label designer: the canvas now shows the text and fill colours you pick instead of always black and white, so changing colour is visible. Printed output is unchanged (still 1-bit).
 
 ### Changed
 
+- Align with @merqo/ui standards: the label designer's selection frame, name tag and resize handles use theme tokens instead of blue and white, the layers warning uses the warning text token, the phone and viewport checks use `useMediaQuery`, the offline recheck uses `usePolling` (so it also refreshes once straight away), and the local `Notice` is replaced by the shared `Alert`.
+- Label designer: help that only showed on hover now works by touch. The Layers card has an (i) tooltip, Undo and Reset show their names on touch screens and describe themselves to screen readers, tapping a blocked Delete shows why, and the Text and Logo entries in the Add menu state their limits in visible text. A tapped reason clears when the button loses focus or the reason changes. The small labels use `text-xs` instead of 11px.
 - Printers: the "More" menu on each printer card, which held a single item, is now a direct "Change printer" button, and on phones each test button gets its own full-width row with normal padding and its (i) beside it. Tablet and desktop layouts are unchanged.
 - Printers: tidier printer card on phones. The action buttons and test buttons sit in even two-column grids (an odd last button spans both columns, each test keeps its (i) beside it), long booth and printer names truncate instead of pushing the remove icon, and the "View setup steps" link no longer breaks mid-phrase. Tablet and desktop are unchanged.
 - Printers: the offline note in "Test this printer" is now an (i) tooltip beside the heading, and on wide screens the action buttons line up with the test buttons.

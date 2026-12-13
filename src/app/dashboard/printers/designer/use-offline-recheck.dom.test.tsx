@@ -16,6 +16,7 @@ describe("useOfflineRecheck", () => {
   it("keeps reporting checking for 600ms even when the refresh is instant", () => {
     const { result } = renderHook(() => useOfflineRecheck(true));
     expect(result.current.checking).toBe(false);
+    refresh.mockClear();
     act(() => result.current.recheck());
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(result.current.checking).toBe(true);
@@ -53,9 +54,24 @@ describe("useOfflineRecheck", () => {
     });
     expect(refresh).not.toHaveBeenCalled();
     renderHook(() => useOfflineRecheck(true));
+    refresh.mockClear();
     act(() => {
       vi.advanceTimersByTime(16_000);
     });
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("skips polling ticks while the tab is hidden", () => {
+    renderHook(() => useOfflineRecheck(true));
+    refresh.mockClear();
+    const visibility = vi
+      .spyOn(document, "hidden", "get")
+      .mockReturnValue(true);
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+      vi.advanceTimersByTime(45_000);
+    });
+    expect(refresh).not.toHaveBeenCalled();
+    visibility.mockRestore();
   });
 });

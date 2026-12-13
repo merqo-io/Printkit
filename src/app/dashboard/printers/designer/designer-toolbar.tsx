@@ -178,7 +178,7 @@ function ShowAsPrintedToggle({
     >
       <ScanLine aria-hidden="true" className="size-4" />
       {stacked ? (
-        <span className="text-[11px] leading-none">As printed</span>
+        <span className="text-xs leading-none">As printed</span>
       ) : (
         <span className="max-sm:sr-only">Show as printed</span>
       )}

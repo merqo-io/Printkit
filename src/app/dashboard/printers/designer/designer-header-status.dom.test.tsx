@@ -50,6 +50,7 @@ describe("designer header status", () => {
     const { unmount } = render(
       <DesignerHeaderStatus booths={one} locationId="a" hasPrinter offline />,
     );
+    router.refresh.mockClear();
     vi.advanceTimersByTime(15_000);
     expect(router.refresh).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "Check again" }));

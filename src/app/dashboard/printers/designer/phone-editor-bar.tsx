@@ -65,7 +65,7 @@ function BarButton({
       aria-pressed={pressed}
       aria-disabled={blocked ? true : undefined}
       onClick={onClick}
-      className="focus-visible:ring-ring hover:bg-muted aria-pressed:bg-foreground aria-pressed:text-background flex min-h-14 min-w-11 flex-col items-center justify-center gap-1 rounded-md px-0.5 text-[11px] leading-tight font-medium focus-visible:ring-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+      className="focus-visible:ring-ring hover:bg-muted aria-pressed:bg-foreground aria-pressed:text-background flex min-h-14 min-w-11 flex-col items-center justify-center gap-1 rounded-md px-0.5 text-xs leading-tight font-medium focus-visible:ring-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
     >
       <Icon aria-hidden={true} className="size-5" />
       <span className="whitespace-nowrap">{label}</span>

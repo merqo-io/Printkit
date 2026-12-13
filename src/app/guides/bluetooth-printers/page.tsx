@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { BackToTop, PageHeader } from "@merqo/ui";
-import { Notice } from "@/components/notice";
+import { AlertDescription, AlertTitle } from "@merqo/ui/primitives";
+import { WarningNotice } from "@/components/warning-notice";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNav } from "@/components/site-nav";
 import { getNavUser } from "@/lib/nav-user";
@@ -66,9 +67,12 @@ export default async function BluetoothPrintersGuide() {
           back={{ href: "/guides", label: "All guides" }}
         />
 
-        <Notice tone="warning" title="Read this first" className="mt-6">
-          <p>{BLUETOOTH_WARNING}</p>
-        </Notice>
+        <WarningNotice className="mt-6">
+          <AlertTitle className="text-warning-text">Read this first</AlertTitle>
+          <AlertDescription>
+            <p>{BLUETOOTH_WARNING}</p>
+          </AlertDescription>
+        </WarningNotice>
 
         <p className="text-muted-foreground mt-6 text-sm leading-relaxed">
           PrintKit is the print companion for QKit booths. This page is for

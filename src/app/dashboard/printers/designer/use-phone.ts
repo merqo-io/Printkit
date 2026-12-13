@@ -1,18 +1,8 @@
-import { createContext, useState, useSyncExternalStore } from "react";
+import { createContext, useState } from "react";
+import { useMediaQuery } from "@merqo/ui";
 
 /** Phones only, aligned with Tailwind's `sm`; touch laptops and tablets keep the desktop side column. */
 export const PHONE_QUERY = "(max-width: 639px)";
-
-function subscribe(onChange: () => void) {
-  if (typeof window.matchMedia !== "function") return () => {};
-  const query = window.matchMedia(PHONE_QUERY);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-
-const snapshot = () =>
-  typeof window.matchMedia === "function" &&
-  window.matchMedia(PHONE_QUERY).matches;
 
 /**
  * Decided in JS rather than with `hidden sm:block` so the phone and desktop
@@ -20,7 +10,7 @@ const snapshot = () =>
  * ids and would otherwise be duplicated in the DOM.
  */
 export function usePhone() {
-  return useSyncExternalStore(subscribe, snapshot, () => false);
+  return useMediaQuery(PHONE_QUERY);
 }
 
 /** The field sheets the chip's More menu can ask the bottom bar to open. */
