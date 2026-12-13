@@ -57,7 +57,7 @@ lastSeenAt })`: one booth's printer and whether it is reachable. On a phone the 
 
 - `labels-upgrade-message.tsx` - `LabelsUpgradeMessage`: the labels-blocked message with "Upgrade in your merqo account" rendered as a `TextLink` to the merqo dashboard (same tab).
 
-Shared components import shadcn primitives and `cn` from `@merqo/ui/primitives`; `Alert` too. `button-touch.dom.test.tsx` guards the 44px touch sizes of the shared `Button`.
+Shared components import shadcn primitives and `cn` from `@merqo/ui/primitives`; `Alert` too. `button-touch.dom.test.tsx` guards the 44px touch sizes of the shared `Button`. `warning-notice.tsx` is `Alert` in the warning colours (`@merqo/ui` has no warning variant) with `role="note"`, for notices that are on the page at load. `warning-notice.dom.test.tsx` covers it.
 
 `site-nav.tsx`'s header Sign in button is `h-11` (44px) to match the shared `LandingNav` tap targets.
 

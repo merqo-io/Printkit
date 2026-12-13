@@ -782,6 +782,11 @@ describe("sticker designer prototype", () => {
       expect(entry).toHaveAccessibleDescription(
         expect.stringContaining("512 KB"),
       );
+      const hint = document.getElementById(
+        entry.getAttribute("aria-describedby") ?? "",
+      );
+      expect(hint).not.toHaveClass("sr-only");
+      expect(hint).toBeVisible();
       const clicked = vi.spyOn(fileInput(), "click");
       fireEvent.click(entry);
       expect(clicked).toHaveBeenCalled();

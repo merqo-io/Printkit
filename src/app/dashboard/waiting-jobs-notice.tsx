@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Alert, AlertDescription, Button } from "@merqo/ui/primitives";
+import { AlertDescription, Button } from "@merqo/ui/primitives";
+import { WarningNotice } from "@/components/warning-notice";
 import { JOB_EXPIRY_MS } from "@/lib/job-expiry";
 
 /** Overview callout for labels queued while the booth's printer is not connected. */
@@ -8,7 +9,7 @@ export function WaitingJobsNotice({ count }: { count: number }) {
   const minutes = JOB_EXPIRY_MS / 60_000;
 
   return (
-    <Alert role="status" className="border-warning/45 bg-warning/12">
+    <WarningNotice>
       <AlertDescription>
         <p>
           {count === 1 ? "1 label is waiting." : `${count} labels waiting.`}{" "}
@@ -19,6 +20,6 @@ export function WaitingJobsNotice({ count }: { count: number }) {
           <Link href="/dashboard/printers">Connect your printer</Link>
         </Button>
       </AlertDescription>
-    </Alert>
+    </WarningNotice>
   );
 }

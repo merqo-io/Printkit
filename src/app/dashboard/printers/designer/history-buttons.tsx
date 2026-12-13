@@ -94,7 +94,7 @@ export function HistoryButtons({
             <Icon aria-hidden="true" className="size-4" />
             <span
               className={cn(
-                "text-[11px] leading-none",
+                "text-xs leading-none",
                 !labelled && "hidden pointer-coarse:inline",
               )}
             >

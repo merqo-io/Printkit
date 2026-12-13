@@ -28,9 +28,9 @@ describe("UnroutedJobsNotice", () => {
     expect(container.textContent).not.toMatch(/unrouted/i);
   });
 
-  it("is a polite status in the warning colours, not an assertive alert", () => {
+  it("is a static note in the warning colours, not a live region", () => {
     render(<UnroutedJobsNotice count={1} />);
-    const note = screen.getByRole("status");
+    const note = screen.getByRole("note");
     expect(note).toHaveClass("bg-warning/12");
     expect(screen.queryByRole("alert")).toBeNull();
   });

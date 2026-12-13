@@ -22,6 +22,12 @@ export function ToolButton({
 }) {
   const reasonId = useId();
   const [tapped, setTapped] = useState(false);
+  const [seenReason, setSeenReason] = useState(blockedReason);
+  // A reason that changed or went away must not leave a stale tap showing.
+  if (seenReason !== blockedReason) {
+    setSeenReason(blockedReason);
+    setTapped(false);
+  }
   return (
     <>
       <button
@@ -32,6 +38,7 @@ export function ToolButton({
         aria-disabled={blockedReason ? true : undefined}
         aria-describedby={blockedReason ? reasonId : undefined}
         onClick={blockedReason ? () => setTapped(true) : onClick}
+        onBlur={() => setTapped(false)}
         className={cn(button)}
       >
         <Icon aria-hidden={true} className="size-4" />

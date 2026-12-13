@@ -38,6 +38,41 @@ describe("help reachable without hover", () => {
     expect(button.nextElementSibling).toHaveTextContent("Unlock to delete");
   });
 
+  it("hides the reason again when the button loses focus", async () => {
+    const user = userEvent.setup();
+    render(
+      <ToolButton
+        label="Delete Order number"
+        icon={Lock}
+        blockedReason="Unlock to delete"
+        onClick={vi.fn()}
+      />,
+    );
+    const button = screen.getByRole("button", { name: "Delete Order number" });
+    await user.pointer({ keys: "[TouchA]", target: button });
+    expect(button.nextElementSibling).not.toHaveClass("sr-only");
+    await user.pointer({ keys: "[TouchA]", target: document.body });
+    expect(button.nextElementSibling).toHaveClass("sr-only");
+  });
+
+  it("hides a tapped reason when the reason changes", async () => {
+    const user = userEvent.setup();
+    const props = {
+      label: "Delete Order number",
+      icon: Lock,
+      onClick: vi.fn(),
+    };
+    const { rerender } = render(
+      <ToolButton {...props} blockedReason="Unlock to delete" />,
+    );
+    const button = screen.getByRole("button", { name: "Delete Order number" });
+    await user.pointer({ keys: "[TouchA]", target: button });
+    expect(button.nextElementSibling).not.toHaveClass("sr-only");
+    rerender(<ToolButton {...props} blockedReason="Select a layer first" />);
+    expect(button.nextElementSibling).toHaveClass("sr-only");
+    expect(button.nextElementSibling).toHaveTextContent("Select a layer first");
+  });
+
   it("opens the layers help on tap", async () => {
     const user = userEvent.setup();
     render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);

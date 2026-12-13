@@ -1,4 +1,5 @@
-import { Alert, AlertDescription } from "@merqo/ui/primitives";
+import { AlertDescription } from "@merqo/ui/primitives";
+import { WarningNotice } from "@/components/warning-notice";
 import { TextLink } from "@/components/text-link";
 
 /** Overview callout for orders that arrived without a booth to print at. */
@@ -6,7 +7,7 @@ export function UnroutedJobsNotice({ count }: { count: number }) {
   if (count <= 0) return null;
 
   return (
-    <Alert role="status" className="border-warning/45 bg-warning/12">
+    <WarningNotice>
       <AlertDescription>
         <p>
           <TextLink href="/dashboard/history?unrouted=1">
@@ -17,6 +18,6 @@ export function UnroutedJobsNotice({ count }: { count: number }) {
             : "These orders have no booth yet, so they did not print. Choose a booth for each. You only need to do this once for each booth: printkit remembers your choice for later orders."}
         </p>
       </AlertDescription>
-    </Alert>
+    </WarningNotice>
   );
 }

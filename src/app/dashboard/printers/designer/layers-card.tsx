@@ -176,7 +176,10 @@ export function LayersCard({
                 >
                   {logoLabel}
                 </DropdownMenuItem>
-                <span id={hintId} className="sr-only">
+                <span
+                  id={hintId}
+                  className="text-muted-foreground block max-w-60 px-2 pb-1.5 text-xs whitespace-normal"
+                >
                   {LOGO_HINT}
                 </span>
               </>
