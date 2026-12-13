@@ -43,7 +43,7 @@ export function ResizeFrame({
           onPointerUp={onResizeEnd}
           onPointerCancel={onResizeEnd}
           onLostPointerCapture={onResizeEnd}
-          className={`pointer-events-auto absolute size-2.5 -translate-x-1/2 -translate-y-1/2 touch-none rounded-sm border border-blue-600 bg-white pointer-coarse:size-4 ${place}`}
+          className={`pointer-events-auto absolute size-2.5 -translate-x-1/2 -translate-y-1/2 touch-none rounded-sm border border-primary bg-card pointer-coarse:size-4 ${place}`}
         />
       ))}
     </div>

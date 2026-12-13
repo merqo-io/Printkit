@@ -1,5 +1,6 @@
-import type { KeyboardEvent } from "react";
+import { Fragment, useId, type KeyboardEvent } from "react";
 import { RotateCcw, Undo2 } from "lucide-react";
+import { cn } from "@merqo/ui/primitives";
 import type { StickerTemplate } from "@/lib/sticker-template";
 
 /** Undo keeps the user's selection unless that element is gone from the restored template. */
@@ -36,11 +37,32 @@ export function undoOnShortcut(
   undo();
 }
 
+/**
+ * Icon-only on a precise pointer, where `title` and the shortcut cover the
+ * hint; a touch screen has no hover, so the name is written under the icon.
+ */
 const iconButton =
-  "border-input hover:bg-muted text-foreground inline-flex size-9 items-center justify-center rounded-md border disabled:opacity-40 pointer-coarse:size-11";
+  "border-input hover:bg-muted text-foreground inline-flex size-9 items-center justify-center rounded-md border disabled:opacity-40 pointer-coarse:h-11 pointer-coarse:w-auto pointer-coarse:min-w-12 pointer-coarse:flex-col pointer-coarse:gap-0.5 pointer-coarse:px-2";
 
 const labelledButton =
   "border-input hover:bg-muted text-foreground inline-flex h-11 min-w-12 flex-col items-center justify-center gap-0.5 rounded-md border px-2 disabled:opacity-40";
+
+const BUTTONS = [
+  {
+    key: "undo",
+    label: "Undo",
+    ariaLabel: "Undo",
+    help: "Undo the last change (Ctrl+Z)",
+    Icon: Undo2,
+  },
+  {
+    key: "reset",
+    label: "Reset",
+    ariaLabel: "Reset preview",
+    help: "Reset to the starting design",
+    Icon: RotateCcw,
+  },
+] as const;
 
 export function HistoryButtons({
   canUndo,
@@ -48,36 +70,42 @@ export function HistoryButtons({
   onReset,
   labelled = false,
 }: {
-  /** Writes each name under its icon; touch screens have no tooltips. */
+  /** Always writes each name under its icon; touch screens are labelled either way. */
   labelled?: boolean;
   canUndo: boolean;
   onUndo: () => void;
   onReset: () => void;
 }) {
+  const id = useId();
   return (
     <div className="flex items-center gap-1">
-      <button
-        type="button"
-        aria-label="Undo"
-        title="Undo the last change (Ctrl+Z)"
-        aria-keyshortcuts="Control+Z Meta+Z"
-        disabled={!canUndo}
-        className={labelled ? labelledButton : iconButton}
-        onClick={onUndo}
-      >
-        <Undo2 aria-hidden="true" className="size-4" />
-        {labelled && <span className="text-[11px] leading-none">Undo</span>}
-      </button>
-      <button
-        type="button"
-        aria-label="Reset preview"
-        title="Reset to the starting design"
-        className={labelled ? labelledButton : iconButton}
-        onClick={onReset}
-      >
-        <RotateCcw aria-hidden="true" className="size-4" />
-        {labelled && <span className="text-[11px] leading-none">Reset</span>}
-      </button>
+      {BUTTONS.map(({ key, label, ariaLabel, help, Icon }) => (
+        <Fragment key={key}>
+          <button
+            type="button"
+            aria-label={ariaLabel}
+            aria-describedby={`${id}-${key}`}
+            title={help}
+            aria-keyshortcuts={key === "undo" ? "Control+Z Meta+Z" : undefined}
+            disabled={key === "undo" ? !canUndo : undefined}
+            className={labelled ? labelledButton : iconButton}
+            onClick={key === "undo" ? onUndo : onReset}
+          >
+            <Icon aria-hidden="true" className="size-4" />
+            <span
+              className={cn(
+                "text-[11px] leading-none",
+                !labelled && "hidden pointer-coarse:inline",
+              )}
+            >
+              {label}
+            </span>
+          </button>
+          <span id={`${id}-${key}`} className="sr-only">
+            {help}
+          </span>
+        </Fragment>
+      ))}
     </div>
   );
 }

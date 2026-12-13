@@ -127,7 +127,7 @@ export function CanvasElement({
         onLostPointerCapture={onPointerEnd}
         onClick={onSelect}
         onDoubleClick={editable ? onEditStart : undefined}
-        className={`absolute ${element.locked ? "cursor-default" : "cursor-move"} touch-none overflow-hidden whitespace-pre-line leading-tight outline-ring focus-visible:outline-2 focus-visible:outline-offset-2 aria-pressed:outline-2 aria-pressed:outline-blue-600 hover:outline-1 hover:outline-dashed hover:outline-blue-400 aria-pressed:hover:outline-solid aria-pressed:hover:outline-blue-600`}
+        className={`absolute ${element.locked ? "cursor-default" : "cursor-move"} touch-none overflow-hidden whitespace-pre-line leading-tight outline-ring focus-visible:outline-2 focus-visible:outline-offset-2 aria-pressed:outline-2 aria-pressed:outline-primary hover:outline-1 hover:outline-dashed hover:outline-primary/50 aria-pressed:hover:outline-solid aria-pressed:hover:outline-primary`}
         style={{
           ...box,
           ...size,
@@ -166,7 +166,7 @@ export function CanvasElement({
         // Outside the button, which clips its content, so the tag can sit above the element.
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute z-10 max-w-full -translate-y-full truncate rounded-t-sm bg-blue-600 px-1.5 py-0.5 text-[11px] leading-none font-medium whitespace-nowrap text-white"
+          className="pointer-events-none absolute z-10 max-w-full -translate-y-full truncate rounded-t-sm bg-primary px-1.5 py-0.5 text-[11px] leading-none font-medium whitespace-nowrap text-primary-foreground"
           style={box}
         >
           {elementName(element)}

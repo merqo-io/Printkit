@@ -28,8 +28,6 @@ lastSeenAt })`: one booth's printer and whether it is reachable. On a phone the 
   `BackButton` to `/dashboard/printers`.
 - `panel.tsx` — `Panel({ as, className, children })`: the bordered container
   dashboard content sits in. Panels are never nested.
-- `notice.tsx` — `Notice({ tone, title, children })`: a neutral, info or
-  warning callout, coloured from the status tokens.
 - `steps.tsx` — `Steps` and `Step({ number, title })`: the numbered sequence
   used by every printer setup flow.
 - `text-link.tsx` — `TextLink`: the one inline link style (accent colour, offset
