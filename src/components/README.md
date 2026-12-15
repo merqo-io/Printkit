@@ -28,8 +28,6 @@ lastSeenAt })`: one booth's printer and whether it is reachable. On a phone the 
   `BackButton` to `/dashboard/printers`.
 - `panel.tsx` — `Panel({ as, className, children })`: the bordered container
   dashboard content sits in. Panels are never nested.
-- `notice.tsx` — `Notice({ tone, title, children })`: a neutral, info or
-  warning callout, coloured from the status tokens.
 - `steps.tsx` — `Steps` and `Step({ number, title })`: the numbered sequence
   used by every printer setup flow.
 - `text-link.tsx` — `TextLink`: the one inline link style (accent colour, offset
@@ -59,7 +57,7 @@ lastSeenAt })`: one booth's printer and whether it is reachable. On a phone the 
 
 - `labels-upgrade-message.tsx` - `LabelsUpgradeMessage`: the labels-blocked message with "Upgrade in your merqo account" rendered as a `TextLink` to the merqo dashboard (same tab).
 
-Shared components import shadcn primitives and `cn` from `@merqo/ui/primitives`; `Alert` too. `button-touch.dom.test.tsx` guards the 44px touch sizes of the shared `Button`.
+Shared components import shadcn primitives and `cn` from `@merqo/ui/primitives`; `Alert` too. `button-touch.dom.test.tsx` guards the 44px touch sizes of the shared `Button`. `warning-notice.tsx` is `Alert` in the warning colours (`@merqo/ui` has no warning variant) with `role="note"`, for notices that are on the page at load. `warning-notice.dom.test.tsx` covers it.
 
 `site-nav.tsx`'s header Sign in button is `h-11` (44px) to match the shared `LandingNav` tap targets.
 

@@ -23,4 +23,11 @@ describe("WaitingJobsNotice", () => {
     const { container } = render(<WaitingJobsNotice count={1} />);
     expect(container).toHaveTextContent("1 label is waiting.");
   });
+
+  it("is a static note in the warning colours, not a live region", () => {
+    render(<WaitingJobsNotice count={1} />);
+    const note = screen.getByRole("note");
+    expect(note).toHaveClass("bg-warning/12");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
 });

@@ -61,7 +61,7 @@ export function InlineTextEdit({
       onClick={(event) => event.stopPropagation()}
       onDoubleClick={(event) => event.stopPropagation()}
       onBlur={() => finish(true, false)}
-      className="absolute z-20 min-w-0 leading-tight outline-2 outline-blue-600"
+      className="absolute z-20 min-w-0 leading-tight outline-2 outline-primary"
       // Fixed ink so light or filled text stays legible while typing.
       style={{ ...style, color: "black", backgroundColor: "white" }}
     />

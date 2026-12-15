@@ -41,6 +41,15 @@ describe("sticker designer resizing", () => {
     expect(document.querySelectorAll("[data-resize-handle]")).toHaveLength(8);
   });
 
+  it("draws the selection frame from theme tokens, not literal colours", () => {
+    render(<StickerDesigner />);
+    const frame = document.querySelector("[data-resize-frame]");
+    expect(handle("se")).toHaveClass("border-primary", "bg-card");
+    expect(frame?.innerHTML).not.toMatch(/blue-|bg-white/);
+    const selected = document.querySelector("[aria-pressed='true']");
+    expect(selected?.className).not.toMatch(/blue-/);
+  });
+
   it("resizes live from a handle as one Undo step without an error", () => {
     render(<StickerDesigner />);
     const startWidth = Number(width().getAttribute("value"));

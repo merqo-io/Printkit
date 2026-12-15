@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { usePolling } from "@merqo/ui";
 
 const RECHECK_MS = 15_000;
 /** A fast refresh would flash the spinner too briefly to read as feedback. */
@@ -21,13 +22,10 @@ export function useOfflineRecheck(offline: boolean): {
   const [held, setHeld] = useState(false);
   const holdTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(holdTimer.current), []);
-  useEffect(() => {
-    if (!offline) return;
-    const timer = setInterval(() => {
-      if (document.visibilityState === "visible") router.refresh();
-    }, RECHECK_MS);
-    return () => clearInterval(timer);
-  }, [offline, router]);
+  usePolling(() => router.refresh(), {
+    intervalMs: RECHECK_MS,
+    enabled: offline,
+  });
   const recheck = () => {
     clearTimeout(holdTimer.current);
     setHeld(true);
