@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getVendorSession } from "@/lib/vendor-session";
 import { listActiveLocations } from "@/lib/print-locations";
 import Link from "next/link";
-import { EmptyState, PageHeader } from "@merqo/ui";
+import { EmptyState, PageContainer, PageHeader } from "@merqo/ui";
 import { Button } from "@merqo/ui/primitives";
 import { safeQkitUrl } from "@/components/setup-steps-empty";
 import { TextLink } from "@/components/text-link";
@@ -31,7 +31,7 @@ export default async function NewPrinterPage({
     : locations[0];
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <PageContainer width="form">
       <PageHeader
         responsive
         title="Choose a printer"
@@ -81,6 +81,6 @@ export default async function NewPrinterPage({
           }
         />
       )}
-    </div>
+    </PageContainer>
   );
 }

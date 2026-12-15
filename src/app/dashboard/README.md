@@ -19,7 +19,7 @@ The authenticated vendor area (`/dashboard/*`).
   The layout is a full-height column: nav, `main` (grows to fill), then
   `SiteFooter`, so the footer sits at the bottom of short pages instead of
   under the content. Nav and footer are hidden when printing. On phones, while the label designer (`[data-designer-phone]`) is open, the footer is hidden and `main` loses its vertical padding so the page is exactly one viewport tall.
-- `loading.tsx` — the placeholder shown while a dashboard page reads printers and jobs on the server: a header built from the shared `@merqo/ui/primitives` `Skeleton` and two rows from the shared `ListSkeleton`, which carries the `role="status"` announcement. It and the Overview (`page.tsx`) add no width cap of their own, so they fill the layout's `max-w-7xl` like the other merqo kits; History, Printers and the error boundary do the same; form/flow sub-pages such as Bridge keep their narrower caps.
+- `loading.tsx` — the placeholder shown while a dashboard page reads printers and jobs on the server: a header built from the shared `@merqo/ui/primitives` `Skeleton` and two rows from the shared `ListSkeleton`, which carries the `role="status"` announcement. It and the Overview (`page.tsx`) add no width cap of their own, so they fill the layout's `max-w-7xl` like the other merqo kits; History, Printers and the error boundary do the same; form/flow sub-pages such as Bridge use the `form` width.
 - `printers/`, `history/`, `printers/designer/`, `printers/setup/` and `bridge/` each have their own `loading.tsx` skeleton using the page's width cap; `not-found.tsx` is the dashboard-scoped 404 that keeps the nav and links back to the overview; `[...slug]/` is the catch-all that throws `notFound()` for unmatched URLs so they reach it.
 - `error.tsx` — the error fallback for dashboard pages. It renders inside the layout, so the nav and footer stay, with "Try again" and a link back to the overview, and logs the error with `console.error`. "Try again" calls `retry()`, which re-fetches the failed segment from the server; `reset()` only re-renders the cached payload, so a Server Component error would come straight back. It does not catch an error thrown by `layout.tsx` itself: that reaches the root `src/app/error.tsx`. Proven in a real browser by `e2e/dashboard-states.spec.ts` through `src/app/dev/ui-states/`.
 - `dashboard-nav.tsx` — `DashboardNav` (Get help and Feedback adapters come from `src/lib/account-menu-wiring.ts`): composes `@merqo/ui`'s shared
@@ -98,7 +98,7 @@ The shared `@merqo/ui` `Wordmark` always sets a size class, so `DashboardNav` an
 
 ## Page widths
 
-Pages use three tiers inside the `max-w-7xl` layout: the overview and list pages (`printers`, `history`, `error.tsx`, `loading.tsx`) add no cap and fill it; form/flow pages (`printers/new`, `printers/setup`, `bridge`, `printers/virtual`) use `max-w-2xl`; `printers/designer` uses `max-w-6xl`.
+Pages use two `PageContainer` widths inside the `max-w-7xl` layout: `full` (no cap) for the overview and list pages (`printers`, `history`) and `printers/designer`, and `form` (`max-w-lg md:max-w-4xl`, centred) for form/flow pages (`printers/new`, `printers/setup`, `bridge`, `printers/virtual`). `error.tsx` and `loading.tsx` add no cap and fill the layout.
 
 - `design-label-card.tsx` — `DesignLabelCard`, the Overview next-step card shown when a booth has a printer but no active label design (`hasStickerDesign` in `@/lib/sticker-design-status`). It links to the designer with the first printer booth's `?location=`, since the designer 404s without one when a vendor has several booths.
 
@@ -109,3 +109,5 @@ Overview shows the shared offline hint, with a "Go to Printers" link, under any 
 The first-run panel's printer step links to the printer picker (/dashboard/printers/new), and its last step links to the Printers page and names the "Print test label" button there.
 
 Overview's "Needs a booth" count sweeps expired unrouted orders first, and its notice says that choosing a booth once teaches PrintKit that booth.
+
+`page-width.test.ts` fails when any `page.tsx` or `loading.tsx` below this folder contains a literal `max-w-*` class (via `@merqo/ui`'s `findPageWidthViolations`). Every page and its skeleton wrap in `PageContainer`: `full` (data and list pages: overview, printers, history, designer) or `form` (a centred column: bridge, printers/new, setup, virtual). A page and its `loading.tsx` use the same width so the skeleton does not jump; a route with no `loading.tsx` of its own falls back to its parent's, so `printers/new/loading.tsx` exists to keep the form width.

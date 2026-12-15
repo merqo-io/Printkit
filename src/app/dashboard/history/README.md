@@ -49,8 +49,10 @@ History controls take `Button`, `Select`, `Badge` and `cn` from `@merqo/ui/primi
 
 ## Width
 
-The page column is uncapped and fills the layout's `max-w-7xl`, like the Overview.
+The page column is `PageContainer` width `full`: uncapped, filling the layout, like the Overview.
 
 Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.
 
 After a booth is assigned, the toast says the label is being sent to that booth's printer, because the assign action requeues the job and dispatches it straight away.
+
+The page and its `loading.tsx` wrap in `PageContainer` at width `full` from `@merqo/ui`; do not add a `max-w-*` class here (`../page-width.test.ts` guards it).

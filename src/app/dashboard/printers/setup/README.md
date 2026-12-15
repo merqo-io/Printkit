@@ -60,7 +60,7 @@ The setup forms import `useAsyncAction` from `@merqo/ui`.
 
 The cloud printer address copy button is `@merqo/ui`'s `CopyButton`.
 
-`loading.tsx` is the route's skeleton, using the page's `max-w-2xl` cap so the layout does not jump when data arrives; it pulses only when motion is allowed.
+`loading.tsx` is the route's skeleton, using the page's `PageContainer` width `form` so the layout does not jump when data arrives; it pulses only when motion is allowed.
 
 `readPrinterState` passes the printer's `catalog_id` to `printerState`, so a virtual printer shows online for its longer 5 minute window while the wizard waits.
 
@@ -69,3 +69,5 @@ The CloudPRNT step explains the term in plain words, and an unknown model, a mis
 Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.
 
 `BridgeSetup` (Raspberry Pi) offers "Show a new code" once a pairing code is shown, reusing `createBridgePairingCode`, and links to the Raspberry Pi section (`#pi`) of the Bluetooth guide.
+
+The page and its `loading.tsx` wrap in `PageContainer` at width `form` from `@merqo/ui`; do not add a `max-w-*` class here (`../../page-width.test.ts` guards it).

@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Dashboard: every signed-in page and its loading skeleton now wrap in the shared `PageContainer` at one of two widths (full for overview, printers, history and the label designer; a centred form width for Bluetooth, choose a printer, setup and virtual printer), so pages no longer change width between routes. The label designer is a canvas tool and now uses the full width instead of a `max-w-6xl` cap. A new test fails when a dashboard `page.tsx` or `loading.tsx` carries a `max-w-*` class.
 - Label designer: an "Add text" button in the toolbar adds a text box and opens it for typing straight away, and double-clicking any custom text on the label edits it in place (Enter or clicking away saves, Escape cancels, one Undo step). Selecting an order field now says it is filled from each order and points to the text box for your own words. A "Show as printed" toggle shows the label in black and white as it will print.
 
 ### Fixed
@@ -19,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Moved @merqo/ui to v0.76.0 (1f2df33). 0.75.0 adds an optional `onDestroyed` to the tour components and 0.76.0 adds `PageContainer` and `findPageWidthViolations`; neither changes anything this kit already used.
 - Align with @merqo/ui standards: the label designer's selection frame, name tag and resize handles use theme tokens instead of blue and white, the layers warning uses the warning text token, the phone and viewport checks use `useMediaQuery`, the offline recheck uses `usePolling` (so it also refreshes once straight away), and the local `Notice` is replaced by the shared `Alert`.
 - Label designer: help that only showed on hover now works by touch. The Layers card has an (i) tooltip, Undo and Reset show their names on touch screens and describe themselves to screen readers, tapping a blocked Delete shows why, and the Text and Logo entries in the Add menu state their limits in visible text. A tapped reason clears when the button loses focus or the reason changes. The small labels use `text-xs` instead of 11px.
 - Printers: the "More" menu on each printer card, which held a single item, is now a direct "Change printer" button, and on phones each test button gets its own full-width row with normal padding and its (i) beside it. Tablet and desktop layouts are unchanged.
