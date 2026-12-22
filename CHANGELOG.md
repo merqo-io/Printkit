@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Label designer: "Add text" now places the new text box in a free spot instead of on top of the order number, keeps it selected and in edit mode, does nothing once the text limit is reached, and gives each toolbar its own accessibility id.
 - Label designer: the canvas now shows the text and fill colours you pick instead of always black and white, so changing colour is visible. Printed output is unchanged (still 1-bit).
 - Dependencies: the pnpm override pins `minimatch` to 11.0.10 for every version from 7.0.0 up to 11.0.10, closing Dependabot alert #42 (GHSA-3924-r96c-gp9w, low severity).
+- Dependencies: the pnpm overrides pin `semver` to 6.3.2 (6.0.0 up to 6.3.2) and 7.8.6 (7.0.0 up to 7.8.6), closing Dependabot alert #43 (medium severity). The bridge agent's npm lockfile moves `semver` to 7.8.6 too, closing alert #44. `vite` is pinned to 6.4.6 for every version below 6.4.6, closing the critical GHSA-p4f5-76q4-ffq7 advisory (staging was on 6.4.5).
 
 ### Changed
 
