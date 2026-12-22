@@ -329,7 +329,7 @@ export function LayersPanel({
   return (
     <>
       {allHidden && (
-        <p role="alert" className="mt-3 text-xs text-amber-700">
+        <p role="alert" className="mt-3 text-xs text-warning-text">
           All layers are hidden; the label will print blank.
         </p>
       )}

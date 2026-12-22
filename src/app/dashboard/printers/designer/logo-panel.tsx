@@ -60,9 +60,12 @@ export function newLogoElement(
 export function ElementFace({
   element,
   logoUrls,
+  asPrinted = false,
 }: {
   element: Element;
   logoUrls: Record<string, string>;
+  /** Approximates the printer's black-and-white dither of the logo. */
+  asPrinted?: boolean;
 }) {
   if (element.kind === "field") return <>{examples[element.field]}</>;
   if (element.kind === "text") return <>{element.text}</>;
@@ -75,6 +78,7 @@ export function ElementFace({
       src={url}
       alt="Logo"
       className="pointer-events-none object-contain"
+      style={asPrinted ? { filter: "grayscale(1) contrast(3)" } : undefined}
     />
   );
 }

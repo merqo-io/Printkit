@@ -543,13 +543,15 @@ describe("phone editor", () => {
     expect(within(bar()).getByRole("status").textContent).toBe("");
   });
 
-  it("moves focus to the bar when the control that opened a sheet is gone", async () => {
+  it("moves focus to the new text's editor when the control that opened a sheet is gone", async () => {
     const user = userEvent.setup();
     render(<StickerDesigner locationId="b1" printer={online} />);
     await user.click(tool("Add"));
     await user.click(screen.getByRole("button", { name: "Add text" }));
     await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(document.activeElement).toBe(bar());
+    expect(document.activeElement).toBe(
+      screen.getByLabelText("Edit text on the sticker"),
+    );
   });
 
   it("sizes the label to the phone width minus a small gutter", () => {

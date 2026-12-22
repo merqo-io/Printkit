@@ -58,7 +58,7 @@ The bridge panel and location picker take `Button`, `Select`, `Badge` and `cn` f
 
 `ActionResult` comes from `@merqo/ui/kit-api`.
 
-`loading.tsx` is the route's skeleton, built from the shared `Skeleton` and `ListSkeleton`, using the page's `max-w-2xl` cap so the layout does not jump when data arrives; the shared skeleton pulses only when motion is allowed.
+`loading.tsx` is the route's skeleton, built from the shared `Skeleton` and `ListSkeleton`, using the page's `PageContainer` width `form` so the layout does not jump when data arrives; the shared skeleton pulses only when motion is allowed.
 
 The sample-label text in `bridge-panel.tsx` uses a real multiplication sign ("40 × 60 mm"); `src/lib/source-encoding.test.ts` fails on any U+FFFD in `src` so a mis-saved file cannot ship it.
 
@@ -67,3 +67,5 @@ Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowerc
 The empty state reads "No booths are ready to print yet." and, under step 1, "Signed in as <email>. Use the same account in QKit." when the email is known, because booth lists are per account.
 
 `/dashboard/bridge?dryrun=1` is a non-production check, not part of the vendor UI, and `page.tsx` ignores it when `VERCEL_ENV` is `production` because it marks real orders printed and notifies the kit. "Start dry run" asks for confirmation, then claims jobs and fetches their label exactly as normal but never calls Bluetooth, shows the rendered labels on the page (latest 5, `bridge-panel.tsx` `DryRunPanel`) and reports each job `printed` so the batch completes and the kit callback fires. It needs no printer or Bluetooth support. `bridge-dryrun.dom.test.tsx` and `page.dom.test.tsx` (production gate) cover it.
+
+The page and its `loading.tsx` wrap in `PageContainer` at width `form` from `@merqo/ui`; do not add a `max-w-*` class here (`../page-width.test.ts` guards it).

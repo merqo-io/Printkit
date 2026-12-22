@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { UnroutedJobsNotice } from "./unrouted-jobs-notice";
 
 describe("UnroutedJobsNotice", () => {
@@ -26,5 +26,12 @@ describe("UnroutedJobsNotice", () => {
   it("does not say unrouted", () => {
     const { container } = render(<UnroutedJobsNotice count={2} />);
     expect(container.textContent).not.toMatch(/unrouted/i);
+  });
+
+  it("is a static note in the warning colours, not a live region", () => {
+    render(<UnroutedJobsNotice count={1} />);
+    const note = screen.getByRole("note");
+    expect(note).toHaveClass("bg-warning/12");
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

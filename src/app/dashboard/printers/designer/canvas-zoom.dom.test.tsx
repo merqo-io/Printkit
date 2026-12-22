@@ -80,7 +80,8 @@ describe("canvas zoom", () => {
       fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
     expect(readout()).toHaveTextContent("400%");
     expect(screen.getByRole("button", { name: "Zoom in" })).toBeDisabled();
-  });
+    // 26 clicks each re-render the whole designer, so this outlasts the 10s default on a loaded machine (measured alone: 8.8s here, 10.1s and failing on staging).
+  }, 60_000);
 
   it("zooms with Ctrl or Cmd plus the wheel but not a plain wheel", () => {
     render(<StickerDesigner />);

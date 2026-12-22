@@ -30,6 +30,7 @@ export function PhoneEditor({
   bar,
   onSelect,
   onAdd,
+  onAddText,
   onResize,
   onChange,
   onRemove,
@@ -61,6 +62,7 @@ export function PhoneEditor({
   >;
   onSelect: (id: string) => void;
   onAdd: (element: Element) => void;
+  onAddText: () => void;
   onResize: (value: StickerTemplate) => void;
   onChange: (
     element: Element,
@@ -90,12 +92,18 @@ export function PhoneEditor({
         onLogoFile={onLogoFile}
         sheets={{
           add: (
-            <PhoneAddList template={template} onAdd={onAdd} logo={sheetLogo} />
+            <PhoneAddList
+              template={template}
+              onAdd={onAdd}
+              onAddText={onAddText}
+              logo={sheetLogo}
+            />
           ),
           layers: (
             <LayersCard
               template={template}
               onAdd={onAdd}
+              onAddText={onAddText}
               logo={sheetLogo}
               elements={template.elements}
               selectedId={selectedId}

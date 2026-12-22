@@ -1,6 +1,5 @@
 import {
   useEffect,
-  useId,
   useContext,
   useLayoutEffect,
   useRef,
@@ -26,7 +25,6 @@ import {
   Underline,
 } from "lucide-react";
 import {
-  cn,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -40,6 +38,7 @@ import type { StickerTemplate } from "@/lib/sticker-template";
 import { deleteBlockedReason, elementName } from "./element-name";
 import { stepFontSize } from "./element-edit";
 import { placeToolbar } from "./toolbar-placement";
+import { ToolButton } from "./tool-button";
 import { PhoneChipContext, type FieldSheet } from "./use-phone";
 
 type Element = StickerTemplate["elements"][number];
@@ -49,49 +48,6 @@ const alignments = [
   ["center", "Align text center", AlignCenter],
   ["right", "Align text right", AlignRight],
 ] as const;
-
-const button =
-  "focus-visible:ring-ring hover:bg-muted inline-flex size-8 items-center justify-center rounded-md focus-visible:ring-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-pressed:bg-foreground aria-pressed:text-background pointer-coarse:size-10";
-
-function ToolButton({
-  label,
-  title,
-  icon: Icon,
-  pressed,
-  blockedReason,
-  onClick,
-}: {
-  label: string;
-  title?: string;
-  icon: ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
-  pressed?: boolean;
-  /** Keeps the button focusable (unlike `disabled`) so the reason is reachable. */
-  blockedReason?: string;
-  onClick: () => void;
-}) {
-  const reasonId = useId();
-  return (
-    <>
-      <button
-        type="button"
-        aria-label={label}
-        title={blockedReason || title || label}
-        aria-pressed={pressed}
-        aria-disabled={blockedReason ? true : undefined}
-        aria-describedby={blockedReason ? reasonId : undefined}
-        onClick={blockedReason ? undefined : onClick}
-        className={cn(button)}
-      >
-        <Icon aria-hidden={true} className="size-4" />
-      </button>
-      {blockedReason && (
-        <span id={reasonId} className="sr-only">
-          {blockedReason}
-        </span>
-      )}
-    </>
-  );
-}
 
 /** Phone chip button: a tap target with its name written out, since touch has no tooltips. */
 function ChipButton({

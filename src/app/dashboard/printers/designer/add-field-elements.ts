@@ -1,5 +1,5 @@
 import { MAX_CUSTOM_TEXTS, type StickerTemplate } from "@/lib/sticker-template";
-import { findFreeSpot } from "./sticker-move";
+import { findOpenSpot } from "./sticker-move";
 
 type Element = StickerTemplate["elements"][number];
 type FieldName = Extract<Element, { kind: "field" }>["field"];
@@ -23,14 +23,25 @@ export function addableFields(template: StickerTemplate): FieldName[] {
   );
 }
 
-function defaultBox(template: StickerTemplate) {
-  const widthMm = Math.min(30, template.widthMm - 2 * template.marginMm);
-  const heightMm = Math.min(6, template.heightMm - 2 * template.marginMm);
+// A text box shrinks through these heights to squeeze into a crowded label before it is allowed to overlap.
+const TEXT_HEIGHTS_MM = [6, 4, 3];
+
+function defaultBox(template: StickerTemplate, heightsMm = [6]) {
+  const { marginMm: m } = template;
+  const widthMm = Math.min(30, template.widthMm - 2 * m);
+  const fits = heightsMm
+    .map((h) => Math.min(h, template.heightMm - 2 * m))
+    .map((heightMm) => ({
+      heightMm,
+      spot: findOpenSpot(template, widthMm, heightMm),
+    }));
+  const found = fits.find((f) => f.spot);
+  const heightMm = found?.heightMm ?? fits[0].heightMm;
   return {
-    ...findFreeSpot(template, widthMm, heightMm),
+    ...(found?.spot ?? { xMm: m, yMm: m }),
     widthMm,
     heightMm,
-    fontSizeMm: 3,
+    fontSizeMm: Math.min(3, heightMm),
     bold: false,
     align: "left" as const,
   };
@@ -53,7 +64,7 @@ export function newTextElement(template: StickerTemplate): Element {
     id: crypto.randomUUID(),
     kind: "text",
     text: "Text",
-    ...defaultBox(template),
+    ...defaultBox(template, TEXT_HEIGHTS_MM),
   };
 }
 

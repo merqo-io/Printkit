@@ -3,10 +3,10 @@
 import { useState } from "react";
 import { useAsyncAction } from "@merqo/ui";
 import Link from "next/link";
-import { Notice } from "@/components/notice";
 import { TextLink } from "@/components/text-link";
 import { toast } from "sonner";
-import { Button } from "@merqo/ui/primitives";
+import { AlertDescription, AlertTitle, Button } from "@merqo/ui/primitives";
+import { WarningNotice } from "@/components/warning-notice";
 import { InfoButton } from "@/components/info-button";
 import { BLUETOOTH_WARNING } from "@/lib/printer-info-copy";
 import { createBridgePairingCode } from "./actions";
@@ -44,14 +44,17 @@ export function BridgeSetup({
 
   return (
     <div className="space-y-6">
-      <Notice tone="warning" title="Before you start">
-        <p>{BLUETOOTH_WARNING}</p>
-        <p>
-          <TextLink href="/guides/bluetooth-printers">
-            Read the Bluetooth guide
-          </TextLink>
-        </p>
-      </Notice>
+      <WarningNotice>
+        <AlertTitle className="text-warning-text">Before you start</AlertTitle>
+        <AlertDescription className="space-y-2">
+          <p>{BLUETOOTH_WARNING}</p>
+          <p>
+            <TextLink href="/guides/bluetooth-printers">
+              Read the Bluetooth guide
+            </TextLink>
+          </p>
+        </AlertDescription>
+      </WarningNotice>
 
       <Steps>
         <Step number={1} title="Choose the helper device">

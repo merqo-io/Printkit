@@ -1,4 +1,5 @@
 import { useLayoutEffect, type RefObject } from "react";
+import { useMediaQuery } from "@merqo/ui";
 import { PHONE_QUERY } from "./use-phone";
 
 /** Wide screens with a precise pointer; tablets keep a scrolling page so on-screen keyboards can reveal inputs. */
@@ -23,10 +24,11 @@ export const CANVAS_AREA_ATTR = "data-canvas-area";
  * own top edge, so the canvas can fill what is left above the fixed bottom bar.
  */
 export function useViewportFill(ref: RefObject<HTMLElement | null>) {
+  const wide = useMediaQuery(FILL_QUERY);
+  const phone = useMediaQuery(PHONE_QUERY);
   useLayoutEffect(() => {
     const node = ref.current;
-    if (!node || typeof window.matchMedia !== "function") return;
-    const query = window.matchMedia(FILL_QUERY);
+    if (!node) return;
     const root = document.documentElement;
     let locked = false;
     let previousOverflow = "";
@@ -37,17 +39,15 @@ export function useViewportFill(ref: RefObject<HTMLElement | null>) {
       locked = false;
     };
 
-    const phoneQuery = window.matchMedia(PHONE_QUERY);
-
     const apply = () => {
-      if (phoneQuery.matches) {
+      if (phone) {
         unlock();
         const area = node.querySelector(`[${CANVAS_AREA_ATTR}]`) ?? node;
         const areaTop = area.getBoundingClientRect().top + window.scrollY;
         node.style.setProperty("--designer-top", `${Math.max(0, areaTop)}px`);
         return;
       }
-      if (!query.matches) {
+      if (!wide) {
         unlock();
         node.style.removeProperty("--designer-top");
         return;
@@ -68,8 +68,6 @@ export function useViewportFill(ref: RefObject<HTMLElement | null>) {
     };
 
     apply();
-    query.addEventListener("change", apply);
-    phoneQuery.addEventListener("change", apply);
     window.addEventListener("resize", apply);
     // The page header above can change height (status wrapping, booth names);
     // body never shrinks, so the shell's neighbours are watched instead.
@@ -83,11 +81,9 @@ export function useViewportFill(ref: RefObject<HTMLElement | null>) {
       if (watched) observer?.observe(watched);
     }
     return () => {
-      query.removeEventListener("change", apply);
-      phoneQuery.removeEventListener("change", apply);
       window.removeEventListener("resize", apply);
       observer?.disconnect();
       unlock();
     };
-  }, [ref]);
+  }, [ref, wide, phone]);
 }

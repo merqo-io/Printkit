@@ -31,7 +31,7 @@ The setup wizard for the chosen printer, one flow per kind of printer.
   printer (SN and KEY), Bluetooth (a Chrome helper device: an Android
   phone, a Windows laptop or a Mac, never an iPad, or a Raspberry Pi
   pairing code), each ending in a live wait for the printer's first check-in.
-  The Bluetooth flow opens with a warning `Notice`. Until a helper device is chosen, its step 2 says to choose one, so the steps read 1, 2, 3 rather than skipping to 3.
+  The Bluetooth flow opens with a warning `WarningNotice`. Until a helper device is chosen, its step 2 says to choose one, so the steps read 1, 2, 3 rather than skipping to 3.
 - `actions.ts` — the server actions behind each step. Each re-checks the
   booth belongs to the caller. The printer address needs an absolute
   origin (`@/lib/site-url`), and setup refuses rather than hand out a
@@ -60,7 +60,7 @@ The setup forms import `useAsyncAction` from `@merqo/ui`.
 
 The cloud printer address copy button is `@merqo/ui`'s `CopyButton`.
 
-`loading.tsx` is the route's skeleton, using the page's `max-w-2xl` cap so the layout does not jump when data arrives; it pulses only when motion is allowed.
+`loading.tsx` is the route's skeleton, using the page's `PageContainer` width `form` so the layout does not jump when data arrives; it pulses only when motion is allowed.
 
 `readPrinterState` passes the printer's `catalog_id` to `printerState`, so a virtual printer shows online for its longer 5 minute window while the wizard waits.
 
@@ -69,3 +69,5 @@ The CloudPRNT step explains the term in plain words, and an unknown model, a mis
 Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.
 
 `BridgeSetup` (Raspberry Pi) offers "Show a new code" once a pairing code is shown, reusing `createBridgePairingCode`, and links to the Raspberry Pi section (`#pi`) of the Bluetooth guide.
+
+The page and its `loading.tsx` wrap in `PageContainer` at width `form` from `@merqo/ui`; do not add a `max-w-*` class here (`../../page-width.test.ts` guards it).

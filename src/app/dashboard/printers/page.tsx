@@ -4,7 +4,7 @@ import { getVendorSession } from "@/lib/vendor-session";
 import { listLocationPrinterSummaries } from "@/lib/location-printer-summaries";
 import { getCatalogEntry } from "@/lib/printer-catalog";
 import { locationRowId } from "@/lib/manage-url";
-import { PageHeader } from "@merqo/ui";
+import { PageContainer, PageHeader } from "@merqo/ui";
 import { Panel } from "@/components/panel";
 import {
   SetupStepsEmpty,
@@ -42,7 +42,7 @@ export default async function PrintersPage() {
   const qkitHref = safeQkitUrl(process.env.NEXT_PUBLIC_QKIT_URL);
 
   return (
-    <div className="w-full">
+    <PageContainer>
       <AutoRefresh />
       <PageHeader
         responsive
@@ -136,6 +136,6 @@ export default async function PrintersPage() {
           ))}
         </ul>
       )}
-    </div>
+    </PageContainer>
   );
 }

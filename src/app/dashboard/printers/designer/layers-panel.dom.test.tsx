@@ -367,6 +367,9 @@ describe("layers panel", () => {
   it("adds custom text, edits its content with a counter, and caps it", async () => {
     render(<StickerDesigner />);
     await addItem("Text");
+    fireEvent.keyDown(screen.getByLabelText("Edit text on the sticker"), {
+      key: "Escape",
+    });
     expect(layerNames()[0]).toBe('Text "Text"');
     const content = screen.getByLabelText("Text content");
     expect(content).toHaveValue("Text");
@@ -383,10 +386,11 @@ describe("layers panel", () => {
     ).toHaveTextContent("Thanks!");
     for (let i = 1; i < MAX_CUSTOM_TEXTS; i++) await addItem("Text");
     openAdd();
-    const add = await screen.findByRole("menuitem", { name: "Text" });
+    const add = await screen.findByRole("menuitem", { name: /^Text/ });
     expect(add).toHaveAttribute("data-disabled");
-    expect(add).toHaveAttribute("title", expect.stringMatching(/at most 5/i));
-  });
+    expect(add).toHaveTextContent(/at most 5/i);
+    // Several full-designer re-renders per edit outlast the 10s default on a loaded machine (measured alone: 5.7s here, 8.8s on staging).
+  }, 60_000);
 
   it("removes a layer from its row and undoes it", () => {
     render(<StickerDesigner />);

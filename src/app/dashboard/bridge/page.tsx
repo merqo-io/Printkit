@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getVendorSession } from "@/lib/vendor-session";
 import { listActiveLocations } from "@/lib/print-locations";
-import { PageHeader } from "@merqo/ui";
+import { PageContainer, PageHeader } from "@merqo/ui";
 import { PrintersBackLink } from "@/components/printers-back-link";
 import { Panel } from "@/components/panel";
 import {
@@ -62,7 +62,7 @@ export default async function BridgePage({
     : null;
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <PageContainer width="form">
       <PageHeader
         responsive
         title="Connect a Bluetooth printer"
@@ -77,6 +77,6 @@ export default async function BridgePage({
           dryRun={dryrun === "1" && process.env.VERCEL_ENV !== "production"}
         />
       </Panel>
-    </div>
+    </PageContainer>
   );
 }

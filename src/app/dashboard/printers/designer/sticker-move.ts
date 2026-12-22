@@ -269,6 +269,20 @@ export function findFreeSpot(
   widthMm: number,
   heightMm: number,
 ): { xMm: number; yMm: number } {
+  return (
+    findOpenSpot(template, widthMm, heightMm) ?? {
+      xMm: template.marginMm,
+      yMm: template.marginMm,
+    }
+  );
+}
+
+/** Like `findFreeSpot`, but null when no spot is free so callers can try a smaller box. */
+export function findOpenSpot(
+  template: StickerTemplate,
+  widthMm: number,
+  heightMm: number,
+): { xMm: number; yMm: number } | null {
   const { marginMm: m } = template;
   const maxX = template.widthMm - m - widthMm;
   const maxY = template.heightMm - m - heightMm;
@@ -282,5 +296,5 @@ export function findFreeSpot(
     );
   for (let y = m; y <= maxY; y++)
     for (let x = m; x <= maxX; x++) if (!hits(x, y)) return { xMm: x, yMm: y };
-  return { xMm: m, yMm: m };
+  return null;
 }

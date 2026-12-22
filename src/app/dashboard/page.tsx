@@ -8,7 +8,7 @@ import {
 import { countWaitingJobs } from "@/lib/waiting-jobs";
 import { hasStickerDesign } from "@/lib/sticker-design-status";
 import { listLocationPrinterSummaries } from "@/lib/location-printer-summaries";
-import { PageHeader } from "@merqo/ui";
+import { PageContainer, PageHeader } from "@merqo/ui";
 import { Panel } from "@/components/panel";
 import { PrinterOfflineHint } from "@/components/printer-offline-hint";
 import { PrinterStatusRow } from "@/components/printer-status-row";
@@ -53,7 +53,7 @@ export default async function DashboardPage() {
   const qkitUrl = process.env.NEXT_PUBLIC_QKIT_URL;
 
   return (
-    <div>
+    <PageContainer>
       <AutoRefresh />
       <PageHeader
         responsive
@@ -128,6 +128,6 @@ export default async function DashboardPage() {
           </div>
         </section>
       </div>
-    </div>
+    </PageContainer>
   );
 }

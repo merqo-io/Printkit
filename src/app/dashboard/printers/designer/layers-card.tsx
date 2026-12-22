@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ComponentProps } from "react";
 import { ChevronDown, ChevronRight, Plus } from "lucide-react";
+import { InfoTooltip } from "@merqo/ui";
 import {
   Button,
   DropdownMenu,
@@ -14,7 +15,6 @@ import {
   addableFields,
   isTextFull,
   newFieldElement,
-  newTextElement,
   textFullReason,
 } from "./add-field-elements";
 import { deleteBlockedReason } from "./element-name";
@@ -43,7 +43,7 @@ function writeOpen(open: boolean) {
   }
 }
 
-const ITEM = "pointer-coarse:h-11";
+const ITEM = "pointer-coarse:min-h-11";
 
 /**
  * The side panel's Layers card: a collapsible list with the Add menu in its header, so adding a
@@ -53,11 +53,13 @@ const ITEM = "pointer-coarse:h-11";
 export function LayersCard({
   template,
   onAdd,
+  onAddText,
   logo,
   ...panel
 }: ComponentProps<typeof LayersPanel> & {
   template: StickerTemplate;
   onAdd: (element: Element) => void;
+  onAddText: () => void;
   logo?: {
     hasLogo: boolean;
     uploading: boolean;
@@ -67,7 +69,10 @@ export function LayersCard({
 }) {
   const [open, setOpen] = useState(true);
   const bodyId = useId();
+  const hintId = useId();
   const input = useRef<HTMLInputElement>(null);
+  // The menu returns focus to its trigger on close, which would end the new box's edit at once.
+  const addedText = useRef(false);
 
   // Storage is only readable after mount, so the saved choice is applied here rather than in the
   // initial state, which would differ between server and client render.
@@ -88,26 +93,33 @@ export function LayersCard({
   return (
     <div className="bg-card rounded-xl border p-4 shadow-sm">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="min-w-0 text-sm font-semibold">
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={bodyId}
-            title="Select a layer, then drag it on the sticker or use the arrow keys. The top layer is in front."
-            onClick={() => {
-              writeOpen(!open);
-              setOpen(!open);
-            }}
-            className="focus-visible:ring-ring flex items-center gap-1 rounded-md focus-visible:ring-2 pointer-coarse:min-h-10"
-          >
-            {open ? (
-              <ChevronDown aria-hidden="true" className="size-4" />
-            ) : (
-              <ChevronRight aria-hidden="true" className="size-4" />
-            )}
-            Layers ({panel.elements.length})
-          </button>
-        </h2>
+        <div className="flex min-w-0 items-center gap-1">
+          <h2 className="min-w-0 text-sm font-semibold">
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls={bodyId}
+              onClick={() => {
+                writeOpen(!open);
+                setOpen(!open);
+              }}
+              className="focus-visible:ring-ring flex items-center gap-1 rounded-md focus-visible:ring-2 pointer-coarse:min-h-10"
+            >
+              {open ? (
+                <ChevronDown aria-hidden="true" className="size-4" />
+              ) : (
+                <ChevronRight aria-hidden="true" className="size-4" />
+              )}
+              Layers ({panel.elements.length})
+            </button>
+          </h2>
+          <InfoTooltip
+            ariaLabel="About layers"
+            triggerClassName="size-6 pointer-coarse:size-11 shrink-0"
+            iconClassName="size-4"
+            content="Select a layer, then drag it on the sticker or use the arrow keys. The top layer is in front."
+          />
+        </div>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
@@ -121,7 +133,15 @@ export function LayersCard({
               Add
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-48">
+          <DropdownMenuContent
+            align="end"
+            className="min-w-48"
+            onCloseAutoFocus={(event) => {
+              if (!addedText.current) return;
+              addedText.current = false;
+              event.preventDefault();
+            }}
+          >
             {addableFields(template).map((field) => (
               <DropdownMenuItem
                 key={field}
@@ -134,26 +154,40 @@ export function LayersCard({
             <DropdownMenuItem
               className={ITEM}
               disabled={textFull}
-              title={textFull ? textFullReason : "Add your own text"}
-              onSelect={() => onAdd(newTextElement(template))}
+              onSelect={() => {
+                addedText.current = true;
+                onAddText();
+              }}
             >
               Text
+              {textFull && (
+                <span className="text-muted-foreground ml-1 max-w-60 text-xs whitespace-normal">
+                  ({textFullReason})
+                </span>
+              )}
             </DropdownMenuItem>
             {logo && (
-              <DropdownMenuItem
-                className={ITEM}
-                disabled={logo.uploading}
-                title={LOGO_HINT}
-                onSelect={() => input.current?.click()}
-              >
-                {logoLabel}
-              </DropdownMenuItem>
+              <>
+                <DropdownMenuItem
+                  className={ITEM}
+                  disabled={logo.uploading}
+                  aria-describedby={hintId}
+                  onSelect={() => input.current?.click()}
+                >
+                  {logoLabel}
+                </DropdownMenuItem>
+                <span
+                  id={hintId}
+                  className="text-muted-foreground block max-w-60 px-2 pb-1.5 text-xs whitespace-normal"
+                >
+                  {LOGO_HINT}
+                </span>
+              </>
             )}
             {logo?.hasLogo && (
               <DropdownMenuItem
                 className={ITEM}
                 disabled={Boolean(logoRemoveReason)}
-                title={logoRemoveReason || undefined}
                 onSelect={logo.onRemove}
               >
                 Remove logo

@@ -1,5 +1,5 @@
 allowBuilds:
-  "@merqo/ui@https://codeload.github.com/merqo-io/merqo-ui/tar.gz/f8fe4f8c5e3b2e8c2d9728ae5082abe785067ff2": true
+  "@merqo/ui@https://codeload.github.com/merqo-io/merqo-ui/tar.gz/1f2df33629fc55fce644cb32ae776b7c6efb51d0": true
   "unrs-resolver@1.12.2": true
   "esbuild@0.25.12": true
   supabase: false
@@ -12,7 +12,7 @@ overrides:
   sharp@<0.35.0: ">=0.35.0"
   nanoid@<3.3.17: ">=3.3.17"
   cross-spawn@<7.1.0: "7.1.2"
-  minimatch@>=7.0.0 <11.0.8: "11.0.8"
+  minimatch@>=7.0.0 <11.0.10: "11.0.10"
 
   undici@<7.30.1: ">=7.30.1 <8"
   fast-uri@<4.2.3: ">=4.2.3 <5"

@@ -7,7 +7,7 @@ import {
 type Element = StickerTemplate["elements"][number];
 
 /** Why the text cannot be used, or an empty string when it can. */
-function textProblem(text: string): string {
+export function textProblem(text: string): string {
   if (text.trim().length === 0) return "Enter at least 1 character.";
   return /\p{Cc}/u.test(text)
     ? "Line breaks and control characters are not allowed."

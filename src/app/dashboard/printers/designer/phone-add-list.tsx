@@ -7,7 +7,6 @@ import {
   addableFields,
   isTextFull,
   newFieldElement,
-  newTextElement,
   textFullReason,
 } from "./add-field-elements";
 import { deleteBlockedReason } from "./element-name";
@@ -24,10 +23,12 @@ type Element = StickerTemplate["elements"][number];
 export function PhoneAddList({
   template,
   onAdd,
+  onAddText,
   logo,
 }: {
   template: StickerTemplate;
   onAdd: (element: Element) => void;
+  onAddText: () => void;
   logo?: {
     hasLogo: boolean;
     uploading: boolean;
@@ -63,7 +64,7 @@ export function PhoneAddList({
         variant="outline"
         className="h-11 justify-start"
         aria-disabled={textFull || undefined}
-        onClick={() => !textFull && onAdd(newTextElement(template))}
+        onClick={() => !textFull && onAddText()}
       >
         Add text
       </Button>

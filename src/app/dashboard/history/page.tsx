@@ -4,7 +4,7 @@ import { getVendorSession } from "@/lib/vendor-session";
 import { isHistoryCursor, listPrintHistoryPage } from "@/lib/print-history";
 import { listActiveLocations } from "@/lib/print-locations";
 import { sweepVendorJobs } from "@/lib/job-dispatch";
-import { PageHeader } from "@merqo/ui";
+import { PageContainer, PageHeader } from "@merqo/ui";
 import { Button } from "@merqo/ui/primitives";
 import { HistoryFilter } from "./history-filter";
 import { JobHistoryTable } from "./job-history-table";
@@ -48,7 +48,7 @@ export default async function HistoryPage({
   else if (cursor) emptyMessage = "No older labels.";
 
   return (
-    <div className="w-full">
+    <PageContainer>
       <PageHeader
         responsive
         eyebrow="Label history"
@@ -90,6 +90,6 @@ export default async function HistoryPage({
           )}
         </nav>
       )}
-    </div>
+    </PageContainer>
   );
 }

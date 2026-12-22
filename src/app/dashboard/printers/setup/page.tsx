@@ -5,7 +5,7 @@ import { hasDeviceCredential } from "@/lib/device-credentials";
 import { getVendorSession } from "@/lib/vendor-session";
 import { listActiveLocations } from "@/lib/print-locations";
 import { catalogName, getCatalogEntry } from "@/lib/printer-catalog";
-import { PageHeader } from "@merqo/ui";
+import { PageContainer, PageHeader } from "@merqo/ui";
 import { PrintersBackLink } from "@/components/printers-back-link";
 import { CloudPollSetup, VendorCloudSetup, BridgeSetup } from "./setup-wizard";
 
@@ -40,7 +40,7 @@ export default async function PrinterSetupPage({
   }
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <PageContainer width="form">
       <PageHeader
         responsive
         eyebrow="Printers"
@@ -64,6 +64,6 @@ export default async function PrinterSetupPage({
           <BridgeSetup locationId={booth.id} boothRef={booth.source_ref} />
         )}
       </div>
-    </div>
+    </PageContainer>
   );
 }

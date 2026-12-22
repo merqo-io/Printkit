@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { EmptyState, PageHeader } from "@merqo/ui";
+import { EmptyState, PageContainer, PageHeader } from "@merqo/ui";
 import { Button } from "@merqo/ui/primitives";
 import { PrintersBackLink } from "@/components/printers-back-link";
 import { getVendorSession } from "@/lib/vendor-session";
@@ -36,7 +36,7 @@ function designerPrinter(
 
 function NoBoothState() {
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
+    <PageContainer className="space-y-6">
       <PageHeader responsive title="Label design" back={<PrintersBackLink />} />
       <EmptyState
         title="No booth to design for yet"
@@ -47,7 +47,7 @@ function NoBoothState() {
           </Button>
         }
       />
-    </div>
+    </PageContainer>
   );
 }
 
@@ -84,7 +84,7 @@ export default async function DesignerPage({
   const printerRow = await getPrinterByLocation(location.id);
   const printer = printerRow ? designerPrinter(printerRow) : undefined;
   return (
-    <div className="mx-auto max-w-7xl space-y-2 sm:space-y-6 lg:space-y-4">
+    <PageContainer className="space-y-2 sm:space-y-6 lg:space-y-4">
       <PageHeader
         responsive
         title="Label design"
@@ -105,6 +105,6 @@ export default async function DesignerPage({
         initialLogoUrls={logoUrls}
         printer={printer}
       />
-    </div>
+    </PageContainer>
   );
 }
