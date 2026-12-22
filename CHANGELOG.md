@@ -22,6 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Bumped @merqo/ui from 0.76.0 to 0.81.0 (d28772f): PricingLadder billing toggle and paywall sections, DataTable header nodes and word-boundary wrapping, FoundersSpots "Limited spots", SkeletonReveal, Input/Textarea `showCount`, skeleton `delayMs`, StatTile `animateValue`, TabsList sliding indicator, popovers scale from their trigger.
 - Moved @merqo/ui to v0.76.0 (1f2df33). 0.75.0 adds an optional `onDestroyed` to the tour components and 0.76.0 adds `PageContainer` and `findPageWidthViolations`; neither changes anything this kit already used.
 - Align with @merqo/ui standards: the label designer's selection frame, name tag and resize handles use theme tokens instead of blue and white, the layers warning uses the warning text token, the phone and viewport checks use `useMediaQuery`, the offline recheck uses `usePolling` (so it also refreshes once straight away), and the local `Notice` is replaced by the shared `Alert`.
 - Label designer: help that only showed on hover now works by touch. The Layers card has an (i) tooltip, Undo and Reset show their names on touch screens and describe themselves to screen readers, tapping a blocked Delete shows why, and the Text and Logo entries in the Add menu state their limits in visible text. A tapped reason clears when the button loses focus or the reason changes. The small labels use `text-xs` instead of 11px.
