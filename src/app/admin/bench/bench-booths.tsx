@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState, useTransition, type FormEvent } from "react";
+import { unstable_rethrow } from "next/navigation";
 import {
   AsyncSubmitButton,
   ConfirmDialog,
@@ -16,6 +17,8 @@ import {
   renameBoothAction,
 } from "./actions";
 
+const focusOnMount = (element: HTMLElement | null) => element?.focus();
+
 function NameForm({
   label,
   initial = "",
@@ -24,6 +27,7 @@ function NameForm({
   save,
   onSaved,
   onCancel,
+  focused,
 }: {
   label: string;
   initial?: string;
@@ -32,6 +36,7 @@ function NameForm({
   save: (name: string) => Promise<BenchWriteResult>;
   onSaved?: () => void;
   onCancel?: () => void;
+  focused?: boolean;
 }) {
   const id = useId();
   const [name, setName] = useState(initial);
@@ -42,10 +47,10 @@ function NameForm({
     event.preventDefault();
     setError(null);
     startTransition(async () => {
-      const result = await save(name).catch(() => ({
-        ok: false as const,
-        error: "Could not save. Try again.",
-      }));
+      const result = await save(name).catch((err: unknown) => {
+        unstable_rethrow(err);
+        return { ok: false as const, error: "Could not save. Try again." };
+      });
       if (!result.ok) {
         setError(result.error);
         return;
@@ -57,12 +62,13 @@ function NameForm({
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-1.5">
-      <label htmlFor={id} className={FORM_LABEL_CLASS}>
+      <label htmlFor={id} className={`${FORM_LABEL_CLASS} wrap-anywhere`}>
         {label}
       </label>
       <div className="flex flex-col gap-2 sm:flex-row">
         <Input
           id={id}
+          ref={focused ? focusOnMount : undefined}
           value={name}
           onChange={(event) => setName(event.target.value)}
           required
@@ -109,10 +115,17 @@ export function BoothRow({
   booth: BenchBooth;
   maxLength: number;
 }) {
-  const [renaming, setRenaming] = useState(false);
+  // null until first opened, so only a closed rename takes focus back.
+  const [renaming, setRenaming] = useState<boolean | null>(null);
+  const [, startTransition] = useTransition();
 
   async function remove() {
-    const result = await deleteBoothAction(booth.id);
+    const failed = "Could not delete the booth. Try again.";
+    const result = await deleteBoothAction(booth.id).catch((err: unknown) => {
+      // Next's redirect and 404 errors belong to its boundaries.
+      startTransition(() => unstable_rethrow(err));
+      throw new Error(failed);
+    });
     if (!result.ok) throw new Error(result.error);
   }
 
@@ -127,17 +140,19 @@ export function BoothRow({
           save={(name) => renameBoothAction(booth.id, name)}
           onSaved={() => setRenaming(false)}
           onCancel={() => setRenaming(false)}
+          focused
         />
       ) : (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="min-w-0 sm:flex-1">
-            <p className="font-medium break-words">{booth.label}</p>
+            <p className="font-medium wrap-anywhere">{booth.label}</p>
             <p className="text-sm text-muted-foreground">
               Created <Timestamp value={booth.createdAt} variant="datetime" />
             </p>
           </div>
           <div className="flex gap-2">
             <Button
+              ref={renaming === false ? focusOnMount : undefined}
               variant="outline"
               className="min-h-11"
               aria-label={`Rename ${booth.label}`}
@@ -155,7 +170,9 @@ export function BoothRow({
                   Delete
                 </Button>
               }
-              title={`Delete ${booth.label}?`}
+              title={
+                <span className="wrap-anywhere">Delete {booth.label}?</span>
+              }
               description="Its test prints are deleted too. This cannot be undone."
               confirmLabel="Delete booth"
               pendingLabel="Deleting…"

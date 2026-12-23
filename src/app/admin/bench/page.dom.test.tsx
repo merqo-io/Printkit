@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { Component, type ReactNode } from "react";
+import { notFound, redirect } from "next/navigation";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -32,6 +34,22 @@ beforeEach(() => {
     action.mockResolvedValue({ ok: true });
   }
 });
+
+class Boundary extends Component<
+  { onError: (error: unknown) => void; children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error: unknown) {
+    this.props.onError(error);
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
 
 const show = async () => render(await AdminBenchPage());
 
@@ -116,6 +134,49 @@ describe("bench booths page", () => {
       await screen.findByText("Could not delete the booth. Try again."),
     ).toBeInTheDocument();
     expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+  });
+
+  it("moves focus into rename and back to its button", async () => {
+    await show();
+    const rename = () => screen.getByRole("button", { name: "Rename Desk" });
+    expect(rename()).not.toHaveFocus();
+    for (const close of ["Cancel", "Save"]) {
+      await userEvent.click(rename());
+      expect(screen.getByLabelText("New name for Desk")).toHaveFocus();
+      await userEvent.click(screen.getByRole("button", { name: close }));
+      await waitFor(() => expect(rename()).toHaveFocus());
+    }
+  });
+
+  const confirmDelete = async () => {
+    await userEvent.click(screen.getByRole("button", { name: "Delete Desk" }));
+    await userEvent.click(screen.getByRole("button", { name: "Delete booth" }));
+  };
+
+  it("never shows a rejected delete's own message", async () => {
+    actions.deleteBoothAction.mockRejectedValue(new Error("secret detail"));
+    await show();
+    await confirmDelete();
+    expect(
+      await screen.findByText("Could not delete the booth. Try again."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("secret detail")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["redirect", () => redirect("/mfa")],
+    ["404", () => notFound()],
+  ])("hands a %s from delete to Next's boundary", async (_case, thrown) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    actions.deleteBoothAction.mockImplementation(async () => thrown());
+    const caught = vi.fn();
+    render(<Boundary onError={caught}>{await AdminBenchPage()}</Boundary>);
+    await confirmDelete();
+    await waitFor(() => expect(caught).toHaveBeenCalled());
+    expect(caught.mock.calls[0][0]).toHaveProperty(
+      "digest",
+      expect.stringMatching(/^NEXT_/),
+    );
   });
 
   it("has a loading state", () => {

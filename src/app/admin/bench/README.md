@@ -8,8 +8,8 @@ changes only theirs. Data and rules live in `@/lib/admin/bench`.
 ## Contents
 
 - `page.tsx` — create form and booth list, with empty and load-failed states.
-- `bench-booths.tsx` — client create form and booth row: rename in place, and
-  delete behind a confirm dialog.
+- `bench-booths.tsx` — client create form and booth row: rename in place (focus
+  moves into the field and back), and delete behind a confirm dialog.
 - `actions.ts` — server actions for create, rename and delete. Each calls
   `requireAdmin()` first, then validates its input with Zod.
 - `loading.tsx` — list skeleton.

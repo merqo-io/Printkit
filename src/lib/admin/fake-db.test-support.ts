@@ -21,6 +21,9 @@ export function fakeDb(
     let values: Row = {};
     let head = false;
     let one = false;
+    let columns = "";
+    let max = Infinity;
+    const sorts: [string, number][] = [];
 
     function run() {
       log.push(`${table}.${op}`);
@@ -36,7 +39,15 @@ export function fakeDb(
       if (op === "delete") {
         tables[table] = rows.filter((row) => !hits.includes(row));
       }
-      const found = one ? (hits[0] ?? null) : hits;
+      const sorted = [...hits].sort((a, b) => {
+        for (const [c, direction] of sorts) {
+          const order = String(read(a, c)).localeCompare(String(read(b, c)));
+          if (order) return order * direction;
+        }
+        return 0;
+      });
+      const page = sorted.slice(0, max);
+      const found = one ? (page[0] ?? null) : page;
       return {
         data: head ? null : found,
         count: hits.length,
@@ -49,7 +60,8 @@ export function fakeDb(
       return query;
     };
     const query = {
-      select: (_columns?: string, options?: { head?: boolean }) => {
+      select: (selected = "", options?: { head?: boolean }) => {
+        columns = selected;
         head = Boolean(options?.head);
         return query;
       },
@@ -57,15 +69,24 @@ export function fakeDb(
       update: (row: Row) => ((op = "update"), (values = row), query),
       delete: () => ((op = "delete"), query),
       eq: (c: string, v: unknown) => where((row) => read(row, c) === v),
-      neq: (c: string, v: unknown) => where((row) => read(row, c) !== v),
+      // Without !inner, PostgREST filters only the embed, not the parent rows.
+      neq: (c: string, v: unknown) => {
+        const [embed, column] = c.split(".");
+        const inner = new RegExp(`${embed}(![a-z_]+)*!inner\\(`);
+        if (column && !inner.test(columns)) return query;
+        return where((row) => read(row, c) !== v);
+      },
       is: (c: string, v: unknown) => where((row) => read(row, c) === v),
       in: (c: string, v: unknown[]) => where((row) => v.includes(read(row, c))),
       gte: (c: string, v: string) => where((row) => (read(row, c) ?? "") >= v),
       lt: (c: string, v: string) => where((row) => (read(row, c) ?? "~") < v),
       not: () => query,
       or: () => query,
-      order: () => query,
-      limit: () => query,
+      order: (c: string, options?: { ascending?: boolean }) => {
+        sorts.push([c, options?.ascending === false ? -1 : 1]);
+        return query;
+      },
+      limit: (n: number) => ((max = n), query),
       range: () => query,
       maybeSingle: () => ((one = true), query),
       then: (ok: (value: ReturnType<typeof run>) => unknown) =>

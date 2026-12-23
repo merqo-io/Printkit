@@ -28,8 +28,12 @@ const job = (source_kit: string, status: string, n = 0): Row => ({
   printed_at: BEFORE,
 });
 
+// Bench jobs are the newest, so a "latest job" read would pick one up.
 const jobs = (kit: string) =>
-  ["queued", "sent", "printed", "failed"].map((status) => job(kit, status));
+  ["queued", "sent", "printed", "failed"].map((status) => ({
+    ...job(kit, status),
+    ...(kit === "printkit-bench" && { created_at: "2026-12-23T11:00:00Z" }),
+  }));
 
 const place = (id: string, source_kit: string): Row => ({
   id,
