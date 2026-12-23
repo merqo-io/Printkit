@@ -7,6 +7,9 @@ import { accountLabel } from "@merqo/ui";
 import { DashboardNav } from "./dashboard-nav";
 import { BridgeProvider } from "./bridge/bridge-provider";
 
+// A sweep or dispatch started here drains a 4G booth's queue after the response.
+export const maxDuration = 300;
+
 export default async function DashboardLayout({
   children,
 }: {

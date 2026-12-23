@@ -24,20 +24,25 @@ const UNASKED_SENT_MAX_MS = 3_600_000;
 // The Feie request timeout (5 s) plus a margin. A claimed job without the
 // maker's id is being sent for this long; an older one lost its sender.
 const IN_FLIGHT_MS = 15_000;
-// Under the 300 s a function may run, so a drain stops between two sends.
-const DRAIN_BUDGET_MS = 240_000;
+// Well under the maxDuration of 300 that the entry points export, since the
+// request's own time counts too, so a drain stops between two sends.
+const DRAIN_BUDGET_MS = 120_000;
 // A maker that is down costs a timeout and a failed label per try.
 const MAX_MAKER_FAILURES = 3;
+// Claims in a row lost or given back to another drain before this one stops.
+const MAX_LOST_CLAIMS = 5;
+const LOST_CLAIM_PAUSE_MS = 200;
 
 /**
  * The only path from 'queued' to 'sent'. The SQL function holds the row
  * lock and the update in one statement, so two devices polling at once can
- * never both claim the same job.
+ * never both claim the same job. "error" is a claim that could not be tried,
+ * which a drain must tell from one another sender won.
  */
-export async function claimJob(
+async function tryClaim(
   locationId: string,
   jobId?: string,
-): Promise<ClaimedJob | null> {
+): Promise<ClaimedJob | "error" | null> {
   const supabase = await createServiceClient();
   const { data, error } = await supabase.rpc("claim_job", {
     p_location_id: locationId,
@@ -46,10 +51,18 @@ export async function claimJob(
 
   if (error) {
     console.error("claimJob failed", error.message);
-    return null;
+    return "error";
   }
   const rows = (data ?? []) as ClaimedJob[];
   return rows[0] ?? null;
+}
+
+export async function claimJob(
+  locationId: string,
+  jobId?: string,
+): Promise<ClaimedJob | null> {
+  const claimed = await tryClaim(locationId, jobId);
+  return claimed === "error" ? null : claimed;
 }
 
 type SweepRow = {
@@ -176,10 +189,13 @@ type QueueRow = QueuedOrder & { sent_at?: string | null };
 
 const QUEUE_COLUMNS = "id, created_at, requeued_at, sent_at, source_ref";
 
+// One claim of one job: a requeued job claimed again is another attempt.
+const attemptKey = (row: { id: string; sent_at?: string | null }) =>
+  `${row.id}@${row.sent_at}`;
+
 /**
  * Jobs at the booth that another sender holds right now, or null when that
- * cannot be read. `own` are the ids this drain claimed itself; a job it lost
- * to another drain is not among them.
+ * cannot be read. `own` are the attempts this drain made itself.
  */
 async function readInFlight(
   locationId: string,
@@ -197,17 +213,14 @@ async function readInFlight(
     console.error("drainLocation: in-flight read failed", error.message);
     return null;
   }
-  return (data ?? []).filter((row) => !own.has(row.id));
+  return (data ?? []).filter((row) => !own.has(attemptKey(row)));
 }
 
 /**
  * The next job to send. Chosen here rather than by claim_job, which without
  * migration 0021 takes the labels of one batch in no particular order.
  */
-async function nextQueued(
-  locationId: string,
-  tried: Set<string>,
-): Promise<QueueRow | null> {
+async function nextQueued(locationId: string): Promise<QueueRow | null> {
   const supabase = await createServiceClient();
   const { data, error } = await supabase
     .from("print_jobs")
@@ -222,9 +235,7 @@ async function nextQueued(
   }
   const cutoff = Date.now() - JOB_EXPIRY_MS;
   const open = (data ?? []).filter(
-    (row) =>
-      !tried.has(row.id) &&
-      Date.parse(row.requeued_at ?? row.created_at) > cutoff,
+    (row) => Date.parse(row.requeued_at ?? row.created_at) > cutoff,
   );
   return open.sort(compareQueueOrder)[0] ?? null;
 }
@@ -243,32 +254,38 @@ async function releaseClaim(job: ClaimedJob): Promise<void> {
   if (error) console.error("drainLocation: release failed", error.message);
 }
 
-// `tried` is every job this drain went for, `own` the ones it got.
-type DrainIds = { tried: Set<string>; own: Set<string> };
+// By claim time and then id, so exactly one of two rivals gives way.
+function claimedBefore(rival: QueueRow, job: ClaimedJob): boolean {
+  if (rival.sent_at === job.sent_at) return rival.id < job.id;
+  return (rival.sent_at ?? "") < (job.sent_at ?? "");
+}
 
 /**
- * Claims the next job and makes sure no earlier one is mid-send: two drains
- * can both find the booth idle and claim one job each, and then the holder of
- * the later job gives it back.
+ * Claims the next job. Two drains can both find the booth idle and claim one
+ * job each; the one that claimed later gives its job back. "lost" means read
+ * the queue again, "stop" that there is nothing for this drain to do.
  */
 async function claimNext(
   locationId: string,
-  { tried, own }: DrainIds,
-): Promise<ClaimedJob | "taken" | null> {
+  own: Set<string>,
+): Promise<ClaimedJob | "lost" | "stop"> {
   const busy = await readInFlight(locationId, own);
-  if (!busy || busy.length > 0) return null;
-  const next = await nextQueued(locationId, tried);
-  if (!next) return null;
-  tried.add(next.id);
-  const claimed = await claimJob(locationId, next.id);
-  if (!claimed) return "taken";
-  own.add(claimed.id);
+  if (!busy || busy.length > 0) return "stop";
+  const next = await nextQueued(locationId);
+  if (!next) return "stop";
+  const claimed = await tryClaim(locationId, next.id);
+  if (claimed === "error") return "stop";
+  if (!claimed) return "lost";
 
-  const rivals = await readInFlight(locationId, own);
-  if (rivals?.some((rival) => compareQueueOrder(rival, claimed) < 0)) {
+  const rivals = await readInFlight(
+    locationId,
+    new Set([...own, attemptKey(claimed)]),
+  );
+  if (rivals?.some((rival) => claimedBefore(rival, claimed))) {
     await releaseClaim(claimed);
-    return null;
+    return "lost";
   }
+  own.add(attemptKey(claimed));
   return claimed;
 }
 
@@ -299,12 +316,22 @@ async function drainLocation(
   printer: PrinterRow,
 ): Promise<void> {
   const deadline = Date.now() + DRAIN_BUDGET_MS;
-  const ids: DrainIds = { tried: new Set(), own: new Set() };
+  const own = new Set<string>();
   let failures = 0;
-  while (Date.now() < deadline && failures < MAX_MAKER_FAILURES) {
-    const job = await claimNext(locationId, ids);
-    if (!job) return;
-    if (job === "taken") continue;
+  let lost = 0;
+  while (
+    Date.now() < deadline &&
+    failures < MAX_MAKER_FAILURES &&
+    lost < MAX_LOST_CLAIMS
+  ) {
+    const job = await claimNext(locationId, own);
+    if (job === "stop") return;
+    if (job === "lost") {
+      lost += 1;
+      await new Promise((resolve) => setTimeout(resolve, LOST_CLAIM_PAUSE_MS));
+      continue;
+    }
+    lost = 0;
     failures = (await sendClaimed(job, printer)) ? 0 : failures + 1;
   }
 }

@@ -271,8 +271,14 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   first (`compareQueueOrder`), until nothing is queued. A job `sent` within the
   last 15 s with no `driver_ref` means another drain is sending, so this one
   leaves; a drain that claims a job behind one already mid-send gives it back.
-  A drain stops after 3 consecutive maker failures or 240 s, and the next
-  sweep continues. `dispatchJob`/`dispatchJobs` sweep the jobs' `vendor_cloud`
+  A claim error stops the drain, as do 3 consecutive maker failures, 5 claims
+  in a row lost to another drain, or 120 s (the entry points that sweep export
+  `maxDuration = 300`; `dashboard/layout.tsx` does it for every dashboard page
+  and server action). Nothing schedules a restart: a drain that stops early is
+  resumed only by the next sweep, dispatch or poll of that booth, and a label
+  expires 30 minutes after it was queued or requeued. A late "printed" after
+  "failed" reuses that attempt's `attempt_at`, which QKit accepts; it refuses
+  the reverse. `dispatchJob`/`dispatchJobs` sweep the jobs' `vendor_cloud`
   booths and are no-ops for the pull connectors, which wait for the device to
   ask. `sweepUnroutedJobs(vendorId)`
   fails queued jobs with no booth once they pass `JOB_EXPIRY_MS` (reason

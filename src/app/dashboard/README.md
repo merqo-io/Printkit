@@ -111,3 +111,7 @@ The first-run panel's printer step links to the printer picker (/dashboard/print
 Overview's "Needs a booth" count sweeps expired unrouted orders first, and its notice says that choosing a booth once teaches PrintKit that booth.
 
 `page-width.test.ts` fails when any `page.tsx` or `loading.tsx` below this folder contains a literal `max-w-*` class (via `@merqo/ui`'s `findPageWidthViolations`). Every page and its skeleton wrap in `PageContainer`: `full` (data and list pages: overview, printers, history, designer) or `form` (a centred column: bridge, printers/new, setup, virtual). A page and its `loading.tsx` use the same width so the skeleton does not jump; a route with no `loading.tsx` of its own falls back to its parent's, so `printers/new/loading.tsx` exists to keep the form width.
+
+`layout.tsx` exports `maxDuration = 300` for every dashboard page and server
+action, since several of them can start a 4G queue drain after responding
+(see `src/lib/README.md`).

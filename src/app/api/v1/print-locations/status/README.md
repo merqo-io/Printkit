@@ -86,3 +86,6 @@ Reads `../../../../lib/printers.ts` (printer row and health),
 Per-IP before authentication: 300 requests per 60 seconds (`kit-ip:<ip>`, from the Vercel/real-IP/last-forwarded hop; skipped when no IP is resolvable). Per kit after authentication: 600 per 60 seconds (`kit:<slug>`). Over either: 429 with `Retry-After: 60`. A limiter outage fails open so orders still print.
 
 The `state` field uses the same per-catalog online window as the dashboard: 150 seconds for real connectors, 5 minutes for the `virtual` catalog entry.
+
+`route.ts` exports `maxDuration = 300`: its sweep or dispatch can drain a 4G
+booth's queue after the response (see `src/lib/README.md`).

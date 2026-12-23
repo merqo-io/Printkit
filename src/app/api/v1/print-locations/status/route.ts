@@ -12,6 +12,9 @@ import {
   KIT_IP_LIMIT,
 } from "@/lib/rate-limit";
 
+// A sweep or dispatch started here drains a 4G booth's queue after the response.
+export const maxDuration = 300;
+
 const querySchema = z.object({ source_ref: z.string().trim().min(1).max(128) });
 
 /**

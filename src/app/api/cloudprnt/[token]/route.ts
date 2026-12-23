@@ -29,6 +29,9 @@ import {
 } from "@/lib/rate-limit";
 import { createServiceClient } from "@/lib/supabase/server";
 
+// A sweep or dispatch started here drains a 4G booth's queue after the response.
+export const maxDuration = 300;
+
 type RouteContext = { params: Promise<{ token: string }> };
 
 type Device = { printer: PrinterRow; driver: CloudPollDriver };

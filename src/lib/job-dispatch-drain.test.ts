@@ -112,6 +112,7 @@ function backlog(count: number): Row[] {
   );
 }
 
+let claimError: { message: string } | null = null;
 let sends: string[] = [];
 let active = 0;
 let overlapped = false;
@@ -132,6 +133,7 @@ async function accept(job: { id: string }): Promise<boolean> {
 beforeEach(() => {
   rows = [];
   sends = [];
+  claimError = null;
   active = 0;
   overlapped = false;
   duringSend = null;
@@ -140,6 +142,7 @@ beforeEach(() => {
     .mockReset()
     .mockImplementation((_fn: string, args: { p_job_id: string }) => {
       const job = row(args.p_job_id);
+      if (claimError) return Promise.resolve({ data: null, error: claimError });
       if (job.status !== "queued")
         return Promise.resolve({ data: [], error: null });
       Object.assign(job, { status: "sent", sent_at: ago(0) });
@@ -176,22 +179,99 @@ describe("vendor_cloud drain", () => {
     expect(overlapped).toBe(false);
   });
 
-  it("gives back a claim when an earlier job turns out to be mid-send", async () => {
-    rows = [queued("later", 1_000)];
+  // Another drain claims `rival` in the instant before this one's claim.
+  function rivalClaims(rival: Row, finishesAfterMs?: number) {
     const claim = rpcMock.getMockImplementation() as (
       fn: string,
       args: unknown,
     ) => Promise<unknown>;
-    rpcMock.mockImplementation((fn: string, args: unknown) => {
-      rows.push(queued("earlier", 5_000, { status: "sent", sent_at: ago(0) }));
+    rpcMock.mockImplementationOnce((fn: string, args: unknown) => {
+      rows.push(rival);
+      if (finishesAfterMs !== undefined)
+        setTimeout(() => {
+          rival.driver_ref = "ref-rival";
+        }, finishesAfterMs);
       return claim(fn, args);
     });
+  }
+  const rival = (ageMs: number, sentAgoMs: number) =>
+    queued("rival", ageMs, { status: "sent", sent_at: ago(sentAgoMs) });
+
+  it("gives way to a rival that claimed first, even one later in the queue", async () => {
+    rows = [queued("mine", 5_000)];
+    rivalClaims(rival(1_000, 50));
 
     await sweepLocation("loc-1");
     await settle();
 
     expect(sends).toEqual([]);
-    expect(row("later")).toMatchObject({ status: "queued", sent_at: null });
+    expect(row("mine")).toMatchObject({ status: "queued", sent_at: null });
+  });
+
+  it("keeps its claim when the rival claimed later", async () => {
+    rows = [queued("mine", 1_000)];
+    rivalClaims(rival(5_000, -1_000));
+
+    await sweepLocation("loc-1");
+    await settle();
+
+    expect(sends).toEqual(["mine"]);
+  });
+
+  it("sends a released job itself, in order, once the rival is done", async () => {
+    rows = backlog(2);
+    rivalClaims(rival(900_000, 50), 20);
+
+    await sweepLocation("loc-1");
+    await settle();
+
+    expect(sends).toEqual(["job-00", "job-01"]);
+  });
+
+  it("sends a label reprinted while the drain is still running", async () => {
+    rows = backlog(3);
+    sendMock.mockImplementationOnce((job: { id: string }) => {
+      sends.push(job.id);
+      row(job.id).status = "failed";
+      return Promise.resolve(false);
+    });
+    duringSend = async (id) => {
+      if (id !== "job-01") return;
+      Object.assign(row("job-00"), {
+        status: "queued",
+        requeued_at: ago(0),
+        sent_at: null,
+      });
+      await dispatchJobs(["job-00"]);
+    };
+
+    await sweepLocation("loc-1");
+    await settle();
+
+    expect(sends).toEqual(["job-00", "job-01", "job-02", "job-00"]);
+    expect(overlapped).toBe(false);
+  });
+
+  it("stops on a claim error without trying later labels", async () => {
+    rows = backlog(3);
+    claimError = { message: "connection reset" };
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    await sweepLocation("loc-1");
+    await settle();
+
+    expect(rpcMock).toHaveBeenCalledTimes(1);
+    expect(sends).toEqual([]);
+  });
+
+  it("gives up after five claims in a row are lost", async () => {
+    rows = backlog(1);
+    rpcMock.mockResolvedValue({ data: [], error: null });
+
+    await sweepLocation("loc-1");
+    await settle();
+
+    expect(rpcMock).toHaveBeenCalledTimes(5);
   });
 
   it("sends an order that arrives during a drain after the ones ahead of it", async () => {

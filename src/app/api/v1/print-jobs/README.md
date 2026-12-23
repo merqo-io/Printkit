@@ -79,3 +79,6 @@ Per-IP before authentication: 300 requests per 60 seconds (`kit-ip:<ip>`, from t
 The response never waits for a printer maker: jobs are sent after it, one at a
 time in label order. Repeating a request for a single-label job that already
 printed or failed still answers 409 and sends the status callback again.
+
+`route.ts` exports `maxDuration = 300`: its sweep or dispatch can drain a 4G
+booth's queue after the response (see `src/lib/README.md`).
