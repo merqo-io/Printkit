@@ -27,6 +27,14 @@ vi.mock("@/lib/admin/activity", async (actual) => ({
   ...(await actual<typeof import("@/lib/admin/activity")>()),
   listActivity: reads,
 }));
+vi.mock("@/lib/admin/bench", () => ({
+  BENCH_LABEL_MAX: 128,
+  listBenchBooths: reads,
+  createBenchBooth: reads,
+  renameBenchBooth: reads,
+  deleteBenchBooth: reads,
+}));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({
   notFound: () => {
     throw new Error("404");
@@ -41,8 +49,16 @@ import OverviewPage, { generateMetadata as overviewTitle } from "./page";
 import ActivityPage, {
   generateMetadata as activityTitle,
 } from "./activity/page";
+import BenchPage, { generateMetadata as benchTitle } from "./bench/page";
+import {
+  createBoothAction,
+  deleteBoothAction,
+  renameBoothAction,
+} from "./bench/actions";
 import MfaLayout from "../mfa/layout";
 import MfaPage, { generateMetadata as mfaTitle } from "../mfa/page";
+
+const BOOTH = "8a4f0c1e-2b3d-4c5e-9f60-718293a4b5c6";
 
 // Each entry point is called on its own, so a page leaning on its layout fails.
 const ADMIN_ENTRIES: [string, () => Promise<unknown>][] = [
@@ -52,6 +68,10 @@ const ADMIN_ENTRIES: [string, () => Promise<unknown>][] = [
     "/admin/activity",
     () => ActivityPage({ searchParams: Promise.resolve({}) }),
   ],
+  ["/admin/bench", () => BenchPage()],
+  ["create bench booth", () => createBoothAction("Desk")],
+  ["rename bench booth", () => renameBoothAction(BOOTH, "Desk")],
+  ["delete bench booth", () => deleteBoothAction(BOOTH)],
 ];
 const MFA_ENTRIES: [string, () => Promise<unknown>][] = [
   ["mfa layout", () => MfaLayout({ children: null })],
@@ -61,6 +81,7 @@ const MFA_ENTRIES: [string, () => Promise<unknown>][] = [
 const TITLES: [string, () => Promise<{ title?: unknown }>][] = [
   ["Admin overview", overviewTitle],
   ["Admin activity", activityTitle],
+  ["Admin bench booths", benchTitle],
   ["Two-step sign-in", mfaTitle],
 ];
 

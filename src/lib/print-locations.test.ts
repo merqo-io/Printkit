@@ -134,7 +134,8 @@ describe("listActiveLocations", () => {
       data: [{ id: "loc-1", label: "Kopitiam Cart", source_ref: "booth-1" }],
       error: null,
     });
-    const eqActiveMock = vi.fn().mockReturnValue({ order: orderMock });
+    const neqKitMock = vi.fn().mockReturnValue({ order: orderMock });
+    const eqActiveMock = vi.fn().mockReturnValue({ neq: neqKitMock });
     const eqVendorMock = vi.fn().mockReturnValue({ eq: eqActiveMock });
     const selectMock = vi.fn().mockReturnValue({ eq: eqVendorMock });
     fromMock.mockReturnValue({ select: selectMock });
@@ -144,6 +145,7 @@ describe("listActiveLocations", () => {
     expect(selectMock).toHaveBeenCalledWith("id, label, source_ref");
     expect(eqVendorMock).toHaveBeenCalledWith("vendor_id", "vendor-1");
     expect(eqActiveMock).toHaveBeenCalledWith("active", true);
+    expect(neqKitMock).toHaveBeenCalledWith("source_kit", "printkit-bench");
     expect(orderMock).toHaveBeenCalledWith("created_at", { ascending: true });
     expect(result).toEqual([
       { id: "loc-1", label: "Kopitiam Cart", source_ref: "booth-1" },
@@ -157,7 +159,9 @@ describe("listActiveLocations", () => {
     fromMock.mockReturnValue({
       select: vi.fn().mockReturnValue({
         eq: vi.fn().mockReturnValue({
-          eq: vi.fn().mockReturnValue({ order: orderMock }),
+          eq: vi.fn().mockReturnValue({
+            neq: vi.fn().mockReturnValue({ order: orderMock }),
+          }),
         }),
       }),
     });

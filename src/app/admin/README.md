@@ -12,13 +12,14 @@ goes to `/mfa`. There is no signing in as a vendor.
 
 - `layout.tsx` — gates the subtree and renders `AdminFrame` with sign out.
 - `admin-frame.tsx` — the shared `AdminShell` with the PrintKit wordmark and the
-  Overview and Activity tabs.
+  Overview, Bench booths and Activity tabs.
 - `page.tsx` — Overview: what needs attention, then key numbers with their time
   period (`@/lib/admin/overview`). A failed read shows "Not loaded", never 0.
 - `loading.tsx` — Overview's loading skeleton.
+- `bench/` — the admin's test booths; see its own README.
 - `activity/` — the read-only audit list; see its own README.
-- `gate.test.ts` — calls every layout and page (this folder and `../mfa`) on its
-  own against each denied, below-`aal2` and lookup-error case, and checks that
+- `gate.test.ts` — calls every layout, page and server action (this folder and
+  `../mfa`) on its own against each denied, below-`aal2` and lookup-error case, and checks that
   page titles are gated (which is why they are not in `page-titles.test.ts`).
 - `layout.dom.test.tsx`, `page.dom.test.tsx` — frame and Overview rendering and
   states.

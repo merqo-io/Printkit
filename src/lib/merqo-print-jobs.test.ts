@@ -10,7 +10,7 @@ type Result = {
 
 function query(result: Result, calls: unknown[][]) {
   const q: Record<string, unknown> = {};
-  for (const m of ["select", "eq", "gte", "order", "limit", "in"]) {
+  for (const m of ["select", "eq", "neq", "gte", "order", "limit", "in"]) {
     q[m] = (...args: unknown[]) => {
       calls.push([m, ...args]);
       return q;

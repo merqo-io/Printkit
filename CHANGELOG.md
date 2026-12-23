@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - A staff-only portal at `/admin`: Overview (what needs attention, then key numbers) and a read-only Activity log with action and date filters. Only admins with a second factor get in (set up at `/mfa`); everyone else gets a 404.
+- Bench booths at `/admin/bench`: admins create, rename and delete test booths of their own, each change recorded in the Activity log. They are left out of vendor booth lists, the Overview figures and the data sent to merqo.
 
 ### Fixed
 

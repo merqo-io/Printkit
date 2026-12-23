@@ -5,7 +5,7 @@ import {
 import { PRINTER_CATALOG } from "@/lib/printer-catalog";
 import { printerState } from "@/lib/printers";
 import { createServiceClient } from "@/lib/supabase/server";
-import { TEST_PRINT_SOURCE_KIT } from "@/lib/test-print";
+import { BENCH_SOURCE_KIT, TEST_PRINT_SOURCE_KIT } from "@/lib/test-print";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PAGE_SIZE = 1000;
@@ -41,7 +41,8 @@ function jobs(service: Service) {
   return service
     .from("print_jobs")
     .select("id", { count: "exact", head: true })
-    .neq("source_kit", TEST_PRINT_SOURCE_KIT);
+    .neq("source_kit", TEST_PRINT_SOURCE_KIT)
+    .neq("source_kit", BENCH_SOURCE_KIT);
 }
 
 async function countOf(
@@ -58,7 +59,11 @@ async function readPrinters(service: Service, now: Date) {
   for (let from = 0; ; from += PAGE_SIZE) {
     const { data, error } = await service
       .from("printers")
-      .select("id, last_seen_at, catalog_id")
+      // printers has two foreign keys to print_locations, so name one.
+      .select(
+        "id, last_seen_at, catalog_id, print_locations!printers_location_id_fkey!inner(source_kit)",
+      )
+      .neq("print_locations.source_kit", BENCH_SOURCE_KIT)
       .not("catalog_id", "in", `(${UNTRACKED_MODELS.join(",")})`)
       .order("id")
       .range(from, from + PAGE_SIZE - 1);

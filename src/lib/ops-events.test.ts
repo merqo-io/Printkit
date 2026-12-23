@@ -13,7 +13,16 @@ type Result = {
 // Chainable query stand-in: every builder call returns itself; awaiting resolves `result`.
 function query(result: Result, calls: unknown[][] = []) {
   const q: Record<string, unknown> = {};
-  for (const m of ["select", "eq", "in", "gte", "lt", "order", "limit"]) {
+  for (const m of [
+    "select",
+    "eq",
+    "neq",
+    "in",
+    "gte",
+    "lt",
+    "order",
+    "limit",
+  ]) {
     q[m] = (...args: unknown[]) => {
       calls.push([m, ...args]);
       return q;
