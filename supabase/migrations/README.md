@@ -18,6 +18,23 @@ tables, RLS policies, and grants, applied in order.
 - `0014_rate_limits.sql`: `rate_limits` + `check_rate_limit(key, limit, window_seconds)`, the fixed-window limiter copied from PayKit `0019` (bounded inputs, sampled cleanup keeping a day of windows). RLS on, no policies; `EXECUTE` for `service_role` only. Backs the pairing and CloudPRNT route limits.
 - `0015_fk_indexes.sql`: indexes the foreign key columns the Supabase advisor flagged as unindexed (`admin_audit.admin_id`, `bridge_pairing_codes.printer_id`, `printers (location_id, vendor_id)`, `print_batches.vendor_id`). All `create index if not exists`.
 
+## Order, erasure and callback lookup
+
+`0021_label_order.sql` gives child n of a batch `created_at` = batch time + n
+microseconds and makes `claim_job` break ties on `created_at`, so labels print
+in order, including after a whole batch is requeued. Batches queued before it
+keep their shared timestamp.
+
+`0022_admin_audit_keeps_erased_users.sql` drops the `admin_audit.admin_id` foreign key to
+`auth.users`, so an account with audit rows can be deleted while the trail stays
+unchanged. It briefly locks `admin_audit` and `auth.users`, and gives up after
+5 seconds rather than wait; re-run it then.
+
+`0023_driver_ref_index.sql` indexes `print_jobs.driver_ref` (non-null) for the
+Feie callback. Writes to `print_jobs` wait while it builds.
+
+Each of the three is independent of the app deploy and safe to re-run.
+
 ## Parent
 
 See the repo root [README.md](../../README.md) for the full layout.

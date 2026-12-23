@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The labels of one order now print in order, including after they are all requeued (migration `0021`).
+- A vendor account with audit-log rows can now be deleted; the audit rows stay unchanged (migration `0022`).
+
+### Changed
+
+- Print-status callbacks from the Feie cloud find their job through an index instead of scanning the jobs table (migration `0023`).
+
 ## [0.16.0] - 2026-12-23
 
 ### Added
