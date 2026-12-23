@@ -60,6 +60,12 @@ vi.mock("@/lib/print-locations", () => ({
   listActiveLocations: vi.fn().mockResolvedValue([]),
 }));
 
+vi.mock("../auto-refresh", () => ({
+  AutoRefresh: ({ intervalMs }: { intervalMs: number }) => (
+    <div data-testid="auto-refresh" data-interval={intervalMs} />
+  ),
+}));
+
 import { listPrintHistoryPage } from "@/lib/print-history";
 import HistoryPage from "./page";
 
@@ -183,3 +189,37 @@ it.each([{}, { unrouted: "1" }])(
     expect(screen.queryByText("No older labels.")).not.toBeInTheDocument();
   },
 );
+
+it.each([
+  ["queued", "15000"],
+  ["sent", "15000"],
+  ["printed", "60000"],
+  ["failed", "60000"],
+])("refreshes a page holding a %s job every %s ms", async (status, ms) => {
+  vi.mocked(listPrintHistoryPage).mockResolvedValueOnce({
+    jobs: [
+      {
+        id: "job-1",
+        location_id: "loc-1",
+        payload: {},
+        status,
+        created_at: "2026-08-22T10:00:00Z",
+      } as never,
+    ],
+    nextCursor: null,
+  });
+  render(await HistoryPage({ searchParams: Promise.resolve({}) }));
+  expect(screen.getByTestId("auto-refresh")).toHaveAttribute(
+    "data-interval",
+    ms,
+  );
+});
+
+it("does not refresh an older page", async () => {
+  render(
+    await HistoryPage({
+      searchParams: Promise.resolve({ cursor: validCursor }),
+    }),
+  );
+  expect(screen.queryByTestId("auto-refresh")).not.toBeInTheDocument();
+});

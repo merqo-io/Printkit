@@ -6,6 +6,7 @@ import { listActiveLocations } from "@/lib/print-locations";
 import { sweepVendorJobs } from "@/lib/job-dispatch";
 import { PageContainer, PageHeader } from "@merqo/ui";
 import { Button } from "@merqo/ui/primitives";
+import { AutoRefresh } from "../auto-refresh";
 import { HistoryFilter } from "./history-filter";
 import { JobHistoryTable } from "./job-history-table";
 
@@ -47,8 +48,15 @@ export default async function HistoryPage({
   if (unrouted) emptyMessage = "Every label has a booth.";
   else if (cursor) emptyMessage = "No older labels.";
 
+  // A label still on its way can change status within seconds.
+  const inFlight = jobs.some(
+    (job) => job.status === "queued" || job.status === "sent",
+  );
+
   return (
     <PageContainer>
+      {/* Older pages stay still so rows do not move under the reader. */}
+      {!cursor && <AutoRefresh intervalMs={inFlight ? 15_000 : 60_000} />}
       <PageHeader
         responsive
         eyebrow="Label history"

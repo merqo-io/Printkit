@@ -23,6 +23,10 @@ vi.mock("@/lib/location-printer-summaries", () => ({
   listLocationPrinterSummaries: vi.fn().mockResolvedValue([]),
 }));
 
+vi.mock("@/lib/job-dispatch", () => ({
+  sweepVendorJobs: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 import { listLocationPrinterSummaries } from "@/lib/location-printer-summaries";
@@ -33,6 +37,7 @@ import {
 } from "@/lib/print-jobs-list";
 import { countWaitingJobs } from "@/lib/waiting-jobs";
 import { hasStickerDesign } from "@/lib/sticker-design-status";
+import { sweepVendorJobs } from "@/lib/job-dispatch";
 import DashboardPage from "./page";
 
 function booth(state: "online" | "offline" | "not_set_up") {
@@ -279,5 +284,24 @@ describe("DashboardPage", () => {
           element?.tagName === "P" && element.textContent === sentence,
       ),
     ).toBeInTheDocument();
+  });
+
+  it("sweeps the vendor's jobs before reading anything", async () => {
+    let finishSweep = () => {};
+    vi.mocked(sweepVendorJobs).mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finishSweep = resolve;
+      }),
+    );
+    const page = DashboardPage();
+    await new Promise((done) => setTimeout(done));
+    expect(sweepVendorJobs).toHaveBeenLastCalledWith("vendor-1");
+    expect(listPrintJobs).not.toHaveBeenCalled();
+    expect(listLocationPrinterSummaries).not.toHaveBeenCalled();
+    expect(countUnroutedJobs).not.toHaveBeenCalled();
+
+    finishSweep();
+    await page;
+    expect(listPrintJobs).toHaveBeenCalledTimes(1);
   });
 });
