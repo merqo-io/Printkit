@@ -9,7 +9,7 @@ export function useEditingText() {
   return {
     editingId,
     startEdit: setEditingId,
-    /** Adds a custom text box through `add` (which selects it) and opens it for typing (Enter or Escape then returns focus to the box). No-op when the sticker is full. */
+    // Opens the new box for typing at once so a vendor never has to hunt for it.
     addTextBox(
       template: StickerTemplate,
       add: (element: StickerTemplate["elements"][number]) => void,

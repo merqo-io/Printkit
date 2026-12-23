@@ -17,12 +17,58 @@ const overlaps = (
   a.yMm < b.yMm + b.heightMm &&
   b.yMm < a.yMm + a.heightMm;
 
+function expectInsideMargins(box: ReturnType<typeof newTextElement>) {
+  const { widthMm, heightMm, marginMm } = defaultStickerTemplate;
+  expect(box.xMm).toBeGreaterThanOrEqual(marginMm);
+  expect(box.yMm).toBeGreaterThanOrEqual(marginMm);
+  expect(box.xMm + box.widthMm).toBeLessThanOrEqual(widthMm - marginMm);
+  expect(box.yMm + box.heightMm).toBeLessThanOrEqual(heightMm - marginMm);
+}
+
+// The default 40x60 mm label with only these areas taken.
+const blocked = (
+  ...areas: {
+    xMm: number;
+    yMm: number;
+    widthMm: number;
+    heightMm: number;
+  }[]
+) => ({
+  ...defaultStickerTemplate,
+  elements: areas.map((area) => ({
+    ...defaultStickerTemplate.elements[0],
+    ...area,
+  })),
+});
+
 describe("newTextElement placement", () => {
   it("shrinks into a gap instead of covering the default fields", () => {
     const added = newTextElement(defaultStickerTemplate);
     expect(
       defaultStickerTemplate.elements.some((e) => overlaps(added, e)),
     ).toBe(false);
+    expectInsideMargins(added);
+  });
+
+  it("shrinks its height before giving up any width", () => {
+    // A full-width 4.5 mm gap, plus a narrow column that would fit a 6 mm box.
+    const added = newTextElement(
+      blocked(
+        { xMm: 0, yMm: 0, widthMm: 40, heightMm: 20 },
+        { xMm: 14, yMm: 24.5, widthMm: 26, heightMm: 35.5 },
+        { xMm: 0, yMm: 40, widthMm: 14, heightMm: 20 },
+      ),
+    );
+    expect(added).toMatchObject({ yMm: 20, widthMm: 30, heightMm: 4 });
+    expectInsideMargins(added);
+  });
+
+  it("narrows into a column too tight for the full width", () => {
+    const full = blocked({ xMm: 14, yMm: 0, widthMm: 26, heightMm: 60 });
+    const added = newTextElement(full);
+    expect(added).toMatchObject({ xMm: 2, yMm: 2, widthMm: 10, heightMm: 6 });
+    expect(full.elements.some((e) => overlaps(added, e))).toBe(false);
+    expectInsideMargins(added);
   });
 
   it("falls back to the margin corner when the label is full", () => {
@@ -39,7 +85,8 @@ describe("newTextElement placement", () => {
       ],
     };
     const added = newTextElement(full);
-    expect([added.xMm, added.yMm]).toEqual([2, 2]);
+    expect(added).toMatchObject({ xMm: 2, yMm: 2, widthMm: 30, heightMm: 6 });
+    expectInsideMargins(added);
   });
 });
 
