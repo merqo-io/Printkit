@@ -174,15 +174,15 @@ it.each([null, revision.id, "malformed"])(
     expect(selectMock).not.toHaveBeenCalled();
   },
 );
-it("fails closed on missing jobs and failed reads", async () => {
+it("returns null for a missing job and throws on a failed read", async () => {
   returnedJob(null);
   expect(
     await readCloudPollJob(cloudPollJobToken(revision), "loc-1"),
   ).toBeNull();
   returnedJob(null, { message: "offline" });
-  expect(
-    await readCloudPollJob(cloudPollJobToken(revision), "loc-1"),
-  ).toBeNull();
+  await expect(
+    readCloudPollJob(cloudPollJobToken(revision), "loc-1"),
+  ).rejects.toThrow("Print job lookup failed");
 });
 it("passes both queue timestamps into the atomic claim", async () => {
   rpcMock.mockResolvedValue({
@@ -199,10 +199,12 @@ it("passes both queue timestamps into the atomic claim", async () => {
     p_requeued_at: null,
   });
 });
-it("returns no claim after a competing revision change or database fault", async () => {
+it("returns no claim after a competing revision change, and throws on a database fault", async () => {
   rpcMock
     .mockResolvedValueOnce({ data: [], error: null })
     .mockResolvedValueOnce({ data: null, error: { message: "offline" } });
   expect(await claimCloudPollJob("loc-1", revision)).toBeNull();
-  expect(await claimCloudPollJob("loc-1", revision)).toBeNull();
+  await expect(claimCloudPollJob("loc-1", revision)).rejects.toThrow(
+    "Print job claim failed",
+  );
 });

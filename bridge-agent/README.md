@@ -68,6 +68,10 @@ In the cloned folder, `git pull`, then `cd bridge-agent` and
 running; pairing and the chosen printer are kept. A stopped service stays
 stopped, so start it yourself.
 
+A stop or restart (including the one `install.sh` does) lets the job in hand
+print and report first and claims nothing new. That is usually immediate; with
+PrintKit unreachable it can take a few minutes, and is cut off at 210 seconds.
+
 The agent reads its settings only when it starts. After `pair` or `use` on a
 running service, run `sudo systemctl restart printkit-bridge@<user>.service`.
 
@@ -77,8 +81,8 @@ running service, run `sudo systemctl restart printkit-bridge@<user>.service`.
   printer answers, so jobs stay queued and the printer is not shown online.
   It retries, backing off to once a minute.
 - **Network or PrintKit fault.** Polling backs off; the label download and
-  the result report are retried. If the report of a printed label never gets
-  through, `journalctl` says so: check for the label before reprinting.
+  the result report are retried, the report until about two minutes after the
+  job was claimed. If the report of a printed label never gets through, `journalctl` says so: check for the label before reprinting.
 - **Unpaired.** After at least five refusals in a row over two minutes the
   agent exits with code 78. The unit shows as failed and is not restarted.
   Run `pair` again, then restart the service. A missing pairing or printer at

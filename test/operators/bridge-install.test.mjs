@@ -71,3 +71,14 @@ test("the unit restarts crashes but not an unpaired agent", () => {
   assert.match(unit, /^Restart=on-failure\r?$/m);
   assert.match(unit, /^RestartPreventExitStatus=78\r?$/m);
 });
+
+test("the unit waits longer for a stop than the agent's own deadline", () => {
+  const read = (file) =>
+    fs.readFileSync(
+      new URL(`../../bridge-agent/${file}`, import.meta.url),
+      "utf8",
+    );
+  const unit = /^TimeoutStopSec=(\d+)/m.exec(read("printkit-bridge.service"));
+  const agent = /SHUTDOWN_DEADLINE_MS = ([\d_]+)/.exec(read("src/cli.ts"));
+  assert.ok(Number(unit?.[1]) * 1000 > Number(agent?.[1].replaceAll("_", "")));
+});

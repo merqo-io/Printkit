@@ -13,6 +13,8 @@ export type LoopDeps = {
   log: (message: string) => void;
   sleep: (ms: number) => Promise<void>;
   now?: () => number;
+  /** Aborting it ends the loop after the job in hand; nothing new is claimed. */
+  stop?: AbortSignal;
 };
 
 export class PrinterUnreachableError extends Error {
@@ -26,12 +28,14 @@ export const POLL_INTERVAL_MS = 3000;
 const MAX_BACKOFF_MS = 60_000;
 
 /**
- * Both schedules bound how long a claimed job is held. PrintKit fails a job
- * it has heard nothing about for 120 seconds, so the download gives up well
- * inside that, while the report covers the whole window.
+ * PrintKit fails a job it has heard nothing about for 120 seconds. The label
+ * download gives up well inside that. The report keeps retrying until just
+ * past it, counted from the claim, after which there is nothing left to save.
+ * The unit's TimeoutStopSec has to stay above what these add up to.
  */
 const LABEL_RETRY_DELAYS_MS = [2000, 5000];
-const REPORT_RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 15_000, 30_000, 30_000];
+const REPORT_RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 15_000, 30_000];
+const REPORT_WINDOW_MS = 125_000;
 
 /**
  * A single 401 is not proof of revocation: a server that cannot read its
@@ -47,15 +51,15 @@ function isRetryable(err: unknown): boolean {
 
 async function withRetry<T>(
   operation: () => Promise<T>,
-  delays: number[],
+  delayAfter: (attempt: number) => number | undefined,
   deps: LoopDeps,
 ): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     try {
       return await operation();
     } catch (err) {
-      const wait = delays[attempt];
-      if (wait === undefined || !isRetryable(err)) throw err;
+      const wait = isRetryable(err) ? delayAfter(attempt) : undefined;
+      if (wait === undefined) throw err;
       deps.log(`Retrying after: ${String(err)}`);
       await deps.sleep(wait);
     }
@@ -69,13 +73,17 @@ async function withRetry<T>(
  */
 async function report(
   deps: LoopDeps,
-  job: { jobId: string; sentAt: string },
+  job: { jobId: string; sentAt: string; claimedAt: number },
   result: "printed" | "failed",
 ): Promise<void> {
+  const now = deps.now ?? Date.now;
   try {
     await withRetry(
       () => deps.client.reportResult(job.jobId, result, job.sentAt),
-      REPORT_RETRY_DELAYS_MS,
+      (attempt) =>
+        now() - job.claimedAt < REPORT_WINDOW_MS
+          ? (REPORT_RETRY_DELAYS_MS[attempt] ?? 30_000)
+          : undefined,
       deps,
     );
   } catch (err) {
@@ -87,6 +95,26 @@ async function report(
       `Could not report job ${job.jobId} as ${result}: ${String(err)}${warning}`,
     );
     if (err instanceof UnauthorizedError) throw err;
+  }
+}
+
+/** Waits for the work, or only until a stop is asked for. */
+async function unlessStopped(
+  work: Promise<void>,
+  stop: AbortSignal | undefined,
+): Promise<void> {
+  if (!stop) return work;
+  let release = (): void => undefined;
+  const stopped = new Promise<void>((resolve) => {
+    release = resolve;
+    stop.addEventListener("abort", release);
+    if (stop.aborted) resolve();
+  });
+  try {
+    await Promise.race([work, stopped]);
+  } finally {
+    // The signal outlives every wait, so listeners must not pile up on it.
+    stop.removeEventListener("abort", release);
   }
 }
 
@@ -102,20 +130,23 @@ export async function runOnce(
   // Claiming is what marks a job sent and the printer online, so neither may
   // happen while there is nothing to print on.
   try {
-    await deps.printer.connect();
+    await unlessStopped(deps.printer.connect(), deps.stop);
   } catch (err) {
     throw new PrinterUnreachableError(err);
   }
 
-  const job = await deps.client.nextJob();
-  if (!job) return "idle";
+  if (deps.stop?.aborted) return "idle";
+
+  const next = await deps.client.nextJob();
+  if (!next) return "idle";
+  const job = { ...next, claimedAt: (deps.now ?? Date.now)() };
 
   deps.log(`Printing job ${job.jobId}`);
   let png: Uint8Array;
   try {
     png = await withRetry(
       () => deps.client.fetchLabel(job.jobId),
-      LABEL_RETRY_DELAYS_MS,
+      (attempt) => LABEL_RETRY_DELAYS_MS[attempt],
       deps,
     );
   } catch (err) {
@@ -185,7 +216,7 @@ export async function runLoop(
   let backoff = POLL_INTERVAL_MS;
   const refusals: Refusals = { count: 0, since: 0 };
 
-  while (shouldContinue()) {
+  while (!deps.stop?.aborted && shouldContinue()) {
     try {
       await runOnce(deps);
       backoff = POLL_INTERVAL_MS;
@@ -195,7 +226,7 @@ export async function runLoop(
       backoff = Math.min(backoff * 2, MAX_BACKOFF_MS);
     }
 
-    await deps.sleep(backoff);
+    await unlessStopped(deps.sleep(backoff), deps.stop);
   }
   return "stopped";
 }

@@ -13,6 +13,9 @@ RestartSec=5
 # Exit 78 means the agent is unpaired or not set up: restarting cannot help,
 # and the unit shows as failed until someone does.
 RestartPreventExitStatus=78
+# A stop lets the job in hand print and report first. The agent gives up on
+# its own at 210 s; this is the backstop.
+TimeoutStopSec=225
 StandardOutput=journal
 StandardError=journal
 

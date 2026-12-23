@@ -138,15 +138,20 @@ export async function GET(request: Request, context: RouteContext) {
   const token = deviceTokenSchema.safeParse(
     new URL(request.url).searchParams.get("token"),
   );
-  const revision = token.success
-    ? await readCloudPollJob(token.data, device.printer.location_id)
-    : null;
-  if (!revision || revision.status !== "queued")
-    return NextResponse.json(
-      { error: "Unknown job revision" },
-      { status: 404 },
-    );
-  const job = await claimCloudPollJob(device.printer.location_id, revision);
+  let job;
+  try {
+    const revision = token.success
+      ? await readCloudPollJob(token.data, device.printer.location_id)
+      : null;
+    if (!revision || revision.status !== "queued")
+      return NextResponse.json(
+        { error: "Unknown job revision" },
+        { status: 404 },
+      );
+    job = await claimCloudPollJob(device.printer.location_id, revision);
+  } catch {
+    return unavailable();
+  }
   if (!job) {
     return NextResponse.json({ error: "Unknown job" }, { status: 404 });
   }
@@ -170,10 +175,15 @@ export async function DELETE(request: Request, context: RouteContext) {
   if (device instanceof Response) return device;
 
   const confirmation = device.driver.parseConfirmation(request);
-  const job = await readCloudPollJob(
-    confirmation.jobId,
-    device.printer.location_id,
-  );
+  let job;
+  try {
+    job = await readCloudPollJob(
+      confirmation.jobId,
+      device.printer.location_id,
+    );
+  } catch {
+    return unavailable();
+  }
   if (!job)
     return NextResponse.json(
       { error: "Unknown job revision" },

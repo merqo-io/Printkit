@@ -84,6 +84,32 @@ describe("printkit-bridge and a running service", () => {
     });
   });
 
+  it.each(["SIGTERM", "SIGINT"])(
+    "asks the loop to stop on %s, then exits 0",
+    async (name) => {
+      const handlers = new Map<string | symbol, () => void>();
+      vi.spyOn(process, "once").mockImplementation((event, handler) => {
+        handlers.set(event, handler as () => void);
+        return process;
+      });
+      vi.doMock("./loop.js", () => ({
+        runLoop: async (deps: { stop: AbortSignal }) => {
+          handlers.get(name)?.();
+          return deps.stop.aborted ? "stopped" : "unpaired";
+        },
+      }));
+      const exit = vi
+        .spyOn(process, "exit")
+        .mockImplementation((() => undefined) as never);
+
+      await runCli(["run"]);
+
+      await vi.waitFor(() => {
+        expect(exit).toHaveBeenCalledWith(0);
+      });
+    },
+  );
+
   it("exits with the code systemd does not restart once unpaired", async () => {
     vi.doMock("./loop.js", () => ({ runLoop: async () => "unpaired" }));
     const exit = vi

@@ -231,7 +231,8 @@ describe("a claimed job", () => {
 
     expect(await runOnce(deps())).toBe("printed");
 
-    expect(clock).toBeLessThanOrEqual(120_000);
+    expect(clock).toBeGreaterThan(120_000);
+    expect(clock).toBeLessThan(170_000);
     expect(reportResult.mock.calls.every((call) => call[1] === "printed")).toBe(
       true,
     );
@@ -299,4 +300,45 @@ it("prints three batch children independently and reconnects after the middle la
     ["three", "printed", ATTEMPT],
   ]);
   expect(reconnect).toHaveBeenCalledTimes(1);
+});
+
+describe("stopping", () => {
+  const job = { jobId: "job-1", sentAt: ATTEMPT };
+
+  it("finishes and reports the job in hand, then claims no other", async () => {
+    const stop = new AbortController();
+    nextJob.mockResolvedValue(job);
+    print.mockImplementation(async () => stop.abort());
+    reportResult.mockRejectedValueOnce(new Error("network down"));
+
+    expect(await runLoop({ ...deps(), stop: stop.signal })).toBe("stopped");
+
+    expect(reportResult).toHaveBeenLastCalledWith("job-1", "printed", ATTEMPT);
+    expect(reportResult).toHaveBeenCalledTimes(2);
+    expect(nextJob).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not wait out an idle sleep", async () => {
+    const stop = new AbortController();
+    const never = () => new Promise<void>(() => undefined);
+    const running = runLoop({ ...deps(), sleep: never, stop: stop.signal });
+    await vi.waitFor(() => expect(nextJob).toHaveBeenCalled());
+
+    stop.abort();
+
+    expect(await running).toBe("stopped");
+    expect(nextJob).toHaveBeenCalledTimes(1);
+  });
+
+  it("claims nothing when stopped while looking for the printer", async () => {
+    const stop = new AbortController();
+    connect.mockImplementation(() => new Promise<void>(() => undefined));
+    const running = runLoop({ ...deps(), stop: stop.signal });
+    await vi.waitFor(() => expect(connect).toHaveBeenCalled());
+
+    stop.abort();
+
+    expect(await running).toBe("stopped");
+    expect(nextJob).not.toHaveBeenCalled();
+  });
 });

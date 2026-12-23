@@ -13,6 +13,24 @@ const DEFAULT_BASE_URL = "https://printkit.merqo.io";
  * every other failure is restarted.
  */
 const EXIT_NEEDS_SETUP = 78;
+/**
+ * A step that never returns must not hold up a restart. Longer than the
+ * slowest job takes to report, shorter than the unit's TimeoutStopSec.
+ */
+const SHUTDOWN_DEADLINE_MS = 210_000;
+
+/** Aborts on the first SIGTERM or SIGINT, so the job in hand can finish. */
+function stopOnSignal(): AbortSignal {
+  const stop = new AbortController();
+  for (const signal of ["SIGTERM", "SIGINT"] as const) {
+    process.once(signal, () => {
+      log(`${signal}: stopping after any job in progress.`);
+      stop.abort();
+      setTimeout(() => process.exit(1), SHUTDOWN_DEADLINE_MS).unref();
+    });
+  }
+  return stop.signal;
+}
 
 function log(message: string): void {
   process.stdout.write(`${message}\n`);
@@ -78,9 +96,10 @@ async function run(): Promise<void> {
     printer,
     log,
     sleep: (ms) => delay(ms),
+    stop: stopOnSignal(),
   });
   // Explicit, because open Bluetooth handles can keep Node alive for good.
-  if (outcome === "unpaired") process.exit(EXIT_NEEDS_SETUP);
+  process.exit(outcome === "unpaired" ? EXIT_NEEDS_SETUP : 0);
 }
 
 function usage(): void {
