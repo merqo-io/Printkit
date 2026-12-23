@@ -93,7 +93,7 @@ function Designer({
   const [error, setError] = useState("");
   const [history, setHistory] = useState<StickerTemplate[]>([]);
   const [printPreview, setPrintPreview] = useState(false);
-  const { editingId, startEdit, endEdit, addTextBox } = useEditingText();
+  const editing = useEditingText();
   const [rendering, setRendering] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -113,7 +113,6 @@ function Designer({
   const shellRef = useRef<HTMLDivElement>(null);
   useViewportFill(shellRef);
   const zoom = useCanvasZoom(areaRef, template, phone);
-  useUnsavedGuard(Boolean(locationId), template, savedTemplate);
   const selected = template.elements.find(
     (element) => element.id === selectedId,
   );
@@ -304,13 +303,19 @@ function Designer({
     onReplace: (id, path) => updateElement(id, { path }),
     onAdd: addElement,
   });
+  useUnsavedGuard(
+    Boolean(locationId),
+    template,
+    savedTemplate,
+    [uploading, editing.textPending].includes(true),
+  );
 
   function addElement(element: Element) {
     update({ ...template, elements: [...template.elements, element] });
     setSelectedId(element.id);
   }
 
-  const addText = () => addTextBox(template, addElement);
+  const addText = () => editing.addTextBox(template, addElement);
 
   // Removal goes through update(), so it lands on the Undo history like any other edit.
   function removeElement(target: Element) {
@@ -419,9 +424,10 @@ function Designer({
           template={template}
           printer={printer}
           printPreview={printPreview}
-          editingId={editingId}
-          onEditStart={startEdit}
-          onEditEnd={endEdit}
+          editingId={editing.editingId}
+          onEditStart={editing.startEdit}
+          onEditEnd={editing.endEdit}
+          onTextDraft={editing.setTextPending}
           selectedId={selectedId}
           logoUrls={logoUrls}
           zoom={zoom}

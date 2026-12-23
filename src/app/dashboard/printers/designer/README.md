@@ -26,7 +26,7 @@ The selected element gets a solid outline and a name tag on the sticker, drawn f
 
 ## Unsaved changes
 
-While the design differs from the last saved one, `useLeaveGuard` from `@merqo/ui` asks before a reload, a closed tab or a link to another page, and the booth picker asks the same question through `leave-confirm.ts`. The browser's Back button is not covered.
+While the design differs from the last saved one, a logo is uploading or text typed on the sticker is not yet committed, `useLeaveGuard` from `@merqo/ui` asks before a reload, a closed tab or a link to another page, and the booth picker asks the same question through `leave-confirm.ts`. The browser's Back button is not covered.
 
 ## Sample text and the fit check
 

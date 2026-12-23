@@ -95,11 +95,18 @@ export function useLogos({
 
   // `replacingId` names the logo element that existed when the upload began.
   function place(path: string, replacingId?: string) {
-    if (!replacingId) return onAdd(newLogoElement(template, path));
-    // Removed while the file uploaded: the removal stands.
-    if (!template.elements.some((element) => element.id === replacingId))
+    // The vendor's removal of a logo wins over the upload meant to replace it.
+    if (
+      replacingId &&
+      !template.elements.some((element) => element.id === replacingId)
+    )
       return files.discard(path);
-    onReplace(replacingId, path);
+    // Undo can put a logo back during an upload, and a sticker keeps only one.
+    const current = template.elements.find(
+      (element) => element.kind === "logo",
+    );
+    if (current) return onReplace(current.id, path);
+    onAdd(newLogoElement(template, path));
   }
   // An upload finishes renders later, so it must apply to the design as it is then.
   const placeRef = useRef(place);

@@ -33,6 +33,11 @@ const typeWidth = (value: string) => {
   fireEvent.change(field, { target: { value } });
   fireEvent.blur(field);
 };
+const blocksReload = () => {
+  const event = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+};
 const openAdd = () => {
   const trigger = screen.getByRole("button", { name: "Add field" });
   trigger.focus();
@@ -971,6 +976,26 @@ describe("sticker designer prototype", () => {
       expect(screen.getByLabelText("Width (mm)")).toHaveValue(50);
       expect(screen.getByAltText("Logo")).toBeInTheDocument();
     });
+    it("leaves one logo when Undo restores the old one during an upload", async () => {
+      upload.mockResolvedValueOnce({ ...uploaded, path: second });
+      render(<StickerDesigner locationId="booth" />);
+      pick();
+      await screen.findByAltText("Logo");
+      fireEvent.click(screen.getByRole("button", { name: "Remove logo" }));
+      const finish = slowUpload();
+      pick();
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+      await finish();
+      expect(screen.getAllByAltText("Logo")).toHaveLength(1);
+    });
+    it("asks before leaving while a logo uploads", async () => {
+      const finish = slowUpload();
+      save.mockResolvedValue({ ok: true });
+      render(<StickerDesigner locationId="booth" />);
+      pick();
+      expect(blocksReload()).toBe(true);
+      await finish();
+    });
     it("does not bring back a logo removed while its replacement uploads", async () => {
       upload.mockResolvedValueOnce({ ...uploaded, path: second });
       removeLogo.mockResolvedValue({ ok: true, kept: false });
@@ -1028,11 +1053,6 @@ describe("sticker designer prototype", () => {
     });
   });
   describe("leaving with unsaved changes", () => {
-    const blocksReload = () => {
-      const event = new Event("beforeunload", { cancelable: true });
-      window.dispatchEvent(event);
-      return event.defaultPrevented;
-    };
     const edit = () => typeWidth("50");
 
     it("asks nothing until something changes, or once the change is undone", () => {
@@ -1049,6 +1069,46 @@ describe("sticker designer prototype", () => {
       edit();
       fireEvent.click(screen.getByRole("button", { name: /^Save/ }));
       await screen.findByText("Design saved for this booth.");
+      expect(blocksReload()).toBe(false);
+    });
+    it("asks nothing when a layer flag is switched on and off again", () => {
+      render(<StickerDesigner locationId="booth" />);
+      for (const name of [/^Lock drink/i, /^Unlock drink/i])
+        fireEvent.click(screen.getByRole("button", { name }));
+      expect(blocksReload()).toBe(false);
+    });
+    it("counts text still being typed on the sticker", () => {
+      const id = "30000000-0000-4000-8000-000000000001";
+      render(
+        <StickerDesigner
+          locationId="booth"
+          initialTemplate={{
+            ...defaultStickerTemplate,
+            elements: [
+              {
+                id,
+                kind: "text",
+                text: "Hello",
+                xMm: 3,
+                yMm: 15,
+                widthMm: 20,
+                heightMm: 6,
+                fontSizeMm: 3,
+                bold: false,
+                align: "left",
+              },
+            ],
+          }}
+        />,
+      );
+      fireEvent.doubleClick(
+        document.querySelector(`[data-element-id="${id}"]`)!,
+      );
+      const editor = screen.getByLabelText("Edit text on the sticker");
+      expect(blocksReload()).toBe(false);
+      fireEvent.change(editor, { target: { value: "Fresh" } });
+      expect(blocksReload()).toBe(true);
+      fireEvent.keyDown(editor, { key: "Escape" });
       expect(blocksReload()).toBe(false);
     });
     it("stays on the booth when the vendor declines to discard the changes", () => {
