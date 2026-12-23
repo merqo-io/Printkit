@@ -32,6 +32,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The virtual printer moved to the staff portal at `/admin/virtual-printer`, for booths on the admin's own account, and each start is recorded in the Activity log. Vendor pages, the printer picker and the setup steps no longer mention it in any environment; a booth using it shows as a normal printer named "Label printer". The old `/dashboard/printers/virtual` and `/dashboard/dev/virtual-printer` addresses are gone.
 - Print-status callbacks from the Feie cloud find their job through an index instead of scanning the jobs table (migration `0023`).
 
 ## [0.16.0] - 2026-12-23

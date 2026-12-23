@@ -388,23 +388,20 @@ it("refuses URL credentials for a bridge or brand-cloud model", async () => {
   expect(mintDeviceCredentialMock).not.toHaveBeenCalled();
 });
 
-it("does not expose a virtual printer through the production setup action", async () => {
-  vi.stubEnv("VERCEL_ENV", "production");
-  try {
-    expect(
-      (
-        await createPrinterUrl(
-          "22222222-2222-4222-8222-222222222222",
-          "virtual",
-        )
-      ).ok,
-    ).toBe(false);
-    expect(createPrinterMock).not.toHaveBeenCalled();
-    expect(mintDeviceCredentialMock).not.toHaveBeenCalled();
-  } finally {
-    vi.unstubAllEnvs();
-  }
-});
+it.each(["production", "preview"])(
+  "rejects a dev-only model on %s",
+  async (env) => {
+    vi.stubEnv("VERCEL_ENV", env);
+    try {
+      const booth = "22222222-2222-4222-8222-222222222222";
+      expect((await createPrinterUrl(booth, "virtual")).ok).toBe(false);
+      expect(createPrinterMock).not.toHaveBeenCalled();
+      expect(mintDeviceCredentialMock).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  },
+);
 
 describe("production hardware gate", () => {
   const booth = "22222222-2222-4222-8222-222222222222";

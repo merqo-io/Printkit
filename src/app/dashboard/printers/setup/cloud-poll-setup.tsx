@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { CopyButton, useAsyncAction } from "@merqo/ui";
 import { toast } from "sonner";
 import { Button } from "@merqo/ui/primitives";
-import { TextLink } from "@/components/text-link";
 import { catalogName, type CatalogEntry } from "@/lib/printer-catalog";
 import { createPrinterUrl } from "./actions";
 import { SETUP_FAILED } from "./messages";
@@ -62,33 +61,6 @@ export function CloudPollSetup({
       }
     });
   };
-
-  if (entry.id === "virtual") {
-    // The virtual printer mints its own token on its own page, so no
-    // address is made here.
-    return (
-      <Steps>
-        <Step number={1} title="Open the virtual printer page">
-          <p className="text-muted-foreground text-sm">
-            <TextLink href="/dashboard/printers/virtual">
-              Open the virtual printer.
-            </TextLink>
-          </p>
-        </Step>
-
-        <Step number={2} title="Start it for this booth">
-          <p className="text-muted-foreground text-sm">
-            Pick this booth and press &quot;Start virtual printer&quot;. Keep
-            that page open while you test.
-          </p>
-        </Step>
-
-        <Step number={3} title="Wait for it to connect">
-          <WaitingForPrinter locationId={locationId} />
-        </Step>
-      </Steps>
-    );
-  }
 
   const renewControls = confirming ? (
     <div
