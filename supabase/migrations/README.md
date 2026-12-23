@@ -21,9 +21,11 @@ tables, RLS policies, and grants, applied in order.
 ## Order, erasure and callback lookup
 
 `0021_label_order.sql` gives child n of a batch `created_at` = batch time + n
-microseconds and makes `claim_job` break ties on `created_at`, so labels print
-in order, including after a whole batch is requeued. Batches queued before it
-keep their shared timestamp.
+microseconds and makes `claim_job` break ties on `created_at`, so `job_ids` and
+a claim without a job id (the bridge agent's next-job pull) follow label order,
+including after a whole batch is requeued. It does not order CloudPRNT's pick of
+a requeued batch or Feie's simultaneous dispatch, which the app decides.
+Batches queued before it keep their shared timestamp.
 
 `0022_admin_audit_keeps_erased_users.sql` drops the `admin_audit.admin_id` foreign key to
 `auth.users`, so an account with audit rows can be deleted while the trail stays

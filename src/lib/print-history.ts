@@ -75,12 +75,10 @@ export async function listPrintHistoryPage(
       createdAt: last.created_at,
       id: last.id,
     });
-    if (
-      cursor &&
-      (Date.parse(next.createdAt) > Date.parse(cursor.createdAt) ||
-        (Date.parse(next.createdAt) === Date.parse(cursor.createdAt) &&
-          next.id >= cursor.id))
-    ) {
+    // The filter only returns rows past the cursor; this guards the loop against
+    // a repeated page. Comparing as dates would drop the microseconds that
+    // separate the labels of one batch.
+    if (next.createdAt === cursor?.createdAt && next.id === cursor.id) {
       throw new Error("Print history cursor did not advance");
     }
     rows.push(...batch);

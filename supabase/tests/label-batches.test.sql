@@ -27,6 +27,19 @@ begin
   return seen;
 end $$;
 
+-- Rewrites the rows last label first, so an unordered read would return them in
+-- reverse and cannot pass for label order. The status change forces new index
+-- entries too.
+create function pg_temp.requeue_reversed(p_requeued_at timestamptz) returns void language plpgsql as $$
+begin
+  for n in reverse 12..1 loop
+    update printkit.print_jobs set status = 'failed'
+      where batch_id = (select id from batch) and payload->>'label_index' = n::text;
+    update printkit.print_jobs set status = 'queued', requeued_at = p_requeued_at
+      where batch_id = (select id from batch) and payload->>'label_index' = n::text;
+  end loop;
+end $$;
+
 select is(
   (select array_agg((j.payload->>'label_index')::int order by u.ord)
      from batch, unnest(batch.job_ids) with ordinality u(id, ord)
@@ -38,9 +51,9 @@ select is(
   12, 'every label has its own created_at');
 
 set role service_role;
+select pg_temp.requeue_reversed(null);
 select is(pg_temp.drain(), array(select generate_series(1, 12)), 'labels are claimed in label order');
-update printkit.print_jobs set status = 'queued', requeued_at = now()
-  where batch_id = (select id from batch);
+select pg_temp.requeue_reversed(now());
 select is(pg_temp.drain(), array(select generate_series(1, 12)), 'a fully requeued batch keeps label order');
 select is(
   (select count(*)::int from printkit.claim_job('33333333-3333-4333-8333-333333333333', (select job_ids[1] from batch))),
