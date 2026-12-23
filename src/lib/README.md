@@ -153,6 +153,9 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   bands, first match wins: `stuck` (any stuck job), `attention` (30-day
   failure rate at or above 20%), `new` (no job yet), `quiet` (no job in 30
   days), else `healthy`. A null `summary` omits `incidents`/`recent`.
+- `merqo-vendor-metrics.ts` — `computeVendorMetrics(counts, now)` and
+  `sevenDayWindowStart(now)`: the pure payload and Singapore-day window behind
+  `GET /api/merqo/vendor-metrics`.
 - `merqo-auth.ts` — `bearerOk(request)`: constant-time check of merqo's
   bearer token against `MERQO_METRICS_SECRET`; `provisionBearerOk(request)`
   does the same against `MERQO_PROVISION_SECRET` for merqo's state-changing
