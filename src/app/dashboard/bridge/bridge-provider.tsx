@@ -20,7 +20,12 @@ import {
 import { fetchSampleLabelCanvas } from "@/lib/label-image";
 import { useJobDelivery } from "./use-job-delivery";
 import { useBridgeHeartbeat } from "./use-bridge-heartbeat";
-import { readLastBooth, saveResult, writeLastBooth } from "./bridge-helpers";
+import {
+  checkSession,
+  readLastBooth,
+  saveResult,
+  writeLastBooth,
+} from "./bridge-helpers";
 import { DRY_RUN, printClaimed, tryClaim } from "./bridge-jobs";
 import { useWakeLock } from "./use-wake-lock";
 import { logBridgeEvent, ensureBridgePrinter } from "./actions";
@@ -93,6 +98,7 @@ export function BridgeProvider({
   const [problem, setProblem] = useState<BridgeProblem | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
+  const refusalRef = useRef<Refusal | null>(null);
   // Whether the last attempt was a reconnect, so retrying it stays one.
   const reconnectRef = useRef(false);
 
@@ -143,6 +149,10 @@ export function BridgeProvider({
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [connected]);
+
+  useEffect(() => {
+    refusalRef.current = refusal;
+  }, [refusal]);
 
   const enqueue = useCallback(
     (task: (isCurrent: () => boolean) => Promise<void>) => {
@@ -382,6 +392,25 @@ export function BridgeProvider({
 
   const dismissRefusal = useCallback(() => setRefusal(null), []);
 
+  // Asked of the server, never read off a rendered page, which may be cached
+  // from before the booth was let go. It registers nothing.
+  const recheckRefusal = useCallback(async (targetId: string) => {
+    const held = refusalRef.current;
+    if (held?.locationId !== targetId) return;
+    try {
+      if ((await checkSession()) !== "ok") return;
+      const check = await ensureBridgePrinter(targetId, {
+        createIfMissing: false,
+      });
+      // Only the refusal that was asked about: a newer one stands.
+      if (check.success && mountedRef.current) {
+        setRefusal((current) => (current === held ? null : current));
+      }
+    } catch (err) {
+      console.error("Refused booth could not be checked again", err);
+    }
+  }, []);
+
   const connectDryRun = useCallback(
     async (targetId: string, label: string | null = null) => {
       if (connectingRef.current || state === "connected") return;
@@ -437,6 +466,9 @@ export function BridgeProvider({
 
   const forget = useCallback(
     (targetId: string) => {
+      setRefusal((current) =>
+        current?.locationId === targetId ? null : current,
+      );
       if (locationRef.current === targetId) {
         disconnect();
       } else if (readLastBooth()?.locationId === targetId) {
@@ -496,6 +528,7 @@ export function BridgeProvider({
       retry,
       refusal,
       dismissRefusal,
+      recheckRefusal,
     }),
     [
       support,
@@ -517,6 +550,7 @@ export function BridgeProvider({
       retry,
       refusal,
       dismissRefusal,
+      recheckRefusal,
     ],
   );
 

@@ -7,7 +7,7 @@ import { useRef } from "react";
 import type { BluetoothSupport } from "@/lib/bluetooth-support";
 import { useBridge } from "./bridge-provider";
 import { BridgeNotice } from "./bridge-notice";
-import { BridgeRefusal } from "./bridge-refusal";
+import { BridgeRefusal, useRefusalRecheck } from "./bridge-refusal";
 
 const UNSUPPORTED_COPY: Record<
   Exclude<BluetoothSupport, "supported">,
@@ -68,6 +68,7 @@ export function BridgeConnect({
   inRow?: boolean;
 }) {
   const { support, refusal } = useBridge();
+  useRefusalRecheck(locationId);
 
   if (support === null) return null;
   if (support !== "supported") {

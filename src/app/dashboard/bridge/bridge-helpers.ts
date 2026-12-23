@@ -63,8 +63,9 @@ export async function saveResult(
 ): Promise<void> {
   for (let attempt = 0; ; attempt += 1) {
     try {
-      if ((await checkSession()) === "signed-out")
-        throw new Error("signed out");
+      // An unanswered check may hide a signed-out session, so it waits too.
+      if ((await checkSession()) !== "ok")
+        throw new Error("session not confirmed");
       const outcome = await reportPrintResult(jobId, result, sentAt);
       if (!outcome.success) throw new Error(outcome.error);
       return;

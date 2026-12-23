@@ -20,7 +20,7 @@ import { FormError } from "@merqo/ui";
 import { BridgeConnect } from "./bridge-connect";
 import { useBridge } from "./bridge-provider";
 import { BridgeNotice } from "./bridge-notice";
-import { BridgeRefusal } from "./bridge-refusal";
+import { BridgeRefusal, useRefusalRecheck } from "./bridge-refusal";
 
 /**
  * A booth's Bluetooth printer on the dedicated page: the shared connect
@@ -143,6 +143,7 @@ function DryRunControl({
   const { support, state, booth, connectDryRun, disconnect, refusal } =
     useBridge();
   const stopRef = useRef<HTMLButtonElement>(null);
+  useRefusalRecheck(locationId);
   const mine = booth?.locationId === locationId;
 
   if (refusal?.locationId === locationId) return <BridgeRefusal />;

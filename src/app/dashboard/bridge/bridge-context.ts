@@ -37,6 +37,8 @@ export type BridgeContextValue = {
   /** Set after a claim or heartbeat was refused; the booth is let go. */
   refusal: Refusal | null;
   dismissRefusal: () => void;
+  /** Lifts the booth's refusal if the server says its printer is there. */
+  recheckRefusal: (locationId: string) => Promise<void>;
   /** True after a label failed: nothing is claimed until resume(). */
   paused: boolean;
   resume: () => void;
@@ -67,6 +69,7 @@ const INERT: BridgeContextValue = {
   retry: () => {},
   refusal: null,
   dismissRefusal: () => {},
+  recheckRefusal: async () => {},
 };
 
 export const BridgeContext = createContext<BridgeContextValue>(INERT);
