@@ -9,12 +9,16 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/admin/activity" }));
 import AdminLayout from "./layout";
 
 describe("AdminLayout", () => {
-  it("frames the page with the two sections and sign out", async () => {
+  it("frames the page with its sections and sign out", async () => {
     render(await AdminLayout({ children: <p>page content</p> }));
     expect(screen.getByText("page content")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Overview" })).toHaveAttribute(
       "href",
       "/admin",
+    );
+    expect(screen.getByRole("link", { name: "Bench booths" })).toHaveAttribute(
+      "href",
+      "/admin/bench",
     );
     expect(screen.getByRole("link", { name: "Activity" })).toHaveAttribute(
       "aria-current",

@@ -1,5 +1,6 @@
 import type { AdminAuthUser } from "@/lib/list-all-users";
 import type { ServiceClient } from "@/lib/ops-events";
+import { BENCH_SOURCE_KIT } from "@/lib/test-print";
 
 export const PRINT_JOB_STATUSES = [
   "queued",
@@ -68,6 +69,7 @@ export async function readPrintJobs(
   let jobsQuery = supabase
     .from("print_jobs")
     .select(JOB_COLUMNS)
+    .neq("source_kit", BENCH_SOURCE_KIT)
     .order("created_at", { ascending: false })
     .limit(opts.limit);
   if (opts.vendorId) jobsQuery = jobsQuery.eq("vendor_id", opts.vendorId);
@@ -77,6 +79,7 @@ export async function readPrintJobs(
     let q = supabase
       .from("print_jobs")
       .select("id", { count: "exact", head: true })
+      .neq("source_kit", BENCH_SOURCE_KIT)
       .eq("status", status)
       .gte("created_at", since);
     if (opts.vendorId) q = q.eq("vendor_id", opts.vendorId);

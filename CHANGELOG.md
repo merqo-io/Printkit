@@ -10,9 +10,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - The merqo dashboard can show a vendor's own PrintKit numbers: labels printed and failed print jobs in the last 7 days, and printers set up (`GET /api/merqo/vendor-metrics`).
 - A staff-only portal at `/admin`: Overview (what needs attention, then key numbers) and a read-only Activity log with action and date filters. Only admins with a second factor get in (set up at `/mfa`); everyone else gets a 404.
+- Bench booths at `/admin/bench`: admins create, rename and delete test booths of their own, each change recorded in the Activity log. They are left out of vendor booth lists, the Overview figures and the data sent to merqo.
 
 ### Fixed
 
+- Bluetooth bridge: after a label fails to download or print, the tab claims nothing more until the vendor presses Resume (or reconnects), so waiting labels stay queued instead of failing one after another. Saving a print result is retried twice before the "could not be saved" message.
+- Bluetooth bridge: a tab disconnects and says so when its booth's printer is removed or changed, including while paused and at once when that is done in the same tab. It offers printer setup, and no reconnect can register the removed printer again. A booth owned by another account is reported as such. Either message can be dismissed, and it clears by itself once the booth is opened again with its printer set up. A failed lookup does not disconnect.
+- Bluetooth bridge: a signed-out tab now asks the vendor to sign in again, and after three missed heartbeats it says PrintKit cannot be reached. Both clear on the next heartbeat that succeeds. While the session is not confirmed the tab calls no heartbeat, claim or result action, so it is not navigated away from its Bluetooth connection. New `GET /api/bridge/session` answers which of the two it is.
+- Bluetooth bridge: a refused booth registration shows its real reason instead of "Could not pair with the printer".
+- Bluetooth bridge: a job claimed just before the tab disconnected, and never printed, is reported failed instead of waiting in `sent` for the timeout.
+- The offline advice for a Bluetooth printer no longer says "from this page" on Overview, which has no connect control.
+- The Bluetooth test label now uses the booth's active saved design, as real orders do.
 - Raspberry Pi agent: it now connects to the printer before asking for a job, so a printer that is off no longer claims and fails every label or shows as online.
 - Raspberry Pi agent: the label download and the result report are retried, so one network fault no longer fails a job or leads to a duplicate reprint. A report that never gets through is logged and never turned into "failed".
 - A database error while checking a device token, or while reading a job for the Pi agent, now answers 503 (also on the CloudPRNT route) instead of 401 or 404. The agent treats 401 as unpaired only after at least five in a row over two minutes, then exits with code 78, which systemd does not restart.
