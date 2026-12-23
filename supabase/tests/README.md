@@ -48,6 +48,13 @@ app _asks_ the database for, never what the database _permits_.
 
 - `db-hygiene.test.sql`: `0015`: the foreign key indexes exist and every PrintKit table has RLS on.
 
+- `label-batches.test.sql`: label order through `job_ids` and `claim_job`,
+  including a full requeue; `label_batch_status` roll-up, retry, legacy and
+  atomicity cases; the `driver_ref` index.
+
+- `account-erasure.test.sql`: deleting an `auth.users` row removes the vendor's
+  rows and keeps the `admin_audit` row, which nobody can update or delete.
+
 ## Connectivity
 
 Run with `supabase test db` (Supabase CLI, Docker required), which applies
