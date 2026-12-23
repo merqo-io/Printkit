@@ -74,6 +74,17 @@ describe("print history pagination", () => {
     ).rejects.toThrow("Invalid history cursor");
     expect(chain.select).not.toHaveBeenCalled();
   });
+  it("pages through rows that differ only by microseconds", async () => {
+    // Newest first, so ids run upwards while created_at runs downwards.
+    const siblings = Array.from({ length: 3 }, (_, index) => ({
+      id: "00000000-0000-4000-8000-" + String(index + 1).padStart(12, "0"),
+      created_at: `2026-10-08T12:00:00.00000${3 - index}+00:00`,
+    }));
+    const { supabase } = client([siblings.slice(0, 1), siblings.slice(1)]);
+    expect((await listPrintHistoryPage(supabase, "vendor")).jobs).toEqual(
+      siblings,
+    );
+  });
   it("rejects a repeated page instead of looping indefinitely", async () => {
     const { supabase } = client([rows.slice(0, 1), rows.slice(0, 1)]);
     await expect(listPrintHistoryPage(supabase, "vendor")).rejects.toThrow(
