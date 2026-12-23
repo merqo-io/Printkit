@@ -141,6 +141,17 @@ describe("startVirtualPrinter", () => {
     nothingWritten();
   });
 
+  it("leaves an old row untouched when the audit write fails", async () => {
+    getPrinterByLocation.mockResolvedValue({
+      id: "p",
+      catalog_id: "virtual",
+      display_name: "Virtual printer",
+    });
+    writeAudit.mockResolvedValue(false);
+    expect((await startVirtualPrinter(LOCATION)).ok).toBe(false);
+    nothingWritten();
+  });
+
   it.each([
     ["renames a row that still has the old name", "Virtual printer", 1],
     ["keeps any other name", "Front counter", 0],

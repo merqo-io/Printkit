@@ -9,22 +9,19 @@ const OFFLINE_HINT: Record<string, string> = {
 
 const GENERIC_HINT = "Check the printer is on.";
 
-// A dev-only model has no hardware to check and no setup page to link to.
-function isDevOnly(catalogId: string): boolean {
-  return getCatalogEntry(catalogId)?.devOnly === true;
-}
-
 export function offlineHintText(printer: {
   catalog_id: string;
   connector: string;
 }): string {
-  if (isDevOnly(printer.catalog_id)) return GENERIC_HINT;
+  // A dev-only model has no hardware to check.
+  if (getCatalogEntry(printer.catalog_id)?.devOnly) return GENERIC_HINT;
   return OFFLINE_HINT[printer.connector] ?? GENERIC_HINT;
 }
 
 /**
  * The short "what to do" line under an offline booth, shared by Overview and
- * Printers so the advice never drifts. `href` is where the vendor goes next.
+ * Printers so the advice never drifts. `href` is where the vendor goes next,
+ * left out when there is nowhere to send them.
  */
 export function PrinterOfflineHint({
   printer,
@@ -33,14 +30,14 @@ export function PrinterOfflineHint({
   className,
 }: {
   printer: { catalog_id: string; connector: string };
-  href: string;
-  linkLabel: string;
+  href?: string;
+  linkLabel?: string;
   className?: string;
 }) {
   return (
     <p className={className ?? "text-muted-foreground text-sm"}>
       {offlineHintText(printer)}{" "}
-      {!isDevOnly(printer.catalog_id) && (
+      {href && (
         <Link
           href={href}
           className="text-foreground -my-3 inline-block py-3 underline max-md:whitespace-nowrap"

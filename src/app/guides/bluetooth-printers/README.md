@@ -2,8 +2,8 @@
 
 ## Purpose
 
-The public guide for Bluetooth printers. It opens by saying this is the
-least recommended way to print, then gives complete steps.
+The public guide for Bluetooth printers. It opens by saying the printer needs
+a second device beside it all day, then gives complete steps.
 
 ## Contents
 
@@ -21,7 +21,7 @@ least recommended way to print, then gives complete steps.
 
 [guides](../README.md)
 
-The phone and laptop steps follow the Printers page: press Connect, pick the printer, keep the tab open (a reload or closing it stops printing; press Reconnect after a reload). The Raspberry Pi steps sit under an "Advanced" heading with `id="pi"`, which the setup page links to. The `#why` anchor is linked from the add-printer picker.
+The phone and laptop steps follow the dashboard's order: Printers, Choose a printer, Set up this printer (NIIMBOT B1), Connect a Bluetooth printer, Connect printer, pick it from Chrome's list, Print test. Keep the tab open (a reload or closing it stops printing; press Reconnect printer and pick the printer again). The Raspberry Pi steps sit under an "Advanced" heading with `id="pi"`, which the setup page links to. The `#why` anchor is linked from the add-printer picker.
 
 It links back to the `/guides` index, and its section headings use the shared card-title recipe (`text-2xl font-bold tracking-tight`).
 

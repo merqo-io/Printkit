@@ -111,8 +111,10 @@ export default async function PrintersPage() {
                       <PrinterOfflineHint
                         className="text-muted-foreground text-sm"
                         printer={printer}
-                        href={setupStepsHref(location.id, printer.catalog_id)}
-                        linkLabel="View setup steps"
+                        {...(!getCatalogEntry(printer.catalog_id)?.devOnly && {
+                          href: setupStepsHref(location.id, printer.catalog_id),
+                          linkLabel: "View setup steps",
+                        })}
                       />
                     ) : null
                   }
