@@ -89,6 +89,7 @@ describe("GET /api/v1/print-locations/status", () => {
     const res = await GET(request());
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
+      registered: false,
       printer: null,
       manage_url: "https://printkit.merqo.io/dashboard/printers",
     });
@@ -101,6 +102,7 @@ describe("GET /api/v1/print-locations/status", () => {
     });
     getPrinterByLocationMock.mockResolvedValue(null);
     expect(await (await GET(request())).json()).toEqual({
+      registered: true,
       printer: null,
       manage_url:
         "https://printkit.merqo.io/dashboard/printers/new?location=loc-1",
@@ -121,6 +123,7 @@ describe("GET /api/v1/print-locations/status", () => {
     });
 
     const body = await (await GET(request())).json();
+    expect(body.registered).toBe(true);
     expect(body.printer).toMatchObject({
       display_name: "Feie FP-N20H",
       catalog_id: "feie-fp-n20h",
@@ -156,6 +159,7 @@ describe("GET /api/v1/print-locations/status", () => {
     resolveActiveLocationMock.mockResolvedValue(null);
 
     expect(await (await GET(request())).json()).toEqual({
+      registered: false,
       printer: null,
       manage_url: "https://printkit.test/dashboard/printers",
     });

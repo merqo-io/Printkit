@@ -27,8 +27,9 @@ The secret is only sent to an `https:` URL without embedded credentials;
 anything else is skipped and logged.
 Its body names the job `source_ref`, with `order_id` kept beside it until
 every calling kit reads the new name. `GET /api/v1/print-locations/status`
-also returns `manage_url`, the PrintKit page for that location, so a calling
-kit links to it instead of building PrintKit paths.
+also returns `registered`, whether PrintKit has an active location for that
+`source_ref`, and `manage_url`, the PrintKit page for that location, so a
+calling kit links to it instead of building PrintKit paths.
 `GET /api/merqo/vendor-activity` (bearer `MERQO_METRICS_SECRET`) gives merqo's
 admin vendor page a vendor's printer and job activity plus recent failures
 from the `ops_events` log (30-day retention).
