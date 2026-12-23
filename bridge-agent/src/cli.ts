@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { userInfo } from "node:os";
 import { setTimeout as delay } from "node:timers/promises";
 import { PrintkitClient } from "./client.js";
 import { readConfig, writeConfig, configPath } from "./config.js";
@@ -6,14 +7,27 @@ import { runLoop } from "./loop.js";
 import { createBluetoothPrinter } from "./printer.js";
 
 const DEFAULT_BASE_URL = "https://printkit.merqo.io";
+/**
+ * For states only a person can fix (not paired, no printer). It matches
+ * RestartPreventExitStatus in the systemd unit, so those stay stopped while
+ * every other failure is restarted.
+ */
+const EXIT_NEEDS_SETUP = 78;
 
 function log(message: string): void {
   process.stdout.write(`${message}\n`);
 }
 
-function fail(message: string): never {
+function fail(message: string, code = 1): never {
   process.stderr.write(`${message}\n`);
-  process.exit(1);
+  process.exit(code);
+}
+
+/** A running service read its settings at start, so it has to be restarted. */
+function restartHint(): void {
+  log(
+    `If the service is already running, restart it: sudo systemctl restart printkit-bridge@${userInfo().username}.service`,
+  );
 }
 
 async function pair(code: string): Promise<void> {
@@ -26,6 +40,7 @@ async function pair(code: string): Promise<void> {
 
   log(`Paired. Settings saved to ${configPath()}`);
   log("Next: printkit-bridge use <printer name>");
+  restartHint();
 }
 
 async function choosePrinter(name: string, model: string): Promise<void> {
@@ -35,13 +50,19 @@ async function choosePrinter(name: string, model: string): Promise<void> {
 
   await writeConfig({ ...config, printer: { name, model: model || "B1" } });
   log(`Printer set to ${name} (${model || "B1"})`);
+  restartHint();
 }
 
 async function run(): Promise<void> {
   const config = await readConfig();
-  if (!config) fail("Not paired yet. Run: printkit-bridge pair <code>");
+  if (!config) {
+    fail("Not paired yet. Run: printkit-bridge pair <code>", EXIT_NEEDS_SETUP);
+  }
   if (!config.printer) {
-    fail("No printer chosen yet. Run: printkit-bridge use <printer name>");
+    fail(
+      "No printer chosen yet. Run: printkit-bridge use <printer name>",
+      EXIT_NEEDS_SETUP,
+    );
   }
 
   const client = new PrintkitClient(config.baseUrl, config.token);
@@ -52,12 +73,14 @@ async function run(): Promise<void> {
   });
 
   log("Waiting for print jobs. Press Ctrl+C to stop.");
-  await runLoop({
+  const outcome = await runLoop({
     client,
     printer,
     log,
     sleep: (ms) => delay(ms),
   });
+  // Explicit, because open Bluetooth handles can keep Node alive for good.
+  if (outcome === "unpaired") process.exit(EXIT_NEEDS_SETUP);
 }
 
 function usage(): void {

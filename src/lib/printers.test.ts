@@ -320,4 +320,17 @@ describe("getPrinterByTokenHash", () => {
     });
     expect(await getPrinterByTokenHash("nope")).toBeNull();
   });
+
+  it("throws rather than calling the token unknown when the read fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    selectMock.mockReturnValue({
+      eq: () => ({
+        maybeSingle: () =>
+          Promise.resolve({ data: null, error: { message: "boom" } }),
+      }),
+    });
+    await expect(getPrinterByTokenHash("hash-1")).rejects.toThrow(
+      "Printer lookup failed",
+    );
+  });
 });

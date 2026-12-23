@@ -41,4 +41,6 @@ screen that hands a vendor this URL is `dashboard/printers/setup`.
 
 [api](../README.md)
 
+A token that cannot be looked up (database error) answers 503, so the printer keeps polling.
+
 The URL token and the `token` query value are parsed with `deviceTokenSchema`; an invalid one is treated like an unknown device.

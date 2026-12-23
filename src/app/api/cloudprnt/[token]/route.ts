@@ -35,6 +35,10 @@ type Device = { printer: PrinterRow; driver: CloudPollDriver };
 const unauthorized = () =>
   NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
+// 503, not 401: the token may be fine, so the printer should keep asking.
+const unavailable = () =>
+  NextResponse.json({ error: "Try again" }, { status: 503 });
+
 const tooMany = () =>
   NextResponse.json({ error: "Too many requests" }, { status: 429 });
 
@@ -54,16 +58,21 @@ async function withinLimit(context: RouteContext): Promise<boolean> {
  * printer names its driver, and the location gets its lazy sweep before any
  * work happens.
  */
-async function openDevice(context: RouteContext): Promise<Device | null> {
+async function openDevice(context: RouteContext): Promise<Device | Response> {
   const token = deviceTokenSchema.safeParse((await context.params).token);
-  if (!token.success) return null;
-  const printer = await resolveDevice(token.data);
-  if (!printer) return null;
+  if (!token.success) return unauthorized();
+  let printer: PrinterRow | null;
+  try {
+    printer = await resolveDevice(token.data);
+  } catch {
+    return unavailable();
+  }
+  if (!printer) return unauthorized();
 
   const driver = getCloudPollDriver(printer.driver);
   if (!driver) {
     console.error("cloudprnt: no driver built for", printer.driver);
-    return null;
+    return unauthorized();
   }
 
   await sweepLocation(printer.location_id);
@@ -97,7 +106,7 @@ async function deviceMatches(
 export async function POST(request: Request, context: RouteContext) {
   if (!(await withinLimit(context))) return tooMany();
   const device = await openDevice(context);
-  if (!device) return unauthorized();
+  if (device instanceof Response) return device;
 
   let poll;
   try {
@@ -124,7 +133,7 @@ export async function POST(request: Request, context: RouteContext) {
 export async function GET(request: Request, context: RouteContext) {
   if (!(await withinLimit(context))) return tooMany();
   const device = await openDevice(context);
-  if (!device) return unauthorized();
+  if (device instanceof Response) return device;
 
   const token = deviceTokenSchema.safeParse(
     new URL(request.url).searchParams.get("token"),
@@ -158,7 +167,7 @@ export async function GET(request: Request, context: RouteContext) {
 export async function DELETE(request: Request, context: RouteContext) {
   if (!(await withinLimit(context))) return tooMany();
   const device = await openDevice(context);
-  if (!device) return unauthorized();
+  if (device instanceof Response) return device;
 
   const confirmation = device.driver.parseConfirmation(request);
   const job = await readCloudPollJob(

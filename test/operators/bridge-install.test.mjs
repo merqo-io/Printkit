@@ -55,3 +55,19 @@ for (const fail of [false, true])
       }
     },
   );
+
+test("installer restarts a running service without starting a stopped one", () => {
+  const enable = installer.indexOf('systemctl enable "$UNIT_NAME"');
+  const restart = installer.indexOf('\nsystemctl try-restart "$UNIT_NAME"');
+  assert.ok(enable > 0 && restart > enable);
+  assert.doesNotMatch(installer, /^systemctl (start|restart) /m);
+});
+
+test("the unit restarts crashes but not an unpaired agent", () => {
+  const unit = fs.readFileSync(
+    new URL("../../bridge-agent/printkit-bridge.service", import.meta.url),
+    "utf8",
+  );
+  assert.match(unit, /^Restart=on-failure\r?$/m);
+  assert.match(unit, /^RestartPreventExitStatus=78\r?$/m);
+});

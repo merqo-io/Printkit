@@ -72,8 +72,10 @@ export async function getPrinterByTokenHash(
     .maybeSingle();
 
   if (error) {
+    // Not null: that means "unknown token", which tells a device it has been
+    // unpaired. A failed read has to stay retryable.
     console.error("getPrinterByTokenHash failed", error.message);
-    return null;
+    throw new Error("Printer lookup failed");
   }
   if (!data) return null;
   const joined = (data as unknown as { printers: PrinterRow | null }).printers;

@@ -1,6 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { runOnce, runLoop, type LoopDeps } from "./loop";
-import { UnauthorizedError } from "./client";
+import {
+  runOnce,
+  runLoop,
+  PrinterUnreachableError,
+  UNAUTHORIZED_LIMIT,
+  UNAUTHORIZED_WINDOW_MS,
+  type LoopDeps,
+} from "./loop";
+import { HttpError, UnauthorizedError } from "./client";
 
 const ATTEMPT = "2026-10-08T00:00:00.123456+00:00";
 const nextJob = vi.fn();
@@ -8,8 +15,12 @@ const fetchLabel = vi.fn();
 const reportResult = vi.fn();
 const print = vi.fn();
 const reconnect = vi.fn();
+const connect = vi.fn();
 const log = vi.fn();
-const sleep = vi.fn().mockResolvedValue(undefined);
+let clock = 0;
+const sleep = vi.fn(async (ms: number) => {
+  clock += ms;
+});
 
 function deps(): LoopDeps {
   return {
@@ -18,9 +29,10 @@ function deps(): LoopDeps {
       fetchLabel,
       reportResult,
     } as unknown as LoopDeps["client"],
-    printer: { print, reconnect },
+    printer: { connect, print, reconnect },
     log,
     sleep,
+    now: () => clock,
   };
 }
 
@@ -30,6 +42,8 @@ beforeEach(() => {
   reportResult.mockReset().mockResolvedValue(undefined);
   print.mockReset().mockResolvedValue(undefined);
   reconnect.mockReset().mockResolvedValue(undefined);
+  connect.mockReset().mockResolvedValue(undefined);
+  clock = 0;
   log.mockReset();
   sleep.mockClear();
 });
@@ -119,26 +133,153 @@ describe("runLoop", () => {
     expect(waits[1]).toBeLessThan(waits[0]);
   });
 
-  it("stops for good once the agent has been unpaired", async () => {
+  it("stops once PrintKit has refused the token repeatedly over time", async () => {
     nextJob.mockRejectedValue(new UnauthorizedError());
 
-    await runLoop(deps(), times(5));
+    expect(await runLoop(deps(), times(50))).toBe("unpaired");
 
-    expect(nextJob).toHaveBeenCalledTimes(1);
-    expect(log).toHaveBeenCalledWith("Unpaired by printkit. Stopping.");
+    expect(nextJob.mock.calls.length).toBeGreaterThanOrEqual(
+      UNAUTHORIZED_LIMIT,
+    );
+    expect(nextJob.mock.calls.length).toBeLessThan(10);
+    expect(clock).toBeGreaterThanOrEqual(UNAUTHORIZED_WINDOW_MS);
+  });
+
+  it("keeps going through a short run of refusals", async () => {
+    nextJob
+      .mockRejectedValueOnce(new UnauthorizedError())
+      .mockRejectedValueOnce(new UnauthorizedError())
+      .mockResolvedValue(null);
+
+    expect(await runLoop(deps(), times(4))).toBe("stopped");
+    expect(nextJob).toHaveBeenCalledTimes(4);
+  });
+
+  it("starts the count again after PrintKit accepts the token", async () => {
+    let calls = 0;
+    nextJob.mockImplementation(async () => {
+      if (++calls % UNAUTHORIZED_LIMIT === 0) return null;
+      throw new UnauthorizedError();
+    });
+
+    expect(await runLoop(deps(), times(30))).toBe("stopped");
+  });
+
+  it("claims nothing while the printer is unreachable, and backs off", async () => {
+    connect.mockRejectedValue(new Error("printer off"));
+
+    await runLoop(deps(), times(3));
+
+    expect(nextJob).not.toHaveBeenCalled();
+    expect(connect).toHaveBeenCalledTimes(3);
+    const waits = sleep.mock.calls.map((call) => call[0]);
+    expect(waits[2]).toBeGreaterThan(waits[0]!);
   });
 });
 
-it("does not report a physical failure when saving success fails", async () => {
-  nextJob.mockResolvedValue({ jobId: "job-1", sentAt: ATTEMPT });
-  reportResult.mockRejectedValue(new Error("acknowledgement lost"));
-  await expect(runOnce(deps())).rejects.toThrow("acknowledgement lost");
-  expect(print).toHaveBeenCalledTimes(1);
-  expect(reportResult).toHaveBeenCalledExactlyOnceWith(
-    "job-1",
-    "printed",
-    ATTEMPT,
-  );
+describe("a claimed job", () => {
+  const job = { jobId: "job-1", sentAt: ATTEMPT };
+
+  beforeEach(() => {
+    nextJob.mockResolvedValue(job);
+  });
+
+  it("is not claimed before the printer answers", async () => {
+    connect.mockRejectedValue(new Error("printer off"));
+
+    await expect(runOnce(deps())).rejects.toBeInstanceOf(
+      PrinterUnreachableError,
+    );
+    expect(nextJob).not.toHaveBeenCalled();
+  });
+
+  it("is followed by no other claim until the printer is back", async () => {
+    print.mockRejectedValueOnce(new Error("disconnected"));
+    connect
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValue(new Error("printer off"));
+
+    await runLoop(
+      deps(),
+      (() => {
+        let left = 4;
+        return () => left-- > 0;
+      })(),
+    );
+
+    expect(nextJob).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries the success report without printing again", async () => {
+    reportResult
+      .mockRejectedValueOnce(new Error("network down"))
+      .mockRejectedValueOnce(new HttpError("Report failed", 503))
+      .mockRejectedValueOnce(new UnauthorizedError())
+      .mockResolvedValue(undefined);
+
+    expect(await runOnce(deps())).toBe("printed");
+
+    expect(print).toHaveBeenCalledTimes(1);
+    expect(reportResult).toHaveBeenCalledTimes(4);
+    expect(reportResult.mock.calls.every((call) => call[1] === "printed")).toBe(
+      true,
+    );
+  });
+
+  it("gives up reporting in bounded time and never says failed", async () => {
+    reportResult.mockRejectedValue(new Error("network down"));
+
+    expect(await runOnce(deps())).toBe("printed");
+
+    expect(clock).toBeLessThanOrEqual(120_000);
+    expect(reportResult.mock.calls.every((call) => call[1] === "printed")).toBe(
+      true,
+    );
+    expect(log).toHaveBeenCalledWith(
+      expect.stringContaining("The label did print"),
+    );
+  });
+
+  it("does not repeat a report PrintKit has refused for good", async () => {
+    reportResult.mockRejectedValue(new HttpError("Report failed", 409));
+
+    expect(await runOnce(deps())).toBe("printed");
+    expect(reportResult).toHaveBeenCalledTimes(1);
+  });
+
+  it("passes on a refusal that outlasts the report retries", async () => {
+    reportResult.mockRejectedValue(new UnauthorizedError());
+
+    await expect(runOnce(deps())).rejects.toBeInstanceOf(UnauthorizedError);
+  });
+
+  it.each([
+    ["a timeout", new Error("The operation timed out")],
+    ["429", new HttpError("Label download failed", 429)],
+    ["503", new HttpError("Label download failed", 503)],
+  ])("downloads the label again after %s", async (_name, error) => {
+    fetchLabel.mockRejectedValueOnce(error);
+
+    expect(await runOnce(deps())).toBe("printed");
+    expect(fetchLabel).toHaveBeenCalledTimes(2);
+  });
+
+  it("gives up on the label well inside the confirmation window", async () => {
+    fetchLabel.mockRejectedValue(new HttpError("Label download failed", 500));
+
+    expect(await runOnce(deps())).toBe("failed");
+
+    expect(fetchLabel).toHaveBeenCalledTimes(3);
+    expect(clock).toBeLessThan(30_000);
+    expect(print).not.toHaveBeenCalled();
+  });
+
+  it("does not retry a label PrintKit will never serve", async () => {
+    fetchLabel.mockRejectedValue(new HttpError("Label download failed", 422));
+
+    expect(await runOnce(deps())).toBe("failed");
+    expect(fetchLabel).toHaveBeenCalledTimes(1);
+  });
 });
 
 it("prints three batch children independently and reconnects after the middle label fails", async () => {

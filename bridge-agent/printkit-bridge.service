@@ -10,6 +10,9 @@ WorkingDirectory=/opt/printkit-bridge
 ExecStart=/usr/bin/env node /opt/printkit-bridge/dist/cli.js run
 Restart=on-failure
 RestartSec=5
+# Exit 78 means the agent is unpaired or not set up: restarting cannot help,
+# and the unit shows as failed until someone does.
+RestartPreventExitStatus=78
 StandardOutput=journal
 StandardError=journal
 

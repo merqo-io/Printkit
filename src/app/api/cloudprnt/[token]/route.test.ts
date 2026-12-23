@@ -91,6 +91,15 @@ beforeEach(() => {
 });
 
 describe("cloudprnt route: authentication", () => {
+  it("asks the printer to retry when the token cannot be looked up", async () => {
+    resolveDeviceMock.mockRejectedValue(new Error("Printer lookup failed"));
+
+    expect((await POST(pollRequest(), context)).status).toBe(503);
+    expect(
+      (await DELETE(new Request("https://printkit.test/x"), context)).status,
+    ).toBe(503);
+  });
+
   it("rejects an unknown token on every method", async () => {
     resolveDeviceMock.mockResolvedValue(null);
 
