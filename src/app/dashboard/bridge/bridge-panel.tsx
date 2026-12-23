@@ -15,8 +15,10 @@ import {
   AlertTitle,
   Button,
 } from "@merqo/ui/primitives";
+import { FormError } from "@merqo/ui";
 import { BridgeConnect } from "./bridge-connect";
 import { useBridge } from "./bridge-provider";
+import { BridgeNotice } from "./bridge-notice";
 
 /**
  * A booth's Bluetooth printer on the dedicated page: the shared connect
@@ -93,7 +95,8 @@ function DryRunPanel({
   locationId: string;
   label: string | null;
 }) {
-  const { state, booth, connectDryRun, disconnect, dryRunLabels } = useBridge();
+  const { state, booth, connectDryRun, disconnect, dryRunLabels, error } =
+    useBridge();
   const mine = booth?.locationId === locationId;
   const active = mine && state === "connected";
 
@@ -106,6 +109,8 @@ function DryRunPanel({
           the kit is notified, but no label comes out of a printer.
         </AlertDescription>
       </Alert>
+      {mine && state === "error" && error && <FormError message={error} />}
+      {active && <BridgeNotice />}
       {active ? (
         <Button variant="outline" onClick={disconnect}>
           Stop dry run

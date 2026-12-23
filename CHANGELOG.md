@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Bluetooth bridge: after a label fails to download or print, the tab claims nothing more until the vendor presses Resume (or reconnects), so waiting labels stay queued instead of failing one after another. Saving a print result is retried twice before the "could not be saved" message.
+- Bluetooth bridge: a tab disconnects and says so when its booth's printer is removed or changed, including at once when that is done in the same tab. A failed printer lookup does not disconnect.
+- Bluetooth bridge: a signed-out tab now asks the vendor to sign in again, and after three missed heartbeats it says PrintKit cannot be reached. Both clear on the next heartbeat that succeeds. New `GET /api/bridge/session` answers which of the two it is.
+- Bluetooth bridge: a refused booth registration shows its real reason instead of "Could not pair with the printer".
+- The offline advice for a Bluetooth printer no longer says "from this page" on Overview, which has no connect control.
+- The Bluetooth test label now uses the booth's active saved design, as real orders do.
+
 ## [0.16.0] - 2026-12-23
 
 ### Added

@@ -101,25 +101,54 @@ export async function logBridgeEvent(
 /**
  * Verifies a location belongs to the caller. Bridge actions take a location
  * id from the browser, so each one re-derives ownership rather than
- * trusting it.
+ * trusting it. null means the lookup failed, which is not a "no".
  */
 async function ownedLocation(
   locationId: string,
   vendorId: string,
-): Promise<boolean> {
+): Promise<boolean | null> {
   const service = await createServiceClient();
-  const { data } = await service
+  const { data, error } = await service
     .from("print_locations")
     .select("id")
     .eq("id", locationId)
     .eq("vendor_id", vendorId)
     .maybeSingle();
 
+  if (error) {
+    console.error("bridge: booth lookup failed", error.message);
+    return null;
+  }
   return data !== null;
 }
 
+/** Whether the booth still uses a Bluetooth B1; null when that cannot be read. */
+async function usesBridgePrinter(locationId: string): Promise<boolean | null> {
+  const isBridgeB1 = (row: { connector: string; catalog_id: string }) =>
+    row.connector === "bridge" && row.catalog_id === "niimbot-b1";
+  const printer = await getPrinterByLocation(locationId);
+  if (printer) return isBridgeB1(printer);
+
+  // getPrinterByLocation also answers null for a failed read, which must not
+  // disconnect a bridge, so only a clean empty result counts as "gone".
+  const service = await createServiceClient();
+  const { data, error } = await service
+    .from("printers")
+    .select("connector, catalog_id")
+    .eq("location_id", locationId)
+    .maybeSingle();
+
+  if (error) {
+    console.error("bridge: printer lookup failed", error.message);
+    return null;
+  }
+  return data !== null && isBridgeB1(data);
+}
+
 export type ClaimBridgeJobResult =
-  { ok: true; jobId: string; sentAt: string } | { ok: false };
+  | { ok: true; jobId: string; sentAt: string }
+  /** "refused": this booth's Bluetooth printer is gone, so the tab must stop. */
+  | { ok: false; reason: "empty" | "refused" | "unavailable" };
 
 /**
  * A realtime event only says a job exists; this is what decides the bridge
@@ -131,12 +160,16 @@ export async function claimBridgeJob(
   jobId?: string,
 ): Promise<ClaimBridgeJobResult> {
   const { user } = await getVendorSession();
-  if (!(await ownedLocation(locationId, user.id))) return { ok: false };
+  const owned = await ownedLocation(locationId, user.id);
+  const allowed = owned && (await usesBridgePrinter(locationId));
+  if (owned === null || allowed === null)
+    return { ok: false, reason: "unavailable" };
+  if (!allowed) return { ok: false, reason: "refused" };
 
   const claimed = await claimJob(locationId, jobId);
   return claimed?.sent_at
     ? { ok: true, jobId: claimed.id, sentAt: claimed.sent_at }
-    : { ok: false };
+    : { ok: false, reason: "empty" };
 }
 
 /**

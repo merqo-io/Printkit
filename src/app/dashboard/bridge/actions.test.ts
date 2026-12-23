@@ -32,7 +32,11 @@ const sessionFromMock = vi.fn((table: string) => {
 
 const insertMock = vi.fn().mockResolvedValue({ error: null });
 const locationMaybeSingleMock = vi.fn();
+const printerRowMock = vi.fn();
 const serviceFromMock = vi.fn((table: string) => {
+  if (table === "printers") {
+    return { select: () => ({ eq: () => ({ maybeSingle: printerRowMock }) }) };
+  }
   if (table === "admin_audit") {
     return { insert: insertMock };
   }
@@ -277,6 +281,10 @@ describe("bridge job claiming and health", () => {
       data: { id: "loc-1" },
       error: null,
     });
+    printerRowMock.mockReset().mockResolvedValue({
+      data: { connector: "bridge", catalog_id: "niimbot-b1" },
+      error: null,
+    });
     claimJobMock.mockReset();
     sweepLocationMock.mockClear();
     createPrinterMock.mockReset();
@@ -297,13 +305,46 @@ describe("bridge job claiming and health", () => {
 
   it("reports nothing to print when the job was already claimed", async () => {
     claimJobMock.mockResolvedValue(null);
-    expect(await claimBridgeJob("loc-1", "job-1")).toEqual({ ok: false });
+    expect(await claimBridgeJob("loc-1", "job-1")).toEqual({
+      ok: false,
+      reason: "empty",
+    });
   });
 
   it("refuses to claim at a booth the vendor does not own", async () => {
     locationMaybeSingleMock.mockResolvedValue({ data: null, error: null });
 
-    expect(await claimBridgeJob("loc-9", "job-1")).toEqual({ ok: false });
+    expect(await claimBridgeJob("loc-9", "job-1")).toEqual({
+      ok: false,
+      reason: "refused",
+    });
+    expect(claimJobMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["no printer", null],
+    ["a cloud printer", { connector: "cloud_poll", catalog_id: "virtual" }],
+    ["another bridge model", { connector: "bridge", catalog_id: "other" }],
+  ])("refuses to claim at a booth with %s", async (_name, data) => {
+    printerRowMock.mockResolvedValue({ data, error: null });
+
+    expect(await claimBridgeJob("loc-1")).toEqual({
+      ok: false,
+      reason: "refused",
+    });
+    expect(claimJobMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["booth", locationMaybeSingleMock],
+    ["printer", printerRowMock],
+  ])("does not refuse when the %s lookup fails", async (_name, lookup) => {
+    lookup.mockResolvedValue({ data: null, error: { message: "timeout" } });
+
+    expect(await claimBridgeJob("loc-1")).toEqual({
+      ok: false,
+      reason: "unavailable",
+    });
     expect(claimJobMock).not.toHaveBeenCalled();
   });
 

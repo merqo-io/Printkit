@@ -1,49 +1,66 @@
 "use client";
 
 import { Button } from "@merqo/ui/primitives";
-import { useBridge } from "./bridge-provider";
+import { useBridge, type BridgeContextValue } from "./bridge-provider";
+import { BridgeNotice } from "./bridge-notice";
+
+function statusCopy({
+  state,
+  booth,
+  lastBooth,
+  error,
+}: Pick<BridgeContextValue, "state" | "booth" | "lastBooth" | "error">): {
+  text: string;
+  action: string | null;
+} | null {
+  if (state === "connecting") {
+    return { text: "Connecting printer…", action: null };
+  }
+  if (state === "connected") {
+    const text = booth?.label
+      ? `Printer connected: ${booth.label}`
+      : "Printer connected";
+    return { text, action: null };
+  }
+  if (state === "lost" || state === "error") {
+    return { text: error ?? "Printer disconnected", action: "Reconnect" };
+  }
+  if (!lastBooth) return null;
+  const text = lastBooth.label
+    ? `Printer not connected: ${lastBooth.label}`
+    : "Printer not connected";
+  return { text, action: "Reconnect printer" };
+}
 
 /**
  * Header status for the dashboard-wide connection. Hidden until a printer has
  * been connected, so vendors on cloud printers never see it.
  */
 export function BridgeHeaderStatus() {
-  const { support, state, booth, lastBooth, connect } = useBridge();
+  const bridge = useBridge();
+  const { support, state, booth, lastBooth, connect, problem } = bridge;
   if (support !== "supported") return null;
 
   const reconnectTarget = booth ?? lastBooth;
-
-  let text: string | null = null;
-  let action: string | null = null;
-  if (state === "connecting") {
-    text = "Connecting printer…";
-  } else if (state === "connected") {
-    text = booth?.label
-      ? `Printer connected: ${booth.label}`
-      : "Printer connected";
-  } else if (state === "lost" || state === "error") {
-    text = "Printer disconnected";
-    action = "Reconnect";
-  } else if (lastBooth) {
-    text = lastBooth.label
-      ? `Printer not connected: ${lastBooth.label}`
-      : "Printer not connected";
-    action = "Reconnect printer";
-  }
-  if (!text) return null;
+  const copy = statusCopy(bridge);
+  if (!copy) return null;
+  const { text, action } = copy;
 
   return (
     <div
       role="status"
       className="flex flex-wrap items-center justify-center gap-3 border-b px-5 py-1.5 text-sm"
     >
-      <span
-        className={
-          state === "connected" ? "text-success-text font-medium" : undefined
-        }
-      >
-        {text}
-      </span>
+      {!problem && (
+        <span
+          className={
+            state === "connected" ? "text-success-text font-medium" : undefined
+          }
+        >
+          {text}
+        </span>
+      )}
+      <BridgeNotice />
       {action && reconnectTarget && (
         <Button
           size="sm"

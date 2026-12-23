@@ -10,6 +10,10 @@ UX. This is the only part of PrintKit that ever touches
 ## Contents
 
 - **`page.tsx`** — Server component: calls `getVendorSession`, server-fetches the vendor's `listActiveLocations`, and resolves which `BridgePanel` to render — a `?booth=<id>` search param (matched against a location's `source_ref`, e.g. QKit's own booth id — deep-linked from QKit's booth settings "Choose the printer for this booth" link) skips straight to that location's panel; otherwise auto-selects when there's exactly one location, shows the shared setup-steps empty state when there are none, and renders `BridgeLocationGate` to let the vendor pick when there are 2+.
+- **`bridge-notice.tsx`** — `BridgeNotice`: the paused (with Resume), signed-out and cannot-reach-PrintKit messages, shown wherever the connection state is shown.
+- **`bridge-provider.tsx` safeguards** — a failed label pauses all claiming until Resume or a reconnect; saving a result is retried twice and never pauses; a claim refused because the booth's printer is gone or changed disconnects the tab (a failed lookup does not); `forget(locationId)` does the same at once when this tab removes the printer. After a failed heartbeat or claim, `/api/bridge/session` decides whether to ask for a new sign-in, and three missed heartbeats in a row read as unreachable.
+- **`bridge-helpers.ts`** — the remembered booth in `localStorage`, the retrying `saveResult`, and the signed-out check.
+- **`use-bridge-heartbeat.ts`** — the 60-second heartbeat, which also turns failed beats into the signed-out or unreachable state.
 - **`bridge-location-gate.tsx`** — Client component holding the picked-location state between `page.tsx`'s server-fetched location list and `BridgePanel`: renders `LocationPicker` until a booth is chosen, then renders `BridgePanel` with the resolved `locationId`.
 - **`location-picker.tsx`** — Presentational `LocationPicker({locations, onSelect})`: one button per active location, calling `onSelect(id)` on click.
 - **`page.tsx` layout** — `PageHeader` ("Connect a Bluetooth printer", back to Printers) over a `Panel` holding the body.

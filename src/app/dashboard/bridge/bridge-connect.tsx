@@ -5,6 +5,7 @@ import { Button } from "@merqo/ui/primitives";
 import { FormError } from "@merqo/ui";
 import type { BluetoothSupport } from "@/lib/bluetooth-support";
 import { useBridge } from "./bridge-provider";
+import { BridgeNotice } from "./bridge-notice";
 
 const UNSUPPORTED_COPY: Record<
   Exclude<BluetoothSupport, "supported">,
@@ -92,15 +93,17 @@ function ConnectError({
   size,
   inRow,
   onRetry,
+  reason,
 }: {
   lost: boolean;
+  reason: string | null;
   size: "default" | "sm";
   inRow: boolean;
   onRetry: () => void;
 }) {
   const message = lost
     ? "Printer disconnected. Check it is switched on and within a few metres of this device. Orders wait until it is back."
-    : "Could not pair with the printer. Check it is on and nearby.";
+    : (reason ?? "Could not pair with the printer. Check it is on and nearby.");
   return (
     <div className={inRow ? "contents" : "space-y-3"}>
       <div className={inRow ? "basis-full" : undefined}>
@@ -124,7 +127,7 @@ function BoothControl({
   size: "default" | "sm";
   inRow: boolean;
 }) {
-  const { state, booth, connect, disconnect } = useBridge();
+  const { state, booth, connect, disconnect, problem, error } = useBridge();
 
   const mine = booth?.locationId === locationId;
   const otherBusy =
@@ -138,10 +141,13 @@ function BoothControl({
   if (mine && state === "connected") {
     return (
       <div className="flex flex-wrap items-center gap-3">
-        <p className="text-success-text text-sm font-medium">Connected</p>
+        {!problem && (
+          <p className="text-success-text text-sm font-medium">Connected</p>
+        )}
         <Button variant="outline" size={size} onClick={disconnect}>
           Disconnect
         </Button>
+        <BridgeNotice />
       </div>
     );
   }
@@ -149,6 +155,7 @@ function BoothControl({
     return (
       <ConnectError
         lost={state === "lost"}
+        reason={error}
         size={size}
         inRow={inRow}
         onRetry={() => connect(locationId, label)}

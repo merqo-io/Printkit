@@ -23,13 +23,20 @@ import {
 } from "@/lib/niimbot-print";
 import { fetchLabelCanvas, fetchSampleLabelCanvas } from "@/lib/label-image";
 import { useJobDelivery } from "./use-job-delivery";
+import { useBridgeHeartbeat } from "./use-bridge-heartbeat";
+import {
+  isSignedOut,
+  readLastBooth,
+  saveResult,
+  writeLastBooth,
+} from "./bridge-helpers";
 import { useWakeLock } from "./use-wake-lock";
 import {
-  reportPrintResult,
   logBridgeEvent,
   claimBridgeJob,
   bridgeHeartbeat,
   ensureBridgePrinter,
+  type ClaimBridgeJobResult,
 } from "./actions";
 import type { NiimbotBluetoothClient } from "@mmote/niimbluelib";
 
@@ -39,6 +46,9 @@ export type PairState =
 export type Booth = { locationId: string; label: string | null };
 
 export type DryRunLabel = { jobId: string; url: string };
+
+/** Why a connected tab cannot currently do its job. */
+export type BridgeProblem = "signed-out" | "unreachable";
 
 const DRY_RUN = "dry-run";
 const DRY_RUN_KEEP = 5;
@@ -59,46 +69,55 @@ export type BridgeContextValue = {
   connect: (locationId: string, label?: string | null) => Promise<void>;
   disconnect: () => void;
   testPrint: (sample?: "b1-40x60") => void;
+  /** True after a label failed: nothing is claimed until resume(). */
+  paused: boolean;
+  resume: () => void;
+  problem: BridgeProblem | null;
+  /** The reason behind the "error" state, when there is one to show. */
+  error: string | null;
+  /** Lets go of a booth whose printer the vendor removed or changed. */
+  forget: (locationId: string) => void;
 };
 
-// Well inside the 150 s online window in lib/printers.ts; each beat is two server-action invocations.
-const HEARTBEAT_MS = 60_000;
 // Prefix of the ensureBridgePrinter error for a booth that uses another printer.
 const OTHER_PRINTER_ERROR = "This booth has another printer configured.";
-const LAST_BOOTH_KEY = "printkit:bridge-last-booth";
+const PRINTER_GONE =
+  "This booth's printer was removed or changed, so this device disconnected.";
 
-function readLastBooth(): Booth | null {
+// A claim that throws says nothing about the job, only maybe about the session.
+async function tryClaim(
+  locationId: string,
+  jobId?: string,
+): Promise<ClaimBridgeJobResult | "signed-out" | "failed"> {
   try {
-    const raw = window.localStorage.getItem(LAST_BOOTH_KEY);
-    if (!raw) return null;
-    const parsed: unknown = JSON.parse(raw);
-    if (
-      typeof parsed === "object" &&
-      parsed !== null &&
-      "locationId" in parsed &&
-      typeof parsed.locationId === "string"
-    ) {
-      const label =
-        "label" in parsed && typeof parsed.label === "string"
-          ? parsed.label
-          : null;
-      return { locationId: parsed.locationId, label };
-    }
-  } catch {
-    // Storage blocked or corrupt: behave as if nothing was remembered.
+    return await claimBridgeJob(locationId, jobId);
+  } catch (err) {
+    console.error("Claim failed", err);
+    return (await isSignedOut()) ? "signed-out" : "failed";
   }
-  return null;
 }
 
-function writeLastBooth(booth: Booth | null): void {
+// Draws one claimed job and sends it on. null means the connection it was for
+// is gone, so there is nothing to report.
+async function printClaimed(
+  client: NiimbotBluetoothClient | typeof DRY_RUN,
+  jobId: string,
+  isCurrent: () => boolean,
+  preview: (entry: DryRunLabel) => void,
+): Promise<"printed" | "failed" | null> {
   try {
-    if (booth) {
-      window.localStorage.setItem(LAST_BOOTH_KEY, JSON.stringify(booth));
+    const canvas = await fetchLabelCanvas(jobId);
+    if (!isCurrent()) return null;
+    if (client === DRY_RUN) {
+      preview({ jobId, url: canvas.toDataURL("image/png") });
     } else {
-      window.localStorage.removeItem(LAST_BOOTH_KEY);
+      await printLabel(client, canvas);
     }
-  } catch {
-    // Remembering the booth is a convenience only.
+    return "printed";
+  } catch (err) {
+    console.error("Print failed", err);
+    toast.error("Print failed. Check the printer and try again.");
+    return "failed";
   }
 }
 
@@ -114,6 +133,11 @@ const INERT: BridgeContextValue = {
   connect: async () => {},
   disconnect: () => {},
   testPrint: () => {},
+  paused: false,
+  resume: () => {},
+  problem: null,
+  error: null,
+  forget: () => {},
 };
 
 const BridgeContext = createContext<BridgeContextValue>(INERT);
@@ -159,12 +183,22 @@ export function BridgeProvider({
   // A ref, not only state, so clicks in the same frame see it at once.
   const testPrintingRef = useRef(false);
   const [testPrinting, setTestPrinting] = useState(false);
+  // A ref as well, so a claim queued in the same tick already sees the pause.
+  const pausedRef = useRef(false);
+  const [paused, setPaused] = useState(false);
+  const [problem, setProblem] = useState<BridgeProblem | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const drop = useCallback(() => {
     generationRef.current += 1;
     // A queued test print from the old connection is skipped, not run.
     testPrintingRef.current = false;
-    if (mountedRef.current) setTestPrinting(false);
+    pausedRef.current = false;
+    if (mountedRef.current) {
+      setTestPrinting(false);
+      setPaused(false);
+      setProblem(null);
+    }
     unsubscribeRef.current?.();
     unsubscribeRef.current = null;
     connectingRef.current = false;
@@ -219,47 +253,56 @@ export function BridgeProvider({
     [],
   );
 
+  const refuse = useCallback(() => {
+    drop();
+    setDryRun(false);
+    setError(PRINTER_GONE);
+    setState("error");
+    writeLastBooth(null);
+    setLastBooth(null);
+    toast.error(PRINTER_GONE);
+  }, [drop]);
+
   const doPrintJob = useCallback(
     async (isCurrent: () => boolean, jobId?: string) => {
       const client = clientRef.current;
       const locationId = locationRef.current;
-      if (!client || !locationId || !isCurrent()) return false;
-      const claim = await claimBridgeJob(locationId, jobId);
-      if (!claim.ok || !isCurrent()) return false;
-      let result: "printed" | "failed" = "printed";
-      try {
-        const canvas = await fetchLabelCanvas(claim.jobId);
-        if (!isCurrent()) return false;
-        if (client === DRY_RUN) {
-          const url = canvas.toDataURL("image/png");
-          setDryRunLabels((prev) =>
-            [{ jobId: claim.jobId, url }, ...prev].slice(0, DRY_RUN_KEEP),
-          );
-        } else {
-          await printLabel(client, canvas);
-        }
-      } catch (err) {
-        console.error("Print failed", err);
-        toast.error("Print failed. Check the printer and try again.");
-        result = "failed";
+      if (!client || !locationId || pausedRef.current || !isCurrent())
+        return false;
+      const claim = await tryClaim(locationId, jobId);
+      if (!isCurrent()) return false;
+      if (claim === "signed-out") setProblem("signed-out");
+      if (typeof claim === "string") return false;
+      if (!claim.ok) {
+        if (claim.reason === "refused") refuse();
+        return false;
+      }
+      const result = await printClaimed(
+        client,
+        claim.jobId,
+        isCurrent,
+        (entry) =>
+          setDryRunLabels((prev) => [entry, ...prev].slice(0, DRY_RUN_KEEP)),
+      );
+      if (result === null) return false;
+      // Whatever broke this label would break the waiting ones too.
+      if (result === "failed" && isCurrent()) {
+        pausedRef.current = true;
+        setPaused(true);
       }
       // A failed acknowledgement must not turn a physically printed label into a failure.
       try {
-        const outcome = await reportPrintResult(
-          claim.jobId,
-          result,
-          claim.sentAt,
-        );
-        if (!outcome.success) throw new Error(outcome.error);
+        await saveResult(claim.jobId, result, claim.sentAt);
       } catch (err) {
         console.error("Print result could not be saved", err);
         toast.error(
           "Print status could not be saved. Check the label before reprinting.",
         );
       }
-      return isCurrent();
+      // Read again: the vendor may have pressed Resume while this was saving.
+      return isCurrent() && !pausedRef.current;
     },
-    [],
+    [refuse],
   );
 
   const printJob = useCallback(
@@ -285,25 +328,24 @@ export function BridgeProvider({
     [doPrintJob, enqueue],
   );
 
+  const resume = useCallback(() => {
+    pausedRef.current = false;
+    setPaused(false);
+    printJob();
+  }, [printJob]);
+
   const locationId = booth?.locationId ?? null;
 
-  useEffect(() => {
-    if (!locationId || !connected) return;
-    const beat = () => {
-      bridgeHeartbeat(
-        locationId,
-        clientRef.current !== null && clientRef.current !== DRY_RUN,
-      ).catch((err: unknown) => {
-        console.error("Heartbeat failed", err);
-      });
-      printJob();
-    };
-    beat();
-    // Not usePolling: a bridge tablet left with its screen off must keep
-    // reporting online and printing, which a hidden-tab pause would stop.
-    const timer = setInterval(beat, HEARTBEAT_MS);
-    return () => clearInterval(timer);
-  }, [locationId, connected, printJob]);
+  const isPaired = useCallback(
+    () => clientRef.current !== null && clientRef.current !== DRY_RUN,
+    [],
+  );
+  useBridgeHeartbeat({
+    locationId: connected ? locationId : null,
+    isPaired,
+    onBeat: printJob,
+    setProblem,
+  });
 
   useJobDelivery(vendorId, connected ? locationId : null, printJob);
 
@@ -318,6 +360,7 @@ export function BridgeProvider({
       locationRef.current = targetId;
       const target: Booth = { locationId: targetId, label };
       setBooth(target);
+      setError(null);
       setState("connecting");
       try {
         const client = await connectPrinter();
@@ -342,6 +385,7 @@ export function BridgeProvider({
         if (!registration.success) {
           drop();
           toast.error(registration.error);
+          setError(registration.error);
           setState("error");
           if (registration.error.startsWith(OTHER_PRINTER_ERROR)) {
             writeLastBooth(null);
@@ -383,6 +427,7 @@ export function BridgeProvider({
         mountedRef.current && generationRef.current === generation;
       locationRef.current = targetId;
       setBooth({ locationId: targetId, label });
+      setError(null);
       setState("connecting");
       try {
         const registration = await ensureBridgePrinter(targetId);
@@ -390,6 +435,7 @@ export function BridgeProvider({
         if (!registration.success) {
           drop();
           toast.error(registration.error);
+          setError(registration.error);
           setState("error");
           return;
         }
@@ -416,11 +462,24 @@ export function BridgeProvider({
     drop();
     locationRef.current = null;
     setBooth(null);
+    setError(null);
     setState("unpaired");
     writeLastBooth(null);
     setLastBooth(null);
     logBridgeEvent("bridge_disconnected").catch(() => {});
   }, [drop]);
+
+  const forget = useCallback(
+    (targetId: string) => {
+      if (locationRef.current === targetId) {
+        disconnect();
+      } else if (readLastBooth()?.locationId === targetId) {
+        writeLastBooth(null);
+        setLastBooth(null);
+      }
+    },
+    [disconnect],
+  );
 
   const testPrint = useCallback(
     (sample?: "b1-40x60") => {
@@ -463,6 +522,11 @@ export function BridgeProvider({
       connect,
       disconnect,
       testPrint,
+      paused,
+      resume,
+      problem,
+      error,
+      forget,
     }),
     [
       support,
@@ -476,6 +540,11 @@ export function BridgeProvider({
       connect,
       disconnect,
       testPrint,
+      paused,
+      resume,
+      problem,
+      error,
+      forget,
     ],
   );
 

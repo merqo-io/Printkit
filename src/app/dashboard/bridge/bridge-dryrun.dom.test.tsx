@@ -47,7 +47,7 @@ describe("bridge dry run", () => {
         jobId: "job-12345678",
         sentAt: ATTEMPT,
       })
-      .mockResolvedValue({ ok: false });
+      .mockResolvedValue({ ok: false, reason: "empty" });
     vi.mocked(fetchLabelCanvas)
       .mockReset()
       .mockResolvedValue({

@@ -11,6 +11,7 @@ import { removePrinter } from "./actions";
 import { getCatalogEntry } from "@/lib/printer-catalog";
 import { InfoButton } from "@/components/info-button";
 import { BridgeConnect } from "../bridge/bridge-connect";
+import { useBridge } from "../bridge/bridge-provider";
 import { TestPrintButton } from "./test-print-button";
 import { TestReceiptButton } from "./test-receipt-button";
 
@@ -68,6 +69,7 @@ const PRIMARY: Record<string, string> = {
  */
 export function PrinterActions(props: PrinterActionsProps) {
   const router = useRouter();
+  const { forget } = useBridge();
   const [pending, setPending] = useState<Pending>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const removeRef = useRef<HTMLButtonElement>(null);
@@ -111,6 +113,7 @@ export function PrinterActions(props: PrinterActionsProps) {
       throw new Error("Could not remove the printer. Please try again.");
     }
     if (!result.ok) throw new Error(result.error);
+    forget(props.locationId);
     if (next === "change") {
       router.push(`/dashboard/printers/new?location=${location}`);
     } else {
