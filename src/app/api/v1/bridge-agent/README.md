@@ -27,6 +27,11 @@ printer, and revoking the credential stops that agent immediately.
   agent cannot report an outcome for another printer's job and, through the
   kit callback, tell a different vendor their label printed.
 
+`require-agent.ts` answers 401 for an unknown token and 503 when the token
+cannot be looked up, because an agent treats repeated 401s as being unpaired.
+A failed job read in the label and result routes is also 503, so the agent
+retries instead of dropping the job.
+
 The agent program itself lives in `bridge-agent/` at the repo root.
 
 ## Parent

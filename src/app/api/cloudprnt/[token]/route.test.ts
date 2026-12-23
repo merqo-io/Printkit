@@ -91,6 +91,33 @@ beforeEach(() => {
 });
 
 describe("cloudprnt route: authentication", () => {
+  it("answers 503, not unknown job, when the job cannot be read", async () => {
+    readCloudPollJobMock.mockRejectedValue(new Error("lookup failed"));
+    const url = "https://printkit.test/api/cloudprnt/tok?token=job-1";
+
+    expect((await GET(new Request(url), context)).status).toBe(503);
+    expect(
+      (await DELETE(new Request(url, { method: "DELETE" }), context)).status,
+    ).toBe(503);
+  });
+
+  it("answers 503 when the claim cannot be made", async () => {
+    claimCloudPollJobMock.mockRejectedValue(new Error("claim failed"));
+    readCloudPollJobMock.mockResolvedValue({ status: "queued" });
+    const url = "https://printkit.test/api/cloudprnt/tok?token=job-1";
+
+    expect((await GET(new Request(url), context)).status).toBe(503);
+  });
+
+  it("asks the printer to retry when the token cannot be looked up", async () => {
+    resolveDeviceMock.mockRejectedValue(new Error("Printer lookup failed"));
+
+    expect((await POST(pollRequest(), context)).status).toBe(503);
+    expect(
+      (await DELETE(new Request("https://printkit.test/x"), context)).status,
+    ).toBe(503);
+  });
+
   it("rejects an unknown token on every method", async () => {
     resolveDeviceMock.mockResolvedValue(null);
 

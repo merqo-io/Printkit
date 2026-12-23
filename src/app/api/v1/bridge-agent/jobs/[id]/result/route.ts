@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { printAttemptSchema } from "@/lib/print-attempt";
-import { resolveAgent } from "@/lib/agent-auth";
+import { requireAgent } from "@/app/api/v1/bridge-agent/require-agent";
 import { enforceIpLimit, AGENT_IP_LIMIT } from "@/lib/rate-limit";
 import { updatePrintJobStatus } from "@/lib/print-jobs";
 import { readBoundedJson, RequestBodyError } from "@/lib/bounded-json";
@@ -22,10 +22,8 @@ const bodySchema = z.object({
 export async function POST(request: Request, context: RouteContext) {
   const ipLimited = await enforceIpLimit(request, "agent-ip", AGENT_IP_LIMIT);
   if (ipLimited) return ipLimited;
-  const printer = await resolveAgent(request);
-  if (!printer) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const printer = await requireAgent(request);
+  if (printer instanceof Response) return printer;
 
   let json: unknown;
   try {
@@ -41,7 +39,7 @@ export async function POST(request: Request, context: RouteContext) {
 
   const { id } = await context.params;
   const supabase = await createServiceClient();
-  const { data: job } = await supabase
+  const { data: job, error } = await supabase
     .from("print_jobs")
     .select("id, status, sent_at")
     .eq("id", id)
@@ -49,6 +47,11 @@ export async function POST(request: Request, context: RouteContext) {
     .eq("sent_at", parsed.data.sent_at)
     .maybeSingle();
 
+  // A 404 would make the agent drop the report and invite a reprint.
+  if (error) {
+    console.error("bridge-agent result: job read failed", error.message);
+    return NextResponse.json({ error: "Try again" }, { status: 503 });
+  }
   if (!job) {
     return NextResponse.json({ error: "Unknown job" }, { status: 404 });
   }

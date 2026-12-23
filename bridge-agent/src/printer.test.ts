@@ -131,3 +131,35 @@ describe("loadNiimblue", () => {
     ).rejects.toThrow(/Run the installer on the Raspberry Pi/);
   });
 });
+
+describe("connect", () => {
+  const options = { address: "B1-H123", model: "B1", log: () => undefined };
+
+  it("opens the link without printing, and reuses it", async () => {
+    const { lib, client } = fakeLibrary();
+    const printer = createBluetoothPrinter({
+      ...options,
+      load: async () => lib,
+    });
+
+    await printer.connect();
+    await printer.print(png);
+
+    expect(client.connect).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives up on a printer that never answers, and tries afresh", async () => {
+    const { lib, client } = fakeLibrary();
+    client.connect.mockImplementationOnce(() => new Promise(() => undefined));
+    const printer = createBluetoothPrinter({
+      ...options,
+      connectTimeoutMs: 5,
+      load: async () => lib,
+    });
+
+    await expect(printer.connect()).rejects.toThrow("timed out");
+    expect(client.disconnect).toHaveBeenCalled();
+    await printer.connect();
+    expect(client.connect).toHaveBeenCalledTimes(2);
+  });
+});

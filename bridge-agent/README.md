@@ -19,13 +19,14 @@ own agent endpoints.
 - `src/client.ts` — `PrintkitClient`: pair, poll, download a label, report
   the outcome. It refuses a non-HTTPS PrintKit address (plain HTTP only to
   this machine), a token not in PrintKit's format and a job id that is not
-  a UUID, since all three come from a file or the network. `UnauthorizedError` is kept distinct from other failures so
-  the loop can tell "PrintKit is unreachable" (back off and retry) from
-  "this agent has been unpaired" (stop for good).
-- `src/loop.ts` — `runOnce`/`runLoop`. One job at a time. A print failure is
-  reported rather than retried, because PrintKit owns the retry decision and
-  a silent retry would burn labels. Unreachable PrintKit backs off
-  exponentially to a minute.
+  a UUID, since all three come from a file or the network. `UnauthorizedError`
+  and `HttpError` let the loop tell a passing fault (retry) from a final
+  answer or a revoked token.
+- `src/loop.ts` — `runOnce`/`runLoop`. One job at a time, claimed only once
+  the printer is connected. A print failure is reported rather than retried,
+  because PrintKit owns the retry decision and a silent retry would burn
+  labels; downloads and reports are retried. An unreachable printer or
+  PrintKit backs off exponentially to a minute.
 - `src/config.ts` — the agent token and chosen printer, stored in
   `~/.printkit-bridge/config.json` with mode `600`: whoever can read that
   file can print to that one printer.
@@ -59,6 +60,33 @@ own agent endpoints.
 
 `PRINTKIT_URL` overrides the PrintKit host (for a preview deployment);
 `PRINTKIT_BRIDGE_HOME` overrides the config directory.
+
+## Updating
+
+In the cloned folder, `git pull`, then `cd bridge-agent` and
+`sudo ./install.sh`. It rebuilds, installs and restarts the service if it was
+running; pairing and the chosen printer are kept. A stopped service stays
+stopped, so start it yourself.
+
+A stop or restart (including the one `install.sh` does) lets the job in hand
+print and report first and claims nothing new. That is usually immediate; with
+PrintKit unreachable it can take a few minutes, and is cut off at 210 seconds.
+
+The agent reads its settings only when it starts. After `pair` or `use` on a
+running service, run `sudo systemctl restart printkit-bridge@<user>.service`.
+
+## When things go wrong
+
+- **Printer off or out of range.** The agent asks for no job until the
+  printer answers, so jobs stay queued and the printer is not shown online.
+  It retries, backing off to once a minute.
+- **Network or PrintKit fault.** Polling backs off; the label download and
+  the result report are retried, the report until about two minutes after the
+  job was claimed. If the report of a printed label never gets through, `journalctl` says so: check for the label before reprinting.
+- **Unpaired.** After at least five refusals in a row over two minutes the
+  agent exits with code 78. The unit shows as failed and is not restarted.
+  Run `pair` again, then restart the service. A missing pairing or printer at
+  start exits the same way. Other failures are restarted.
 
 ## Troubleshooting
 
@@ -104,11 +132,6 @@ all agents, then enforce it on result requests. Alternatively pause and restart
 agents during a coordinated server/client deployment. Refresh already-open
 browser bridges after deployment. Old clients fail closed rather than overwrite
 a newer attempt; restart or update them before resuming the queue.
-
-The service restarts abnormal process failures. Revoking a device token ends
-the polling loop normally and leaves the service stopped; pair the device
-again and start its service to resume. Temporary network failures stay inside
-the running loop and use its bounded backoff without a process restart.
 
 ## Reproducible installation
 
