@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- A staff-only portal at `/admin`: Overview (what needs attention, then key numbers) and a read-only Activity log with action and date filters. Only admins with a second factor get in (set up at `/mfa`); everyone else gets a 404.
+
 ### Fixed
 
 - The labels of one order now keep their order in the queue: the batch's job list and a bridge agent pulling its next job follow label order, including after a full requeue. CloudPRNT and Feie dispatch are not covered for a requeued or pushed batch (migration `0021`).

@@ -8,6 +8,7 @@ for this project.
 ## Contents
 
 - `actions/` — server actions backing Sheet-embedded widgets on the dashboard nav (feedback, "Get help") plus sign-out; see its own README.
+- `admin/` — staff-only portal (Overview, Activity), admins at `aal2` only and a 404 for anyone else; see its own README.
 - `api/v1/print-jobs/` — inbound `POST` route for calling kits (QKit) to
   queue a print job. Verifies the caller's bearer secret via
   `verifyKitAuth` (`@/lib/kit-auth`), validates the body with a Zod schema
@@ -30,6 +31,7 @@ for this project.
 - `legal/` — public `/legal/terms` + `/legal/privacy` pages (rendered from `@merqo/ui`'s shared content) and the `/legal/accept` interstitial a signed-in vendor is bounced to when their accepted terms/privacy versions fall behind `@merqo/ui`'s `LEGAL_VERSIONS` — see `src/lib/legal-gate.ts` and its hook in `getVendorSession` (`@/lib/vendor-session`).
 - `error.tsx` — root-level error boundary (`"use client"`) for every route (landing, login, auth, dashboard — there is no more specific one yet). Renders the shared `ErrorPage` with the `Wordmark` (it also shows a "Reference" line with Next's digest when one is supplied), with a "Try again" (`retry()`, which re-fetches the page from the server like `dashboard/error.tsx`, so a server error does not come straight back) and a "Back to overview" (`next/link`) action. Logs the caught error to the console; the root boundary supplies recovery for all routes.
 - `global-error.tsx` — shared `GlobalError` for a failure in the root layout, with inline token copies because the stylesheet has not loaded; the shared heading is "Could not load the app" (0.61.0); "Try again" is `retry()`.
+- `mfa/` — the admin second-factor page; see its own README.
 - `not-found.tsx` — branded "Page not found" fallback (the shared `NotFound` with the `Wordmark`), linking back to the overview (`/dashboard`). Reached by a stale setup link (`printers/setup/page.tsx` calls `notFound()`) or any unknown route.
 - `globals.css` — Tailwind v4 entry point: theme tokens, base layer, and custom utility classes; `@source` includes `node_modules/@merqo/ui/dist` so its components' Tailwind classes get compiled here too. Colour tokens (including `--gold` and `--gold-foreground` for the shared gold `Badge`) are the "Ink and paper" palette: black-ink primary on receipt-paper background (inverted in `.dark`), the warm-grey secondary, and process magenta as the one accent (`magenta` for dots and marks, `magenta-text` for words, `magenta-foreground` for text on a magenta fill). The shadcn `accent` stays a neutral hover surface. `chart-1..5` and `sidebar-*` complete the shadcn set. Neutrals take the paper's warm hue; `muted-foreground` and every `*-text` token clear 4.5:1 on the page. `success`, `warning` and `info` each have a base (dots, fills, tints) and a `-text` variant (words).
 - `globals.contrast.test.ts` — parses the `:root` and `.dark` tokens from `globals.css` and asserts WCAG AA for the key pairs (4.5:1 text, 3:1 for input, ring, magenta and chart colours), using `test/color.ts`.

@@ -1,0 +1,148 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+const { getUser, getAal, listFactors, membership, reads } = vi.hoisted(() => ({
+  getUser: vi.fn(),
+  getAal: vi.fn(),
+  listFactors: vi.fn(),
+  membership: vi.fn(),
+  reads: vi.fn(),
+}));
+
+vi.mock("@/lib/supabase/server", () => ({
+  createServerClient: async () => ({
+    auth: {
+      getUser,
+      mfa: { getAuthenticatorAssuranceLevel: getAal, listFactors },
+    },
+  }),
+  createServiceClient: async () => ({
+    from: () => ({
+      select: () => ({ eq: () => ({ maybeSingle: membership }) }),
+    }),
+  }),
+}));
+vi.mock("@/app/actions/auth", () => ({ signOutAction: vi.fn() }));
+vi.mock("@/lib/admin/overview", () => ({ getOverview: reads }));
+vi.mock("@/lib/admin/activity", async (actual) => ({
+  ...(await actual<typeof import("@/lib/admin/activity")>()),
+  listActivity: reads,
+}));
+vi.mock("next/navigation", () => ({
+  notFound: () => {
+    throw new Error("404");
+  },
+  redirect: (to: string) => {
+    throw new Error(`redirect ${to}`);
+  },
+}));
+
+import AdminLayout from "./layout";
+import OverviewPage from "./page";
+import ActivityPage from "./activity/page";
+import MfaLayout from "../mfa/layout";
+import MfaPage from "../mfa/page";
+
+// Each entry point is called on its own, so a page leaning on its layout fails.
+const ADMIN_ENTRIES: [string, () => Promise<unknown>][] = [
+  ["admin layout", () => AdminLayout({ children: null })],
+  ["/admin", () => OverviewPage()],
+  [
+    "/admin/activity",
+    () => ActivityPage({ searchParams: Promise.resolve({}) }),
+  ],
+];
+const MFA_ENTRIES: [string, () => Promise<unknown>][] = [
+  ["mfa layout", () => MfaLayout({ children: null })],
+  ["/mfa", () => MfaPage()],
+];
+
+const aal = (currentLevel: string) => ({
+  data: { currentLevel },
+  error: null,
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  getUser.mockResolvedValue({ data: { user: { id: "u1" } } });
+  membership.mockResolvedValue({ data: { user_id: "u1" }, error: null });
+  getAal.mockResolvedValue(aal("aal2"));
+  listFactors.mockResolvedValue({ data: { totp: [], all: [] }, error: null });
+  reads.mockResolvedValue({ status: "ok", total: 0, entries: [] });
+});
+
+const DENIED: [string, () => void][] = [
+  [
+    "a signed-out visitor",
+    () => getUser.mockResolvedValue({ data: { user: null } }),
+  ],
+  [
+    "a failed sign-in lookup",
+    () => getUser.mockRejectedValue(new Error("network")),
+  ],
+  [
+    "a non-admin",
+    () => membership.mockResolvedValue({ data: null, error: null }),
+  ],
+  [
+    "a membership lookup error",
+    () =>
+      membership.mockResolvedValue({ data: null, error: { message: "boom" } }),
+  ],
+  [
+    "a membership lookup that throws",
+    () => membership.mockRejectedValue(new Error("boom")),
+  ],
+];
+
+const BELOW_AAL2: [string, () => void][] = [
+  ["aal1", () => getAal.mockResolvedValue(aal("aal1"))],
+  [
+    "an aal lookup error",
+    () =>
+      getAal.mockResolvedValue({
+        data: { currentLevel: "aal2" },
+        error: { message: "boom" },
+      }),
+  ],
+  [
+    "an aal lookup that throws",
+    () => getAal.mockRejectedValue(new Error("boom")),
+  ],
+];
+
+describe.each([...ADMIN_ENTRIES, ...MFA_ENTRIES])("%s", (_name, enter) => {
+  it.each(DENIED)("is a 404 for %s", async (_case, arrange) => {
+    arrange();
+    await expect(enter()).rejects.toThrow("404");
+    expect(reads).not.toHaveBeenCalled();
+  });
+});
+
+describe.each(ADMIN_ENTRIES)("%s second factor", (_name, enter) => {
+  it.each(BELOW_AAL2)("sends %s to /mfa", async (_case, arrange) => {
+    arrange();
+    await expect(enter()).rejects.toThrow("redirect /mfa");
+    expect(reads).not.toHaveBeenCalled();
+  });
+
+  it("opens for an admin at aal2", async () => {
+    await expect(enter()).resolves.toBeTruthy();
+  });
+});
+
+describe("/mfa below aal2", () => {
+  it("stays on the page at aal1", async () => {
+    getAal.mockResolvedValue(aal("aal1"));
+    await expect(MfaPage()).resolves.toBeTruthy();
+  });
+
+  it("moves an admin already at aal2 on to /admin", async () => {
+    await expect(MfaPage()).rejects.toThrow("redirect /admin");
+  });
+
+  it("shows an error instead of offering setup when factors cannot load", async () => {
+    getAal.mockResolvedValue(aal("aal1"));
+    listFactors.mockResolvedValue({ data: null, error: { message: "boom" } });
+    await expect(MfaPage()).rejects.toThrow("sign-in factors");
+  });
+});
