@@ -47,6 +47,8 @@ describe.each(sizes)("a new box on a %i x %i mm label", (width, height) => {
   });
 
   it("can be saved for custom text, however full the label is", () => {
+    // Rendering a large label is slow, so each box size is rendered once.
+    const boxes = new Map<string, StickerTemplate["elements"][number]>();
     // Each pass leaves less room below the covering logo, forcing the smaller sizes.
     for (let free = 0; free <= 8; free += 0.5) {
       const covered = height - 4 - free;
@@ -67,7 +69,9 @@ describe.each(sizes)("a new box on a %i x %i mm label", (width, height) => {
                 },
               ],
             };
-      expect(saves(newTextElement(crowded), label)).toBe(true);
+      const box = newTextElement(crowded);
+      boxes.set(`${box.widthMm} x ${box.heightMm}`, box);
     }
+    for (const box of boxes.values()) expect(saves(box, label)).toBe(true);
   });
 });
