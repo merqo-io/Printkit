@@ -24,9 +24,17 @@ The selected element gets a solid outline and a name tag on the sticker, drawn f
 
 "Render print preview" opens a dialog (`preview-dialog.tsx`, built on the shared `Dialog` from `@merqo/ui/primitives`) that shows the rendering state, the image, any render error and a Close button. Its own Close button is the only one (the dialog's corner X is hidden), and closing clears the error so it cannot reappear under the page controls. Re-opening re-renders. Any edit bumps `previewVersion`, drops the image and closes the dialog.
 
+## Unsaved changes
+
+While the design differs from the last saved one, `useLeaveGuard` from `@merqo/ui` asks before a reload, a closed tab or a link to another page, and the booth picker asks the same question through `leave-confirm.ts`. The browser's Back button is not covered.
+
+## Sample text and the fit check
+
+A new box always passes the save-time fit check at its default font size. Order options vary in line count, so a box with room for one line passes, and the sample is shrunk or cut as a real order would be. Preview and test labels carry a queue position, as real orders do.
+
 ## Logos
 
-A vendor can upload one PNG or JPEG logo (512 KB and 1024 by 1024 pixels at most) and place it as a `logo` element. `uploadStickerLogo` decides the type from magic bytes, reads the pixel size from the PNG or JPEG header (`logo-image.ts`), and stores the file with the service role at `<vendor_id>/<booth_id>/<uuid>.<png|jpg>` in the private `sticker-logos` bucket. The template holds only that storage path. The page signs short-lived URLs with the vendor session so bucket RLS decides what is visible. `removeStickerLogo` deletes the file unless a saved version still uses it and returns `kept` so the client knows whether it survived, and `saveStickerDesign` refuses logos outside the vendor and booth folder or missing from storage.
+A vendor can upload one PNG or JPEG logo (512 KB and 1024 by 1024 pixels at most) and place it as a `logo` element. `uploadStickerLogo` decides the type from magic bytes, reads the pixel size from the PNG or JPEG header (`logo-image.ts`), and stores the file with the service role at `<vendor_id>/<booth_id>/<uuid>.<png|jpg>` in the private `sticker-logos` bucket. The template holds only that storage path. The page signs short-lived URLs with the vendor session so bucket RLS decides what is visible. `removeStickerLogo` deletes the file unless a saved version still uses it and returns `kept` so the client knows whether it survived. The designer (`use-logos.ts`) calls it only once nothing can bring the logo back: not the design on screen, an Undo step or the saved design, or when the designer is left. A closed tab runs nothing, so `scripts/cleanup-sticker-logos.mjs` removes what it leaves. An upload applies to the design as it is when the upload finishes, and is dropped if the logo being replaced was removed meanwhile. And `saveStickerDesign` refuses logos outside the vendor and booth folder or missing from storage.
 
 Logos are drawn into the print preview and live labels as dithered 1-bit images. The preview only loads logos from the signed-in vendor's own folder.
 

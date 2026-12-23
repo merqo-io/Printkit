@@ -13,6 +13,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Label design: you are asked before unsaved changes are lost by switching booth, following a link, reloading or closing the tab. The browser's Back button does not ask.
+- Label design: a logo restored with Undo can be saved, and edits made while a logo uploads are no longer reverted.
+- Label design: new boxes, and an options box with room for one line, can now be saved.
+- Label previews and test labels now show the queue line that real orders print.
+- Saving a label design now ships the label fonts with the dashboard routes.
 - Raspberry Pi agent: it now connects to the printer before asking for a job, so a printer that is off no longer claims and fails every label or shows as online.
 - Raspberry Pi agent: the label download and the result report are retried, so one network fault no longer fails a job or leads to a duplicate reprint. A report that never gets through is logged and never turned into "failed".
 - A database error while checking a device token, or while reading a job for the Pi agent, now answers 503 (also on the CloudPRNT route) instead of 401 or 404. The agent treats 401 as unpaired only after at least five in a row over two minutes, then exits with code 78, which systemd does not restart.

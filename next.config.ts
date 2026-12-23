@@ -12,6 +12,8 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["@napi-rs/canvas"],
   outputFileTracingIncludes: {
     "/api/**/*": ["./src/assets/fonts/**"],
+    // Server actions under the dashboard render too (saving a label design).
+    "/dashboard/**/*": ["./src/assets/fonts/**"],
   },
   // sharp is only next's optional peer; Vercel optimizes images itself, so keep its binary out of every function.
   outputFileTracingExcludes: {

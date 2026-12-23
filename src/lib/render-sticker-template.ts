@@ -292,14 +292,14 @@ function layoutField(
   };
   const measure = (value: string) => ctx.measureText(value).width;
   const design = mmToPx(element.fontSizeMm, dpi);
-  const layout = (autoBold: boolean) => {
+  const layout = (autoBold: boolean, mode: OverflowMode) => {
     const setSize = (size: number) => {
       const bold =
         element.bold ||
         (autoBold && needsBoldFace({ bold: false, designPx: size, scale }));
       ctx.font = `${size}px "${bold ? BOLD : NORMAL}", "${CJK}"`;
     };
-    if (overflow === "fit")
+    if (mode === "fit")
       return fitText(
         text,
         box,
@@ -314,14 +314,23 @@ function layoutField(
   };
   // The wider bold face must never turn a design that fitted before into a
   // text_overflow, so a box it overflows falls back to the element's own face.
-  if (overflow !== "fit")
-    return layout(true) ?? (element.bold ? null : layout(false));
+  if (overflow !== "fit") {
+    const exact =
+      layout(true, "reject") ?? (element.bold ? null : layout(false, "reject"));
+    // An order's options come one per line and their number varies, so room for one line is enough and the rest is cut as on a real order.
+    const cuttable =
+      element.kind === "field" &&
+      element.field === "item_options" &&
+      text.includes("\n") &&
+      box.height >= Math.ceil(design * 1.25);
+    if (exact || !cuttable) return exact;
+  }
   // Fit mode never returns null for overflow, it truncates, so compare the
   // faces: bold unless only the element's own face keeps the whole text.
-  const boldLayout = layout(true);
+  const boldLayout = layout(true, "fit");
   if (element.bold || !boldLayout || !isTruncated(boldLayout, text))
     return boldLayout;
-  const ownLayout = layout(false);
+  const ownLayout = layout(false, "fit");
   return ownLayout && !isTruncated(ownLayout, text) ? ownLayout : boldLayout;
 }
 
