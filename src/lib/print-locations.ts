@@ -1,4 +1,5 @@
 import { createServiceClient } from "@/lib/supabase/server";
+import { BENCH_SOURCE_KIT } from "@/lib/test-print";
 
 export type CreateLocationInput = {
   vendorId: string;
@@ -119,6 +120,7 @@ export async function listActiveLocations(
     .select("id, label, source_ref")
     .eq("vendor_id", vendorId)
     .eq("active", true)
+    .neq("source_kit", BENCH_SOURCE_KIT)
     .order("created_at", { ascending: true });
 
   if (error || !data) {

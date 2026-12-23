@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { IncidentKind, VendorActivityPayload } from "@merqo/ui/contracts";
+import { BENCH_SOURCE_KIT } from "@/lib/test-print";
 import type { Database } from "@/lib/types";
 
 export type ServiceClient = SupabaseClient<Database, "printkit">;
@@ -77,6 +78,7 @@ async function readStuckJobs(
     .from("print_jobs")
     .select("id, status, created_at, sent_at, requeued_at")
     .eq("vendor_id", vendorId)
+    .neq("source_kit", BENCH_SOURCE_KIT)
     .in("status", ["queued", "sent"])
     .lt("created_at", new Date(cutoffMs).toISOString())
     .order("created_at", { ascending: false })

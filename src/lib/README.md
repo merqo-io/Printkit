@@ -101,7 +101,8 @@ everything else sits flat here.
   by `(source_kit, source_ref)` only — not vendor-scoped, so callers (see
   `print-jobs.ts`) must check the returned `vendorId` themselves before
   trusting the match. `listActiveLocations(vendorId)`: a vendor's active
-  locations (`id`, `label`, `source_ref`), oldest first; also backs
+  locations (`id`, `label`, `source_ref`), oldest first, without the admin's
+  bench booths; also backs
   `print-jobs.ts`'s single-active-location auto-delivery fallback and
   `dashboard/bridge/page.tsx`'s `?booth=` deep-link matching (against
   `source_ref`, the calling kit's own opaque location id). All three fail open
@@ -145,8 +146,9 @@ everything else sits flat here.
 sinceHours = 72)` groups the window's events with the jobs queued or sent
   for over 10 minutes (`print_stuck`, `not_claimed`/`not_confirmed`) into
   per-kind `{kind, count, lastAt}` and the 10 newest `recent` rows; it throws
-  on a failed read. Reads are capped (1000 events, 200 stuck jobs).
-- `merqo-print-jobs.ts` � `readPrintJobs`: the query and mapping behind `GET /api/merqo/print-jobs`. Newest-first jobs joined to location label, printer name and vendor email (one query each for locations and printers), plus last-24h counts per status.
+  on a failed read. Reads are capped (1000 events, 200 stuck jobs). Bench jobs
+  are never counted as stuck.
+- `merqo-print-jobs.ts` � `readPrintJobs`: the query and mapping behind `GET /api/merqo/print-jobs`. Newest-first jobs joined to location label, printer name and vendor email (one query each for locations and printers), plus last-24h counts per status. Bench jobs are left out of both.
 - `merqo-vendor-activity.ts` — `computeVendorActivity(stats, summary)`: the
   pure payload behind `GET /api/merqo/vendor-activity`. `plan` is always null
   (PrintKit has no paid tier) and `active` means at least one printer. Status
@@ -169,12 +171,12 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   `LABELS_UPGRADE_MESSAGE` is the dashboard copy shown by `sendTestPrint` and
   `reprintJob` when access is denied.
 - `platform-admin.ts` — `isPlatformAdmin(userId)`: service-role lookup in `printkit.admins`; fails closed on any error. Gates the virtual printer on production and the staff portal.
-- `admin/` — the staff portal's gate and reads; see its own README.
+- `admin/` — the staff portal's gate, reads and writes; see its own README.
 - `list-all-users.ts` — `listAllUsers(supabase)`: every auth user across
   `listUsers()` pages (1000 per page, 50-page ceiling), for the email lookup.
 - `source-encoding.test.ts` - fails the suite when any `src` ts/tsx file contains a U+FFFD replacement character (a mis-saved "×" or "…").
 - `test-print-payload.ts` - `buildTestPrintPayload`: the payload of a dashboard test label. With a valid saved design for the booth it carries `_printkit_sticker_template` plus a sample order (#001, Alex, Kopi, booth name), so `renderSnapshotLabel` draws the design exactly like a live order; otherwise the plain "#TEST" payload. It returns `{ payload, designIgnored }`: the snapshot is the raw saved JSON (as `create_label_batch` freezes it, not the Zod copy), and `designIgnored` is true when a saved design could not be read or no longer validates, so the designer can say the default label was printed. Feie (`vendor_cloud`) printers ignore the snapshot and print the standard label.
-- `test-print.ts` - `TEST_PRINT_SOURCE_KIT` / `isTestPrint`: the `source_kit` of dashboard test labels; `notifyKitPrintStatus` returns early for it. `test-print.test.ts` pins the value, which `scripts/create-kit-key-input.mjs` hardcodes as a reserved kit slug.
+- `test-print.ts` - `TEST_PRINT_SOURCE_KIT` / `isTestPrint`: the `source_kit` of dashboard test labels; `notifyKitPrintStatus` returns early for it. `BENCH_SOURCE_KIT`: the `source_kit` of the admin's bench booths and their jobs, excluded from vendor booth lists, admin Overview figures and merqo's reads. `test-print.test.ts` pins both values and checks `scripts/create-kit-key-input.mjs` refuses them as kit slugs.
 - `kit-callback.ts` — `notifyKitPrintStatus(kitSlug, sourceRef, status)`:
   outbound callback on job status change, kit-agnostic —
   looks the calling kit's `callback_url`/`callback_secret` up from
