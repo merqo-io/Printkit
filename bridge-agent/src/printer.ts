@@ -44,6 +44,8 @@ const LABEL_WITH_GAPS = 1;
 const DENSITY = 3;
 /** The server already thresholds to 1 bit; this only guards stray greys. */
 const THRESHOLD = 128;
+/** A scan for a printer that is off must end, so the loop can try again. */
+const CONNECT_TIMEOUT_MS = 30_000;
 
 /**
  * Named indirectly so the specifier is resolved at run time rather than
@@ -94,9 +96,33 @@ export type BluetoothPrinterOptions = {
   /** A niimbluelib print task name such as "B1"; empty lets the printer say. */
   model: string;
   log: (message: string) => void;
+  connectTimeoutMs?: number;
   /** Swapped in tests; the real library everywhere else. */
   load?: () => Promise<NiimblueNode>;
 };
+
+async function connectWithin(client: NiimbotClient, ms: number): Promise<void> {
+  const attempt = client.connect();
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    await Promise.race([
+      attempt,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error("Connecting to the printer timed out.")),
+          ms,
+        );
+      }),
+    ]);
+  } catch (err) {
+    // A link that opens after we gave up would keep the printer occupied.
+    void attempt.then(() => client.disconnect()).catch(() => undefined);
+    void client.disconnect().catch(() => undefined);
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /**
  * A NIIMBOT printer reachable over Bluetooth from a Raspberry Pi. Printing
@@ -114,17 +140,31 @@ export function createBluetoothPrinter(
   const load = options.load ?? (() => loadNiimblue());
   let client: NiimbotClient | null = null;
 
+  const disconnect = async (): Promise<void> => {
+    try {
+      await client?.disconnect();
+    } catch (err) {
+      options.log(`Disconnect failed: ${String(err)}`);
+    }
+    client = null;
+  };
+
   const connected = async (lib: NiimblueNode): Promise<NiimbotClient> => {
     if (client?.isConnected()) return client;
 
+    await disconnect();
     const next = lib.initClient("ble", options.address, false);
-    await next.connect();
+    await connectWithin(next, options.connectTimeoutMs ?? CONNECT_TIMEOUT_MS);
     client = next;
     options.log(`Connected to ${options.address}`);
     return next;
   };
 
   return {
+    async connect(): Promise<void> {
+      await connected(await load());
+    },
+
     async print(png: Uint8Array): Promise<void> {
       const lib = await load();
       const active = await connected(lib);
@@ -154,13 +194,6 @@ export function createBluetoothPrinter(
       });
     },
 
-    async reconnect(): Promise<void> {
-      try {
-        await client?.disconnect();
-      } catch (err) {
-        options.log(`Disconnect failed: ${String(err)}`);
-      }
-      client = null;
-    },
+    reconnect: disconnect,
   };
 }

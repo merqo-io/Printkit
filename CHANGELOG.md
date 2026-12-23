@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Raspberry Pi agent: it now connects to the printer before asking for a job, so a printer that is off no longer claims and fails every label or shows as online.
+- Raspberry Pi agent: the label download and the result report are retried, so one network fault no longer fails a job or leads to a duplicate reprint. A report that never gets through is logged and never turned into "failed".
+- A database error while checking a device token, or while reading a job for the Pi agent, now answers 503 (also on the CloudPRNT route) instead of 401 or 404. The agent treats 401 as unpaired only after at least five in a row over two minutes, then exits with code 78, which systemd does not restart.
+- Raspberry Pi agent: stopping or restarting the service now lets the job in hand print and report before exiting, so a restart no longer leads to a duplicate reprint. The result report is retried until past PrintKit's 120 second window.
+- CloudPRNT: a database error while reading or claiming a job now answers 503 instead of 404, so a printer does not drop its confirmation of a printed label.
+- Updating the Raspberry Pi agent: `install.sh` now restarts a running service, and `pair` and `use` say that a running service needs a restart. Pi owners get these fixes by pulling and running `sudo ./install.sh` again.
 - The labels of one order now keep their order in the queue: the batch's job list and a bridge agent pulling its next job follow label order, including after a full requeue. CloudPRNT and Feie dispatch are not covered for a requeued or pushed batch (migration `0021`).
 - A vendor account with audit-log rows can now be deleted; the audit rows stay unchanged (migration `0022`).
 

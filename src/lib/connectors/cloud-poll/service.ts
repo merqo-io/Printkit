@@ -35,6 +35,8 @@ export async function renderJobPng(
 }
 
 // The device credential scopes the location; the opaque token scopes its revision.
+// Null means there is no such revision. A failed query throws instead, because
+// a printer drops its confirmation on a 404.
 export async function readCloudPollJob(
   token: string | null,
   locationId: string,
@@ -50,7 +52,7 @@ export async function readCloudPollJob(
     .maybeSingle();
   if (error) {
     console.error("readCloudPollJob failed", error.message);
-    return null;
+    throw new Error("Print job lookup failed");
   }
   return data && cloudPollJobToken(data) === token ? data : null;
 }
@@ -68,7 +70,7 @@ export async function claimCloudPollJob(
   });
   if (error) {
     console.error("claimCloudPollJob failed", error.message);
-    return null;
+    throw new Error("Print job claim failed");
   }
   return data?.[0] ?? null;
 }

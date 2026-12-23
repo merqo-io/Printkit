@@ -76,10 +76,14 @@ install -m 0644 "$SOURCE_DIR/printkit-bridge.service" \
   /etc/systemd/system/printkit-bridge@.service
 systemctl daemon-reload
 systemctl enable "$UNIT_NAME"
+# An update has to replace the running process. try-restart leaves a stopped
+# service stopped, so a first install does not start before it is paired.
+systemctl try-restart "$UNIT_NAME"
 
 cat <<EOF
 
-Installed. Two steps left, both as ${SERVICE_USER} (not root):
+Installed. If this was an update, a running service has been restarted and
+you are done. On a first install, two steps are left, both as ${SERVICE_USER} (not root):
 
   printkit-bridge pair <code>             # the code printkit showed you
   printkit-bridge use "<printer>" B1      # its Bluetooth name or address

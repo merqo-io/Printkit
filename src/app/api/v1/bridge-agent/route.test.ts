@@ -502,3 +502,79 @@ it("refuses the opposite terminal result within the same attempt", async () => {
   expect(response.status).toBe(409);
   expect(updatePrintJobStatusMock).not.toHaveBeenCalled();
 });
+
+describe("agent routes when the database cannot be read", () => {
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+  });
+
+  it.each([
+    ["next-job", () => nextJob(agentRequest())],
+    ["label", () => label(agentRequest(), context)],
+    [
+      "result",
+      () => result(agentRequest({ method: "POST", body: "{}" }), context),
+    ],
+  ])(
+    "%s answers 503, not unpaired, when the token lookup fails",
+    async (_name, call) => {
+      resolveAgentMock.mockRejectedValue(new Error("Printer lookup failed"));
+
+      expect((await call()).status).toBe(503);
+      expect(claimJobMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it("answers 503, not unknown job, when the label's job read fails", async () => {
+    jobReturns(null, { message: "boom" });
+
+    expect((await label(agentRequest(), context)).status).toBe(503);
+  });
+
+  it("answers 503, not unknown job, when the result's job read fails", async () => {
+    jobReturns(null, { message: "boom" });
+
+    const res = await result(
+      agentRequest({
+        method: "POST",
+        body: JSON.stringify({
+          result: "printed",
+          sent_at: "2026-10-08T00:00:00.123456+00:00",
+        }),
+      }),
+      context,
+    );
+
+    expect(res.status).toBe(503);
+    expect(updatePrintJobStatusMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("compatibility with installed agents", () => {
+  // Already installed agents poll with a bearer token and nothing else.
+  it("hands a job to a poll that carries only the token", async () => {
+    claimJobMock.mockResolvedValue({ id: "job-1", sent_at: "attempt" });
+
+    const res = await nextJob(agentRequest());
+
+    expect(await res.json()).toEqual({ job_id: "job-1", sent_at: "attempt" });
+  });
+
+  it("accepts a repeated result without writing it again", async () => {
+    jobReturns({ id: "job-1", status: "printed" });
+
+    const res = await result(
+      agentRequest({
+        method: "POST",
+        body: JSON.stringify({
+          result: "printed",
+          sent_at: "2026-10-08T00:00:00.123456+00:00",
+        }),
+      }),
+      context,
+    );
+
+    expect(res.status).toBe(200);
+    expect(updatePrintJobStatusMock).not.toHaveBeenCalled();
+  });
+});

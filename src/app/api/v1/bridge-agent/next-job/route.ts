@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { resolveAgent } from "@/lib/agent-auth";
+import { requireAgent } from "@/app/api/v1/bridge-agent/require-agent";
 import { enforceIpLimit, AGENT_IP_LIMIT } from "@/lib/rate-limit";
 import { claimJob, sweepLocation } from "@/lib/job-dispatch";
 import { touchPrinterSeen } from "@/lib/printers";
@@ -13,10 +13,8 @@ import { touchPrinterSeen } from "@/lib/printers";
 export async function GET(request: Request) {
   const ipLimited = await enforceIpLimit(request, "agent-ip", AGENT_IP_LIMIT);
   if (ipLimited) return ipLimited;
-  const printer = await resolveAgent(request);
-  if (!printer) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const printer = await requireAgent(request);
+  if (printer instanceof Response) return printer;
 
   await sweepLocation(printer.location_id);
   await touchPrinterSeen(printer);
