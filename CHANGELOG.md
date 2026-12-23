@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `GET /api/v1/print-locations/status` now returns `registered` in every 200 answer, so a calling kit can tell a location with no printer from one PrintKit has no active record of.
 - Dashboard: every signed-in page and its loading skeleton now wrap in the shared `PageContainer` at one of two widths (full for overview, printers, history and the label designer; a centred form width for Bluetooth, choose a printer, setup and virtual printer), so pages no longer change width between routes. The label designer is a canvas tool and now uses the full width instead of a `max-w-6xl` cap. A new test fails when a dashboard `page.tsx` or `loading.tsx` carries a `max-w-*` class.
 - Label designer: an "Add text" button in the toolbar adds a text box and opens it for typing straight away, and double-clicking any custom text on the label edits it in place (Enter or clicking away saves, Escape cancels, one Undo step). Selecting an order field now says it is filled from each order and points to the text box for your own words. A "Show as printed" toggle shows the label in black and white as it will print.
 

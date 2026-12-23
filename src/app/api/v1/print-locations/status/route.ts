@@ -48,6 +48,7 @@ export async function GET(request: Request) {
   );
   if (!location) {
     return NextResponse.json({
+      registered: false,
       printer: null,
       manage_url: locationManageUrl(url.origin, null, false),
     });
@@ -58,12 +59,14 @@ export async function GET(request: Request) {
   const printer = await getPrinterByLocation(location.id);
   if (!printer) {
     return NextResponse.json({
+      registered: true,
       printer: null,
       manage_url: locationManageUrl(url.origin, location, false),
     });
   }
 
   return NextResponse.json({
+    registered: true,
     printer: {
       display_name: printer.display_name,
       catalog_id: printer.catalog_id,

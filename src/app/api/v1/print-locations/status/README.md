@@ -24,6 +24,7 @@ Responses:
 
 ```json
 {
+  "registered": true,
   "printer": null,
   "manage_url": "https://printkit.merqo.io/dashboard/printers/new?location=<location id>"
 }
@@ -33,6 +34,7 @@ for a location with no printer yet, or:
 
 ```json
 {
+  "registered": true,
   "printer": {
     "display_name": "Feie FP-N20H",
     "catalog_id": "feie-fp-n20h",
@@ -44,6 +46,11 @@ for a location with no printer yet, or:
   "manage_url": "https://printkit.merqo.io/dashboard/printers#booth-<location id>"
 }
 ```
+
+`registered` is in every 200 answer. `false` means no active location was
+found for that `source_ref`: it is unknown, inactive, or the lookup failed.
+Registering it again is safe, because `POST /api/v1/print-locations` is an
+upsert on the calling kit and `source_ref`. `printer` is then `null`.
 
 `manage_url` is in every 200 answer. It is the PrintKit page a vendor should
 open for that location, so a calling kit shows one link and never builds a
