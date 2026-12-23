@@ -16,13 +16,8 @@ goes to `/mfa`. There is no signing in as a vendor.
 - `page.tsx` — Overview: what needs attention, then key numbers with their time
   period (`@/lib/admin/overview`). A failed read shows "Not loaded", never 0.
 - `loading.tsx` — Overview's loading skeleton.
-- `activity/page.tsx` — read-only `admin_audit` list in the shared
-  `AuditLogTable`, filtered by action and Singapore date, with separate "nothing
-  yet", "no results" and "could not load" states.
-- `activity/activity-pager.tsx` — the shared `DataTablePager`, keeping the
-  filters in the URL.
-- `activity/loading.tsx` — Activity's loading skeleton.
+- `activity/` — the read-only audit list; see its own README.
 - `gate.test.ts` — calls every layout and page (this folder and `../mfa`) on its
   own against each denied, below-`aal2` and lookup-error case.
-- `layout.dom.test.tsx`, `page.dom.test.tsx`, `activity/page.dom.test.tsx` —
-  frame, Overview and Activity rendering and states.
+- `layout.dom.test.tsx`, `page.dom.test.tsx` — frame and Overview rendering and
+  states.
