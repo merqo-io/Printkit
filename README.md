@@ -33,6 +33,9 @@ calling kit links to it instead of building PrintKit paths.
 `GET /api/merqo/vendor-activity` (bearer `MERQO_METRICS_SECRET`) gives merqo's
 admin vendor page a vendor's printer and job activity plus recent failures
 from the `ops_events` log (30-day retention).
+`GET /api/merqo/vendor-metrics` (same bearer) gives merqo's vendor dashboard
+that vendor's labels printed and failed print jobs over the last 7 Singapore
+days, and printers set up.
 `POST /api/merqo/entitlement` (bearer `MERQO_PROVISION_SECRET`) receives merqo's
 per-vendor entitlement; label print jobs are allowed only with a live paid
 entitlement or a running event pass.

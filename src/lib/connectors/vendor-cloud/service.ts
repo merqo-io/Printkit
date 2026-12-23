@@ -11,15 +11,16 @@ import type { Json } from "@/lib/types";
  * Sends a claimed job to the printer maker's cloud and records the maker's
  * own job id, which is what a later status query or callback matches on.
  * The job is already `sent` when this runs, because the claim is what
- * guarantees one send per job.
+ * guarantees one send per job. Returns false only when the maker did not take
+ * the job, which is what tells a drain the maker may be down.
  */
 export async function sendVendorCloudJob(
   job: { id: string; payload: Json; sent_at: string | null },
   printer: PrinterRow,
-): Promise<void> {
+): Promise<boolean> {
   if (!job.sent_at) {
     console.error("vendor-cloud: refused job without a claimed attempt");
-    return;
+    return true;
   }
   const conditions = {
     locationId: printer.location_id,
@@ -30,12 +31,12 @@ export async function sendVendorCloudJob(
   if (!driver) {
     console.error("vendor-cloud: no driver built for", printer.driver);
     await updatePrintJobStatus(job.id, "failed", "driver_error", conditions);
-    return;
+    return true;
   }
 
   if (!printer.device_ref) {
     await updatePrintJobStatus(job.id, "failed", "printer_offline", conditions);
-    return;
+    return true;
   }
 
   const dpi = getCatalogEntry(printer.catalog_id)?.dpi ?? 203;
@@ -46,7 +47,7 @@ export async function sendVendorCloudJob(
     if (!(err instanceof ReceiptJobError)) throw err;
     console.error("vendor-cloud: receipt job refused", err.message);
     await updatePrintJobStatus(job.id, "failed", "driver_error", conditions);
-    return;
+    return true;
   }
   const result = await driver.send(
     printer.device_ref,
@@ -65,7 +66,7 @@ export async function sendVendorCloudJob(
   if (!result.ok) {
     console.error("vendor-cloud: send failed", result.error);
     await updatePrintJobStatus(job.id, "failed", "driver_error", conditions);
-    return;
+    return false;
   }
 
   await recordDriverRef(
@@ -74,6 +75,7 @@ export async function sendVendorCloudJob(
     printer.location_id,
     job.sent_at,
   );
+  return true;
 }
 
 async function recordDriverRef(

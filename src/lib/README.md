@@ -153,6 +153,9 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   bands, first match wins: `stuck` (any stuck job), `attention` (30-day
   failure rate at or above 20%), `new` (no job yet), `quiet` (no job in 30
   days), else `healthy`. A null `summary` omits `incidents`/`recent`.
+- `merqo-vendor-metrics.ts` — `computeVendorMetrics(counts, now)` and
+  `sevenDayWindowStart(now)`: the pure payload and Singapore-day window behind
+  `GET /api/merqo/vendor-metrics`.
 - `merqo-auth.ts` — `bearerOk(request)`: constant-time check of merqo's
   bearer token against `MERQO_METRICS_SECRET`; `provisionBearerOk(request)`
   does the same against `MERQO_PROVISION_SECRET` for merqo's state-changing
@@ -256,15 +259,17 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   lifecycle beyond creation. `claimJob` wraps the `claim_job` SQL function,
   the only path from `queued` to `sent`. `sweepLocation` is the lazy,
   idempotent pass run at the start of every pull and status read instead of a
-  cron: it expires unclaimed jobs, settles unconfirmed sends and, for
-  `vendor_cloud`, sends queued jobs older than 60 s whose dispatch was lost
-  (oldest first, 10 per pass, skipped while something was sent in the last
-  30 s; after the response unless a dispatch is doing the sweep). The maker is
+  cron: it expires unclaimed jobs and settles unconfirmed sends. The maker is
   asked about the 10 longest-waiting sent jobs, and one it was not asked about
-  is failed only after an hour. `dispatchJobs` sends several jobs one after
-  another in label order with one sweep per booth. `dispatchJob` pushes to the
-  maker's cloud for `vendor_cloud` printers and is a no-op for the pull
-  connectors, which wait for the device to ask. `sweepUnroutedJobs(vendorId)`
+  is failed only after an hour. For a `vendor_cloud` booth with queued jobs the
+  sweep then drains the queue after the response: one send at a time, oldest
+  first (`compareQueueOrder`), until nothing is queued. A job `sent` within the
+  last 15 s with no `driver_ref` means another drain is sending, so this one
+  leaves; a drain that claims a job behind one already mid-send gives it back.
+  A drain stops after 3 consecutive maker failures or 240 s, and the next
+  sweep continues. `dispatchJob`/`dispatchJobs` sweep the jobs' `vendor_cloud`
+  booths and are no-ops for the pull connectors, which wait for the device to
+  ask. `sweepUnroutedJobs(vendorId)`
   fails queued jobs with no booth once they pass `JOB_EXPIRY_MS` (reason
   `unrouted`, kit callback fired through the normal status path); it never
   throws and runs from job creation, the Overview's unrouted count and the

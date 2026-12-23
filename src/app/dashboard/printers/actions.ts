@@ -5,7 +5,7 @@ import { getVendorCloudDriver } from "@/lib/connectors/vendor-cloud/drivers";
 // eslint-disable-next-line no-restricted-imports -- RLS has no client policy for this write; the caller is verified first
 import { createServiceClient } from "@/lib/supabase/server";
 import { uuidSchema } from "@/lib/schemas";
-import { dispatchJob } from "@/lib/job-dispatch";
+import { dispatchJob, dispatchJobs } from "@/lib/job-dispatch";
 import { insertReceiptPair } from "@/lib/print-jobs";
 import { parseReceiptPayload } from "@/lib/receipt-payload";
 import { printerState } from "@/lib/printers";
@@ -371,11 +371,11 @@ export async function sendTestReceipt(
     return { ok: false, error: "Could not send the test receipt." };
   }
 
-  await Promise.allSettled(
-    [result.jobIds.customer, result.jobIds.kitchen].map((id) =>
-      dispatchJob(id),
-    ),
-  );
+  try {
+    await dispatchJobs([result.jobIds.customer, result.jobIds.kitchen]);
+  } catch (err) {
+    console.error("sendTestReceipt: dispatch failed", err);
+  }
 
   revalidatePath("/dashboard/history");
   return {

@@ -242,7 +242,7 @@ describe("peekClaimableJob", () => {
     });
     return calls;
   }
-  it("queries just the oldest unexpired candidate from each queue", async () => {
+  it("returns the oldest unexpired candidate of the two queues", async () => {
     const old = new Date(Date.now() - 10 * 60_000).toISOString();
     const fresh = new Date().toISOString();
     const calls = jobsReturn([
@@ -254,9 +254,10 @@ describe("peekClaimableJob", () => {
       created_at: old,
       requeued_at: null,
     });
+    // A whole batch can tie, so more than one row is read and sorted here.
     expect(calls.filter((call) => call[0] === "limit")).toEqual([
-      ["limit", 1],
-      ["limit", 1],
+      ["limit", 100],
+      ["limit", 100],
     ]);
   });
   it("does not let many expired rows hide a requeued job", async () => {
@@ -359,5 +360,38 @@ describe("peekClaimableJob requeued order", () => {
     await peekClaimableJob("loc-1");
 
     expect(columns).toEqual(["requeued_at", "created_at", "id"]);
+  });
+});
+
+describe("peekClaimableJob tied batch", () => {
+  it("picks the lowest label number whatever order the ids are in", async () => {
+    const at = new Date().toISOString();
+    const rows = [10, 2].map((n) => ({
+      id: n === 10 ? "a" : "b",
+      created_at: at,
+      requeued_at: null,
+      source_ref: `batch:label:${n}`,
+    }));
+    selectMock.mockImplementation(() => {
+      let requeued = true;
+      const chain = {
+        eq: () => chain,
+        is: () => {
+          requeued = false;
+          return chain;
+        },
+        gt: () => chain,
+        order: () => chain,
+        limit: () =>
+          Promise.resolve({ data: requeued ? [] : rows, error: null }),
+      };
+      return chain;
+    });
+
+    expect(await peekClaimableJob("loc-1")).toEqual({
+      id: "b",
+      created_at: at,
+      requeued_at: null,
+    });
   });
 });

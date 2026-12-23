@@ -8,7 +8,13 @@ import {
   createPrinter,
   getPrinterByLocation,
   touchPrinterSeen,
+  type PrinterRow,
 } from "@/lib/printers";
+import {
+  CHECK_FAILED_ERROR,
+  NO_PRINTER_ERROR,
+  OTHER_PRINTER_ERROR,
+} from "./bridge-messages";
 // eslint-disable-next-line no-restricted-imports -- RLS has no client policy for this write; the caller is verified first
 import { createServiceClient } from "@/lib/supabase/server";
 import type { ActionResult } from "@merqo/ui/kit-api";
@@ -101,25 +107,63 @@ export async function logBridgeEvent(
 /**
  * Verifies a location belongs to the caller. Bridge actions take a location
  * id from the browser, so each one re-derives ownership rather than
- * trusting it.
+ * trusting it. null means the lookup failed, which is not a "no".
  */
 async function ownedLocation(
   locationId: string,
   vendorId: string,
-): Promise<boolean> {
+): Promise<boolean | null> {
   const service = await createServiceClient();
-  const { data } = await service
+  const { data, error } = await service
     .from("print_locations")
     .select("id")
     .eq("id", locationId)
     .eq("vendor_id", vendorId)
     .maybeSingle();
 
+  if (error) {
+    console.error("bridge: booth lookup failed", error.message);
+    return null;
+  }
   return data !== null;
 }
 
+/**
+ * The booth's printer as the bridge sees it: its row when it is a Bluetooth
+ * B1, "other" or "missing" when it is not, and null when that cannot be read.
+ */
+async function bridgePrinter(
+  locationId: string,
+): Promise<PrinterRow | "other" | "missing" | null> {
+  const isBridgeB1 = (row: { connector: string; catalog_id: string }) =>
+    row.connector === "bridge" && row.catalog_id === "niimbot-b1";
+  const printer = await getPrinterByLocation(locationId);
+  if (printer) return isBridgeB1(printer) ? printer : "other";
+
+  // getPrinterByLocation also answers null for a failed read, which must not
+  // disconnect a bridge, so only a clean result counts as "gone".
+  const service = await createServiceClient();
+  const { data, error } = await service
+    .from("printers")
+    .select("connector, catalog_id")
+    .eq("location_id", locationId)
+    .maybeSingle();
+
+  if (error) {
+    console.error("bridge: printer lookup failed", error.message);
+    return null;
+  }
+  if (!data) return "missing";
+  return isBridgeB1(data) ? null : "other";
+}
+
 export type ClaimBridgeJobResult =
-  { ok: true; jobId: string; sentAt: string } | { ok: false };
+  | { ok: true; jobId: string; sentAt: string }
+  /**
+   * "refused": this booth's Bluetooth printer is gone; "not-yours": another
+   * account owns the booth. Either way the tab must stop.
+   */
+  | { ok: false; reason: "empty" | "refused" | "not-yours" | "unavailable" };
 
 /**
  * A realtime event only says a job exists; this is what decides the bridge
@@ -131,57 +175,70 @@ export async function claimBridgeJob(
   jobId?: string,
 ): Promise<ClaimBridgeJobResult> {
   const { user } = await getVendorSession();
-  if (!(await ownedLocation(locationId, user.id))) return { ok: false };
+  const owned = await ownedLocation(locationId, user.id);
+  if (owned === null) return { ok: false, reason: "unavailable" };
+  if (!owned) return { ok: false, reason: "not-yours" };
+  const printer = await bridgePrinter(locationId);
+  if (printer === null) return { ok: false, reason: "unavailable" };
+  if (typeof printer === "string") return { ok: false, reason: "refused" };
 
   const claimed = await claimJob(locationId, jobId);
   return claimed?.sent_at
     ? { ok: true, jobId: claimed.id, sentAt: claimed.sent_at }
-    : { ok: false };
+    : { ok: false, reason: "empty" };
 }
+
+export type BridgeBeat = "ok" | "refused" | "not-yours" | "unavailable";
 
 /**
  * The bridge's health signal, replacing the old realtime presence channel
  * so every connector reports liveness the same way. Also runs the
  * location's lazy sweep, since a bridge beating is the one moment printkit
- * knows someone is watching this booth.
+ * knows someone is watching this booth. Its answer is how a tab that is not
+ * claiming learns that its printer is gone.
  */
 export async function bridgeHeartbeat(
   locationId: string,
   printerPaired: boolean,
-): Promise<void> {
+): Promise<BridgeBeat> {
   const { user } = await getVendorSession();
-  if (!(await ownedLocation(locationId, user.id))) return;
+  const owned = await ownedLocation(locationId, user.id);
+  if (owned === null) return "unavailable";
+  if (!owned) return "not-yours";
 
   await sweepLocation(locationId);
+  const printer = await bridgePrinter(locationId);
+  if (printer === null) return "unavailable";
+  if (typeof printer === "string") return "refused";
   // Only a paired printer can print, so only then is it reachable.
-  if (z.boolean().parse(printerPaired) !== true) return;
-  const printer = await getPrinterByLocation(locationId);
-  if (printer?.catalog_id === "niimbot-b1" && printer.connector === "bridge")
-    await touchPrinterSeen(printer);
+  if (z.boolean().parse(printerPaired)) await touchPrinterSeen(printer);
+  return "ok";
 }
+
+const ensureOptionsSchema = z.object({
+  createIfMissing: z.boolean().default(true),
+});
 
 /**
  * Gives a Bluetooth booth its printer row the first time a vendor pairs,
  * so it carries the same connector, driver and health signal as every other
- * printer instead of being a special case.
+ * printer instead of being a special case. A reconnect passes
+ * `createIfMissing: false`, so it cannot bring back a removed printer.
  */
 export async function ensureBridgePrinter(
   locationId: string,
+  options?: { createIfMissing?: boolean },
 ): Promise<ActionResult> {
+  const { createIfMissing } = ensureOptionsSchema.parse(options ?? {});
   const { user } = await getVendorSession();
-  if (!(await ownedLocation(locationId, user.id)))
-    return { success: false, error: "Booth not found." };
-
-  const existing = await getPrinterByLocation(locationId);
-  if (existing) {
-    if (existing.catalog_id === "niimbot-b1" && existing.connector === "bridge")
-      return { success: true };
-    return {
-      success: false,
-      error:
-        "This booth has another printer configured. Change its printer before pairing a B1.",
-    };
-  }
+  const owned = await ownedLocation(locationId, user.id);
+  if (owned === false) return { success: false, error: "Booth not found." };
+  const printer = owned ? await bridgePrinter(locationId) : null;
+  if (printer === null) return { success: false, error: CHECK_FAILED_ERROR };
+  if (printer === "other")
+    return { success: false, error: OTHER_PRINTER_ERROR };
+  if (printer !== "missing") return { success: true };
+  if (!createIfMissing) return { success: false, error: NO_PRINTER_ERROR };
 
   const created = await createPrinter({
     vendorId: user.id,

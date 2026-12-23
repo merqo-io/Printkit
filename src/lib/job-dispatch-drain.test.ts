@@ -1,0 +1,311 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+type Row = {
+  id: string;
+  status: string;
+  created_at: string;
+  requeued_at: string | null;
+  sent_at: string | null;
+  driver_ref: string | null;
+  source_ref: string;
+  location_id: string;
+};
+
+let rows: Row[] = [];
+
+// Enough of the query builder for job-dispatch, over the rows above.
+function table() {
+  const filters: ((row: Row) => boolean)[] = [];
+  let patch: Partial<Row> | null = null;
+  const run = () => {
+    const found = rows.filter((row) => filters.every((f) => f(row)));
+    if (patch) for (const row of found) Object.assign(row, patch);
+    return found.map((row) => ({ ...row }));
+  };
+  const get = (row: Row, column: string) => row[column as keyof Row];
+  const query = {
+    select: () => query,
+    order: (column: string) => {
+      if (column === "id") rows.sort((a, b) => a.id.localeCompare(b.id));
+      return query;
+    },
+    limit: () => query,
+    update: (values: Partial<Row>) => {
+      patch = values;
+      return query;
+    },
+    eq: (column: string, value: string) => {
+      filters.push((row) => get(row, column) === value);
+      return query;
+    },
+    is: (column: string, value: null) => {
+      filters.push((row) => get(row, column) === value);
+      return query;
+    },
+    gt: (column: string, value: string) => {
+      filters.push((row) => String(get(row, column) ?? "") > value);
+      return query;
+    },
+    in: (column: string, values: string[]) => {
+      filters.push((row) => values.includes(String(get(row, column))));
+      return query;
+    },
+    then: (resolve: (value: { data: Row[]; error: null }) => void) =>
+      resolve({ data: run(), error: null }),
+  };
+  return query;
+}
+
+const rpcMock = vi.fn();
+vi.mock("@/lib/supabase/server", () => ({
+  createServiceClient: () => Promise.resolve({ rpc: rpcMock, from: table }),
+}));
+
+const background: Promise<unknown>[] = [];
+vi.mock("@/lib/after-response", () => ({
+  runAfterResponse: (_label: string, task: () => Promise<unknown>) => {
+    background.push(task());
+  },
+}));
+async function settle() {
+  while (background.length) await Promise.all(background.splice(0));
+}
+
+const updateStatusMock = vi.fn().mockResolvedValue({ ok: true });
+vi.mock("@/lib/print-jobs", () => ({
+  updatePrintJobStatus: (...args: unknown[]) => updateStatusMock(...args),
+}));
+
+vi.mock("@/lib/printers", () => ({
+  getPrinterByLocation: () => Promise.resolve({ connector: "vendor_cloud" }),
+}));
+
+const sendMock = vi.fn();
+const reconcileMock = vi.fn();
+vi.mock("@/lib/connectors/vendor-cloud/service", () => ({
+  sendVendorCloudJob: (job: { id: string }) => sendMock(job),
+  reconcileVendorCloudJob: (...args: unknown[]) => reconcileMock(...args),
+}));
+
+import { sweepLocation, dispatchJobs } from "./job-dispatch";
+
+const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+const row = (id: string) => rows.find((r) => r.id === id) as Row;
+
+function queued(id: string, ageMs: number, extra: Partial<Row> = {}): Row {
+  return {
+    id,
+    status: "queued",
+    created_at: ago(ageMs),
+    requeued_at: null,
+    sent_at: null,
+    driver_ref: null,
+    source_ref: id,
+    location_id: "loc-1",
+    ...extra,
+  };
+}
+
+function backlog(count: number): Row[] {
+  return Array.from({ length: count }, (_, i) =>
+    queued(`job-${String(i).padStart(2, "0")}`, 600_000 - i * 1_000),
+  );
+}
+
+let sends: string[] = [];
+let active = 0;
+let overlapped = false;
+let duringSend: ((id: string) => Promise<void>) | null = null;
+
+// A send stores the maker's id, and a fast callback marks the job printed.
+async function accept(job: { id: string }): Promise<boolean> {
+  overlapped ||= active > 0;
+  active += 1;
+  sends.push(job.id);
+  await new Promise((resolve) => setTimeout(resolve, 3));
+  await duringSend?.(job.id);
+  Object.assign(row(job.id), { status: "printed", driver_ref: "ref" });
+  active -= 1;
+  return true;
+}
+
+beforeEach(() => {
+  rows = [];
+  sends = [];
+  active = 0;
+  overlapped = false;
+  duringSend = null;
+  background.length = 0;
+  rpcMock
+    .mockReset()
+    .mockImplementation((_fn: string, args: { p_job_id: string }) => {
+      const job = row(args.p_job_id);
+      if (job.status !== "queued")
+        return Promise.resolve({ data: [], error: null });
+      Object.assign(job, { status: "sent", sent_at: ago(0) });
+      return Promise.resolve({ data: [{ ...job }], error: null });
+    });
+  sendMock.mockReset().mockImplementation(accept);
+  reconcileMock.mockReset().mockResolvedValue(false);
+  updateStatusMock.mockClear();
+});
+
+const inOrder = (list: Row[]) => list.map((r) => r.id);
+
+describe("vendor_cloud drain", () => {
+  it("stays the only sender when sweeps arrive during a long batch", async () => {
+    rows = backlog(6);
+    const expected = inOrder(rows);
+    duringSend = () => sweepLocation("loc-1");
+
+    await sweepLocation("loc-1");
+    await settle();
+
+    expect(sends).toEqual(expected);
+    expect(overlapped).toBe(false);
+  });
+
+  it("lets only one of two racing drains send", async () => {
+    rows = backlog(5);
+    const expected = inOrder(rows);
+
+    await Promise.all([sweepLocation("loc-1"), sweepLocation("loc-1")]);
+    await settle();
+
+    expect(sends).toEqual(expected);
+    expect(overlapped).toBe(false);
+  });
+
+  it("gives back a claim when an earlier job turns out to be mid-send", async () => {
+    rows = [queued("later", 1_000)];
+    const claim = rpcMock.getMockImplementation() as (
+      fn: string,
+      args: unknown,
+    ) => Promise<unknown>;
+    rpcMock.mockImplementation((fn: string, args: unknown) => {
+      rows.push(queued("earlier", 5_000, { status: "sent", sent_at: ago(0) }));
+      return claim(fn, args);
+    });
+
+    await sweepLocation("loc-1");
+    await settle();
+
+    expect(sends).toEqual([]);
+    expect(row("later")).toMatchObject({ status: "queued", sent_at: null });
+  });
+
+  it("sends an order that arrives during a drain after the ones ahead of it", async () => {
+    rows = backlog(3);
+    duringSend = async (id) => {
+      if (id !== "job-00") return;
+      rows.push(queued("new", 0));
+      await dispatchJobs(["new"]);
+    };
+
+    await sweepLocation("loc-1");
+    await settle();
+
+    expect(sends).toEqual(["job-00", "job-01", "job-02", "new"]);
+    expect(overlapped).toBe(false);
+  });
+
+  it("clears a backlog above ten, oldest first", async () => {
+    rows = backlog(25).reverse();
+
+    await sweepLocation("loc-1");
+    await settle();
+
+    expect(sends).toEqual(inOrder(backlog(25)));
+  });
+
+  it.each([
+    [5_000, []],
+    [20_000, ["waiting"]],
+  ])("treats a send %i ms old as in flight or lost", async (age, expected) => {
+    rows = [
+      queued("waiting", 1_000),
+      queued("crashed", 30_000, { status: "sent", sent_at: ago(age) }),
+    ];
+
+    await sweepLocation("loc-1");
+    await settle();
+
+    expect(sends).toEqual(expected);
+  });
+
+  it("follows the label number when a batch ties on both times", async () => {
+    const created_at = ago(1_000);
+    rows = [
+      ["x", 10],
+      ["y", 1],
+      ["z", 2],
+    ].map(([id, n]) =>
+      queued(String(id), 0, { created_at, source_ref: `b:label:${n}` }),
+    );
+
+    await dispatchJobs(["x", "y", "z"]);
+    await settle();
+
+    expect(sends).toEqual(["y", "z", "x"]);
+  });
+
+  it("stops after three failures and leaves the rest queued", async () => {
+    rows = backlog(8);
+    sendMock.mockImplementation((job: { id: string }) => {
+      sends.push(job.id);
+      row(job.id).status = "failed";
+      return Promise.resolve(false);
+    });
+
+    await sweepLocation("loc-1");
+    await settle();
+
+    expect(sends).toEqual(["job-00", "job-01", "job-02"]);
+    expect(rows.filter((r) => r.status === "queued")).toHaveLength(5);
+  });
+
+  it("carries on past a single failure", async () => {
+    rows = backlog(3);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    sendMock.mockRejectedValueOnce(new Error("boom"));
+
+    await sweepLocation("loc-1");
+    await settle();
+
+    expect(sendMock).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("sweepLocation sent vendor_cloud jobs", () => {
+  const sent = (id: string, ageMs: number) =>
+    queued(id, ageMs, {
+      status: "sent",
+      sent_at: ago(ageMs),
+      driver_ref: `ref-${id}`,
+    });
+  const failedIds = () => updateStatusMock.mock.calls.map((c) => c[0]);
+
+  it("asks about the oldest ten and times out none it did not ask about", async () => {
+    // Ids ascend as age falls, so id order would pick the youngest ten.
+    rows = Array.from({ length: 12 }, (_, i) =>
+      sent(`job-${String(i).padStart(2, "0")}`, 400_000 + i * 10_000),
+    );
+
+    await sweepLocation("loc-1");
+
+    const asked = reconcileMock.mock.calls.map((c) => (c[0] as Row).id);
+    expect(asked[0]).toBe("job-11");
+    expect(asked).toHaveLength(10);
+    expect(failedIds().sort()).toEqual([...asked].sort());
+  });
+
+  it("fails an unasked job once it passes the hard upper age", async () => {
+    rows = Array.from({ length: 11 }, (_, i) =>
+      sent(`job-${String(i).padStart(2, "0")}`, 4_000_000 + i * 1_000),
+    );
+
+    await sweepLocation("loc-1");
+
+    expect(failedIds()).toHaveLength(11);
+  });
+});
