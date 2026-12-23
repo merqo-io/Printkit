@@ -23,3 +23,5 @@ The polling client binds result reports to the claimed job attempt. Configuratio
 Batch jobs are delivered as separate label jobs. The loop regression suite covers independent success and failure for a three-label order.
 
 Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.
+
+`loop.ts` claims a job only after `printer.connect()` succeeds, retries the label download and the result report within bounds, and `cli.ts` exits 78 when unpaired or not set up, which the systemd unit does not restart.

@@ -47,3 +47,5 @@ Authenticated poll JSON is capped at 64 KiB of streamed bytes and returns 413 wh
 The URL token and the `token` query value are parsed with `deviceTokenSchema`; an invalid one is treated like an unknown device.
 
 A receipt job this printer cannot print is failed with `driver_error` and answered with 422.
+
+A token that cannot be looked up answers 503 on every method; only an unknown token is 401.

@@ -28,3 +28,5 @@ Missing or malformed timestamps fail closed with HTTP 400.
 Per-IP before the agent token is resolved: 240 requests per 60 seconds (`agent-ip:<ip>`; the agent polls `next-job` 20 times a minute). Over the limit: 429 with `Retry-After: 60`. A limiter outage fails open.
 
 The body is capped at 4 KiB (413 beyond that).
+
+A token lookup or job read that fails answers 503 rather than 401 or 404, so the agent retries the report.
