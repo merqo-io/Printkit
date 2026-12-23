@@ -47,7 +47,15 @@ it("presents PrintKit as the print companion for QKit booths in plain copy", asy
 it("describes the Connect flow and keeps the why and pi anchors", async () => {
   const { container } = render(await BluetoothPrintersGuide());
   const copy = (container.textContent ?? "").replace(/\s+/g, " ");
-  expect(copy).toContain("press Connect");
+  const inOrder = [
+    "Choose a printer",
+    "Set up this printer",
+    "Connect a Bluetooth printer",
+    "Press Connect printer",
+    "Print test",
+  ].map((label) => copy.indexOf(label));
+  expect(inOrder).not.toContain(-1);
+  expect(inOrder).toEqual([...inOrder].sort((a, b) => a - b));
   expect(copy).not.toMatch(/Pair printer|Connect a Bluetooth printer page/);
   expect(copy).not.toContain("turn Printing on");
   expect(container.querySelector("#why")).not.toBeNull();
