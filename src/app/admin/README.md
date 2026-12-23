@@ -18,6 +18,7 @@ goes to `/mfa`. There is no signing in as a vendor.
 - `loading.tsx` — Overview's loading skeleton.
 - `activity/` — the read-only audit list; see its own README.
 - `gate.test.ts` — calls every layout and page (this folder and `../mfa`) on its
-  own against each denied, below-`aal2` and lookup-error case.
+  own against each denied, below-`aal2` and lookup-error case, and checks that
+  page titles are gated (which is why they are not in `page-titles.test.ts`).
 - `layout.dom.test.tsx`, `page.dom.test.tsx` — frame and Overview rendering and
   states.
