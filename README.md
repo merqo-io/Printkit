@@ -23,10 +23,6 @@ no public marketing site or pricing; `/` redirects straight to
 limited to `label` or `label_batch` (anything else returns 400). The outbound
 print-status callback is kit-agnostic too — configured per calling kit in
 `kit_api_keys` (`callback_url`/`callback_secret`), not hardcoded to QKit.
-
-Callbacks and printer dispatch run after the response (`src/lib/after-response.ts`);
-callbacks are retried, and a repeated `POST /api/v1/print-jobs` replays a finished
-outcome.
 The secret is only sent to an `https:` URL without embedded credentials;
 anything else is skipped and logged.
 Its body names the job `source_ref`, with `order_id` kept beside it until
@@ -44,6 +40,10 @@ Kit routes are rate limited per IP before auth (300/min) and per kit after (600/
 `next.config.ts` keeps `@napi-rs/canvas` (the label rasterizer's native
 module) out of the bundle and traces `src/assets/fonts/` into every API
 route.
+
+Callbacks and printer dispatch run after the response (`src/lib/after-response.ts`);
+callbacks are retried, and a repeated `POST /api/v1/print-jobs` replays a finished
+outcome.
 
 Use Node 24 and pnpm 11.10.0 (the `packageManager` pin) for reproducible installs.
 The build allowlist grants only the locked shared-UI commit, esbuild and
