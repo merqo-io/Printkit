@@ -1,8 +1,10 @@
 "use client";
 
+import { useRef } from "react";
 import { Button } from "@merqo/ui/primitives";
 import { useBridge, type BridgeContextValue } from "./bridge-provider";
 import { BridgeNotice } from "./bridge-notice";
+import { BridgeRefusal } from "./bridge-refusal";
 
 function statusCopy({
   state,
@@ -38,40 +40,42 @@ function statusCopy({
  */
 export function BridgeHeaderStatus() {
   const bridge = useBridge();
-  const { support, state, booth, lastBooth, connect, problem } = bridge;
+  const { support, state, booth, lastBooth, problem, refusal, retry } = bridge;
+  const barRef = useRef<HTMLDivElement>(null);
   if (support !== "supported") return null;
 
-  const reconnectTarget = booth ?? lastBooth;
   const copy = statusCopy(bridge);
-  if (!copy) return null;
-  const { text, action } = copy;
+  if (!copy && !refusal) return null;
 
   return (
     <div
-      role="status"
+      ref={barRef}
+      tabIndex={-1}
       className="flex flex-wrap items-center justify-center gap-3 border-b px-5 py-1.5 text-sm"
     >
-      {!problem && (
-        <span
-          className={
-            state === "connected" ? "text-success-text font-medium" : undefined
-          }
-        >
-          {text}
-        </span>
-      )}
-      <BridgeNotice />
-      {action && reconnectTarget && (
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() =>
-            connect(reconnectTarget.locationId, reconnectTarget.label)
-          }
-        >
-          {action}
-        </Button>
-      )}
+      <div
+        role="status"
+        className="flex flex-wrap items-center justify-center gap-3"
+      >
+        {!copy && <BridgeRefusal />}
+        {copy && !problem && (
+          <span
+            className={
+              state === "connected"
+                ? "text-success-text font-medium"
+                : undefined
+            }
+          >
+            {copy.text}
+          </span>
+        )}
+        {copy?.action && (booth ?? lastBooth) && (
+          <Button size="sm" variant="outline" onClick={retry}>
+            {copy.action}
+          </Button>
+        )}
+      </div>
+      <BridgeNotice announce focusAfterResume={barRef} />
     </div>
   );
 }

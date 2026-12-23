@@ -288,7 +288,11 @@ describe("bridge job claiming and health", () => {
     claimJobMock.mockReset();
     sweepLocationMock.mockClear();
     createPrinterMock.mockReset();
-    getPrinterByLocationMock.mockReset();
+    getPrinterByLocationMock.mockReset().mockResolvedValue({
+      id: "printer-1",
+      catalog_id: "niimbot-b1",
+      connector: "bridge",
+    });
     touchPrinterSeenMock.mockClear();
   });
 
@@ -311,12 +315,12 @@ describe("bridge job claiming and health", () => {
     });
   });
 
-  it("refuses to claim at a booth the vendor does not own", async () => {
+  it("says a booth of another account is not the vendor's", async () => {
     locationMaybeSingleMock.mockResolvedValue({ data: null, error: null });
 
     expect(await claimBridgeJob("loc-9", "job-1")).toEqual({
       ok: false,
-      reason: "refused",
+      reason: "not-yours",
     });
     expect(claimJobMock).not.toHaveBeenCalled();
   });
@@ -326,6 +330,7 @@ describe("bridge job claiming and health", () => {
     ["a cloud printer", { connector: "cloud_poll", catalog_id: "virtual" }],
     ["another bridge model", { connector: "bridge", catalog_id: "other" }],
   ])("refuses to claim at a booth with %s", async (_name, data) => {
+    getPrinterByLocationMock.mockResolvedValue(data);
     printerRowMock.mockResolvedValue({ data, error: null });
 
     expect(await claimBridgeJob("loc-1")).toEqual({
@@ -339,6 +344,7 @@ describe("bridge job claiming and health", () => {
     ["booth", locationMaybeSingleMock],
     ["printer", printerRowMock],
   ])("does not refuse when the %s lookup fails", async (_name, lookup) => {
+    getPrinterByLocationMock.mockResolvedValue(null);
     lookup.mockResolvedValue({ data: null, error: { message: "timeout" } });
 
     expect(await claimBridgeJob("loc-1")).toEqual({
@@ -410,6 +416,8 @@ describe("bridge job claiming and health", () => {
 
   it("creates the Bluetooth printer row once", async () => {
     getPrinterByLocationMock.mockResolvedValue(null);
+    printerRowMock.mockResolvedValue({ data: null, error: null });
+    getPrinterByLocationMock.mockResolvedValue(null);
 
     await ensureBridgePrinter("loc-1");
 
@@ -430,6 +438,54 @@ describe("bridge job claiming and health", () => {
     await ensureBridgePrinter("loc-1");
 
     expect(createPrinterMock).not.toHaveBeenCalled();
+  });
+
+  it("does not create a printer row on a reconnect", async () => {
+    getPrinterByLocationMock.mockResolvedValue(null);
+    printerRowMock.mockResolvedValue({ data: null, error: null });
+
+    expect(
+      await ensureBridgePrinter("loc-1", { createIfMissing: false }),
+    ).toEqual({
+      success: false,
+      error: "This booth has no Bluetooth printer set up.",
+    });
+    expect(createPrinterMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["booth", locationMaybeSingleMock],
+    ["printer", printerRowMock],
+  ])("says so when the %s cannot be checked", async (_name, lookup) => {
+    getPrinterByLocationMock.mockResolvedValue(null);
+    lookup.mockResolvedValue({ data: null, error: { message: "timeout" } });
+
+    expect(await ensureBridgePrinter("loc-1")).toEqual({
+      success: false,
+      error: "Could not check this booth. Try again.",
+    });
+    expect(createPrinterMock).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])(
+    "answers a heartbeat with a removed printer as refused (paired %s)",
+    async (paired) => {
+      getPrinterByLocationMock.mockResolvedValue(null);
+      printerRowMock.mockResolvedValue({ data: null, error: null });
+
+      expect(await bridgeHeartbeat("loc-1", paired)).toBe("refused");
+      expect(touchPrinterSeenMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["booth", locationMaybeSingleMock],
+    ["printer", printerRowMock],
+  ])("is not a good beat when the %s lookup fails", async (_name, lookup) => {
+    getPrinterByLocationMock.mockResolvedValue(null);
+    lookup.mockResolvedValue({ data: null, error: { message: "timeout" } });
+
+    expect(await bridgeHeartbeat("loc-1", true)).toBe("unavailable");
   });
 });
 

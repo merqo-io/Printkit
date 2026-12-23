@@ -26,7 +26,7 @@ vi.mock("./actions", () => ({
   reportPrintResult: vi.fn().mockResolvedValue({ success: true }),
   logBridgeEvent: vi.fn().mockResolvedValue({ success: true }),
   claimBridgeJob: vi.fn(),
-  bridgeHeartbeat: vi.fn().mockResolvedValue(undefined),
+  bridgeHeartbeat: vi.fn().mockResolvedValue("ok"),
   ensureBridgePrinter: vi.fn().mockResolvedValue({ success: true }),
 }));
 
@@ -40,6 +40,7 @@ const ATTEMPT = "2026-12-10T09:00:00.123456+00:00";
 
 describe("bridge dry run", () => {
   beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ status: 204 }));
     vi.mocked(claimBridgeJob)
       .mockReset()
       .mockResolvedValueOnce({
@@ -56,7 +57,7 @@ describe("bridge dry run", () => {
     vi.mocked(reportPrintResult)
       .mockReset()
       .mockResolvedValue({ success: true });
-    vi.mocked(bridgeHeartbeat).mockReset().mockResolvedValue(undefined);
+    vi.mocked(bridgeHeartbeat).mockReset().mockResolvedValue("ok");
     vi.mocked(printLabel).mockReset();
     vi.mocked(connectPrinter).mockReset();
   });

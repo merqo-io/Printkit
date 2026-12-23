@@ -9,9 +9,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - Bluetooth bridge: after a label fails to download or print, the tab claims nothing more until the vendor presses Resume (or reconnects), so waiting labels stay queued instead of failing one after another. Saving a print result is retried twice before the "could not be saved" message.
-- Bluetooth bridge: a tab disconnects and says so when its booth's printer is removed or changed, including at once when that is done in the same tab. A failed printer lookup does not disconnect.
-- Bluetooth bridge: a signed-out tab now asks the vendor to sign in again, and after three missed heartbeats it says PrintKit cannot be reached. Both clear on the next heartbeat that succeeds. New `GET /api/bridge/session` answers which of the two it is.
+- Bluetooth bridge: a tab disconnects and says so when its booth's printer is removed or changed, including while paused and at once when that is done in the same tab. It offers printer setup, and no reconnect can register the removed printer again. A booth owned by another account is reported as such. A failed lookup does not disconnect.
+- Bluetooth bridge: a signed-out tab now asks the vendor to sign in again, and after three missed heartbeats it says PrintKit cannot be reached. Both clear on the next heartbeat that succeeds. While the session is not confirmed the tab calls no heartbeat or claim action, so it is not navigated away from its Bluetooth connection. New `GET /api/bridge/session` answers which of the two it is.
 - Bluetooth bridge: a refused booth registration shows its real reason instead of "Could not pair with the printer".
+- Bluetooth bridge: a job claimed just before the tab disconnected, and never printed, is reported failed instead of waiting in `sent` for the timeout.
 - The offline advice for a Bluetooth printer no longer says "from this page" on Overview, which has no connect control.
 - The Bluetooth test label now uses the booth's active saved design, as real orders do.
 - The labels of one order now keep their order in the queue: the batch's job list and a bridge agent pulling its next job follow label order, including after a full requeue. CloudPRNT and Feie dispatch are not covered for a requeued or pushed batch (migration `0021`).

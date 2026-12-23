@@ -1,18 +1,30 @@
 "use client";
 
+import type { RefObject } from "react";
 import { Button } from "@merqo/ui/primitives";
 import { useBridge } from "./bridge-provider";
 
 /**
  * What a connected tab has to own up to: it cannot reach PrintKit, or it has
- * stopped after a failed label. Shown wherever the connection state is shown.
+ * stopped after a failed label. Shown wherever the connection state is shown,
+ * but announced by one of them only, so it is not read out twice.
  */
-export function BridgeNotice() {
+export function BridgeNotice({
+  announce = false,
+  focusAfterResume,
+}: {
+  announce?: boolean;
+  /** Takes focus when the Resume button goes away. */
+  focusAfterResume: RefObject<HTMLElement | null>;
+}) {
   const { paused, problem, resume } = useBridge();
   if (!paused && !problem) return null;
 
   return (
-    <div role="alert" className="flex basis-full flex-wrap items-center gap-3">
+    <div
+      role={announce ? "alert" : undefined}
+      className="flex basis-full flex-wrap items-center gap-3"
+    >
       {problem === "signed-out" && (
         <p className="text-destructive text-sm font-medium">
           You are signed out, so nothing is printing.{" "}
@@ -33,7 +45,14 @@ export function BridgeNotice() {
             Printing paused after a label failed. Check the printer, then press
             Resume. Waiting labels are kept.
           </p>
-          <Button size="sm" variant="outline" onClick={resume}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              focusAfterResume.current?.focus();
+              resume();
+            }}
+          >
             Resume
           </Button>
         </>

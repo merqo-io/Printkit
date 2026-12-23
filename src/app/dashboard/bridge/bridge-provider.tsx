@@ -1,9 +1,5 @@
-"use client";
-
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -11,140 +7,46 @@ import {
   type ReactNode,
 } from "react";
 import { toast } from "sonner";
-import {
-  getBluetoothSupport,
-  type BluetoothSupport,
-} from "@/lib/bluetooth-support";
+import { getBluetoothSupport } from "@/lib/bluetooth-support";
+import type { BluetoothSupport } from "@/lib/bluetooth-support";
 import {
   connectPrinter,
   printLabel,
   disconnectPrinter,
   onPrinterDisconnect,
 } from "@/lib/niimbot-print";
-import { fetchLabelCanvas, fetchSampleLabelCanvas } from "@/lib/label-image";
+import { fetchSampleLabelCanvas } from "@/lib/label-image";
 import { useJobDelivery } from "./use-job-delivery";
 import { useBridgeHeartbeat } from "./use-bridge-heartbeat";
-import {
-  isSignedOut,
-  readLastBooth,
-  saveResult,
-  writeLastBooth,
-} from "./bridge-helpers";
+import { readLastBooth, saveResult, writeLastBooth } from "./bridge-helpers";
+import { DRY_RUN, printClaimed, tryClaim } from "./bridge-jobs";
 import { useWakeLock } from "./use-wake-lock";
+import { logBridgeEvent, ensureBridgePrinter } from "./actions";
 import {
-  logBridgeEvent,
-  claimBridgeJob,
-  bridgeHeartbeat,
-  ensureBridgePrinter,
-  type ClaimBridgeJobResult,
-} from "./actions";
+  NO_PRINTER_ERROR,
+  OTHER_PRINTER_ERROR,
+  REFUSAL_MESSAGE,
+} from "./bridge-messages";
+import {
+  BridgeContext,
+  type Booth,
+  type BridgeContextValue,
+  type BridgeProblem,
+  type DryRunLabel,
+  type PairState,
+  type Refusal,
+} from "./bridge-context";
 import type { NiimbotBluetoothClient } from "@mmote/niimbluelib";
 
-export type PairState =
-  "unpaired" | "connecting" | "connected" | "error" | "lost";
+export { useBridge } from "./bridge-context";
+export type {
+  Booth,
+  BridgeContextValue,
+  BridgeProblem,
+  PairState,
+} from "./bridge-context";
 
-export type Booth = { locationId: string; label: string | null };
-
-export type DryRunLabel = { jobId: string; url: string };
-
-/** Why a connected tab cannot currently do its job. */
-export type BridgeProblem = "signed-out" | "unreachable";
-
-const DRY_RUN = "dry-run";
 const DRY_RUN_KEEP = 5;
-
-export type BridgeContextValue = {
-  /** null until the browser has been inspected after hydration. */
-  support: BluetoothSupport | null;
-  state: PairState;
-  /** The booth this tab is connected (or connecting, or lost) for. */
-  booth: Booth | null;
-  /** The booth connected before a reload; reopening Bluetooth needs a tap. */
-  lastBooth: Booth | null;
-  testPrinting: boolean;
-  /** True while this tab claims and renders labels without a printer. */
-  dryRun: boolean;
-  dryRunLabels: DryRunLabel[];
-  connectDryRun: (locationId: string, label?: string | null) => Promise<void>;
-  connect: (locationId: string, label?: string | null) => Promise<void>;
-  disconnect: () => void;
-  testPrint: (sample?: "b1-40x60") => void;
-  /** True after a label failed: nothing is claimed until resume(). */
-  paused: boolean;
-  resume: () => void;
-  problem: BridgeProblem | null;
-  /** The reason behind the "error" state, when there is one to show. */
-  error: string | null;
-  /** Lets go of a booth whose printer the vendor removed or changed. */
-  forget: (locationId: string) => void;
-};
-
-// Prefix of the ensureBridgePrinter error for a booth that uses another printer.
-const OTHER_PRINTER_ERROR = "This booth has another printer configured.";
-const PRINTER_GONE =
-  "This booth's printer was removed or changed, so this device disconnected.";
-
-// A claim that throws says nothing about the job, only maybe about the session.
-async function tryClaim(
-  locationId: string,
-  jobId?: string,
-): Promise<ClaimBridgeJobResult | "signed-out" | "failed"> {
-  try {
-    return await claimBridgeJob(locationId, jobId);
-  } catch (err) {
-    console.error("Claim failed", err);
-    return (await isSignedOut()) ? "signed-out" : "failed";
-  }
-}
-
-// Draws one claimed job and sends it on. null means the connection it was for
-// is gone, so there is nothing to report.
-async function printClaimed(
-  client: NiimbotBluetoothClient | typeof DRY_RUN,
-  jobId: string,
-  isCurrent: () => boolean,
-  preview: (entry: DryRunLabel) => void,
-): Promise<"printed" | "failed" | null> {
-  try {
-    const canvas = await fetchLabelCanvas(jobId);
-    if (!isCurrent()) return null;
-    if (client === DRY_RUN) {
-      preview({ jobId, url: canvas.toDataURL("image/png") });
-    } else {
-      await printLabel(client, canvas);
-    }
-    return "printed";
-  } catch (err) {
-    console.error("Print failed", err);
-    toast.error("Print failed. Check the printer and try again.");
-    return "failed";
-  }
-}
-
-const INERT: BridgeContextValue = {
-  support: null,
-  state: "unpaired",
-  booth: null,
-  lastBooth: null,
-  testPrinting: false,
-  dryRun: false,
-  dryRunLabels: [],
-  connectDryRun: async () => {},
-  connect: async () => {},
-  disconnect: () => {},
-  testPrint: () => {},
-  paused: false,
-  resume: () => {},
-  problem: null,
-  error: null,
-  forget: () => {},
-};
-
-const BridgeContext = createContext<BridgeContextValue>(INERT);
-
-export function useBridge(): BridgeContextValue {
-  return useContext(BridgeContext);
-}
 
 /**
  * Owns the Web Bluetooth connection above every dashboard page so App Router
@@ -188,6 +90,9 @@ export function BridgeProvider({
   const [paused, setPaused] = useState(false);
   const [problem, setProblem] = useState<BridgeProblem | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
+  // Whether the last attempt was a reconnect, so retrying it stays one.
+  const reconnectRef = useRef(false);
 
   const drop = useCallback(() => {
     generationRef.current += 1;
@@ -253,15 +158,52 @@ export function BridgeProvider({
     [],
   );
 
-  const refuse = useCallback(() => {
-    drop();
-    setDryRun(false);
-    setError(PRINTER_GONE);
-    setState("error");
-    writeLastBooth(null);
-    setLastBooth(null);
-    toast.error(PRINTER_GONE);
-  }, [drop]);
+  // The booth is let go entirely, so nothing left on screen can register a
+  // printer for it again.
+  const refuse = useCallback(
+    (reason: Refusal["reason"]) => {
+      const locationId = locationRef.current;
+      if (!locationId) return;
+      drop();
+      locationRef.current = null;
+      setBooth(null);
+      setDryRun(false);
+      setError(null);
+      setState("unpaired");
+      setRefusal({ locationId, reason });
+      writeLastBooth(null);
+      setLastBooth(null);
+      toast.error(REFUSAL_MESSAGE[reason]);
+    },
+    [drop],
+  );
+
+  // A job claimed for a connection that has since gone would otherwise sit in
+  // `sent` until it times out. Only for jobs that never started printing.
+  const abandon = useCallback(async (jobId: string, sentAt: string) => {
+    try {
+      await saveResult(jobId, "failed", sentAt);
+    } catch (err) {
+      console.error("Abandoned job could not be reported", err);
+    }
+  }, []);
+
+  // Only a successful claim comes back; anything else is dealt with here.
+  const claimNext = useCallback(
+    async (isCurrent: () => boolean, locationId: string, jobId?: string) => {
+      const claim = await tryClaim(locationId, jobId);
+      if (typeof claim === "string") {
+        if (claim === "signed-out" && isCurrent()) setProblem("signed-out");
+        return null;
+      }
+      if (claim.ok) return claim;
+      const { reason } = claim;
+      if (isCurrent() && (reason === "refused" || reason === "not-yours"))
+        refuse(reason);
+      return null;
+    },
+    [refuse],
+  );
 
   const doPrintJob = useCallback(
     async (isCurrent: () => boolean, jobId?: string) => {
@@ -269,22 +211,17 @@ export function BridgeProvider({
       const locationId = locationRef.current;
       if (!client || !locationId || pausedRef.current || !isCurrent())
         return false;
-      const claim = await tryClaim(locationId, jobId);
-      if (!isCurrent()) return false;
-      if (claim === "signed-out") setProblem("signed-out");
-      if (typeof claim === "string") return false;
-      if (!claim.ok) {
-        if (claim.reason === "refused") refuse();
+      const claim = await claimNext(isCurrent, locationId, jobId);
+      if (!claim) return false;
+      const result = isCurrent()
+        ? await printClaimed(client, claim.jobId, isCurrent, (entry) =>
+            setDryRunLabels((prev) => [entry, ...prev].slice(0, DRY_RUN_KEEP)),
+          )
+        : null;
+      if (result === null) {
+        await abandon(claim.jobId, claim.sentAt);
         return false;
       }
-      const result = await printClaimed(
-        client,
-        claim.jobId,
-        isCurrent,
-        (entry) =>
-          setDryRunLabels((prev) => [entry, ...prev].slice(0, DRY_RUN_KEEP)),
-      );
-      if (result === null) return false;
       // Whatever broke this label would break the waiting ones too.
       if (result === "failed" && isCurrent()) {
         pausedRef.current = true;
@@ -302,7 +239,7 @@ export function BridgeProvider({
       // Read again: the vendor may have pressed Resume while this was saving.
       return isCurrent() && !pausedRef.current;
     },
-    [refuse],
+    [claimNext, abandon],
   );
 
   const printJob = useCallback(
@@ -344,16 +281,19 @@ export function BridgeProvider({
     locationId: connected ? locationId : null,
     isPaired,
     onBeat: printJob,
+    onRefused: refuse,
     setProblem,
   });
 
   useJobDelivery(vendorId, connected ? locationId : null, printJob);
 
-  const connect = useCallback(
-    async (targetId: string, label: string | null = null) => {
+  const openBooth = useCallback(
+    async (targetId: string, label: string | null, reconnect: boolean) => {
       // One booth per tab: another booth must be disconnected first.
       if (connectingRef.current || state === "connected") return;
       connectingRef.current = true;
+      reconnectRef.current = reconnect;
+      setRefusal(null);
       const generation = generationRef.current;
       const isCurrent = () =>
         mountedRef.current && generationRef.current === generation;
@@ -380,14 +320,23 @@ export function BridgeProvider({
           setState("lost");
           toast.error("Printer disconnected.");
         });
-        const registration = await ensureBridgePrinter(targetId);
+        const registration = await ensureBridgePrinter(targetId, {
+          createIfMissing: !reconnect,
+        });
         if (!isCurrent()) return;
         if (!registration.success) {
+          const gone =
+            registration.error === NO_PRINTER_ERROR ||
+            registration.error === OTHER_PRINTER_ERROR;
+          if (reconnect && gone) {
+            refuse("refused");
+            return;
+          }
           drop();
           toast.error(registration.error);
           setError(registration.error);
           setState("error");
-          if (registration.error.startsWith(OTHER_PRINTER_ERROR)) {
+          if (registration.error === OTHER_PRINTER_ERROR) {
             writeLastBooth(null);
             setLastBooth(null);
           }
@@ -400,10 +349,6 @@ export function BridgeProvider({
         writeLastBooth(target);
         setLastBooth(target);
         logBridgeEvent("printer_paired").catch(() => {});
-        // Show the booth online now, not at the next 20-second beat.
-        bridgeHeartbeat(targetId, true).catch((err: unknown) => {
-          console.error("Heartbeat failed", err);
-        });
         printJob();
       } catch (err) {
         if (!isCurrent()) return;
@@ -415,8 +360,25 @@ export function BridgeProvider({
         if (generationRef.current === generation) connectingRef.current = false;
       }
     },
-    [state, drop, printJob],
+    [state, drop, printJob, refuse],
   );
+
+  const connect = useCallback(
+    (targetId: string, label: string | null = null) =>
+      openBooth(targetId, label, false),
+    [openBooth],
+  );
+
+  // A dropped or remembered booth already had its printer; only an attempt
+  // that began as a first pairing may still register one.
+  const retry = useCallback(() => {
+    const target = booth ?? lastBooth;
+    if (!target) return;
+    const reconnect = state === "error" ? reconnectRef.current : true;
+    void openBooth(target.locationId, target.label, reconnect);
+  }, [booth, lastBooth, state, openBooth]);
+
+  const dismissRefusal = useCallback(() => setRefusal(null), []);
 
   const connectDryRun = useCallback(
     async (targetId: string, label: string | null = null) => {
@@ -428,6 +390,7 @@ export function BridgeProvider({
       locationRef.current = targetId;
       setBooth({ locationId: targetId, label });
       setError(null);
+      setRefusal(null);
       setState("connecting");
       try {
         const registration = await ensureBridgePrinter(targetId);
@@ -463,6 +426,7 @@ export function BridgeProvider({
     locationRef.current = null;
     setBooth(null);
     setError(null);
+    setRefusal(null);
     setState("unpaired");
     writeLastBooth(null);
     setLastBooth(null);
@@ -527,6 +491,9 @@ export function BridgeProvider({
       problem,
       error,
       forget,
+      retry,
+      refusal,
+      dismissRefusal,
     }),
     [
       support,
@@ -545,6 +512,9 @@ export function BridgeProvider({
       problem,
       error,
       forget,
+      retry,
+      refusal,
+      dismissRefusal,
     ],
   );
 

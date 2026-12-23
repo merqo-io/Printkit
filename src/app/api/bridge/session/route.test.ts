@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
+import { NextRequest } from "next/server";
 
 const getUser = vi.fn();
 vi.mock("@/lib/supabase/server", () => ({
@@ -6,6 +7,7 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 import { GET } from "./route";
+import { updateSession } from "@/lib/supabase/middleware";
 
 describe("GET /api/bridge/session", () => {
   it.each([
@@ -17,5 +19,16 @@ describe("GET /api/bridge/session", () => {
   ])("answers for user %o and error %o", async (user, error, status) => {
     getUser.mockResolvedValue({ data: { user }, error });
     expect((await GET()).status).toBe(status);
+  });
+
+  it("is not redirected by the proxy when signed out", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://127.0.0.1:54321");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test");
+    const response = await updateSession(
+      new NextRequest("http://localhost/api/bridge/session"),
+    );
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.status).toBe(200);
+    vi.unstubAllEnvs();
   });
 });

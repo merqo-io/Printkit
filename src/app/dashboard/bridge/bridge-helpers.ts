@@ -39,6 +39,21 @@ export function writeLastBooth(booth: Booth | null): void {
   }
 }
 
+export type SessionCheck = "ok" | "signed-out" | "unknown";
+
+// Asked before the claim, heartbeat and result actions: a signed-out server
+// action can be redirected to /login, which would take the Bluetooth
+// connection with it.
+export async function checkSession(): Promise<SessionCheck> {
+  try {
+    const response = await fetch("/api/bridge/session", { cache: "no-store" });
+    if (response.status === 401) return "signed-out";
+    return response.status === 204 ? "ok" : "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
 // Repeating is safe: the action only writes while the job is still `sent` for
 // this attempt, and answers success if it already holds the result.
 export async function saveResult(
@@ -48,6 +63,8 @@ export async function saveResult(
 ): Promise<void> {
   for (let attempt = 0; ; attempt += 1) {
     try {
+      if ((await checkSession()) === "signed-out")
+        throw new Error("signed out");
       const outcome = await reportPrintResult(jobId, result, sentAt);
       if (!outcome.success) throw new Error(outcome.error);
       return;
@@ -55,16 +72,5 @@ export async function saveResult(
       if (attempt >= REPORT_RETRY_MS.length) throw err;
       await new Promise((done) => setTimeout(done, REPORT_RETRY_MS[attempt]));
     }
-  }
-}
-
-// A plain route, because a signed-out server action fails in too many ways to
-// tell apart from a dropped network.
-export async function isSignedOut(): Promise<boolean> {
-  try {
-    const response = await fetch("/api/bridge/session", { cache: "no-store" });
-    return response.status === 401;
-  } catch {
-    return false;
   }
 }
