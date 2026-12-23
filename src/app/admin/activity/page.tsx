@@ -7,7 +7,7 @@ import {
   PageHeader,
 } from "@merqo/ui";
 import { Button, Input } from "@merqo/ui/primitives";
-import { requireAdmin } from "@/lib/admin/access";
+import { adminMetadata, requireAdmin } from "@/lib/admin/access";
 import {
   ACTIVITY_PAGE_SIZE,
   listActivity,
@@ -17,7 +17,9 @@ import {
 } from "@/lib/admin/activity";
 import { ActivityPager } from "./activity-pager";
 
-export const metadata = { title: "Admin activity" };
+export function generateMetadata() {
+  return adminMetadata("Admin activity");
+}
 
 const FIELDS = [
   { name: "action", label: "Action contains", type: "text" },

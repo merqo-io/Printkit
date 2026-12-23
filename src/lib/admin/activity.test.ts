@@ -87,6 +87,15 @@ describe("listActivity", () => {
     expect(calls).toContainEqual(["range", 25, 49]);
   });
 
+  it("matches an action typed the way the table shows it", async () => {
+    await listActivity({ ...NONE, action: "Manual  reprint triggered" }, 1);
+    expect(calls).toContainEqual([
+      "ilike",
+      "action",
+      "%Manual\\_reprint\\_triggered%",
+    ]);
+  });
+
   it.each([
     [null, null],
     [{}, null],

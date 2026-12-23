@@ -2,12 +2,19 @@ import {
   JOB_EXPIRY_MS,
   VENDOR_CLOUD_CONFIRM_TIMEOUT_MS,
 } from "@/lib/job-expiry";
+import { PRINTER_CATALOG } from "@/lib/printer-catalog";
 import { printerState } from "@/lib/printers";
 import { createServiceClient } from "@/lib/supabase/server";
 import { TEST_PRINT_SOURCE_KIT } from "@/lib/test-print";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PAGE_SIZE = 1000;
+
+// Vendor-cloud printers never write last_seen_at, so they would always read as
+// offline. The virtual printer is a testing tab, offline whenever it is closed.
+const UNTRACKED_MODELS = PRINTER_CATALOG.filter(
+  (m) => m.connector === "vendor_cloud" || m.id === "virtual",
+).map((m) => m.id);
 
 // null means the read failed, which must never be shown as zero.
 export type Overview = {
@@ -52,8 +59,7 @@ async function readPrinters(service: Service, now: Date) {
     const { data, error } = await service
       .from("printers")
       .select("id, last_seen_at, catalog_id")
-      // The virtual printer is a testing tab, offline whenever it is closed.
-      .neq("catalog_id", "virtual")
+      .not("catalog_id", "in", `(${UNTRACKED_MODELS.join(",")})`)
       .order("id")
       .range(from, from + PAGE_SIZE - 1);
     if (error) throw error;

@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import type { Metadata } from "next";
 import type { User } from "@supabase/supabase-js";
 import { isPlatformAdmin } from "@/lib/platform-admin";
 import { createServerClient } from "@/lib/supabase/server";
@@ -27,4 +28,10 @@ export async function requireAdmin(): Promise<{ user: User }> {
     redirect("/mfa");
   }
   return member;
+}
+
+// A static title is sent with the 404 and would name the hidden page.
+export async function adminMetadata(title: string): Promise<Metadata> {
+  await requireAdminMember();
+  return { title };
 }

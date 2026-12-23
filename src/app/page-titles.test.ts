@@ -46,9 +46,6 @@ const PAGES: [string, () => Promise<MetadataModule>, string][] = [
     () => import("./dev/ui-states/error/page"),
     "Error page preview",
   ],
-  ["/admin", () => import("./admin/page"), "Admin overview"],
-  ["/admin/activity", () => import("./admin/activity/page"), "Admin activity"],
-  ["/mfa", () => import("./mfa/page"), "Two-step sign-in"],
   ["/about", () => import("./about/page"), "About"],
   ["/login", () => import("./login/layout"), "Sign in"],
   [

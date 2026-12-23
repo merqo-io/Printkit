@@ -37,10 +37,12 @@ vi.mock("next/navigation", () => ({
 }));
 
 import AdminLayout from "./layout";
-import OverviewPage from "./page";
-import ActivityPage from "./activity/page";
+import OverviewPage, { generateMetadata as overviewTitle } from "./page";
+import ActivityPage, {
+  generateMetadata as activityTitle,
+} from "./activity/page";
 import MfaLayout from "../mfa/layout";
-import MfaPage from "../mfa/page";
+import MfaPage, { generateMetadata as mfaTitle } from "../mfa/page";
 
 // Each entry point is called on its own, so a page leaning on its layout fails.
 const ADMIN_ENTRIES: [string, () => Promise<unknown>][] = [
@@ -54,6 +56,12 @@ const ADMIN_ENTRIES: [string, () => Promise<unknown>][] = [
 const MFA_ENTRIES: [string, () => Promise<unknown>][] = [
   ["mfa layout", () => MfaLayout({ children: null })],
   ["/mfa", () => MfaPage()],
+];
+
+const TITLES: [string, () => Promise<{ title?: unknown }>][] = [
+  ["Admin overview", overviewTitle],
+  ["Admin activity", activityTitle],
+  ["Two-step sign-in", mfaTitle],
 ];
 
 const aal = (currentLevel: string) => ({
@@ -115,6 +123,17 @@ describe.each([...ADMIN_ENTRIES, ...MFA_ENTRIES])("%s", (_name, enter) => {
     arrange();
     await expect(enter()).rejects.toThrow("404");
     expect(reads).not.toHaveBeenCalled();
+  });
+});
+
+describe.each(TITLES)("the %s title", (title, generate) => {
+  it.each(DENIED)("is not given to %s", async (_case, arrange) => {
+    arrange();
+    await expect(generate()).rejects.toThrow("404");
+  });
+
+  it("is the page title for an admin", async () => {
+    expect((await generate()).title).toBe(title);
   });
 });
 

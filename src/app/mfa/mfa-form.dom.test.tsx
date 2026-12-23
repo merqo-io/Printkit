@@ -7,23 +7,30 @@ type FormProps = {
   onEnrol: () => Promise<unknown>;
   onVerify: (code: string, context: { factorId?: string }) => unknown;
   mapError: (raw: string) => string;
+  onCancel: () => Promise<string | void>;
 };
 
-const { mfa, replace, refresh, props } = vi.hoisted(() => ({
-  mfa: {
-    unenroll: vi.fn(),
-    enroll: vi.fn(),
-    challengeAndVerify: vi.fn(),
-  },
-  replace: vi.fn(),
-  refresh: vi.fn(),
-  props: {} as { current?: unknown },
-}));
+const { mfa, replace, refresh, props, signOutAction, rethrow } = vi.hoisted(
+  () => ({
+    mfa: {
+      unenroll: vi.fn(),
+      enroll: vi.fn(),
+      challengeAndVerify: vi.fn(),
+    },
+    replace: vi.fn(),
+    refresh: vi.fn(),
+    props: {} as { current?: unknown },
+    signOutAction: vi.fn(),
+    rethrow: vi.fn(),
+  }),
+);
+vi.mock("@/app/actions/auth", () => ({ signOutAction }));
 vi.mock("@/lib/supabase/client", () => ({
   createClient: () => ({ auth: { mfa } }),
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace, refresh }),
+  unstable_rethrow: rethrow,
 }));
 vi.mock("@merqo/ui", () => ({
   navigatingAway: vi.fn(),
@@ -79,6 +86,23 @@ describe("MfaForm", () => {
       code: "123456",
     });
     expect(replace).toHaveBeenCalledWith("/admin");
+  });
+
+  it("offers a way out that signs out", async () => {
+    await mount("f1").onCancel();
+    expect(signOutAction).toHaveBeenCalled();
+  });
+
+  it("explains a failed sign-out but lets the redirect through", async () => {
+    signOutAction.mockRejectedValue(new Error("offline"));
+    const form = mount(null);
+    expect(form.mapError((await form.onCancel()) as string)).toBe(
+      "Could not sign out. Try again.",
+    );
+    rethrow.mockImplementationOnce((error: unknown) => {
+      throw error;
+    });
+    await expect(form.onCancel()).rejects.toThrow("offline");
   });
 
   it("stays put on a bad code, a thrown call or no factor", async () => {

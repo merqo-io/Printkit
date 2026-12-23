@@ -24,7 +24,11 @@ describe("admin overview", () => {
     render(await AdminOverviewPage());
     expect(screen.getByText("Nothing needs attention.")).toBeInTheDocument();
     expect(screen.getByText("12")).toBeInTheDocument();
-    expect(screen.getByText("Right now, of 5 set up")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Right now, of 5 that report status. Feie and virtual printers are not counted.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("lists only the checks with something in them", async () => {

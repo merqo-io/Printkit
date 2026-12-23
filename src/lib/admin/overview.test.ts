@@ -7,6 +7,7 @@ const { createServiceClient } = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/supabase/server", () => ({ createServiceClient }));
 
+import { PRINTER_CATALOG } from "@/lib/printer-catalog";
 import { getOverview } from "./overview";
 
 const NOW = new Date("2026-12-23T12:00:00Z");
@@ -73,6 +74,22 @@ describe("getOverview", () => {
     for (const q of jobs) {
       expect(q.calls).toContainEqual(["neq", "source_kit", "printkit-test"]);
     }
+  });
+
+  it("counts only printers that report their status", async () => {
+    createServiceClient.mockResolvedValue(
+      client(() => ({ count: 0, data: [], error: null })),
+    );
+    await getOverview(NOW);
+    const read = queries.find((q) => q.table === "printers")!;
+    const [, column, operator, list] = read.calls.find(([m]) => m === "not")!;
+    expect([column, operator]).toEqual(["catalog_id", "in"]);
+    const excluded = String(list).slice(1, -1).split(",");
+    const feie = PRINTER_CATALOG.filter((m) => m.connector === "vendor_cloud");
+    expect(feie.length).toBeGreaterThan(0);
+    expect(excluded.sort()).toEqual(
+      [...feie.map((m) => m.id), "virtual"].sort(),
+    );
   });
 
   it("reads printers page by page", async () => {

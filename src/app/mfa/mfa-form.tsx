@@ -1,7 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { MfaForm as SharedMfaForm, navigatingAway } from "@merqo/ui";
+import { signOutAction } from "@/app/actions/auth";
 import { createClient } from "@/lib/supabase/client";
 
 type Props = {
@@ -15,7 +16,10 @@ const ENROL_FAILED = "mfa:enrol-failed";
 const NO_FACTOR = "mfa:no-factor";
 const VERIFY_FAILED = "mfa:verify-failed";
 
+const SIGN_OUT_FAILED = "mfa:sign-out-failed";
+
 const COPY: Record<string, string> = {
+  [SIGN_OUT_FAILED]: "Could not sign out. Try again.",
   [ENROL_FAILED]: "Could not start setup. Try again.",
   [NO_FACTOR]: "Enter the 6-digit code from your authenticator app.",
   [VERIFY_FAILED]:
@@ -68,11 +72,22 @@ export function MfaForm({ verifiedFactorId, staleFactorIds }: Props) {
     await navigatingAway();
   }
 
+  // The way out for a wrong account or a lost phone.
+  async function onCancel() {
+    try {
+      await signOutAction();
+    } catch (error) {
+      unstable_rethrow(error);
+      return SIGN_OUT_FAILED;
+    }
+  }
+
   return (
     <SharedMfaForm
       hasFactor={verifiedFactorId !== null}
       onEnrol={onEnrol}
       onVerify={onVerify}
+      onCancel={onCancel}
       mapError={mapError}
     />
   );

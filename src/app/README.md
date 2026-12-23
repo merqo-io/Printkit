@@ -63,7 +63,7 @@ Sheet UI lives inside `@merqo/ui`'s `DashboardNav`, not a page route);
 `dashboard/layout.tsx` calls `actions/auth.ts`'s `signOutAction` and renders
 `@merqo/ui`'s `LegalFooterLinks` (linking to `legal/terms`/`legal/privacy`)
 below `<main>`. The footer link lives in the dashboard shell; the public landing
-at `/` carries the shared `SiteFooter`. No `admin/` directory exists yet.
+at `/` carries the shared `SiteFooter`.
 
 ## Parent
 

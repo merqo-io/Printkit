@@ -1,8 +1,10 @@
 import { EmptyState, PageHeader, StatTile } from "@merqo/ui";
-import { requireAdmin } from "@/lib/admin/access";
+import { adminMetadata, requireAdmin } from "@/lib/admin/access";
 import { getOverview } from "@/lib/admin/overview";
 
-export const metadata = { title: "Admin overview" };
+export function generateMetadata() {
+  return adminMetadata("Admin overview");
+}
 
 const NOT_LOADED = "Could not load. Reload to try again.";
 
@@ -83,7 +85,7 @@ export default async function AdminOverviewPage() {
           <Figure
             label="Printers offline"
             count={printers?.offline ?? null}
-            caption={`Right now, of ${printers?.total ?? 0} set up`}
+            caption={`Right now, of ${printers?.total ?? 0} that report status. Feie and virtual printers are not counted.`}
           />
         </div>
       </section>

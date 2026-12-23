@@ -70,7 +70,9 @@ export async function listActivity(
         count: "exact",
       });
     if (action) {
-      query = query.ilike("action", `%${action.replace(/[\\%_]/g, "\\$&")}%`);
+      // The table shows "a_b" as "A b", so staff type it with spaces.
+      const raw = action.replace(/\s+/g, "_");
+      query = query.ilike("action", `%${raw.replace(/[\\%_]/g, "\\$&")}%`);
     }
     const start = sgMidnight(from);
     if (start) query = query.gte("created_at", start.toISOString());

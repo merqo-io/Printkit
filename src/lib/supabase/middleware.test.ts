@@ -46,6 +46,25 @@ describe("updateSession", () => {
     },
   );
 
+  it("returns a refreshed cookie on a staff path", async () => {
+    createServerClient.mockImplementation((_url, _key, { cookies }) => ({
+      auth: {
+        getUser: vi.fn().mockImplementation(async () => {
+          cookies.setAll([
+            { name: "sb-x-auth-token", value: "fresh", options: {} },
+          ]);
+          return { data: { user: { id: "u1" } } };
+        }),
+      },
+    }));
+
+    const response = await updateSession(
+      new NextRequest("https://printkit.merqo.io/admin"),
+    );
+
+    expect(response.cookies.get("sb-x-auth-token")?.value).toBe("fresh");
+  });
+
   it("allows an authenticated user through on a protected path", async () => {
     const request = new NextRequest("https://printkit.merqo.io/dashboard");
 
