@@ -8,7 +8,7 @@ const claimCloudPollJobMock = vi.fn();
 vi.mock("@/lib/connectors/cloud-poll/service", () => ({
   resolveDevice: (...args: unknown[]) => resolveDeviceMock(...args),
   renderJobPng: (...args: unknown[]) => renderJobPngMock(...args),
-  logDeviceEvent: (...args: unknown[]) => logDeviceEventMock(...args),
+  logDeviceEventOnce: (...args: unknown[]) => logDeviceEventMock(...args),
   readCloudPollJob: (...args: unknown[]) => readCloudPollJobMock(...args),
   claimCloudPollJob: (...args: unknown[]) => claimCloudPollJobMock(...args),
 }));
@@ -383,5 +383,48 @@ describe("rate limit", () => {
     resolveDeviceMock.mockResolvedValue(null);
     const response = await POST(pollRequest(), context);
     expect(response.status).toBe(401);
+  });
+});
+
+describe("cloudprnt failed authentication throttle", () => {
+  const request = () => {
+    const r = pollRequest();
+    r.headers.set("x-real-ip", "203.0.113.9");
+    return r;
+  };
+  const deviceContext = {
+    params: Promise.resolve({ token: "a".repeat(43) }),
+  };
+  const ipHits = () =>
+    rpcMock.mock.calls.filter((c) =>
+      String((c[1] as { p_key: string }).p_key).startsWith("cloudprnt-fail:"),
+    );
+  const limiter = (result: { data: boolean | null; error: unknown }) =>
+    rpcMock.mockImplementation((_fn: string, args: { p_key: string }) =>
+      Promise.resolve(
+        args.p_key.startsWith("cloudprnt-fail:")
+          ? result
+          : { data: true, error: null },
+      ),
+    );
+
+  it("answers 429 once an IP has too many unknown tokens", async () => {
+    resolveDeviceMock.mockResolvedValue(null);
+    limiter({ data: false, error: null });
+    expect((await POST(request(), deviceContext)).status).toBe(429);
+    expect(ipHits()).toHaveLength(1);
+  });
+
+  it("never counts a valid printer", async () => {
+    limiter({ data: false, error: null });
+    expect((await POST(request(), deviceContext)).status).toBe(200);
+    expect(ipHits()).toHaveLength(0);
+  });
+
+  it("still answers 401 when the limiter is down", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    resolveDeviceMock.mockResolvedValue(null);
+    limiter({ data: null, error: { message: "down" } });
+    expect((await POST(request(), deviceContext)).status).toBe(401);
   });
 });

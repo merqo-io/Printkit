@@ -173,12 +173,16 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
 - `test-print-payload.ts` - `buildTestPrintPayload`: the payload of a dashboard test label. With a valid saved design for the booth it carries `_printkit_sticker_template` plus a sample order (#001, Alex, Kopi, booth name), so `renderSnapshotLabel` draws the design exactly like a live order; otherwise the plain "#TEST" payload. It returns `{ payload, designIgnored }`: the snapshot is the raw saved JSON (as `create_label_batch` freezes it, not the Zod copy), and `designIgnored` is true when a saved design could not be read or no longer validates, so the designer can say the default label was printed. Feie (`vendor_cloud`) printers ignore the snapshot and print the standard label.
 - `test-print.ts` - `TEST_PRINT_SOURCE_KIT` / `isTestPrint`: the `source_kit` of dashboard test labels; `notifyKitPrintStatus` returns early for it. `test-print.test.ts` pins the value, which `scripts/create-kit-key-input.mjs` hardcodes as a reserved kit slug.
 - `kit-callback.ts` — `notifyKitPrintStatus(kitSlug, sourceRef, status)`:
-  fire-and-forget outbound callback on job status change, kit-agnostic —
+  outbound callback on job status change, kit-agnostic —
   looks the calling kit's `callback_url`/`callback_secret` up from
   `kit_api_keys` (`0006_kit_api_keys_callback.sql`) instead of assuming
   QKit via env vars, and no-ops silently if either is unset (not every
   calling kit needs a callback). Never throws; every failure (lookup error,
   missing config, network error, non-2xx) is swallowed after a log line.
+  A network error, timeout, 429 or 5xx is retried twice (after 0.5 s and 2 s,
+  and no attempt starts past 10 s); any other 4xx is not. Re-sending is safe
+  because the receiver is idempotent per `attempt_at`. A repeated request for
+  an existing single-label or batch order replays a terminal outcome.
   The secret is sent only to an `https:` URL with no embedded credentials;
   any other stored address is skipped and logged.
   The body names the job `source_ref`; `order_id` carries the same value
@@ -251,14 +255,27 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
 - `job-dispatch.ts` — `claimJob`/`sweepLocation`/`dispatchJob`: the job
   lifecycle beyond creation. `claimJob` wraps the `claim_job` SQL function,
   the only path from `queued` to `sent`. `sweepLocation` is the lazy,
-  idempotent timeout pass (expiry and unconfirmed sends) run at the start of
-  every pull and status read instead of a cron. `dispatchJob` pushes to the
+  idempotent pass run at the start of every pull and status read instead of a
+  cron: it expires unclaimed jobs, settles unconfirmed sends and, for
+  `vendor_cloud`, sends queued jobs older than 60 s whose dispatch was lost
+  (oldest first, 10 per pass, skipped while something was sent in the last
+  30 s; after the response unless a dispatch is doing the sweep). The maker is
+  asked about the 10 longest-waiting sent jobs, and one it was not asked about
+  is failed only after an hour. `dispatchJobs` sends several jobs one after
+  another in label order with one sweep per booth. `dispatchJob` pushes to the
   maker's cloud for `vendor_cloud` printers and is a no-op for the pull
   connectors, which wait for the device to ask. `sweepUnroutedJobs(vendorId)`
   fails queued jobs with no booth once they pass `JOB_EXPIRY_MS` (reason
   `unrouted`, kit callback fired through the normal status path); it never
   throws and runs from job creation, the Overview's unrouted count and the
   History page. `sweepVendorJobs` adds `sweepLocation` for each active booth.
+- `after-response.ts` — `runAfterResponse(label, task)`: runs work through
+  Next's `after()` so a serverless host does not freeze it once the response
+  is sent; outside a request scope the task starts straight away. Every
+  callback and dispatch that the response does not wait for goes through it.
+- `queue-order.ts` — `compareQueueOrder`: the order `claim_job` hands jobs out
+  in (requeued or created time, creation time, label number, id), comparing
+  timestamps as text to keep microseconds.
 - `brand-icon.tsx` — `brandIcon(size)` + `BRAND_INK`/`BRAND_PAPER`/`BRAND_MAGENTA`: the
   PrintKit "P" mark (paper letter on ink, magenta dot) as a `ReactElement` for
   `ImageResponse`-generated icons (favicon, apple-touch). Hex literals, not
@@ -268,7 +285,7 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   time if unset, instead of silently reading `undefined`.
 - `location-printer-summaries.ts` — reads active locations and batches minimal printer summaries, scoped by vendor and location IDs, for overview and printers pages.
 - `bluetooth-support.ts`: `getBluetoothSupport(nav, ua)`: `supported`, `ios` (iPhone, iPad including the Mac-UA iPad, Chrome for iOS), `unsupported-browser` or `insecure-context`, for the Bridge page.
-- `rate-limit.ts`: `clientIp(headers)` picks `x-vercel-forwarded-for`, then `x-real-ip`, then the LAST `x-forwarded-for` hop (the first is client-spoofable) and returns null when none is set. `rateLimit(supabase, key, limit, windowSeconds)` runs the `check_rate_limit` RPC and fails open; `rateLimitStrict` is the same but fails closed (used for pairing). `tooManyRequests()` builds the 429 with `Retry-After: 60`; `enforceIpLimit` (pre-auth, `kit-ip`/`agent-ip` buckets, skipped when no IP) and `enforceKitLimit` (post-auth, `kit:<slug>`) wrap it for routes. Limits per 60 seconds: pairing 10 per IP (shared `pair:noip` bucket when no IP), CloudPRNT 120 per token, kit routes 300 per IP and 600 per kit, agent routes 240 per IP.
+- `rate-limit.ts`: `clientIp(headers)` picks `x-vercel-forwarded-for`, then `x-real-ip`, then the LAST `x-forwarded-for` hop (the first is client-spoofable) and returns null when none is set. `rateLimit(supabase, key, limit, windowSeconds)` runs the `check_rate_limit` RPC and fails open; `rateLimitStrict` is the same but fails closed (used for pairing). `tooManyRequests()` builds the 429 with `Retry-After: 60`; `throttleAuthFailure` counts only failed authentication per IP (`cloudprnt-fail`/`feie-fail`, 30 per minute) and fails open. `enforceIpLimit` (pre-auth, `kit-ip`/`agent-ip` buckets, skipped when no IP) and `enforceKitLimit` (post-auth, `kit:<slug>`) wrap it for routes. Limits per 60 seconds: pairing 10 per IP (shared `pair:noip` bucket when no IP), CloudPRNT 120 per token, kit routes 300 per IP and 600 per kit, agent routes 240 per IP.
 
 ## Connectivity
 

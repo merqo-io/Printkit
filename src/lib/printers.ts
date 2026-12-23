@@ -1,6 +1,7 @@
 import { createServiceClient } from "@/lib/supabase/server";
 import { catalogName, getCatalogEntry } from "@/lib/printer-catalog";
 import { JOB_EXPIRY_MS } from "@/lib/job-expiry";
+import { compareQueueOrder } from "@/lib/queue-order";
 import type { Database } from "@/lib/types";
 import { PRINTER_COLUMNS } from "@/lib/columns";
 
@@ -174,6 +175,7 @@ export async function peekClaimableJob(locationId: string): Promise<{
     query()
       .gt("requeued_at", cutoff)
       .order("requeued_at", { ascending: true })
+      .order("created_at", { ascending: true })
       .order("id", { ascending: true })
       .limit(1),
   ]);
@@ -185,12 +187,7 @@ export async function peekClaimableJob(locationId: string): Promise<{
     return null;
   }
   const candidates = [...(fresh.data ?? []), ...(requeued.data ?? [])];
-  candidates.sort((a, b) => {
-    const delta =
-      Date.parse(a.requeued_at ?? a.created_at) -
-      Date.parse(b.requeued_at ?? b.created_at);
-    return delta || a.id.localeCompare(b.id);
-  });
+  candidates.sort(compareQueueOrder);
   return candidates[0] ?? null;
 }
 

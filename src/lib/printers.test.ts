@@ -334,3 +334,30 @@ describe("getPrinterByTokenHash", () => {
     );
   });
 });
+
+describe("peekClaimableJob requeued order", () => {
+  it("orders requeued jobs by requeued_at, then created_at, then id", async () => {
+    const columns: string[] = [];
+    selectMock.mockImplementation(() => {
+      let requeued = true;
+      const chain = {
+        eq: () => chain,
+        is: () => {
+          requeued = false;
+          return chain;
+        },
+        gt: () => chain,
+        order: (column: string) => {
+          if (requeued) columns.push(column);
+          return chain;
+        },
+        limit: () => Promise.resolve({ data: [], error: null }),
+      };
+      return chain;
+    });
+
+    await peekClaimableJob("loc-1");
+
+    expect(columns).toEqual(["requeued_at", "created_at", "id"]);
+  });
+});

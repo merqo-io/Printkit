@@ -11,12 +11,21 @@ import {
   CONFIRM_TIMEOUT_MS,
   VENDOR_CLOUD_CONFIRM_TIMEOUT_MS,
 } from "@/lib/job-expiry";
+import { runAfterResponse } from "@/lib/after-response";
+import { compareQueueOrder } from "@/lib/queue-order";
 import type { Database, Json } from "@/lib/types";
 
 export type ClaimedJob = Database["printkit"]["Tables"]["print_jobs"]["Row"];
 
 const RECONCILE_AFTER_MS = 60_000;
 const RECONCILE_LIMIT = 10;
+// A sent job the maker was never asked about is still failed by this age.
+const UNASKED_SENT_MAX_MS = 3_600_000;
+// A queued vendor_cloud job this old has lost its dispatch.
+const STRANDED_AFTER_MS = 60_000;
+const STRANDED_LIMIT = 10;
+// A send this recent means another sender is still working through the queue.
+const ACTIVE_SENDER_MS = 30_000;
 
 /**
  * The only path from 'queued' to 'sent'. The SQL function holds the row
@@ -75,18 +84,19 @@ async function expireIfStale(
   }
 }
 
-function shouldReconcile(
+/** Whether the maker was asked, and if so whether it had a final answer. */
+async function askMaker(
   row: SweepRow,
-  printer: PrinterRow | null,
-  age: number,
-  budget: number,
-): boolean {
-  return (
-    printer?.connector === "vendor_cloud" &&
-    row.driver_ref !== null &&
-    age > RECONCILE_AFTER_MS &&
-    budget > 0
-  );
+  printer: PrinterRow,
+): Promise<"settled" | "pending" | "unasked"> {
+  try {
+    return (await reconcileVendorCloudJob(row, printer))
+      ? "settled"
+      : "pending";
+  } catch (err) {
+    console.error("sweepLocation: maker query failed", err);
+    return "unasked";
+  }
 }
 
 /**
@@ -104,15 +114,19 @@ async function resolveSentJob(
 ): Promise<boolean> {
   if (!row.sent_at) return false;
   const age = now - new Date(row.sent_at).getTime();
+  const makerKnows =
+    printer?.connector === "vendor_cloud" && row.driver_ref !== null;
+  const ask = makerKnows && budget > 0 && age > RECONCILE_AFTER_MS;
 
-  const reconcile =
-    shouldReconcile(row, printer, age, budget) && printer !== null;
-  if (reconcile && printer) {
-    const terminal = await reconcileVendorCloudJob(row, printer);
-    if (terminal) return true;
-  }
+  const answer = ask && printer ? await askMaker(row, printer) : "unasked";
+  if (answer === "settled") return true;
 
-  if (age > confirmTimeoutFor(printer)) {
+  // The maker may have printed a job nobody has asked it about yet.
+  const limit =
+    makerKnows && answer === "unasked"
+      ? UNASKED_SENT_MAX_MS
+      : confirmTimeoutFor(printer);
+  if (age > limit) {
     await updatePrintJobStatus(
       row.id,
       "failed",
@@ -122,7 +136,7 @@ async function resolveSentJob(
       { locationId, expectedStatus: "sent", sentAt: row.sent_at },
     );
   }
-  return reconcile;
+  return ask;
 }
 
 async function readSweepRows(locationId: string): Promise<SweepRow[] | null> {
@@ -156,12 +170,68 @@ async function readSweepRows(locationId: string): Promise<SweepRow[] | null> {
   return rows;
 }
 
+function strandedRows(rows: SweepRow[], now: number): SweepRow[] {
+  const senderActive = rows.some(
+    (r) =>
+      r.status === "sent" &&
+      r.sent_at !== null &&
+      now - new Date(r.sent_at).getTime() < ACTIVE_SENDER_MS,
+  );
+  if (senderActive) return [];
+  return rows
+    .filter((r) => {
+      if (r.status !== "queued") return false;
+      const age = now - new Date(r.requeued_at ?? r.created_at).getTime();
+      return age > STRANDED_AFTER_MS && age <= JOB_EXPIRY_MS;
+    })
+    .sort(compareQueueOrder)
+    .slice(0, STRANDED_LIMIT);
+}
+
+async function claimAndSend(
+  locationId: string,
+  jobId: string,
+  printer: PrinterRow,
+): Promise<void> {
+  const claimed = await claimJob(locationId, jobId);
+  if (!claimed) return;
+
+  await sendVendorCloudJob(
+    {
+      id: claimed.id,
+      payload: claimed.payload as Json,
+      sent_at: claimed.sent_at,
+    },
+    printer,
+  );
+}
+
+// Calls claimAndSend, never dispatchJob: dispatchJob sweeps.
+async function sendStranded(
+  locationId: string,
+  rows: SweepRow[],
+  printer: PrinterRow,
+): Promise<void> {
+  for (const row of rows) {
+    try {
+      await claimAndSend(locationId, row.id, printer);
+    } catch (err) {
+      console.error("sweepLocation: stranded send failed", err);
+    }
+  }
+}
+
 /**
- * Idempotent timeout pass for one location, run at the start of every pull,
- * status read and push dispatch. There is no scheduler: a location nobody
- * asks about has no jobs waiting on anything either.
+ * Idempotent pass for one location, run at the start of every pull, status
+ * read and push dispatch: times out jobs, and sends vendor_cloud jobs whose
+ * dispatch was lost. There is no scheduler: a location nobody asks about has
+ * no jobs waiting on anything either. The sends run after the response unless
+ * `sendNow` is set, which a dispatch uses to keep older jobs ahead of its own.
  */
-export async function sweepLocation(locationId: string): Promise<void> {
+export async function sweepLocation(
+  locationId: string,
+  { sendNow = false }: { sendNow?: boolean } = {},
+): Promise<void> {
   const rows = await readSweepRows(locationId);
   if (!rows || rows.length === 0) return;
 
@@ -170,12 +240,14 @@ export async function sweepLocation(locationId: string): Promise<void> {
   let budget = RECONCILE_LIMIT;
 
   for (const row of rows) {
-    if (row.status === "queued") {
-      await expireIfStale(row, now, locationId);
-      continue;
-    }
-    if (row.status !== "sent") continue;
+    if (row.status === "queued") await expireIfStale(row, now, locationId);
+  }
 
+  // Rows arrive in id order; the longest-waiting get the maker queries.
+  const sent = rows
+    .filter((r) => r.status === "sent")
+    .sort((a, b) => Date.parse(a.sent_at ?? "") - Date.parse(b.sent_at ?? ""));
+  for (const row of sent) {
     const spent = await resolveSentJob(row, printer, {
       now,
       budget,
@@ -183,6 +255,13 @@ export async function sweepLocation(locationId: string): Promise<void> {
     });
     if (spent) budget -= 1;
   }
+
+  if (printer?.connector !== "vendor_cloud") return;
+  const stranded = strandedRows(rows, now);
+  if (stranded.length === 0) return;
+  const send = () => sendStranded(locationId, stranded, printer);
+  if (sendNow) await send();
+  else runAfterResponse("sweepLocation: stranded send", send);
 }
 
 /**
@@ -237,9 +316,13 @@ export async function sweepVendorJobs(vendorId: string): Promise<void> {
 /**
  * Push connectors send after an atomic claim; pull connectors wait for the
  * device. Callers catch dispatch failures separately from successful creation
- * or requeue, so delivery outages do not change those primary results.
+ * or requeue, so delivery outages do not change those primary results. A
+ * location in `swept` is not swept again.
  */
-export async function dispatchJob(jobId: string): Promise<void> {
+export async function dispatchJob(
+  jobId: string,
+  swept: Set<string> = new Set(),
+): Promise<void> {
   const supabase = await createServiceClient();
   const { data: job, error } = await supabase
     .from("print_jobs")
@@ -253,17 +336,41 @@ export async function dispatchJob(jobId: string): Promise<void> {
   if (!printer) return;
   if (printer.connector !== "vendor_cloud") return;
 
-  await sweepLocation(job.location_id);
+  if (!swept.has(job.location_id)) {
+    swept.add(job.location_id);
+    await sweepLocation(job.location_id, { sendNow: true });
+  }
 
-  const claimed = await claimJob(job.location_id, job.id);
-  if (!claimed) return;
+  await claimAndSend(job.location_id, job.id, printer);
+}
 
-  await sendVendorCloudJob(
-    {
-      id: claimed.id,
-      payload: claimed.payload as Json,
-      sent_at: claimed.sent_at,
-    },
-    printer,
-  );
+async function inQueueOrder(jobIds: string[]): Promise<string[]> {
+  if (jobIds.length < 2) return jobIds;
+  try {
+    const supabase = await createServiceClient();
+    const { data, error } = await supabase
+      .from("print_jobs")
+      .select("id, created_at, requeued_at, source_ref")
+      .in("id", jobIds);
+    if (error || data?.length !== jobIds.length) return jobIds;
+    return [...data].sort(compareQueueOrder).map((row) => row.id);
+  } catch (err) {
+    console.error("dispatchJobs: order lookup failed", err);
+    return jobIds;
+  }
+}
+
+/**
+ * Sends several jobs one after another in label order, since a maker prints in
+ * the order it receives them. One failure does not stop the rest.
+ */
+export async function dispatchJobs(jobIds: string[]): Promise<void> {
+  const swept = new Set<string>();
+  for (const id of await inQueueOrder(jobIds)) {
+    try {
+      await dispatchJob(id, swept);
+    } catch (err) {
+      console.error("dispatchJob failed", id, err);
+    }
+  }
 }

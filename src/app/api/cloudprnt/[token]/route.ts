@@ -3,7 +3,7 @@ import { RequestBodyError } from "@/lib/bounded-json";
 import {
   resolveDevice,
   renderJobPng,
-  logDeviceEvent,
+  logDeviceEventOnce,
   readCloudPollJob,
   claimCloudPollJob,
 } from "@/lib/connectors/cloud-poll/service";
@@ -25,6 +25,7 @@ import {
   rateLimit,
   CLOUDPRNT_LIMIT,
   RATE_WINDOW_SECONDS,
+  throttleAuthFailure,
 } from "@/lib/rate-limit";
 import { createServiceClient } from "@/lib/supabase/server";
 
@@ -58,16 +59,21 @@ async function withinLimit(context: RouteContext): Promise<boolean> {
  * printer names its driver, and the location gets its lazy sweep before any
  * work happens.
  */
-async function openDevice(context: RouteContext): Promise<Device | Response> {
+async function openDevice(
+  request: Request,
+  context: RouteContext,
+): Promise<Device | Response> {
+  const rejected = async () =>
+    (await throttleAuthFailure(request, "cloudprnt-fail")) ?? unauthorized();
   const token = deviceTokenSchema.safeParse((await context.params).token);
-  if (!token.success) return unauthorized();
+  if (!token.success) return rejected();
   let printer: PrinterRow | null;
   try {
     printer = await resolveDevice(token.data);
   } catch {
     return unavailable();
   }
-  if (!printer) return unauthorized();
+  if (!printer) return rejected();
 
   const driver = getCloudPollDriver(printer.driver);
   if (!driver) {
@@ -82,8 +88,8 @@ async function openDevice(context: RouteContext): Promise<Device | Response> {
 
 /**
  * Binds the first device that presents this token, then refuses any other
- * hardware using it. A vendor who replaces the printer clears the binding
- * from the printer's own settings.
+ * hardware using it. A vendor who replaces the printer makes a new address,
+ * which clears the binding.
  */
 async function deviceMatches(
   printer: PrinterRow,
@@ -96,7 +102,7 @@ async function deviceMatches(
   }
   if (printer.device_ref === deviceRef) return true;
 
-  await logDeviceEvent(printer, "cloudprnt_mac_mismatch", {
+  await logDeviceEventOnce(printer, "cloudprnt_mac_mismatch", {
     bound: printer.device_ref,
     presented: deviceRef,
   });
@@ -105,7 +111,7 @@ async function deviceMatches(
 
 export async function POST(request: Request, context: RouteContext) {
   if (!(await withinLimit(context))) return tooMany();
-  const device = await openDevice(context);
+  const device = await openDevice(request, context);
   if (device instanceof Response) return device;
 
   let poll;
@@ -132,7 +138,7 @@ export async function POST(request: Request, context: RouteContext) {
 
 export async function GET(request: Request, context: RouteContext) {
   if (!(await withinLimit(context))) return tooMany();
-  const device = await openDevice(context);
+  const device = await openDevice(request, context);
   if (device instanceof Response) return device;
 
   const token = deviceTokenSchema.safeParse(
@@ -171,7 +177,7 @@ export async function GET(request: Request, context: RouteContext) {
 
 export async function DELETE(request: Request, context: RouteContext) {
   if (!(await withinLimit(context))) return tooMany();
-  const device = await openDevice(context);
+  const device = await openDevice(request, context);
   if (device instanceof Response) return device;
 
   const confirmation = device.driver.parseConfirmation(request);

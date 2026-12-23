@@ -12,6 +12,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Labels and callbacks are no longer lost when the server freezes after a response, and kit callbacks are retried.
+- Batches, receipts and rerouted orders print in label order, and the API answers without waiting for the printer maker.
+- Waiting 4G printer jobs whose send was lost are sent again; a slow printer's late "printed" report now corrects a timed-out job.
+- Replacing a Star CloudPRNT printer works after making a new address.
 - Raspberry Pi agent: it now connects to the printer before asking for a job, so a printer that is off no longer claims and fails every label or shows as online.
 - Raspberry Pi agent: the label download and the result report are retried, so one network fault no longer fails a job or leads to a duplicate reprint. A report that never gets through is logged and never turned into "failed".
 - A database error while checking a device token, or while reading a job for the Pi agent, now answers 503 (also on the CloudPRNT route) instead of 401 or 404. The agent treats 401 as unpaired only after at least five in a row over two minutes, then exits with code 78, which systemd does not restart.
