@@ -16,6 +16,10 @@ const m = vi.hoisted(() => ({
   refresh: vi.fn(),
   error: vi.fn(),
   success: vi.fn(),
+  forget: vi.fn(),
+}));
+vi.mock("../bridge/bridge-provider", () => ({
+  useBridge: () => ({ forget: m.forget }),
 }));
 vi.mock("./actions", () => ({
   removePrinter: m.remove,
@@ -76,6 +80,7 @@ it("removes the printer and refreshes the list", async () => {
   );
   await waitFor(() => expect(m.refresh).toHaveBeenCalled());
   expect(m.remove).toHaveBeenCalledWith("loc-1");
+  expect(m.forget).toHaveBeenCalledWith("loc-1");
 });
 
 it("sends the vendor to the picker after changing printer", async () => {

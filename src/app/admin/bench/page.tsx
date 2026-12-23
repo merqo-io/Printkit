@@ -1,0 +1,52 @@
+import { EmptyState, PageHeader } from "@merqo/ui";
+import { Button } from "@merqo/ui/primitives";
+import { adminMetadata, requireAdmin } from "@/lib/admin/access";
+import {
+  BENCH_LABEL_MAX,
+  listBenchBooths,
+  type BenchListResult,
+} from "@/lib/admin/bench";
+import { BoothRow, CreateBoothForm } from "./bench-booths";
+
+export function generateMetadata() {
+  return adminMetadata("Admin bench booths");
+}
+
+function Booths({ result }: { result: BenchListResult }) {
+  if (result.status === "failed") {
+    return (
+      <EmptyState
+        role="alert"
+        title="Could not load bench booths."
+        actions={
+          <Button asChild variant="outline" className="min-h-11">
+            <a href="/admin/bench">Try again</a>
+          </Button>
+        }
+      />
+    );
+  }
+  if (result.booths.length === 0) {
+    return <EmptyState title="No bench booths yet." />;
+  }
+  return (
+    <ul className="divide-y rounded-lg border">
+      {result.booths.map((booth) => (
+        <BoothRow key={booth.id} booth={booth} maxLength={BENCH_LABEL_MAX} />
+      ))}
+    </ul>
+  );
+}
+
+export default async function AdminBenchPage() {
+  const { user } = await requireAdmin();
+  const result = await listBenchBooths(user.id);
+
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Bench booths" />
+      <CreateBoothForm maxLength={BENCH_LABEL_MAX} />
+      <Booths result={result} />
+    </div>
+  );
+}

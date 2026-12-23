@@ -18,10 +18,13 @@ token-authenticated endpoints under `../v1/bridge-agent/`.
   booth printer's own label size and dpi. Anything the caller may not see,
   a job with no booth, or a booth with no printer all answer 404 alike, so
   the route never reveals which of those it was.
+- `session/route.ts` — `GET /api/bridge/session`. 204 while signed in, 401
+  when signed out, 503 when the auth server cannot answer, so an open bridge
+  tab can tell a lost session from a dropped network.
 - `sample-label/route.ts` — `GET /api/bridge/sample-label?location=<id>`.
-  The test print during setup: a sample label built by the same builder a
-  real order uses, at that booth's own size, so what a vendor checks is what
-  an order will produce.
+  The test print during setup: a sample label drawn from the booth's active
+  saved design, or the default layout when there is none, at that booth's own
+  size, so what a vendor checks is what an order will produce.
 
 ## Parent
 

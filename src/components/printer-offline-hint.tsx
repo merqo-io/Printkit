@@ -3,7 +3,7 @@ import Link from "next/link";
 const OFFLINE_HINT: Record<string, string> = {
   cloud_poll: "Check it is on and connected to WiFi.",
   vendor_cloud: "Check it is on and has signal.",
-  bridge: "Connect it from this page on a phone or computer with Chrome.",
+  bridge: "Connect it on a phone or computer with Chrome.",
 };
 
 // The virtual printer shares the cloud_poll connector but runs in a browser

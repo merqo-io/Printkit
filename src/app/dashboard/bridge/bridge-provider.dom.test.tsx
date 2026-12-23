@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   render,
   screen,
@@ -8,6 +8,7 @@ import {
   act,
   within,
 } from "@testing-library/react";
+import { toast } from "sonner";
 
 vi.mock("@/lib/bluetooth-support", () => ({
   getBluetoothSupport: vi.fn().mockReturnValue("supported"),
@@ -27,7 +28,7 @@ vi.mock("./actions", () => ({
   reportPrintResult: vi.fn().mockResolvedValue({ success: true }),
   logBridgeEvent: vi.fn().mockResolvedValue({ success: true }),
   claimBridgeJob: vi.fn(),
-  bridgeHeartbeat: vi.fn().mockResolvedValue(undefined),
+  bridgeHeartbeat: vi.fn().mockResolvedValue("ok"),
   ensureBridgePrinter: vi.fn().mockResolvedValue({ success: true }),
 }));
 
@@ -47,7 +48,7 @@ import {
   ensureBridgePrinter,
 } from "./actions";
 import { useJobDelivery } from "./use-job-delivery";
-import { BridgeProvider } from "./bridge-provider";
+import { BridgeProvider, useBridge } from "./bridge-provider";
 import { BridgePanel } from "./bridge-panel";
 import { BridgeConnect } from "./bridge-connect";
 import { BridgeHeaderStatus } from "./bridge-header-status";
@@ -87,6 +88,7 @@ async function connectPrinterUi() {
 
 describe("BridgeProvider with BridgePanel", () => {
   beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ status: 204 }));
     vi.mocked(getBluetoothSupport).mockReturnValue("supported");
     window.localStorage.clear();
     vi.mocked(disconnectPrinter).mockReset().mockResolvedValue(undefined);
@@ -111,9 +113,11 @@ describe("BridgeProvider with BridgePanel", () => {
     vi.mocked(logBridgeEvent).mockResolvedValue({ success: true });
     vi.mocked(claimBridgeJob).mockReset();
     vi.mocked(claimBridgeJob).mockImplementation(async (_location, jobId) =>
-      jobId ? { ok: true, jobId: "job-1", sentAt: ATTEMPT } : { ok: false },
+      jobId
+        ? { ok: true, jobId: "job-1", sentAt: ATTEMPT }
+        : { ok: false, reason: "empty" },
     );
-    vi.mocked(bridgeHeartbeat).mockReset().mockResolvedValue(undefined);
+    vi.mocked(bridgeHeartbeat).mockReset().mockResolvedValue("ok");
     vi.mocked(ensureBridgePrinter)
       .mockReset()
       .mockResolvedValue({ success: true });
@@ -249,15 +253,42 @@ describe("BridgeProvider with BridgePanel", () => {
     await waitFor(() => expect(printLabel).toHaveBeenCalledTimes(2));
   });
 
-  it("does not report physical failure when saving success rejects", async () => {
+  it("retries saving a result without failing or pausing", async () => {
     await connectPrinterUi();
     vi.mocked(reportPrintResult).mockRejectedValueOnce(new Error("offline"));
     await act(async () => deliveredJob()("job-1"));
-    expect(reportPrintResult).toHaveBeenCalledExactlyOnceWith(
-      "job-1",
-      "printed",
-      ATTEMPT,
-    );
+    await waitFor(() => expect(reportPrintResult).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(reportPrintResult).mock.calls).toEqual([
+      ["job-1", "printed", ATTEMPT],
+      ["job-1", "printed", ATTEMPT],
+    ]);
+    expect(screen.queryByText(/Printing paused/)).toBeNull();
+  });
+
+  it("does not pause when the result can never be saved", async () => {
+    await connectPrinterUi();
+    vi.mocked(reportPrintResult).mockRejectedValue(new Error("offline"));
+    await act(async () => deliveredJob()("job-1"));
+    await waitFor(() => expect(reportPrintResult).toHaveBeenCalledTimes(3), {
+      timeout: 3000,
+    });
+    await act(async () => deliveredJob()("job-2"));
+    await waitFor(() => expect(printLabel).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText(/Printing paused/)).toBeNull();
+  });
+
+  it("shows why a booth could not be registered", async () => {
+    vi.mocked(ensureBridgePrinter).mockResolvedValueOnce({
+      success: false,
+      error: "Booth not found.",
+    });
+    renderPanel();
+    fireEvent.click(screen.getByRole("button", { name: /^connect printer$/i }));
+    expect(
+      await screen.findByRole("button", { name: "Try again" }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("Booth not found.")).not.toHaveLength(0);
+    expect(screen.queryByText(/Could not pair/)).toBeNull();
   });
 
   it("does not print a downloaded label after disconnecting", async () => {
@@ -274,6 +305,39 @@ describe("BridgeProvider with BridgePanel", () => {
     await act(async () => finish(document.createElement("canvas")));
     expect(printLabel).not.toHaveBeenCalled();
     expect(disconnectPrinter).toHaveBeenCalledTimes(1);
+    // Never printed, so it must not sit in `sent` until it times out.
+    await waitFor(() =>
+      expect(reportPrintResult).toHaveBeenCalledWith(
+        "job-1",
+        "failed",
+        ATTEMPT,
+      ),
+    );
+  });
+
+  it("fails a job claimed just as the vendor disconnected", async () => {
+    await connectPrinterUi();
+    let claimed!: () => void;
+    vi.mocked(claimBridgeJob).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          claimed = () =>
+            resolve({ ok: true, jobId: "job-9", sentAt: ATTEMPT });
+        }),
+    );
+    await act(async () => deliveredJob()("job-9"));
+    fireEvent.click(screen.getByRole("button", { name: /^disconnect$/i }));
+    await act(async () => claimed());
+
+    await waitFor(() =>
+      expect(reportPrintResult).toHaveBeenCalledWith(
+        "job-9",
+        "failed",
+        ATTEMPT,
+      ),
+    );
+    expect(fetchLabelCanvas).not.toHaveBeenCalled();
+    expect(printLabel).not.toHaveBeenCalled();
   });
 
   it("connects the printer and registers it when pairing", async () => {
@@ -281,7 +345,9 @@ describe("BridgeProvider with BridgePanel", () => {
 
     expect(connectPrinter).toHaveBeenCalledTimes(1);
     await waitFor(() => {
-      expect(ensureBridgePrinter).toHaveBeenCalledWith("loc-1");
+      expect(ensureBridgePrinter).toHaveBeenCalledWith("loc-1", {
+        createIfMissing: true,
+      });
     });
     expect(logBridgeEvent).toHaveBeenCalledWith("printer_paired");
   });
@@ -471,7 +537,10 @@ describe("BridgeProvider with BridgePanel", () => {
       await connectPrinterUi();
       vi.mocked(printLabel).mockClear();
       vi.mocked(reportPrintResult).mockClear();
-      vi.mocked(claimBridgeJob).mockResolvedValue({ ok: false });
+      vi.mocked(claimBridgeJob).mockResolvedValue({
+        ok: false,
+        reason: "empty",
+      });
 
       await act(async () => {
         deliveredJob()("job-7");
@@ -543,27 +612,432 @@ describe("BridgeProvider with BridgePanel", () => {
       });
     });
 
-    it("keeps printing later jobs after one fails", async () => {
+    it("claims nothing more after a failure until Resume is pressed", async () => {
       await connectPrinterUi();
-      vi.mocked(printLabel).mockRejectedValueOnce(new Error("paper out"));
-      vi.mocked(reportPrintResult).mockClear();
-
-      await act(async () => {
-        deliveredJob()("job-7");
+      vi.mocked(claimBridgeJob).mockResolvedValue({
+        ok: true,
+        jobId: "job-1",
+        sentAt: ATTEMPT,
       });
-      await act(async () => {
-        deliveredJob()("job-8");
-      });
+      vi.mocked(printLabel).mockRejectedValue(new Error("paper out"));
+      vi.mocked(claimBridgeJob).mockClear();
 
-      await waitFor(() => {
+      await act(async () => deliveredJob()());
+      expect(claimBridgeJob).toHaveBeenCalledTimes(1);
+      await act(async () => deliveredJob()("job-8"));
+      await act(async () => deliveredJob()());
+      expect(claimBridgeJob).toHaveBeenCalledTimes(1);
+      expect(screen.getAllByText(/Printing paused/)).not.toHaveLength(0);
+
+      vi.mocked(printLabel).mockResolvedValue(undefined);
+      vi.mocked(claimBridgeJob)
+        .mockReset()
+        .mockResolvedValueOnce({ ok: true, jobId: "job-2", sentAt: ATTEMPT })
+        .mockResolvedValue({ ok: false, reason: "empty" });
+      await act(async () => {
+        fireEvent.click(screen.getAllByRole("button", { name: "Resume" })[0]);
+      });
+      await waitFor(() =>
         expect(reportPrintResult).toHaveBeenCalledWith(
-          "job-1",
+          "job-2",
           "printed",
           ATTEMPT,
+        ),
+      );
+      expect(screen.queryByText(/Printing paused/)).toBeNull();
+    });
+
+    it("forgets the pause on disconnect", async () => {
+      await connectPrinterUi();
+      vi.mocked(printLabel).mockRejectedValueOnce(new Error("paper out"));
+      await act(async () => deliveredJob()("job-7"));
+      expect(screen.getAllByText(/Printing paused/)).not.toHaveLength(0);
+
+      fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
+      vi.mocked(claimBridgeJob).mockClear();
+      fireEvent.click(
+        screen.getByRole("button", { name: /^connect printer$/i }),
+      );
+      await waitFor(() => expect(claimBridgeJob).toHaveBeenCalled());
+      expect(screen.queryByText(/Printing paused/)).toBeNull();
+    });
+
+    it("disconnects and says why when the printer was removed", async () => {
+      await connectPrinterUi();
+      vi.mocked(claimBridgeJob).mockResolvedValue({
+        ok: false,
+        reason: "refused",
+      });
+      await act(async () => deliveredJob()());
+
+      expect(disconnectPrinter).toHaveBeenCalled();
+      expect(screen.queryByText("Connected")).toBeNull();
+      expect(screen.getAllByText(/removed or changed/)).not.toHaveLength(0);
+      // Nothing left on screen can bring the printer back.
+      expect(
+        screen.queryByRole("button", { name: /connect|try again/i }),
+      ).toBeNull();
+      expect(
+        screen.getAllByRole("link", { name: "Set up a printer" })[0],
+      ).toHaveAttribute("href", "/dashboard/printers/new?location=loc-1");
+      expect(ensureBridgePrinter).toHaveBeenCalledTimes(1);
+      expect(
+        window.localStorage.getItem("printkit:bridge-last-booth"),
+      ).toBeNull();
+    });
+
+    it("refuses a reconnect to a printer removed while it was away", async () => {
+      let drop!: () => void;
+      vi.mocked(onPrinterDisconnect).mockImplementation((_client, onDrop) => {
+        drop = onDrop;
+        return () => {};
+      });
+      await connectPrinterUi();
+      await act(async () => drop());
+      vi.mocked(ensureBridgePrinter).mockResolvedValue({
+        success: false,
+        error: "This booth has no Bluetooth printer set up.",
+      });
+
+      await act(async () => {
+        fireEvent.click(
+          screen.getAllByRole("button", { name: "Reconnect" })[0],
         );
       });
+
+      expect(ensureBridgePrinter).toHaveBeenLastCalledWith("loc-1", {
+        createIfMissing: false,
+      });
+      expect(screen.getAllByText(/removed or changed/)).not.toHaveLength(0);
+      expect(
+        screen.queryByRole("button", { name: /connect|try again/i }),
+      ).toBeNull();
+    });
+
+    it("says a booth of another account is not this one's", async () => {
+      await connectPrinterUi();
+      vi.mocked(claimBridgeJob).mockResolvedValue({
+        ok: false,
+        reason: "not-yours",
+      });
+      await act(async () => deliveredJob()());
+
+      expect(screen.getAllByText(/different account/)).not.toHaveLength(0);
+      expect(screen.queryByText(/removed or changed/)).toBeNull();
+      expect(
+        screen.queryByRole("link", { name: "Set up a printer" }),
+      ).toBeNull();
+    });
+
+    it("announces the pause once and keeps focus after Resume", async () => {
+      await connectPrinterUi();
+      vi.mocked(printLabel).mockRejectedValueOnce(new Error("paper out"));
+      await act(async () => deliveredJob()("job-7"));
+
+      const alert = screen.getByRole("alert");
+      expect(screen.getByRole("status")).not.toContainElement(alert);
+      const resume = within(alert).getByRole("button", { name: "Resume" });
+      resume.focus();
+      await act(async () => {
+        fireEvent.click(resume);
+      });
+      expect(document.activeElement).not.toBe(document.body);
+    });
+
+    it("stays connected when the printer lookup fails", async () => {
+      await connectPrinterUi();
+      vi.mocked(claimBridgeJob).mockResolvedValue({
+        ok: false,
+        reason: "unavailable",
+      });
+      await act(async () => deliveredJob()());
+
+      expect(screen.getByText("Connected")).toBeInTheDocument();
+      expect(disconnectPrinter).not.toHaveBeenCalled();
     });
   });
+
+  describe("after a booth was refused", () => {
+    const NONE = {
+      success: false,
+      error: "This booth has no Bluetooth printer set up.",
+    } as const;
+
+    // Stands for in-app navigation: the provider stays, the page is swapped.
+    function Page({ show, forget }: { show: boolean; forget?: boolean }) {
+      return (
+        <BridgeProvider vendorId="vendor-1">
+          {forget && <ForgetButton />}
+          {show && <BridgePanel locationId="loc-1" label="Booth One" />}
+        </BridgeProvider>
+      );
+    }
+
+    function ForgetButton() {
+      const { forget } = useBridge();
+      return <button onClick={() => forget("loc-1")}>forget booth</button>;
+    }
+
+    async function refused(reason: "refused" | "not-yours" = "refused") {
+      const view = render(<Page show />);
+      fireEvent.click(
+        screen.getByRole("button", { name: /^connect printer$/i }),
+      );
+      await waitFor(() => expect(claimBridgeJob).toHaveBeenCalled());
+      vi.mocked(claimBridgeJob).mockResolvedValue({ ok: false, reason });
+      await act(async () => deliveredJob()());
+      expect(screen.getByRole("button", { name: "Dismiss" })).toBeVisible();
+      return view;
+    }
+
+    async function reopen(view: ReturnType<typeof render>) {
+      view.rerender(<Page show={false} />);
+      await act(async () => view.rerender(<Page show />));
+    }
+
+    const connectButton = () =>
+      screen.queryByRole("button", { name: /^connect printer$/i });
+
+    it("offers Connect again once the printer has been set up again", async () => {
+      const view = await refused();
+      vi.mocked(ensureBridgePrinter).mockClear();
+      await reopen(view);
+
+      expect(ensureBridgePrinter).toHaveBeenCalledWith("loc-1", {
+        createIfMissing: false,
+      });
+      expect(connectButton()).toBeInTheDocument();
+      expect(screen.queryByText(/removed or changed/)).toBeNull();
+    });
+
+    it("stays refused while the printer is still missing", async () => {
+      const view = await refused();
+      vi.mocked(ensureBridgePrinter).mockResolvedValue(NONE);
+      await reopen(view);
+
+      expect(screen.getByText(/removed or changed/)).toBeInTheDocument();
+      expect(connectButton()).toBeNull();
+    });
+
+    it("does not let an earlier check lift a newer refusal", async () => {
+      const view = await refused();
+      let answer!: (result: { success: true }) => void;
+      vi.mocked(ensureBridgePrinter).mockReturnValueOnce(
+        new Promise((done) => {
+          answer = done;
+        }),
+      );
+      await reopen(view);
+      fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+      await act(async () => {
+        fireEvent.click(connectButton()!);
+      });
+      expect(screen.getByText(/removed or changed/)).toBeInTheDocument();
+
+      await act(async () => answer({ success: true }));
+      expect(screen.getByText(/removed or changed/)).toBeInTheDocument();
+    });
+
+    it("can be dismissed", async () => {
+      await refused();
+      fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+      expect(screen.queryByText(/removed or changed/)).toBeNull();
+      expect(connectButton()).toBeInTheDocument();
+    });
+
+    it("lets another account's refusal be dismissed, or lifted after signing back in", async () => {
+      const view = await refused("not-yours");
+      vi.mocked(ensureBridgePrinter).mockResolvedValue({
+        success: false,
+        error: "Booth not found.",
+      });
+      await reopen(view);
+      expect(screen.getByText(/different account/)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Dismiss" })).toBeVisible();
+
+      vi.mocked(ensureBridgePrinter).mockResolvedValue({ success: true });
+      await reopen(view);
+      expect(screen.queryByText(/different account/)).toBeNull();
+      expect(connectButton()).toBeInTheDocument();
+    });
+
+    it("asks nothing of a signed-out session", async () => {
+      const view = await refused("not-yours");
+      vi.mocked(ensureBridgePrinter).mockClear();
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ status: 401 }));
+      await reopen(view);
+
+      expect(ensureBridgePrinter).not.toHaveBeenCalled();
+      expect(screen.getByText(/different account/)).toBeInTheDocument();
+    });
+
+    it("is cleared when this tab removes the booth's printer", async () => {
+      const view = await refused();
+      view.rerender(<Page show forget />);
+      fireEvent.click(screen.getByRole("button", { name: "forget booth" }));
+      expect(screen.queryByText(/removed or changed/)).toBeNull();
+      expect(connectButton()).toBeInTheDocument();
+    });
+  });
+
+  describe("when this tab removes the booth's printer", () => {
+    function Forget({ id }: { id: string }) {
+      const { forget } = useBridge();
+      return <button onClick={() => forget(id)}>forget {id}</button>;
+    }
+
+    it("disconnects that booth at once, and no other", async () => {
+      render(
+        <BridgeProvider vendorId="vendor-1">
+          <BridgePanel locationId="loc-1" label="Booth One" />
+          <Forget id="loc-1" />
+          <Forget id="loc-2" />
+        </BridgeProvider>,
+      );
+      fireEvent.click(
+        screen.getByRole("button", { name: /^connect printer$/i }),
+      );
+      await waitFor(() =>
+        expect(screen.getByText("Connected")).toBeInTheDocument(),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "forget loc-2" }));
+      expect(screen.getByText("Connected")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "forget loc-1" }));
+      expect(screen.queryByText("Connected")).toBeNull();
+      expect(disconnectPrinter).toHaveBeenCalled();
+    });
+  });
+
+  describe("when PrintKit stops answering", () => {
+    async function beats(count: number) {
+      for (let i = 0; i < count; i += 1) {
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(60_000);
+        });
+      }
+    }
+
+    async function connectWithFakeTimers() {
+      vi.useFakeTimers();
+      renderPanel();
+      await act(async () => {
+        fireEvent.click(
+          screen.getByRole("button", { name: /^connect printer$/i }),
+        );
+        await vi.advanceTimersByTimeAsync(0);
+      });
+    }
+
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    });
+
+    const signedOut = () =>
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue({ status: 401 } as Response),
+      );
+    const signedIn = () =>
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue({ status: 204 } as Response),
+      );
+
+    it("asks the vendor to sign in again, then recovers", async () => {
+      signedIn();
+      await connectWithFakeTimers();
+      signedOut();
+      vi.mocked(bridgeHeartbeat).mockClear();
+      vi.mocked(claimBridgeJob).mockClear();
+      await beats(1);
+      await act(async () => deliveredJob()("job-1"));
+
+      // A signed-out action could navigate away and drop Bluetooth.
+      expect(bridgeHeartbeat).not.toHaveBeenCalled();
+      expect(claimBridgeJob).not.toHaveBeenCalled();
+      expect(
+        screen.getAllByRole("link", { name: "Sign in again" }),
+      ).not.toHaveLength(0);
+      expect(screen.queryByText("Connected")).toBeNull();
+
+      signedIn();
+      await beats(1);
+      expect(screen.queryAllByText(/signed out/)).toHaveLength(0);
+      expect(screen.getByText("Connected")).toBeInTheDocument();
+    });
+
+    it.each([
+      ["signed out", 401],
+      ["unconfirmed", 503],
+    ])(
+      "saves no print result while the session is %s",
+      async (_name, status) => {
+        const toastError = vi.spyOn(toast, "error");
+        signedIn();
+        await connectWithFakeTimers();
+        // The session lapses between the claim and the save.
+        vi.mocked(printLabel).mockImplementationOnce(async () => {
+          vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ status }));
+        });
+        await act(async () => {
+          deliveredJob()("job-1");
+          await vi.advanceTimersByTimeAsync(2000);
+        });
+
+        expect(printLabel).toHaveBeenCalled();
+        expect(reportPrintResult).not.toHaveBeenCalled();
+        expect(toastError).toHaveBeenCalledWith(
+          "Print status could not be saved. Check the label before reprinting.",
+        );
+        expect(disconnectPrinter).not.toHaveBeenCalled();
+        expect(
+          screen.getByRole("button", { name: "Disconnect" }),
+        ).toBeVisible();
+        toastError.mockRestore();
+      },
+    );
+
+    it("notices a removed printer while paused", async () => {
+      signedIn();
+      await connectWithFakeTimers();
+      vi.mocked(printLabel).mockRejectedValueOnce(new Error("paper out"));
+      await act(async () => deliveredJob()("job-7"));
+      expect(screen.getAllByText(/Printing paused/)).not.toHaveLength(0);
+
+      vi.mocked(bridgeHeartbeat).mockResolvedValue("refused");
+      await beats(1);
+
+      expect(disconnectPrinter).toHaveBeenCalled();
+      expect(screen.getAllByText(/removed or changed/)).not.toHaveLength(0);
+    });
+
+    it("counts a beat the server could not check as missed", async () => {
+      signedIn();
+      await connectWithFakeTimers();
+      vi.mocked(bridgeHeartbeat).mockResolvedValue("unavailable");
+      await beats(3);
+      expect(screen.getAllByText(/Cannot reach PrintKit/)).not.toHaveLength(0);
+      expect(screen.queryByText("Connected")).toBeNull();
+    });
+
+    it("says it cannot be reached only after several missed beats", async () => {
+      signedIn();
+      await connectWithFakeTimers();
+      vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+      vi.mocked(bridgeHeartbeat).mockRejectedValue(new Error("offline"));
+      await beats(2);
+      expect(screen.queryAllByText(/Cannot reach PrintKit/)).toHaveLength(0);
+      await beats(1);
+      expect(screen.getAllByText(/Cannot reach PrintKit/)).not.toHaveLength(0);
+
+      signedIn();
+      vi.mocked(bridgeHeartbeat).mockResolvedValue("ok");
+      await beats(1);
+      expect(screen.queryAllByText(/Cannot reach PrintKit/)).toHaveLength(0);
+    });
+  });
+
   describe("across dashboard navigation", () => {
     it("stays connected and keeps printing when the page content is swapped", async () => {
       const { rerender } = render(
@@ -692,7 +1166,9 @@ describe("BridgeProvider with BridgePanel", () => {
         within(status).getByRole("button", { name: "Reconnect printer" }),
       );
       await waitFor(() =>
-        expect(ensureBridgePrinter).toHaveBeenCalledWith("loc-1"),
+        expect(ensureBridgePrinter).toHaveBeenCalledWith("loc-1", {
+          createIfMissing: false,
+        }),
       );
     });
 
