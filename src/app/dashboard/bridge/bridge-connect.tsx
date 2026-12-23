@@ -3,8 +3,11 @@
 import { Alert, AlertDescription, AlertTitle } from "@merqo/ui/primitives";
 import { Button } from "@merqo/ui/primitives";
 import { FormError } from "@merqo/ui";
+import { useRef } from "react";
 import type { BluetoothSupport } from "@/lib/bluetooth-support";
 import { useBridge } from "./bridge-provider";
+import { BridgeNotice } from "./bridge-notice";
+import { BridgeRefusal, useRefusalRecheck } from "./bridge-refusal";
 
 const UNSUPPORTED_COPY: Record<
   Exclude<BluetoothSupport, "supported">,
@@ -64,7 +67,8 @@ export function BridgeConnect({
   /** Items join the caller's flex row; the error message takes a full-width line. */
   inRow?: boolean;
 }) {
-  const { support } = useBridge();
+  const { support, refusal } = useBridge();
+  useRefusalRecheck(locationId);
 
   if (support === null) return null;
   if (support !== "supported") {
@@ -76,6 +80,13 @@ export function BridgeConnect({
       );
     }
     return <UnsupportedAlert support={support} />;
+  }
+  if (refusal?.locationId === locationId) {
+    return (
+      <div className={inRow ? "basis-full" : undefined}>
+        <BridgeRefusal />
+      </div>
+    );
   }
   return (
     <BoothControl
@@ -92,15 +103,17 @@ function ConnectError({
   size,
   inRow,
   onRetry,
+  reason,
 }: {
   lost: boolean;
+  reason: string | null;
   size: "default" | "sm";
   inRow: boolean;
   onRetry: () => void;
 }) {
   const message = lost
     ? "Printer disconnected. Check it is switched on and within a few metres of this device. Orders wait until it is back."
-    : "Could not pair with the printer. Check it is on and nearby.";
+    : (reason ?? "Could not pair with the printer. Check it is on and nearby.");
   return (
     <div className={inRow ? "contents" : "space-y-3"}>
       <div className={inRow ? "basis-full" : undefined}>
@@ -109,6 +122,27 @@ function ConnectError({
       <Button size={size} onClick={onRetry}>
         {lost ? "Reconnect" : "Try again"}
       </Button>
+    </div>
+  );
+}
+
+function ConnectedControl({ size }: { size: "default" | "sm" }) {
+  const { disconnect, problem } = useBridge();
+  const disconnectRef = useRef<HTMLButtonElement>(null);
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      {!problem && (
+        <p className="text-success-text text-sm font-medium">Connected</p>
+      )}
+      <Button
+        ref={disconnectRef}
+        variant="outline"
+        size={size}
+        onClick={disconnect}
+      >
+        Disconnect
+      </Button>
+      <BridgeNotice focusAfterResume={disconnectRef} />
     </div>
   );
 }
@@ -124,7 +158,7 @@ function BoothControl({
   size: "default" | "sm";
   inRow: boolean;
 }) {
-  const { state, booth, connect, disconnect } = useBridge();
+  const { state, booth, connect, retry, error } = useBridge();
 
   const mine = booth?.locationId === locationId;
   const otherBusy =
@@ -136,22 +170,16 @@ function BoothControl({
     return <p className="text-muted-foreground text-sm">Connecting…</p>;
   }
   if (mine && state === "connected") {
-    return (
-      <div className="flex flex-wrap items-center gap-3">
-        <p className="text-success-text text-sm font-medium">Connected</p>
-        <Button variant="outline" size={size} onClick={disconnect}>
-          Disconnect
-        </Button>
-      </div>
-    );
+    return <ConnectedControl size={size} />;
   }
   if (mine && (state === "lost" || state === "error")) {
     return (
       <ConnectError
         lost={state === "lost"}
+        reason={error}
         size={size}
         inRow={inRow}
-        onRetry={() => connect(locationId, label)}
+        onRetry={retry}
       />
     );
   }

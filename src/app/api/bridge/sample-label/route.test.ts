@@ -4,13 +4,20 @@ const getUser = vi.fn();
 const maybeSingle = vi.fn();
 const getPrinterByLocation = vi.fn();
 const rasterizeLayout = vi.fn();
+const savedDesign = vi.fn();
+const renderSnapshotLabel = vi.fn();
 
 vi.mock("@/lib/supabase/server", () => ({
   createServerClient: () =>
     Promise.resolve({
       auth: { getUser },
-      from: () => ({
-        select: () => ({ eq: () => ({ maybeSingle }) }),
+      from: (table: string) => ({
+        select: () => ({
+          eq: () =>
+            table === "sticker_templates"
+              ? { eq: () => ({ maybeSingle: savedDesign }) }
+              : { maybeSingle },
+        }),
       }),
     }),
 }));
@@ -19,6 +26,11 @@ vi.mock("@/lib/printers", () => ({
 }));
 vi.mock("@/lib/label-raster", () => ({
   rasterizeLayout: (...a: unknown[]) => rasterizeLayout(...a),
+}));
+
+vi.mock("@/lib/render-sticker-label", () => ({
+  STICKER_SNAPSHOT_KEY: "_printkit_sticker_template",
+  renderSnapshotLabel: (...a: unknown[]) => renderSnapshotLabel(...a),
 }));
 
 import { GET } from "./route";
@@ -32,7 +44,11 @@ function req(location?: string) {
 
 beforeEach(() => {
   getUser.mockReset().mockResolvedValue({ data: { user: { id: "u1" } } });
-  maybeSingle.mockReset().mockResolvedValue({ data: { id: LOCATION } });
+  maybeSingle
+    .mockReset()
+    .mockResolvedValue({ data: { id: LOCATION, label: "Booth One" } });
+  savedDesign.mockReset().mockResolvedValue({ data: null, error: null });
+  renderSnapshotLabel.mockReset().mockResolvedValue(Buffer.from([9]));
   getPrinterByLocation.mockReset().mockResolvedValue(null);
   rasterizeLayout.mockReset().mockResolvedValue(Buffer.from([1, 2, 3]));
 });
@@ -74,6 +90,33 @@ describe("GET /api/bridge/sample-label", () => {
       expect.objectContaining({ widthMm: 40, heightMm: 60 }),
       203,
     );
+  });
+
+  it("draws the booth's saved design, as a real order would", async () => {
+    savedDesign.mockResolvedValue({ data: { design: { v: 1 } }, error: null });
+    getPrinterByLocation.mockResolvedValue({
+      catalog_id: "niimbot-b1",
+      label_width_mm: 40,
+      label_height_mm: 30,
+    });
+    const res = await GET(req(LOCATION));
+    expect([...new Uint8Array(await res.arrayBuffer())]).toEqual([9]);
+    expect(renderSnapshotLabel).toHaveBeenCalledWith(
+      expect.objectContaining({ _printkit_sticker_template: { v: 1 } }),
+      expect.objectContaining({
+        owner: { vendorId: "u1", locationId: LOCATION },
+        fitTo: { widthMm: 40, heightMm: 30 },
+        boothFallback: "Booth One",
+      }),
+    );
+    expect(rasterizeLayout).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the default layout when the design cannot render", async () => {
+    savedDesign.mockResolvedValue({ data: { design: {} }, error: null });
+    renderSnapshotLabel.mockResolvedValue(null);
+    expect((await GET(req(LOCATION))).status).toBe(200);
+    expect(rasterizeLayout).toHaveBeenCalledOnce();
   });
 
   it("rejects unknown samples", async () => {
