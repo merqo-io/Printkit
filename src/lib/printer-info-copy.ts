@@ -81,7 +81,7 @@ export const INFO_COPY: Record<InfoTopic, { title: string; body: string }> = {
 };
 
 export const BLUETOOTH_WARNING =
-  "We do not recommend this setup. A Bluetooth printer needs a second device that stays switched on next to it all day. If you are choosing a new printer, pick one that works with an iPad alone.";
+  "A Bluetooth printer needs a second device that stays switched on next to it all day: an Android phone, a laptop or a Raspberry Pi. An iPad or iPhone cannot do this job.";
 
 /** The short answer to "which printer should I buy", shown above the
  *  picker. It says the same thing as the `ipad_alone` and `helper_device`

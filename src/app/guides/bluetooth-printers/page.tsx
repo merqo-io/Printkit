@@ -11,7 +11,7 @@ import { BLUETOOTH_WARNING } from "@/lib/printer-info-copy";
 export const metadata: Metadata = {
   title: "Bluetooth printers",
   description:
-    "How to print labels with a Bluetooth printer, why it needs a second device, and what to do instead.",
+    "How to print labels with a NIIMBOT B1 Bluetooth printer, and why it needs a second device.",
 };
 
 function Section({
@@ -75,11 +75,11 @@ export default async function BluetoothPrintersGuide() {
         </WarningNotice>
 
         <p className="text-muted-foreground mt-6 text-sm leading-relaxed">
-          PrintKit is the print companion for QKit booths. This page is for
-          vendors who already own a Bluetooth label printer and want to keep
-          using it. Everything below is the extra work that printer needs. A
-          printer that reaches PrintKit by itself needs none of it. Not sure
-          what a booth or a label means here? See the{" "}
+          PrintKit is the print companion for QKit booths. This page shows how
+          to set up a NIIMBOT B1, the label printer PrintKit has been tested
+          with. It connects over Bluetooth, so it needs a second device beside
+          it. Printing labels needs a paid plan or an active event pass. Not
+          sure what a booth or a label means here? See the{" "}
           <TextLink href="/guides#glossary">short word list</TextLink>.
         </p>
 
@@ -125,20 +125,30 @@ export default async function BluetoothPrintersGuide() {
                 Open PrintKit in Chrome on that phone and sign in.
               </p>,
               <p key="4" className="text-sm">
-                Open <b>Printers</b> and press <b>Connect</b> next to your
-                booth.
+                Open <b>Printers</b> and press <b>Choose a printer</b> next to
+                your booth. If no booth is listed, turn on printing for it in
+                QKit first.
               </p>,
               <p key="5" className="text-sm">
-                Choose your printer from the list Chrome shows.
+                Under NIIMBOT B1, press <b>Set up this printer</b>.
               </p>,
               <p key="6" className="text-sm">
-                Press <b>Print test</b>. A test label should come out.
+                Choose <b>Android phone or laptop</b>, then press{" "}
+                <b>Connect a Bluetooth printer</b>.
               </p>,
               <p key="7" className="text-sm">
+                Press <b>Connect printer</b> and pick your printer from the list
+                Chrome shows.
+              </p>,
+              <p key="8" className="text-sm">
+                Press <b>Print test</b>. A test label should come out.
+              </p>,
+              <p key="9" className="text-sm">
                 Keep the tab open during service. You can move around the
                 dashboard as much as you like. Closing or reloading the tab
-                stops printing. After a reload, press <b>Reconnect</b>. PrintKit
-                keeps the screen awake by itself.
+                stops printing. After a reload or a new session, press{" "}
+                <b>Reconnect printer</b> at the top of the page and pick the
+                printer again. PrintKit keeps the screen awake by itself.
               </p>,
             ]}
           />
@@ -164,9 +174,9 @@ export default async function BluetoothPrintersGuide() {
               <dd className="text-muted-foreground mt-1 text-sm">
                 Check the Printers page. If the booth shows offline, the helper
                 device has gone to sleep or lost the printer. On a phone or
-                laptop, check the tab is still open and press Reconnect on
-                Printers. On a Pi, run the status command in the Advanced
-                section below.
+                laptop, check the tab is still open, press{" "}
+                <b>Connect printer</b> on Printers and pick the printer again.
+                On a Pi, run the status command in the Advanced section below.
               </dd>
             </div>
             <div>
@@ -198,7 +208,7 @@ export default async function BluetoothPrintersGuide() {
             <div>
               <dt className="text-sm font-medium">I am giving the Pi away</dt>
               <dd className="text-muted-foreground mt-1 text-sm">
-                Remove the printer in printkit. That cancels the Pi&apos;s
+                Remove the printer in PrintKit. That cancels the Pi&apos;s
                 access straight away, and the Pi stops asking for jobs.
               </dd>
             </div>
@@ -247,9 +257,10 @@ export default async function BluetoothPrintersGuide() {
               </div>,
               <div key="4" className="space-y-2">
                 <p className="text-sm">
-                  In PrintKit, open Printers, choose your booth&apos;s setup
-                  steps and pick Raspberry Pi. It shows a pairing code. On the
-                  Pi:
+                  In PrintKit, open Printers, press <b>Choose a printer</b> next
+                  to your booth, then <b>Set up this printer</b> under NIIMBOT
+                  B1. Pick <b>Raspberry Pi</b> and press{" "}
+                  <b>Show a pairing code</b>. On the Pi:
                 </p>
                 <Command>printkit-bridge pair ABCD-2345</Command>
                 <p className="text-muted-foreground text-sm">
