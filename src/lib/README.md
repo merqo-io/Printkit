@@ -242,14 +242,20 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   height is whatever the blocks add up to.
 - `receipt-raster.ts` — `rasterizeReceipt(receipt)`: monochrome PNG at 203 dpi
   as tall as its content, 48 mm wide for 58 mm paper and 72 mm for 80 mm.
-  Reuses the fonts and thresholding of `label-raster.ts`, so CJK renders; QR
+  Uses the fonts of `print-fonts.ts` and the thresholding of `label-raster.ts`; QR
   blocks are not drawn (no encoder bundled).
 - `label-raster.ts` — `rasterizeLayout(layout, dpi)`/`mmToPx(mm, dpi)`:
   draws a layout to a monochrome PNG with `@napi-rs/canvas`, thresholding
   every pixel to pure black or white because a thermal head has no grey.
-  Registers the bundled fonts in `src/assets/fonts/` explicitly (Vercel has
-  no usable system fonts), listing the CJK face after the Latin one so a
-  Chinese customer name still prints.
+  Text goes through `print-fonts.ts`.
+- `print-fonts.ts` — the one font setup for labels, sticker designs and
+  receipts. Registers the bundled fonts in `src/assets/fonts/` explicitly
+  (Vercel has no usable system fonts) and builds the fallback stack
+  (`printFont`), so Chinese, Tamil, Thai, Arabic, Korean and emoji print.
+  `printable(text)` replaces characters none of them has with `?` instead of
+  an empty box; `warnUnprintable` logs their code points, never the text.
+- `text-fit.ts` — wraps, shrinks and truncates text into a box
+  (`fitText`, `wrapText`, `ellipsize`) without cutting a grapheme in half.
 - `connectors/` — the driver layer: `types.ts` holds the three driver
   interfaces (one per connector), `registry.ts` maps a driver id to its
   metadata. See its own README.
