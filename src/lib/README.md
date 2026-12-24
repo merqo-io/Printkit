@@ -49,8 +49,9 @@ everything else sits flat here.
   `GET /api/merqo/legal-status` call, cached in the new `legal_check_state`
   table (migration `0007`) for 5 minutes to keep the call off every gated
   render. Fails closed (returns `false`/redirects to `/legal/accept`) on a
-  missing secret, an unreachable merqo, a non-2xx response, or a malformed
-  body. A failed cache write is logged and ignored, so it never gates a
+  missing secret. When merqo gives no answer (unreachable, non-2xx or a
+  malformed body), a current acceptance cached under 24 hours ago still lets
+  the vendor in; otherwise it fails closed. A failed cache write is logged and ignored, so it never gates a
   vendor whose acceptance was just confirmed current.
   `requireCurrentLegalAcceptance` is a no-op when `email` is falsy (the
   caller already handled the no-session case) and redirects a stale vendor to

@@ -3,8 +3,13 @@
 import Link from "next/link";
 import { Wordmark } from "@/components/wordmark";
 import { usePathname } from "next/navigation";
-import { DashboardNav as SharedDashboardNav, getSwitchKits } from "@merqo/ui";
+import {
+  DashboardNav as SharedDashboardNav,
+  FestiveMotif,
+  getSwitchKits,
+} from "@merqo/ui";
 import { BridgeHeaderStatus } from "./bridge/bridge-header-status";
+import { isFestivePlain } from "./festive-plain";
 import { GET_HELP, submitAccountFeedback } from "@/lib/account-menu-wiring";
 
 const LINKS = [
@@ -26,24 +31,32 @@ export function DashboardNav({
   signOut,
   accountName,
   avatarUrl = null,
+  now,
 }: {
   signOut: () => Promise<void>;
   accountName: string;
   avatarUrl?: string | null;
+  /** The server's current instant, so the festive ornament is in its HTML. */
+  now?: string;
 }) {
   const path = usePathname();
 
   return (
     <>
       <SharedDashboardNav
+        festiveSwitch
         wordmark={
-          <Link
-            href="/dashboard"
-            aria-label="PrintKit dashboard home"
-            className="font-display shrink-0 text-3xl font-semibold tracking-tight outline-none transition-opacity hover:opacity-80 focus-visible:ring-[3px] focus-visible:ring-ring/50"
-          >
-            <Wordmark className="text-3xl" />
-          </Link>
+          // The ornament sits beside the link so the hover fade leaves it alone.
+          <span className="relative flex shrink-0">
+            <Link
+              href="/dashboard"
+              aria-label="PrintKit dashboard home"
+              className="font-display text-3xl font-semibold tracking-tight outline-none transition-opacity hover:opacity-80 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            >
+              <Wordmark className="text-3xl" />
+            </Link>
+            {isFestivePlain(path) ? null : <FestiveMotif now={now} />}
+          </span>
         }
         navLinks={LINKS}
         isActiveHref={(href) => isActive(path, href)}

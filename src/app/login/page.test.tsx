@@ -33,7 +33,14 @@ vi.mock("@/lib/supabase/client", () => ({
   })),
 }));
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 beforeEach(() => {
+  // An ordinary date, so no festive decoration depends on when this runs.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2027-04-15T04:00:00Z"));
   useRouterMock.mockReset().mockReturnValue({
     push: vi.fn(),
     refresh: vi.fn(),
