@@ -135,6 +135,26 @@ describe("DashboardLayout festive decorations", () => {
     expect(html).toContain("page content");
   });
 
+  it("drops the decorations on the way into the designer and restores them on the way out", async () => {
+    const { container, rerender } = render(await page());
+    const festive = () =>
+      Array.from(
+        container.querySelectorAll(
+          '[data-festive="strip"], [data-festive="backdrop"]',
+        ),
+        (node) => node.getAttribute("data-festive"),
+      );
+    expect(festive()).toEqual(["strip", "backdrop"]);
+
+    nav.path = "/dashboard/printers/designer";
+    rerender(await page());
+    expect(container.querySelector("[data-festive]")).toBeNull();
+
+    nav.path = "/dashboard";
+    rerender(await page());
+    expect(festive()).toEqual(["strip", "backdrop"]);
+  });
+
   it("renders nothing festive outside a run", async () => {
     vi.setSystemTime(ORDINARY_DAY);
     const { container } = render(await page());

@@ -190,6 +190,14 @@ describe("LoginPage festive decorations", () => {
     );
   });
 
+  it("puts a box the width of the text behind the line under the card", () => {
+    render(<LoginPage />);
+
+    expect(
+      screen.getByText("PrintKit is the print companion for QKit booths."),
+    ).toHaveClass("bg-background", "mx-auto", "w-fit", "px-2", "py-1", "-my-1");
+  });
+
   it("renders nothing festive outside a run", () => {
     vi.setSystemTime(ORDINARY_DAY);
     const { container } = render(<LoginPage />);

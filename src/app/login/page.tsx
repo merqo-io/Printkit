@@ -114,7 +114,13 @@ function LoginScreen() {
       }
       title="Welcome back"
       subtitle="Sign in to manage your printers and print jobs."
-      footer="PrintKit is the print companion for QKit booths."
+      // A plain box keeps the line readable over the festive pattern; the
+      // negative margin stops its padding from moving anything.
+      footer={
+        <span className="bg-background mx-auto -my-1 block w-fit rounded-md px-2 py-1">
+          PrintKit is the print companion for QKit booths.
+        </span>
+      }
     >
       <LoginForm
         onPasswordSignIn={signIn}
