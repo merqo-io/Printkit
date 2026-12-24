@@ -131,7 +131,11 @@ it("shows the connect control inline for a bridge printer, not a link", async ()
 it.each([
   ["cloud_poll", "star-mc-label2", /connected to WiFi/],
   ["vendor_cloud", "feie-fp-n20w", /has signal/],
-  ["bridge", "niimbot-b1", /Connect it on a phone or computer/],
+  [
+    "bridge",
+    "niimbot-b1",
+    /Connect it in Chrome, or check the Raspberry Pi is on/,
+  ],
 ])("shows an offline hint for %s", async (connector, catalog, hint) => {
   summaries.mockResolvedValue([row(connector, catalog, "offline")]);
   render(await PrintersPage());

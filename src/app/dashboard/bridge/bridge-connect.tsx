@@ -15,7 +15,7 @@ const UNSUPPORTED_COPY: Record<
 > = {
   ios: {
     title: "Bluetooth printing does not work on iPhone or iPad",
-    body: "Apple blocks Web Bluetooth in every iOS browser. Use the Bridge on an Android phone, or a Windows, Mac or ChromeOS computer with Chrome or Edge, or switch this location to a cloud printer.",
+    body: "Apple blocks Bluetooth for websites on iPhone and iPad. Open PrintKit in Chrome on an Android phone, or in Chrome or Edge on a Windows, Mac or ChromeOS computer.",
   },
   "unsupported-browser": {
     title: "This browser cannot use Bluetooth printers",

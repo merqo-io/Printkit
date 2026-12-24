@@ -35,6 +35,21 @@ describe("PrinterPicker", () => {
     expect(document.querySelector('[data-printer="feie-fp-n20w"]')).toBeNull();
   });
 
+  it("offers no filters or iPad talk when only one printer is listed", () => {
+    render(<PrinterPicker locationId="loc-1" verifiedOnly />);
+    expect(document.querySelectorAll("[data-printer]")).toHaveLength(1);
+    expect(document.querySelector("[aria-pressed]")).toBeNull();
+    expect(screen.queryByText("Fits labels")).toBeNull();
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(
+      screen.getByText(/Your printer connects by Bluetooth/),
+    ).toBeInTheDocument();
+    // The catalog's own notes, folded under Details, are about the printer
+    // rather than the picker.
+    document.querySelector("details")?.remove();
+    expect(document.body.textContent).not.toContain("iPad");
+  });
+
   it("lists untested printers when verifiedOnly is off", () => {
     renderPicker();
     expect(card("star-mc-label2")).toBeTruthy();
