@@ -6,15 +6,35 @@ schema (it calls `merqo.*` RPCs there), Vercel-deployed from
 
 ## First deploy
 
-1. Create a Supabase project for PrintKit. Link it and apply migrations in
-   order (`supabase link --project-ref <ref>` then `supabase db push`) —
-   all committed migrations, currently `0001_printkit_core.sql` through `0009_cloud_poll_claim_revision.sql`.
-   Validate them against a disposable local database before applying them to the hosted project.
-2. Set Vercel env vars (see `.env.example` / `src/lib/env.ts` for the
-   authoritative list):
+1. PrintKit uses the shared merqo Supabase project: do not create a new one,
+   and never run `supabase db push` against it (every kit shares one migration
+   history table and reuses the same version numbers). Validate new files in
+   `supabase/migrations/` against a disposable local database first, then apply
+   them in order:
+   - Staging: `scripts/staging-migrate.sh` (commands in
+     [Staging](#staging) below).
+   - Production: run each file in the Supabase SQL Editor.
+2. Set Vercel env vars. `.env.example` is the authoritative list. These break
+   things when missing:
    - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`,
-     `SUPABASE_SECRET_KEY` — this project's own values.
-   - `NEXT_PUBLIC_AUTH_COOKIE_DOMAIN` — set to `.merqo.io` in Production
+     `SUPABASE_SECRET_KEY`: the shared merqo project's values (the staging
+     project's on Preview).
+   - `MERQO_BASE_URL`: defaults to `https://www.merqo.io`, so a Preview left
+     unset talks to production merqo.
+   - `MERQO_CUSTOMER_SECRET`: unset, vendors are bounced to the terms page and
+     cannot accept there (a current acceptance cached in the last 24 hours may
+     still let one through).
+   - `MERQO_METRICS_SECRET`: unset, merqo's calls to `/api/merqo/*` metrics and
+     activity routes get 401.
+   - `MERQO_PROVISION_SECRET`: see
+     [merqo entitlements](#merqo-entitlements-label-gate).
+   - `PRINTKIT_PUBLIC_URL`: the origin that printers and Feie call back on.
+     Unset, Vercel's own URL variables are used; with neither, CloudPRNT printer
+     setup fails.
+   - `FEIE_USER`, `FEIE_UKEY`: without both, Feie printers do not work.
+     `FEIE_CALLBACK_PUBLIC_KEY`: unset, Feie's print-result callbacks are
+     rejected. `FEIE_API_BASE` is optional.
+   - `NEXT_PUBLIC_AUTH_COOKIE_DOMAIN`: set to `.merqo.io` in Production
      only, plus Preview for Git branch `staging` (see Staging). Leave it
      unset on other previews: they don't run on merqo.io, so setting it
      there breaks login instead of just failing to share it.
@@ -80,6 +100,19 @@ Before merging a PR that adds a file under `supabase/migrations/`:
    hosts.
 3. Merge the PR.
 4. Apply the same file to production the usual way (Supabase SQL Editor).
+
+## Raspberry Pi bridge updates
+
+A change under `bridge-agent/` does not reach installed Pis through a Vercel
+deploy. Each owner runs, in their cloned `Printkit` folder:
+
+```sh
+git pull
+cd bridge-agent
+sudo ./install.sh
+```
+
+See [`bridge-agent/README.md`](../bridge-agent/README.md#updating).
 
 ## merqo entitlements (label gate)
 
