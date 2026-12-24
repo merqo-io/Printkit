@@ -43,10 +43,12 @@ function BoothSelect({
   groups,
   value,
   onValueChange,
+  disabled,
 }: {
   groups: BoothGroup[];
   value: string;
   onValueChange: (value: string) => void;
+  disabled: boolean;
 }) {
   const grouped = groups.length > 1 || groups.some((group) => group.showcase);
   return (
@@ -57,7 +59,7 @@ function BoothSelect({
       >
         Booth
       </label>
-      <Select value={value} onValueChange={onValueChange}>
+      <Select value={value} onValueChange={onValueChange} disabled={disabled}>
         <SelectTrigger
           id="virtual-booth"
           className="min-h-11 w-full sm:w-64 md:min-h-0"
@@ -251,6 +253,7 @@ export function VirtualPrinterPanel({ groups }: { groups: BoothGroup[] }) {
             groups={groups}
             value={locationId}
             onValueChange={setLocationId}
+            disabled={starting}
           />
           <Button
             className="min-h-11 md:min-h-0"

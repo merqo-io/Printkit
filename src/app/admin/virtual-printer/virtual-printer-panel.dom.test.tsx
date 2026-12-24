@@ -328,4 +328,13 @@ describe("booth groups", () => {
     expect(await screen.findByText(/waiting for a job/i)).toBeInTheDocument();
     expect(screen.getByText(WARNING)).toBeInTheDocument();
   });
+
+  it("locks the booth while a start is in flight", async () => {
+    startVirtualPrinterMock.mockReturnValue(new Promise(() => {}));
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    render(<VirtualPrinterPanel groups={[own, demo]} />);
+    expect(screen.getByRole("combobox")).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: /start virtual/i }));
+    expect(screen.getByRole("combobox")).toBeDisabled();
+  });
 });
