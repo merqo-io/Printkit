@@ -5,6 +5,14 @@ import { act, render } from "@testing-library/react";
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 
+const checkSession = vi.hoisted(() => vi.fn());
+vi.mock("./bridge/bridge-helpers", () => ({ checkSession }));
+
+import {
+  BridgeContext,
+  useBridge,
+  type PairState,
+} from "./bridge/bridge-context";
 import { AutoRefresh } from "./auto-refresh";
 
 function setVisibility(state: "visible" | "hidden") {
@@ -22,6 +30,7 @@ describe("AutoRefresh", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     refresh.mockClear();
+    checkSession.mockReset();
     setVisibility("visible");
   });
   afterEach(() => {
@@ -72,6 +81,84 @@ describe("AutoRefresh", () => {
     unmount();
     act(() => vi.advanceTimersByTime(60_000));
     window.dispatchEvent(new Event("focus"));
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("refreshes without a session check when no printer is connected", () => {
+    render(<AutoRefresh />);
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(checkSession).not.toHaveBeenCalled();
+  });
+});
+
+function InBridge({ state, paused }: { state: PairState; paused?: boolean }) {
+  const inert = useBridge();
+  return (
+    <BridgeContext.Provider value={{ ...inert, state, paused: !!paused }}>
+      <AutoRefresh />
+    </BridgeContext.Provider>
+  );
+}
+
+describe("AutoRefresh with a connected bridge", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    refresh.mockClear();
+    checkSession.mockReset().mockResolvedValue("ok");
+    setVisibility("visible");
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const tick = () => act(() => vi.advanceTimersByTimeAsync(60_000));
+
+  it("refreshes when the session is confirmed", async () => {
+    render(<InBridge state="connected" />);
+    await tick();
+    expect(checkSession).toHaveBeenCalledTimes(1);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["signed-out", "unknown"])(
+    "does not refresh when the check answers %s",
+    async (answer) => {
+      checkSession.mockResolvedValue(answer);
+      render(<InBridge state="connected" />);
+      await tick();
+      expect(checkSession).toHaveBeenCalledTimes(1);
+      expect(refresh).not.toHaveBeenCalled();
+    },
+  );
+
+  it("checks the session while the bridge is paused", async () => {
+    checkSession.mockResolvedValue("signed-out");
+    render(<InBridge state="connected" paused />);
+    await tick();
+    expect(checkSession).toHaveBeenCalledTimes(1);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("uses the bridge state at tick time, not the one at mount", async () => {
+    checkSession.mockResolvedValue("signed-out");
+    const { rerender } = render(<InBridge state="unpaired" />);
+    rerender(<InBridge state="connected" />);
+    await tick();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("skips the refresh when unmounted during the check", async () => {
+    let answer: (value: string) => void = () => {};
+    checkSession.mockReturnValue(
+      new Promise<string>((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const { unmount } = render(<InBridge state="connected" />);
+    await tick();
+    unmount();
+    await act(async () => answer("ok"));
     expect(refresh).not.toHaveBeenCalled();
   });
 });

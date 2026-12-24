@@ -6,6 +6,7 @@ import {
   hasPrintedJob,
 } from "@/lib/print-jobs-list";
 import { countWaitingJobs } from "@/lib/waiting-jobs";
+import { sweepVendorJobs } from "@/lib/job-dispatch";
 import { hasStickerDesign } from "@/lib/sticker-design-status";
 import { listLocationPrinterSummaries } from "@/lib/location-printer-summaries";
 import { PageContainer, PageHeader } from "@merqo/ui";
@@ -26,6 +27,8 @@ export const metadata: Metadata = {
 
 export default async function DashboardPage() {
   const { supabase, user } = await getVendorSession();
+  // Settle timeouts before reading so an expired label never shows as queued.
+  await sweepVendorJobs(user.id);
   const [recentJobs, printers, unroutedCount, hasPrinted, hasDesign] =
     await Promise.all([
       listPrintJobs(supabase, user.id, 5),
