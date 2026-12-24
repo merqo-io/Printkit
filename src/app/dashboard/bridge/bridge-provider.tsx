@@ -212,25 +212,30 @@ export function BridgeProvider({
     setProblem,
   });
 
-  const resume = useCallback(() => {
-    pausedRef.current = false;
-    setPauseCause(null);
-    printJob();
-  }, [printJob]);
-
   const locationId = booth?.locationId ?? null;
 
+  // A paused booth prints nothing, so it must not count as online.
   const isPaired = useCallback(
-    () => clientRef.current !== null && clientRef.current !== DRY_RUN,
+    () =>
+      clientRef.current !== null &&
+      clientRef.current !== DRY_RUN &&
+      !pausedRef.current,
     [],
   );
-  useBridgeHeartbeat({
+  const beatNow = useBridgeHeartbeat({
     locationId: connected ? locationId : null,
     isPaired,
     onBeat: printJob,
     onRefused: refuse,
     setProblem,
   });
+
+  const resume = useCallback(() => {
+    pausedRef.current = false;
+    setPauseCause(null);
+    printJob();
+    beatNow();
+  }, [printJob, beatNow]);
 
   useJobDelivery(vendorId, connected ? locationId : null, printJob);
 

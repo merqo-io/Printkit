@@ -21,7 +21,8 @@ token-authenticated endpoints under `../v1/bridge-agent/`.
   with no printer and an undrawable label are 422.
 - `session/route.ts` — `GET /api/bridge/session`. 204 while signed in, 401
   when signed out, 503 when the auth server cannot answer, so an open bridge
-  tab can tell a lost session from a dropped network.
+  tab can tell a lost session from a dropped network. `?gate=1` adds the terms
+  check (403) for the dashboard refresh; see [session](session/README.md).
 - `sample-label/route.ts` — `GET /api/bridge/sample-label?location=<id>`.
   The test print during setup: a sample label drawn from the booth's active
   saved design, or the default layout when there is none, at that booth's own

@@ -173,13 +173,13 @@ export default async function BluetoothPrintersGuide() {
               </dt>
               <dd className="text-muted-foreground mt-1 text-sm">
                 Check the Printers page. If the booth shows offline, the helper
-                device has gone to sleep or lost the printer. On a phone or
-                laptop, check the tab is still open, press{" "}
-                <b>Connect printer</b> on Printers and pick the printer again.
-                On a Pi, run the status command in the Advanced section below.
-                If a label fails, printing pauses on that device. Check the
-                printer, then press <b>Resume</b>. Waiting labels are kept for
-                30 minutes.
+                device has gone to sleep, lost the printer or paused after a
+                failed label. On a phone or laptop, check the tab is still open,
+                press <b>Connect printer</b> on Printers and pick the printer
+                again. On a Pi, run the status command in the Advanced section
+                below. If a label fails, printing pauses on that device. Check
+                the printer, then press <b>Resume</b>. Waiting labels are kept
+                for 30 minutes.
               </dd>
             </div>
             <div>

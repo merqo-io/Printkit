@@ -15,7 +15,7 @@ const INTERVAL_MS = 60_000;
  * mount, so the polling hook's immediate first tick is skipped.
  *
  * While this tab holds a Bluetooth printer, it refreshes only once the session
- * is confirmed: refreshing a signed-out tab redirects to /login, which
+ * and terms are confirmed: a refresh that redirects to /login or /legal/accept
  * unmounts the dashboard layout and drops the connection.
  */
 export function AutoRefresh({
@@ -51,7 +51,7 @@ export function AutoRefresh({
         router.refresh();
         return;
       }
-      return checkSession().then((session) => {
+      return checkSession({ gate: true }).then((session) => {
         if (session === "ok" && mounted.current) router.refresh();
       });
     },

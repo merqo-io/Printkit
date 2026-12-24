@@ -7,10 +7,10 @@ import type { PauseCause } from "./bridge-context";
 
 const PAUSE_MESSAGE: Record<PauseCause, string> = {
   printer:
-    "Printing paused after a label failed. Check the printer, then press Resume. Waiting labels are kept.",
+    "Printing paused after a label failed. Check the printer, then press Resume. Waiting labels are kept for 30 minutes.",
   download:
-    "Printing paused because a label could not be downloaded. Check the internet connection, then press Resume. Waiting labels are kept.",
-  draw: "Printing paused because a label could not be drawn. Press Resume to carry on. Waiting labels are kept.",
+    "Printing paused because a label could not be downloaded. Check the internet connection, then press Resume. Waiting labels are kept for 30 minutes.",
+  draw: "Printing paused because a label could not be drawn. Press Resume to carry on. Waiting labels are kept for 30 minutes.",
 };
 
 /**

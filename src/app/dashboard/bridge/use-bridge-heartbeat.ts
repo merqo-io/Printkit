@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { bridgeHeartbeat, type BridgeBeat } from "./actions";
 import { checkSession } from "./bridge-helpers";
 import type { BridgeProblem } from "./bridge-context";
@@ -28,7 +28,7 @@ async function sendBeat(
 /**
  * Reports a connected booth as alive every minute, and turns the answers into
  * what the vendor is shown. `locationId` is null while there is nothing to
- * report.
+ * report. Returns a trigger for a beat ahead of the next one.
  */
 export function useBridgeHeartbeat({
   locationId,
@@ -42,7 +42,9 @@ export function useBridgeHeartbeat({
   onBeat: () => void;
   onRefused: (reason: "refused" | "not-yours") => void;
   setProblem: (problem: BridgeProblem | null) => void;
-}): void {
+}): () => void {
+  const beatRef = useRef<(() => Promise<void>) | null>(null);
+
   useEffect(() => {
     if (!locationId) return;
     let stopped = false;
@@ -65,13 +67,17 @@ export function useBridgeHeartbeat({
         onBeat();
       }
     };
+    beatRef.current = beat;
     void beat();
     // Not usePolling: a bridge tablet left with its screen off must keep
     // reporting online and printing, which a hidden-tab pause would stop.
     const timer = setInterval(() => void beat(), HEARTBEAT_MS);
     return () => {
       stopped = true;
+      beatRef.current = null;
       clearInterval(timer);
     };
   }, [locationId, isPaired, onBeat, onRefused, setProblem]);
+
+  return useCallback(() => void beatRef.current?.(), []);
 }

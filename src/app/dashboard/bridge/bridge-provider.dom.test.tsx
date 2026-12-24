@@ -375,6 +375,30 @@ describe("BridgeProvider with BridgePanel", () => {
     });
   });
 
+  it("reports a paused booth as not paired until Resume", async () => {
+    vi.mocked(claimBridgeJob).mockResolvedValueOnce({
+      ok: true,
+      jobId: "job-1",
+      sentAt: "2026-10-08T00:00:00Z",
+    });
+    vi.mocked(fetchLabelCanvas).mockRejectedValueOnce(new Error("boom"));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(<Tree />);
+    fireEvent.click(screen.getByRole("button", { name: "Connect printer" }));
+    await screen.findAllByRole("button", { name: "Resume" });
+    await waitFor(() => expect(bridgeHeartbeat).toHaveBeenCalled());
+    vi.mocked(bridgeHeartbeat).mockClear();
+
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(bridgeHeartbeat).toHaveBeenCalledTimes(1);
+    expect(bridgeHeartbeat).toHaveBeenLastCalledWith("loc-1", false);
+    expect(disconnectPrinter).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Resume" })[0]);
+    await waitFor(() => expect(bridgeHeartbeat).toHaveBeenCalledTimes(2));
+    expect(bridgeHeartbeat).toHaveBeenLastCalledWith("loc-1", true);
+  });
+
   it("beats every 60 seconds, inside the 150 second online window", async () => {
     const spy = vi.spyOn(globalThis, "setInterval");
     await connectPrinterUi();
