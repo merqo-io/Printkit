@@ -104,10 +104,27 @@ describe("printable", () => {
     expect([cluster, "?"]).toContain(printable(cluster));
   });
 
+  it.each(["\uD83D", "\uDE00"])("replaces a lone surrogate (%#)", (lone) => {
+    expect(printable(`Ada ${lone}`)).toBe("Ada ?");
+  });
+
   it("reports the missing code points of each replaced grapheme", () => {
     const replaced: number[][] = [];
     printable("Ada \u{20BB7}\u{20BB7}", replaced);
     expect(replaced).toEqual([[0x20bb7], [0x20bb7]]);
+  });
+});
+
+describe("registerPrintFonts", () => {
+  it("throws when a font cannot be loaded", async () => {
+    // A fresh module, since a successful registration is remembered.
+    vi.resetModules();
+    const fonts = await import("./print-fonts");
+    const canvas = await import("@napi-rs/canvas");
+    vi.spyOn(canvas.GlobalFonts, "registerFromPath").mockReturnValue(null);
+    expect(() => fonts.registerPrintFonts()).toThrow(
+      "Print font could not be loaded: NotoSans-Regular.ttf",
+    );
   });
 });
 

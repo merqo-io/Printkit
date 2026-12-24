@@ -104,12 +104,17 @@ const INVISIBLE =
   /\s|\p{Cc}|\u200D|\p{Variation_Selector}|[\u{E0000}-\u{E007F}]/u;
 const ASCII = /^[\x00-\x7F]*$/;
 
+// Only an unpaired surrogate reaches here as a code point of its own, and it
+// draws as a replacement glyph rather than the box the probe looks for.
+const isSurrogate = (codePoint: number) =>
+  codePoint >= 0xd800 && codePoint <= 0xdfff;
+
 function missingCodePoints(grapheme: string): number[] {
   if (ASCII.test(grapheme)) return [];
   return Array.from(grapheme)
     .filter((char) => !INVISIBLE.test(char))
     .map((char) => char.codePointAt(0)!)
-    .filter((codePoint) => !hasGlyph(codePoint));
+    .filter((codePoint) => isSurrogate(codePoint) || !hasGlyph(codePoint));
 }
 
 /**
