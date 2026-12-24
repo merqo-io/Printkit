@@ -137,11 +137,15 @@ it.each([
   render(await PrintersPage());
   expect(screen.getByText(hint)).toBeVisible();
 });
-it("shows the virtual printer its own offline hint, not the WiFi one", async () => {
+it("keeps a dev-only printer's card neutral, with no setup link", async () => {
   summaries.mockResolvedValue([row("cloud_poll", "virtual", "offline")]);
-  render(await PrintersPage());
-  expect(screen.getByText(/press Start for this booth/)).toBeVisible();
-  expect(screen.queryByText(/connected to WiFi/)).toBeNull();
+  const { container } = render(await PrintersPage());
+  expect(screen.getByText("Check the printer is on.")).toBeVisible();
+  expect(screen.queryByRole("link", { name: "View setup steps" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Printer address" })).toBeNull();
+  expect(screen.queryByText(/still being checked/)).toBeNull();
+  expect(container.innerHTML).not.toMatch(/setup\?/);
+  expect(container.textContent).not.toMatch(/virtual/i);
 });
 it("shows no offline hint for an online printer", async () => {
   summaries.mockResolvedValue([row("cloud_poll", "star-mc-label2", "online")]);

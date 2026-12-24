@@ -25,7 +25,8 @@ export function addableFields(template: StickerTemplate): FieldName[] {
 
 // A text box shrinks through these sizes to squeeze into a crowded label before it is allowed to overlap.
 // The narrowest width still shows the default word on one line.
-const TEXT_HEIGHTS_MM = [6, 4, 3];
+// The shortest is the least that holds one line of 3 mm text at 203 dpi, so a new box can always be saved.
+const TEXT_HEIGHTS_MM = [6, 4, 3.8];
 const TEXT_NARROW_WIDTHS_MM = [20, 10];
 
 function defaultBox(
@@ -58,6 +59,12 @@ function defaultBox(
   };
 }
 
+// On a narrow label the sample booth name wraps onto a second line.
+function fieldHeightsMm(template: StickerTemplate, field: FieldName) {
+  const narrow = template.widthMm - 2 * template.marginMm < 24;
+  return [field === "booth_name" && narrow ? 8 : 6];
+}
+
 export function newFieldElement(
   template: StickerTemplate,
   field: FieldName,
@@ -66,7 +73,7 @@ export function newFieldElement(
     id: crypto.randomUUID(),
     kind: "field",
     field,
-    ...defaultBox(template),
+    ...defaultBox(template, fieldHeightsMm(template, field)),
   };
 }
 

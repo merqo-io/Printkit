@@ -35,6 +35,12 @@ function setupStepsHref(locationId: string, catalogId: string): string {
   )}&model=${encodeURIComponent(catalogId)}`;
 }
 
+// A dev-only model is never offered to vendors, so it gets no "new model" badge.
+function isSettledModel(catalogId: string): boolean {
+  const entry = getCatalogEntry(catalogId);
+  return !!entry && (entry.hardwareVerified || entry.devOnly);
+}
+
 export default async function PrintersPage() {
   const { user } = await getVendorSession();
   const qkitUrl = process.env.NEXT_PUBLIC_QKIT_URL || null;
@@ -95,9 +101,7 @@ export default async function PrintersPage() {
                       connectorLabel={
                         CONNECTOR_LABEL[printer.connector] ?? printer.connector
                       }
-                      verified={
-                        !!getCatalogEntry(printer.catalog_id)?.hardwareVerified
-                      }
+                      verified={isSettledModel(printer.catalog_id)}
                       state={state}
                       lastSeenAt={printer.last_seen_at}
                     />
@@ -107,8 +111,10 @@ export default async function PrintersPage() {
                       <PrinterOfflineHint
                         className="text-muted-foreground text-sm"
                         printer={printer}
-                        href={setupStepsHref(location.id, printer.catalog_id)}
-                        linkLabel="View setup steps"
+                        {...(!getCatalogEntry(printer.catalog_id)?.devOnly && {
+                          href: setupStepsHref(location.id, printer.catalog_id),
+                          linkLabel: "View setup steps",
+                        })}
                       />
                     ) : null
                   }

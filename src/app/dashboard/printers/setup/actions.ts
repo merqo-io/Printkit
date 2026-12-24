@@ -55,12 +55,12 @@ async function printerFor(
   vendorId: string,
 ): Promise<PrinterRow | null> {
   const entry = getCatalogEntry(catalogId);
-  // Production only offers hardware-tested models; the picker hides the rest
-  // and this stops a hand-made catalog id from skipping the picker.
+  // The picker hides dev-only models everywhere and untested ones in
+  // production; this stops a hand-made catalog id from skipping it.
   if (
     !entry ||
-    (process.env.VERCEL_ENV === "production" &&
-      (entry.devOnly || !entry.hardwareVerified))
+    entry.devOnly ||
+    (process.env.VERCEL_ENV === "production" && !entry.hardwareVerified)
   )
     return null;
   const existing = await getPrinterByLocation(locationId);

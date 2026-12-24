@@ -42,7 +42,8 @@ entitlement or a running event pass.
 Kit routes are rate limited per IP before auth (300/min) and per kit after (600/min), agent token routes per IP (240/min), and pairing 10/min per IP failing closed; the client IP comes from `x-vercel-forwarded-for`, `x-real-ip`, then the last `x-forwarded-for` hop. Kit-supplied `source_ref`/`location_ref` are capped at 128 characters.
 `next.config.ts` keeps `@napi-rs/canvas` (the label rasterizer's native
 module) out of the bundle and traces `src/assets/fonts/` into every API
-route.
+route and every dashboard route, where server actions such as saving a label
+design also render.
 
 Use Node 24 and pnpm 11.10.0 (the `packageManager` pin) for reproducible installs.
 The build allowlist grants only the locked shared-UI commit, esbuild and
@@ -85,7 +86,7 @@ The Overview fills the dashboard layout's full `max-w-7xl` width, shows three fi
 
 While the first-run panel's booth step is open, it shows "Signed in as <email>. Use the same account in QKit." (`src/app/dashboard/first-run-panel.tsx`). A vendor whose booths do not appear is usually signed in to PrintKit and QKit as different accounts, since PrintKit lists booths by its own user id.
 
-The Printers page lets a vendor remove or swap a booth's printer (with a confirm), regenerate a cloud printer's address, edit a Feie SN and KEY, and reach the designer through a visible Design label button in each printer row (not shown for receipt printers), and print a test label to any booth's printer (the "Test this printer" box keeps its test buttons in one row, each with an (i) tooltip saying what it prints; it goes through the normal queue, never reaches a calling kit, and shows as "Test print" in History, and the button is disabled while the printer is offline). The page refreshes itself; an offline virtual printer gets its own hint (press Start on its page) rather than the WiFi one. Overview and printers share a vendor-scoped batch loader. Connector setup flows live in separate local components; history uses shared DataTable with PrintKit-specific action eligibility. On a phone the Printers row buttons and the virtual printer Start and Stop are at least 44px tall, and the virtual printer booth select is full width.
+The Printers page lets a vendor remove or swap a booth's printer (with a confirm), regenerate a cloud printer's address, edit a Feie SN and KEY, and reach the designer through a visible Design label button in each printer row (not shown for receipt printers), and print a test label to any booth's printer (the "Test this printer" box keeps its test buttons in one row, each with an (i) tooltip saying what it prints; it goes through the normal queue, never reaches a calling kit, and shows as "Test print" in History, and the button is disabled while the printer is offline). The page refreshes itself. Overview and printers share a vendor-scoped batch loader. Connector setup flows live in separate local components; history uses shared DataTable with PrintKit-specific action eligibility. On a phone the Printers row buttons are at least 44px tall.
 
 Each page sets its own `metadata.title`, which the root layout's template turns into "PrintKit | <title>". Public pages open with the shared `LandingNav` (`SiteNav`, which shows Dashboard and the account menu with Sign out to a signed-in visitor; it stays a Server Component and passes no function props to the client account nav) and a dashboard page's way back is the shared `BackButton`. The footer is the family's shared `@merqo/ui` `Footer` in its compact single-row layout (as in QKit, with no FAQ link because PrintKit has no `/faq`), through `src/components/site-footer.tsx`, and `/about` renders the shared `AboutMerqo` story, with a call to action that links to the public Bluetooth printer guide. `/guides` is the public index of those guides, and the nav links to it. Every dashboard page is built from the shared parts in `src/components/` (`Panel`, `Notice`, `Steps`, `TextLink`) and the shared `@merqo/ui` `PageHeader`, and colour comes from the tokens in `src/app/globals.css`, including the `success`/`warning`/`info` status tokens, never from raw Tailwind colours. Rows that pair a name with a status, like `PrinterStatusRow`, stack below the `sm` breakpoint so they fit a phone. A Bluetooth bridge reports its booth online only while a printer is actually paired, its test print runs one at a time, and leaving the page while a printer is paired asks first. A dashboard error shows inside the dashboard (`src/app/dashboard/error.tsx`); both error pages' "Try again" re-fetches from the server, and a malformed history cursor falls back to the newest page.
 Shared dashboard nav/account menu, and `JobStatusBadge`'s shared
@@ -203,8 +204,6 @@ The sticker designer prototype supports configurable label geometry and a non-pr
 
 AGENTS.md is kept under 200 lines; file layout, data model and harness detail live in `docs/FILE-LAYOUT.md`, `docs/DATA-MODEL.md` and `docs/meta/`.
 
-`next.config.ts` also redirects the old `/dashboard/dev/virtual-printer` path permanently to `/dashboard/printers/virtual`, keeping the query string.
-
 ## Dead-code check
 
 `knip.json` lists the operator scripts and their tests as entries and excludes `bridge-agent/` and `.claude/`. knip is not a dependency; run it with the pinned command in `docs/meta/2026-10-24-fresh-eyes-sweep.md`.
@@ -219,7 +218,7 @@ The label designer has a "Print test label" button that saves unsaved changes fi
 
 The printers "More" menu uses `@merqo/ui/primitives`' `DropdownMenu`, and the label designer's fields are keyboard-movable (see `src/app/dashboard/printers/designer/README.md`). The designer also shows an "Editing" panel for the selected field, removes fields from a chip, the panel or the Delete key (undoable), and opens the print preview in a dialog. The selected field also has eight resize handles (drag to resize, clamped to the margins, one Undo step). Undo keeps the selected field, and a typed number edit is one Undo step.
 
-The in-browser virtual printer (`/dashboard/printers/virtual`) keeps polling in a background tab by running its timer in a Web Worker, resumes after a reload, and counts as online for 5 minutes after its last poll.
+The in-browser virtual printer is a staff tool at `/admin/virtual-printer`, for booths on the admin's own account; vendor pages, the printer picker and the setup steps leave it out. It keeps polling in a background tab by running its timer in a Web Worker, resumes after a reload, and counts as online for 5 minutes after its last poll.
 
 AGENTS.md and DESIGN.md follow the same convention: kit names in PascalCase (QKit, PayKit, PrintKit), merqo in lowercase; code, paths and identifiers keep their literal form.
 

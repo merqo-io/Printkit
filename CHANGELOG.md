@@ -16,6 +16,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - History now refreshes on its own (every 15 seconds while a label is waiting or sent, otherwise every minute), and Overview marks timed-out labels as failed before showing them instead of leaving them queued.
 - A tab connected to a Bluetooth printer refreshes Overview, History and Printers only while it is confirmed signed in, so an ended session no longer sends it to the sign-in page and drops the printer.
+- Label design: you are asked before unsaved changes are lost by switching booth, following a link, reloading or closing the tab. The browser's Back button does not ask.
+- Label design: a logo restored with Undo can be saved, and edits made while a logo uploads are no longer reverted.
+- Label design: new boxes, and an options box with room for one line, can now be saved.
+- Label previews and test labels now show the queue line that real orders print.
+- Saving a label design now ships the label fonts with the dashboard routes.
 - Bluetooth bridge: after a label fails to download or print, the tab claims nothing more until the vendor presses Resume (or reconnects), so waiting labels stay queued instead of failing one after another. Saving a print result is retried twice before the "could not be saved" message.
 - Bluetooth bridge: a tab disconnects and says so when its booth's printer is removed or changed, including while paused and at once when that is done in the same tab. It offers printer setup, and no reconnect can register the removed printer again. A booth owned by another account is reported as such. Either message can be dismissed, and it clears by itself once the booth is opened again with its printer set up. A failed lookup does not disconnect.
 - Bluetooth bridge: a signed-out tab now asks the vendor to sign in again, and after three missed heartbeats it says PrintKit cannot be reached. Both clear on the next heartbeat that succeeds. While the session is not confirmed the tab calls no heartbeat, claim or result action, so it is not navigated away from its Bluetooth connection. New `GET /api/bridge/session` answers which of the two it is.
@@ -34,6 +39,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The virtual printer moved to the staff portal at `/admin/virtual-printer`, for booths on the admin's own account, and each start is recorded in the Activity log. Vendor pages, the printer picker and the setup steps no longer mention it in any environment; a booth using it shows as a normal printer named "Label printer". The old `/dashboard/printers/virtual` and `/dashboard/dev/virtual-printer` addresses are gone.
 - The landing page and public guides describe only what a vendor can use: the NIIMBOT B1 over Bluetooth with a helper device. The WiFi and 4G printer claims are gone, the Bluetooth guide's steps follow the order the dashboard allows, reconnecting after a reload is stated, and they say printing labels needs a paid plan or an event pass.
 
 - Print-status callbacks from the Feie cloud find their job through an index instead of scanning the jobs table (migration `0023`).

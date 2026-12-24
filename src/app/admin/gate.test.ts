@@ -15,12 +15,16 @@ vi.mock("@/lib/supabase/server", () => ({
       mfa: { getAuthenticatorAssuranceLevel: getAal, listFactors },
     },
   }),
-  createServiceClient: async () => ({
-    from: () => ({
-      select: () => ({ eq: () => ({ maybeSingle: membership }) }),
-    }),
-  }),
+  createServiceClient: async () => {
+    const query = { eq: () => query, maybeSingle: membership };
+    return { from: () => ({ select: () => query }) };
+  },
 }));
+vi.mock("@/lib/printers", () => ({
+  getPrinterByLocation: reads,
+  createPrinter: reads,
+}));
+vi.mock("@/lib/print-locations", () => ({ listActiveLocations: reads }));
 vi.mock("@/app/actions/auth", () => ({ signOutAction: vi.fn() }));
 vi.mock("@/lib/admin/overview", () => ({ getOverview: reads }));
 vi.mock("@/lib/admin/activity", async (actual) => ({
@@ -55,6 +59,10 @@ import {
   deleteBoothAction,
   renameBoothAction,
 } from "./bench/actions";
+import VirtualPrinterPage, {
+  generateMetadata as virtualPrinterTitle,
+} from "./virtual-printer/page";
+import { startVirtualPrinter } from "./virtual-printer/actions";
 import MfaLayout from "../mfa/layout";
 import MfaPage, { generateMetadata as mfaTitle } from "../mfa/page";
 
@@ -72,6 +80,8 @@ const ADMIN_ENTRIES: [string, () => Promise<unknown>][] = [
   ["create bench booth", () => createBoothAction("Desk")],
   ["rename bench booth", () => renameBoothAction(BOOTH, "Desk")],
   ["delete bench booth", () => deleteBoothAction(BOOTH)],
+  ["/admin/virtual-printer", () => VirtualPrinterPage()],
+  ["start virtual printer", () => startVirtualPrinter(BOOTH)],
 ];
 const MFA_ENTRIES: [string, () => Promise<unknown>][] = [
   ["mfa layout", () => MfaLayout({ children: null })],
@@ -82,6 +92,7 @@ const TITLES: [string, () => Promise<{ title?: unknown }>][] = [
   ["Admin overview", overviewTitle],
   ["Admin activity", activityTitle],
   ["Admin bench booths", benchTitle],
+  ["Admin virtual printer", virtualPrinterTitle],
   ["Two-step sign-in", mfaTitle],
 ];
 

@@ -6,8 +6,12 @@ import type { StickerTemplate } from "@/lib/sticker-template";
 /** Which custom text box is being edited in place; empty when none is. */
 export function useEditingText() {
   const [editingId, setEditingId] = useState("");
+  const [textPending, setTextPending] = useState(false);
   return {
     editingId,
+    /** Text typed in the box and not yet part of the design. */
+    textPending,
+    setTextPending,
     startEdit: setEditingId,
     // Opens the new box for typing at once so a vendor never has to hunt for it.
     addTextBox(

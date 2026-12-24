@@ -173,12 +173,12 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   `LABELS_NOT_ENTITLED` is the stable `labels_not_entitled` error code, and
   `LABELS_UPGRADE_MESSAGE` is the dashboard copy shown by `sendTestPrint` and
   `reprintJob` when access is denied.
-- `platform-admin.ts` — `isPlatformAdmin(userId)`: service-role lookup in `printkit.admins`; fails closed on any error. Gates the virtual printer on production and the staff portal.
+- `platform-admin.ts` — `isPlatformAdmin(userId)`: service-role lookup in `printkit.admins`; fails closed on any error. Gates the staff portal.
 - `admin/` — the staff portal's gate, reads and writes; see its own README.
 - `list-all-users.ts` — `listAllUsers(supabase)`: every auth user across
   `listUsers()` pages (1000 per page, 50-page ceiling), for the email lookup.
 - `source-encoding.test.ts` - fails the suite when any `src` ts/tsx file contains a U+FFFD replacement character (a mis-saved "×" or "…").
-- `test-print-payload.ts` - `buildTestPrintPayload`: the payload of a dashboard test label. With a valid saved design for the booth it carries `_printkit_sticker_template` plus a sample order (#001, Alex, Kopi, booth name), so `renderSnapshotLabel` draws the design exactly like a live order; otherwise the plain "#TEST" payload. It returns `{ payload, designIgnored }`: the snapshot is the raw saved JSON (as `create_label_batch` freezes it, not the Zod copy), and `designIgnored` is true when a saved design could not be read or no longer validates, so the designer can say the default label was printed. Feie (`vendor_cloud`) printers ignore the snapshot and print the standard label.
+- `test-print-payload.ts` - `buildTestPrintPayload`: the payload of a dashboard test label. With a valid saved design for the booth it carries `_printkit_sticker_template` plus a sample order (#001, Alex, Kopi, booth name), so `renderSnapshotLabel` draws the design exactly like a live order; otherwise the plain "#TEST" payload. It returns `{ payload, designIgnored }`: the snapshot is the raw saved JSON (as `create_label_batch` freezes it, not the Zod copy), and `designIgnored` is true when a saved design could not be read or no longer validates, so the designer can say the default label was printed. Feie (`vendor_cloud`) printers ignore the snapshot and print the standard label. The sample order and the no-design fallback carry a queue position, as real orders do.
 - `test-print.ts` - `TEST_PRINT_SOURCE_KIT` / `isTestPrint`: the `source_kit` of dashboard test labels; `notifyKitPrintStatus` returns early for it. `BENCH_SOURCE_KIT`: the `source_kit` of the admin's bench booths and their jobs, excluded from vendor booth lists, admin Overview figures and merqo's reads. `test-print.test.ts` pins both values and checks `scripts/create-kit-key-input.mjs` refuses them as kit slugs.
 - `kit-callback.ts` — `notifyKitPrintStatus(kitSlug, sourceRef, status)`:
   fire-and-forget outbound callback on job status change, kit-agnostic —
@@ -216,8 +216,7 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   required, label width range, setup effort, price band, and a
   `hardwareVerified` flag (`true` only for the NIIMBOT B1; others stay `false` until a real unit passes the
   hardware gate). Code, not a table: a model is only selectable once its
-  driver exists. In production (`VERCEL_ENV`) only `hardwareVerified` entries are offered: `listCatalog({ verifiedOnly: true })` drives the picker and the setup action rejects the rest; existing printers keep working. `devOnly` hides the `virtual` test printer outside
-  development. `worksWithIpadAlone` is the single rule behind that badge and
+  driver exists. In production (`VERCEL_ENV`) only `hardwareVerified` entries are offered: `listCatalog({ verifiedOnly: true })` drives the picker and the setup action rejects the rest; existing printers keep working. `devOnly` keeps the `virtual` test printer out of the picker and setup in every environment; staff attach it from `/admin/virtual-printer`. `worksWithIpadAlone` is the single rule behind that badge and
   its filter, so the two can never disagree.
 - `label-layout.ts` — `buildLabelLayout(payload, size)`: the
   device-independent description of one label (size in mm plus positioned
@@ -338,3 +337,5 @@ printer-info-copy.ts calls a Bluetooth printer's extra requirement a "second dev
 `label-layout.ts` adds a "Queue #n" line from `payload.queue_position` (read by `payloadPositiveInt` in `print-job-payload.ts`) between the ticket number and the name with at least 0.5 mm of clear space; absent or invalid values add nothing. Saved designs without a queue field get one through `withQueueFallback` (`render-sticker-label.ts`). Covered by `label-layout-queue.test.ts` and `queue-fallback.test.ts`.
 
 Sticker templates also accept a custom `text` element (fixed vendor text, 1-80 characters, at most 5 per sticker) that renders with the same font, wrapping, alignment and auto-fit as field text. Elements are drawn in array order, so array order is z-order (later on top). Every element takes optional `hidden` (not drawn in preview or print, and it frees the queue-number slot) and `locked` (editor-only; a locked element is still printed) flags.
+
+In the designer check (`reject` mode), `item_options` with several lines passes when its box holds one line at the design size; the text is then shrunk or cut as on a real order. A box too short for one line is still rejected.

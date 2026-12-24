@@ -6,8 +6,7 @@ The printer picker: choose a model for a booth from the catalog.
 
 ## Contents
 
-- `page.tsx` â€” loads the booth and the catalog (dev-only entries only in
-  development). With `?location=` it opens that booth or, when the vendor
+- `page.tsx` â€” loads the booth and the catalog (never dev-only entries). With `?location=` it opens that booth or, when the vendor
   has no such active location, no picker at all; without it, the vendor's
   first booth.
 - `page.tsx` renders a `PageHeader` with a way back to Printers, and sets the tab title "Choose a printer".
@@ -22,7 +21,7 @@ The printer picker: choose a model for a booth from the catalog.
   The "Works with iPad alone" filter starts off so Bluetooth printers are visible. Above the filters it shows `PRINTER_CHOICE_ADVICE` and a "Read why" link
   to the guide's `#why` section.
   Cards are `Panel`s. Sort stays a native `<select>` on purpose, so iPadOS opens its own touch picker; it is styled to match the shared select. Filter chips grow to 44px on touch screens, and so does the sort select (`pointer-coarse:h-11`). The iPad badge sits in an `inline-flex` group with its `InfoButton`, so the two wrap as one.
-- `printer-picker.tsx` also takes `verifiedOnly`: page.tsx sets it in production so only `hardwareVerified` printers are listed (staging, preview and dev show all).
+- `printer-picker.tsx` also takes `verifiedOnly`: page.tsx sets it in production so only `hardwareVerified` printers are listed (staging, preview and dev also show untested ones).
 - `printer-picker.dom.test.tsx` â€” filtering, sorting, the opening advice,
   the Bluetooth warning, and each badge sharing a group with its `InfoButton`.
 

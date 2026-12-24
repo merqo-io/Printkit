@@ -12,6 +12,8 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["@napi-rs/canvas"],
   outputFileTracingIncludes: {
     "/api/**/*": ["./src/assets/fonts/**"],
+    // Server actions under the dashboard render too (saving a label design).
+    "/dashboard/**/*": ["./src/assets/fonts/**"],
   },
   // sharp is only next's optional peer; Vercel optimizes images itself, so keep its binary out of every function.
   outputFileTracingExcludes: {
@@ -24,18 +26,6 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "*.supabase.co" },
       { protocol: "https", hostname: "*.googleusercontent.com" },
     ],
-  },
-
-  // The virtual printer moved under Printers. Redirects keep the query string
-  // (for example ?location=) unless the destination sets its own.
-  async redirects() {
-    return [
-      {
-        source: "/dashboard/dev/virtual-printer",
-        destination: "/dashboard/printers/virtual",
-        permanent: true,
-      },
-    ];
   },
 
   async headers() {
