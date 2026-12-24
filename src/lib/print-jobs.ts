@@ -45,25 +45,28 @@ export type CreatePrintJobResult =
   | { ok: true; id: string; jobIds?: ReceiptJobIds; replayed?: boolean }
   | { ok: false; status: number; error: string };
 
-async function notifyBatchStatus(batchId: string): Promise<boolean> {
+/**
+ * Reconciles a batch's aggregate status and tells the kit a terminal outcome.
+ * Null when it could not be read. `skipFailed` is for a requeue: the batch can
+ * still read "failed" there, and that failure was already reported.
+ */
+export async function notifyBatchStatus(
+  batchId: string,
+  { skipFailed = false }: { skipFailed?: boolean } = {},
+): Promise<{ status: string; updatedAt: string } | null> {
   const supabase = await createServiceClient();
   const { data, error } = await supabase.rpc("label_batch_status", {
     p_batch_id: batchId,
   });
   const batch = data?.[0];
-  if (error || !batch) return false;
-  if (batch.status === "printed" || batch.status === "failed") {
-    const { source_kit, source_ref, status, updated_at } = batch;
+  if (error || !batch) return null;
+  const { source_kit, source_ref, status, updated_at } = batch;
+  if (status === "printed" || (status === "failed" && !skipFailed)) {
     runAfterResponse("notifyKitPrintStatus", () =>
-      notifyKitPrintStatus(
-        source_kit,
-        source_ref,
-        status as "printed" | "failed",
-        updated_at,
-      ),
+      notifyKitPrintStatus(source_kit, source_ref, status, updated_at),
     );
   }
-  return true;
+  return { status, updatedAt: updated_at };
 }
 
 /**
@@ -74,7 +77,7 @@ async function notifyBatchStatus(batchId: string): Promise<boolean> {
  * than silently routing the job somewhere that vendor's bridges will
  * never poll.
  */
-async function resolveLocationRef(
+export async function resolveLocationRef(
   sourceKit: string,
   locationRef: string,
   vendorId: string,
@@ -463,7 +466,7 @@ async function propagateStatus(
   data: StatusChangedRow,
   status: PrintJobStatus,
 ): Promise<boolean> {
-  if (data.batch_id) return notifyBatchStatus(data.batch_id);
+  if (data.batch_id) return (await notifyBatchStatus(data.batch_id)) !== null;
   if (status === "printed" || status === "failed") {
     // The callback's timeouts and retries must not slow this call. Kits
     // without a callback configured are no-ops.

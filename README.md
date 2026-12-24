@@ -49,6 +49,9 @@ Callbacks and printer dispatch run after the response (`src/lib/after-response.t
 callbacks are retried, and a repeated `POST /api/v1/print-jobs` replays a finished
 outcome.
 
+A kit reprints an order's failed labels with `POST /api/v1/print-jobs/requeue`;
+repeating the create call never requeues them.
+
 Use Node 24 and pnpm 11.10.0 (the `packageManager` pin) for reproducible installs.
 The build allowlist grants only the locked shared-UI commit, esbuild and
 unrs-resolver; Sharp uses optional prebuilt packages without an install script.

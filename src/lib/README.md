@@ -112,6 +112,11 @@ everything else sits flat here.
   never throwing.
 - `print-history.ts` — `listPrintHistoryPage`: 50 jobs per page behind a validated `created_at`/`id` cursor; throws on query errors and on a repeated cursor (compared as strings, so microsecond-apart batch labels page correctly). `isHistoryCursor` lets the history page drop a malformed cursor instead of throwing.
 - `waiting-jobs.ts` / `waiting-jobs.test.ts` — `countWaitingJobs(supabase, vendorId, offlineLocationIds)`: queued routed jobs at booths whose printer is not online, read with the vendor session client.
+- `requeue.ts` — `requeueOrder`, behind `POST /api/v1/print-jobs/requeue`:
+  finds a kit's order (batch, single label or receipt pair), gives unrouted
+  jobs a booth and requeues only the failed ones. `requeueFailedJobs(vendorId,
+jobIds)` is its single-statement write, which reads each batch's status once
+  and never re-sends a "failed" callback; the caller leaves out purged jobs.
 - `print-jobs-list.ts` — `listPrintJobs(supabase, vendorId)`: the vendor's
   own job history, newest first, narrowed to the `PrintJob` type (`status`/
   `job_type` as real literal unions instead of the generated `string`),
