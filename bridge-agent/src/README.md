@@ -8,7 +8,7 @@ The Raspberry Pi agent's source, built to `../dist/` by `npm run build`.
 
 - `cli.ts` — `pair`, `use`, `run`.
 - `client.ts` — PrintKit's agent endpoints, including the strict check of the print-attempt timestamp (`checkedSentAt`, `isRealCalendarTime`).
-- `loop.ts` — poll, print, report, with backoff.
+- `loop.ts` — poll, print, report, with backoff, and a growing pause in claiming after a failed print.
 - `config.ts` — the token and chosen printer, stored with mode 600.
 - `printer.ts` — the NIIMBOT adapter over `@mmote/niimblue-node`.
 - `*.test.ts` — run by PrintKit's own Vitest config; excluded from the

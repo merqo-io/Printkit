@@ -26,7 +26,8 @@ own agent endpoints.
   the printer is connected. A print failure is reported rather than retried,
   because PrintKit owns the retry decision and a silent retry would burn
   labels; downloads and reports are retried. An unreachable printer or
-  PrintKit backs off exponentially to a minute.
+  PrintKit backs off exponentially to a minute. A failed print pauses
+  claiming (30 seconds, doubling to 5 minutes).
 - `src/config.ts` — the agent token and chosen printer, stored in
   `~/.printkit-bridge/config.json` with mode `600`: whoever can read that
   file can print to that one printer.
@@ -80,6 +81,13 @@ running service, run `sudo systemctl restart printkit-bridge@<user>.service`.
 - **Printer off or out of range.** The agent asks for no job until the
   printer answers, so jobs stay queued and the printer is not shown online.
   It retries, backing off to once a minute.
+- **Out of labels or lid open.** The printer connects but the print fails.
+  That job is reported failed, and the agent claims nothing for 30 seconds,
+  doubling after each further failed print up to 5 minutes, then tries one
+  job. It recovers by itself once the printer is fixed, and the wait starts
+  over after a label prints. Failed jobs can be reprinted from the dashboard.
+  During a pause longer than 150 seconds the booth shows as offline, and
+  labels still queued after 30 minutes expire.
 - **Network or PrintKit fault.** Polling backs off; the label download and
   the result report are retried, the report until about two minutes after the
   job was claimed. If the report of a printed label never gets through, `journalctl` says so: check for the label before reprinting.
