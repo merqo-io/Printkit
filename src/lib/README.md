@@ -173,7 +173,7 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   `LABELS_NOT_ENTITLED` is the stable `labels_not_entitled` error code, and
   `LABELS_UPGRADE_MESSAGE` is the dashboard copy shown by `sendTestPrint` and
   `reprintJob` when access is denied.
-- `platform-admin.ts` — `isPlatformAdmin(userId)`: service-role lookup in `printkit.admins`; fails closed on any error. Gates the virtual printer on production and the staff portal.
+- `platform-admin.ts` — `isPlatformAdmin(userId)`: service-role lookup in `printkit.admins`; fails closed on any error. Gates the staff portal.
 - `admin/` — the staff portal's gate, reads and writes; see its own README.
 - `list-all-users.ts` — `listAllUsers(supabase)`: every auth user across
   `listUsers()` pages (1000 per page, 50-page ceiling), for the email lookup.
@@ -216,8 +216,7 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   required, label width range, setup effort, price band, and a
   `hardwareVerified` flag (`true` only for the NIIMBOT B1; others stay `false` until a real unit passes the
   hardware gate). Code, not a table: a model is only selectable once its
-  driver exists. In production (`VERCEL_ENV`) only `hardwareVerified` entries are offered: `listCatalog({ verifiedOnly: true })` drives the picker and the setup action rejects the rest; existing printers keep working. `devOnly` hides the `virtual` test printer outside
-  development. `worksWithIpadAlone` is the single rule behind that badge and
+  driver exists. In production (`VERCEL_ENV`) only `hardwareVerified` entries are offered: `listCatalog({ verifiedOnly: true })` drives the picker and the setup action rejects the rest; existing printers keep working. `devOnly` keeps the `virtual` test printer out of the picker and setup in every environment; staff attach it from `/admin/virtual-printer`. `worksWithIpadAlone` is the single rule behind that badge and
   its filter, so the two can never disagree.
 - `label-layout.ts` — `buildLabelLayout(payload, size)`: the
   device-independent description of one label (size in mm plus positioned

@@ -29,10 +29,10 @@ export default async function PrinterSetupPage({
   // A stale or mistyped booth link is a dead end for a vendor on a phone;
   // the add-printer page lists the booths they can actually use.
   if (!booth) redirect("/dashboard/printers/new");
-  if (!entry) notFound();
+  if (!entry || entry.devOnly) notFound();
 
   let addressMade = false;
-  if (entry.connector === "cloud_poll" && entry.id !== "virtual") {
+  if (entry.connector === "cloud_poll") {
     const printer = await getPrinterByLocation(booth.id);
     addressMade =
       printer?.catalog_id === entry.id &&

@@ -8,8 +8,8 @@ beforeAll(() => {
   Element.prototype.hasPointerCapture = () => false;
 });
 
-function renderPicker(includeDev = false) {
-  render(<PrinterPicker locationId="loc-1" includeDev={includeDev} />);
+function renderPicker() {
+  render(<PrinterPicker locationId="loc-1" />);
 }
 
 function cardNames(): string[] {
@@ -26,9 +26,7 @@ function card(printerId: string): HTMLElement {
 
 describe("PrinterPicker", () => {
   it("lists only hardware-tested printers when verifiedOnly is set", () => {
-    render(
-      <PrinterPicker locationId="loc-1" includeDev={false} verifiedOnly />,
-    );
+    render(<PrinterPicker locationId="loc-1" verifiedOnly />);
     expect(document.querySelector("[data-printer]")).not.toBeNull();
     expect(card("niimbot-b1")).toBeTruthy();
     expect(
@@ -153,12 +151,9 @@ describe("PrinterPicker", () => {
     expect(screen.getAllByText("None").length).toBeGreaterThan(0);
   });
 
-  it("hides the development printer unless it is asked for", () => {
+  it("never lists the development printer", () => {
     renderPicker();
     expect(cardNames()).not.toContain("Virtual printer");
-
-    render(<PrinterPicker locationId="loc-1" includeDev />);
-    expect(cardNames()).toContain("Virtual printer");
   });
 
   it("carries the booth through to the setup link", () => {

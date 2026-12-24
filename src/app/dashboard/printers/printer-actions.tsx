@@ -78,7 +78,10 @@ export function PrinterActions(props: PrinterActionsProps) {
   const testHeadingId = useId();
   const location = encodeURIComponent(props.locationId);
   const setupHref = `/dashboard/printers/setup?location=${location}&model=${encodeURIComponent(props.catalogId)}`;
-  const primaryLabel = PRIMARY[props.connector];
+  // A dev-only model has no setup page to link to.
+  const primaryLabel = getCatalogEntry(props.catalogId)?.devOnly
+    ? undefined
+    : PRIMARY[props.connector];
   const tests = testsFor(props.catalogId);
   const { showDesign, oddActions } = layoutFor(props.connector, !!primaryLabel);
 

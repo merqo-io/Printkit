@@ -9,6 +9,7 @@ import { Wordmark } from "@/components/wordmark";
 const TABS = [
   { href: "/admin", label: "Overview" },
   { href: "/admin/bench", label: "Bench booths" },
+  { href: "/admin/virtual-printer", label: "Virtual printer" },
   { href: "/admin/activity", label: "Activity" },
 ];
 

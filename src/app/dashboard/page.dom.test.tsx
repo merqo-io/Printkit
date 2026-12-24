@@ -226,6 +226,25 @@ describe("DashboardPage", () => {
     );
   });
 
+  it("keeps the link to Printers for an offline dev-only printer", async () => {
+    const offline = booth("offline");
+    vi.mocked(listLocationPrinterSummaries).mockResolvedValue([
+      {
+        ...offline,
+        printer: {
+          ...offline.printer,
+          connector: "cloud_poll",
+          catalog_id: "virtual",
+        },
+      },
+    ]);
+    render(await DashboardPage());
+    expect(screen.getByText("Check the printer is on.")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Go to Printers" }),
+    ).toHaveAttribute("href", "/dashboard/printers");
+  });
+
   it("shows no offline hint for an online booth", async () => {
     vi.mocked(listLocationPrinterSummaries).mockResolvedValue([
       booth("online"),

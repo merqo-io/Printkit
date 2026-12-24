@@ -344,6 +344,16 @@ it("offers both tests on the virtual printer", () => {
   ).toBeVisible();
 });
 
+it("offers no address button for a dev-only printer", () => {
+  render(
+    <PrinterActions {...props} catalogId="virtual" connector="cloud_poll" />,
+  );
+  expect(screen.queryByRole("link", { name: "Printer address" })).toBeNull();
+  expect(
+    screen.getByRole("button", { name: "Change printer" }),
+  ).not.toHaveClass("max-md:col-span-2");
+});
+
 it("explains the disabled tests once when the printer is offline", () => {
   render(<PrinterActions {...props} catalogId="virtual" offline />);
   expect(screen.getAllByText(/back online/)).toHaveLength(1);

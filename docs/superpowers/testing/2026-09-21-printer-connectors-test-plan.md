@@ -28,12 +28,13 @@ below passes on a real device.
 What it is: the printer polls `POST /api/cloudprnt/<token>` every few
 seconds, fetches the label PNG with `GET`, confirms with `DELETE`.
 
-**Without hardware (do this first):** `/dashboard/printers/virtual` runs the
-real CloudPRNT exchange from a browser tab. It is available on local, preview
-and staging builds (production returns 404 to non-admins). Sign in as a test
-vendor, open the page, pick one of your own printing-enabled booths that has
-no real printer, and press start. Then place a qkit order for that booth and
-watch the label render and the job turn `printed`.
+**Without hardware (do this first):** `/admin/virtual-printer` runs the
+real CloudPRNT exchange from a browser tab. It is available in every
+environment to platform admins signed in with a second factor; everyone else
+gets a 404. Sign in as an admin, open the page, pick one of the admin
+account's own printing-enabled booths that has no real printer, and press
+start. Then place a qkit order for that booth and watch the label render and
+the job turn `printed`.
 
 **Hardware gate: Star mC-Label2, X4 model (WiFi built in).**
 
