@@ -48,7 +48,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- Bumped @merqo/ui to 0.83.0: the festive components, plus the shared fixes from 0.82.0 and 0.83.0 (audit log columns line up with their values, the admin tab strip shows that more tabs are off-screen).
+- Bumped @merqo/ui to 0.84.0: the festive components, plus the shared fixes from 0.82.0 and 0.83.0 (audit log columns line up with their values, the admin tab strip shows that more tabs are off-screen).
+- A signed-in vendor is no longer sent to accept the terms again when merqo gives no answer and their cached acceptance is under 24 hours old (from @merqo/ui 0.84.0).
 - The virtual printer moved to the staff portal at `/admin/virtual-printer`, for booths on the admin's own account, and each start is recorded in the Activity log. Vendor pages, the printer picker and the setup steps no longer mention it in any environment; a booth using it shows as a normal printer named "Label printer". The old `/dashboard/printers/virtual` and `/dashboard/dev/virtual-printer` addresses are gone.
 - The landing page and public guides describe only what a vendor can use: the NIIMBOT B1 over Bluetooth with a helper device. The WiFi and 4G printer claims are gone, the Bluetooth guide's steps follow the order the dashboard allows, reconnecting after a reload is stated, and they say printing labels needs a paid plan or an event pass.
 
