@@ -13,6 +13,8 @@ const SAMPLE_ORDER = {
   item_options: "O (black)\nHot\nNormal sugar",
   label_index: "1",
   label_total: "3",
+  // Real orders carry one, and both the default label and a design print it.
+  queue_position: 4,
 } as const;
 
 /**
@@ -31,6 +33,7 @@ export async function buildTestPrintPayload(
   const fallback: Json = {
     customer_name: printerName || "Test print",
     order_number: "TEST",
+    queue_position: SAMPLE_ORDER.queue_position,
   };
   const { data, error } = await service
     .from("sticker_templates")

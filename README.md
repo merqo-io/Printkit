@@ -42,7 +42,8 @@ entitlement or a running event pass.
 Kit routes are rate limited per IP before auth (300/min) and per kit after (600/min), agent token routes per IP (240/min), and pairing 10/min per IP failing closed; the client IP comes from `x-vercel-forwarded-for`, `x-real-ip`, then the last `x-forwarded-for` hop. Kit-supplied `source_ref`/`location_ref` are capped at 128 characters.
 `next.config.ts` keeps `@napi-rs/canvas` (the label rasterizer's native
 module) out of the bundle and traces `src/assets/fonts/` into every API
-route.
+route and every dashboard route, where server actions such as saving a label
+design also render.
 
 Use Node 24 and pnpm 11.10.0 (the `packageManager` pin) for reproducible installs.
 The build allowlist grants only the locked shared-UI commit, esbuild and

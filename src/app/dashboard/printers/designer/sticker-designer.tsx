@@ -32,7 +32,8 @@ import { rejectedEditMessage } from "./update-error";
 import { LayersCard } from "./layers-card";
 import { useEditingText } from "./use-editing-text";
 import { moveLayer } from "./layer-order";
-import { discardLogo, newLogoElement, uploadLogo } from "./logo-panel";
+import { useLogos } from "./use-logos";
+import { useUnsavedGuard } from "./leave-confirm";
 import {
   useEffect,
   useMemo,
@@ -80,8 +81,6 @@ function Designer({
   printer,
 }: DesignerProps & { phoneEditor: ReturnType<typeof usePhoneEditor> }) {
   const { phone } = phoneEditor;
-  const [logoUrls, setLogoUrls] = useState(initialLogoUrls);
-  const [uploading, setUploading] = useState(false);
   const start = useMemo(
     () => initialTemplate ?? startTemplateFor(printer),
     [initialTemplate, printer],
@@ -92,14 +91,14 @@ function Designer({
   const [picked, setSelectedId] = useState<string>();
   const selectedId = picked ?? defaultSelection(phone, start);
   const [error, setError] = useState("");
-  const [logoError, setLogoError] = useState("");
   const [history, setHistory] = useState<StickerTemplate[]>([]);
   const [printPreview, setPrintPreview] = useState(false);
-  const { editingId, startEdit, endEdit, addTextBox } = useEditingText();
+  const editing = useEditingText();
   const [rendering, setRendering] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [savedTemplate, setSavedTemplate] = useState(start);
   const [printing, setPrinting] = useState(false);
   const [printOutcome, setPrintOutcome] = useState<PrintOutcome>(null);
   const latestTemplate = useRef(template);
@@ -205,10 +204,8 @@ function Designer({
     setSaving(true);
     setSaved(false);
     const version = editVersion.current;
-    const result = await saveStickerDesign(
-      locationId,
-      latestTemplate.current,
-    ).catch(() => ({
+    const sent = latestTemplate.current;
+    const result = await saveStickerDesign(locationId, sent).catch(() => ({
       ok: false as const,
       error: "Could not save your design. Please try again.",
     }));
@@ -217,6 +214,7 @@ function Designer({
       setError(result.error);
       return "failed";
     }
+    setSavedTemplate(sent);
     if (version !== editVersion.current) return "stale";
     setSaved(true);
     setDirty(false);
@@ -295,43 +293,29 @@ function Designer({
       element.kind === "logo",
   );
 
-  const forgetLogoUrl = (path: string) =>
-    setLogoUrls((urls) =>
-      Object.fromEntries(Object.entries(urls).filter(([key]) => key !== path)),
-    );
-
-  async function chooseLogo(file: File) {
-    if (!locationId) return;
-    // Dropped files skip the picker's accept filter, so the type is checked here too.
-    if (!["image/png", "image/jpeg"].includes(file.type)) {
-      setLogoError("The logo must be a PNG or JPEG.");
-      return;
-    }
-    setUploading(true);
-    setLogoError("");
-    const result = await uploadLogo(locationId, file);
-    setUploading(false);
-    if (!result.ok) {
-      setLogoError(result.error);
-      return;
-    }
-    setLogoUrls((urls) => ({ ...urls, [result.path]: result.url }));
-    if (logo) {
-      updateElement(logo.id, { path: result.path });
-      discardLogo(locationId, logo.path, forgetLogoUrl);
-      return;
-    }
-    const added = newLogoElement(template, result.path);
-    update({ ...template, elements: [...template.elements, added] });
-    setSelectedId(added.id);
-  }
+  const { logoUrls, uploading, logoError, chooseLogo } = useLogos({
+    locationId,
+    initialLogoUrls,
+    template,
+    history,
+    savedTemplate,
+    saving,
+    onReplace: (id, path) => updateElement(id, { path }),
+    onAdd: addElement,
+  });
+  useUnsavedGuard(
+    Boolean(locationId),
+    template,
+    savedTemplate,
+    [uploading, editing.textPending].includes(true),
+  );
 
   function addElement(element: Element) {
     update({ ...template, elements: [...template.elements, element] });
     setSelectedId(element.id);
   }
 
-  const addText = () => addTextBox(template, addElement);
+  const addText = () => editing.addTextBox(template, addElement);
 
   // Removal goes through update(), so it lands on the Undo history like any other edit.
   function removeElement(target: Element) {
@@ -343,8 +327,6 @@ function Designer({
     const nextId = neighbourId(template.elements, elements, target.id);
     setSelectedId(nextId);
     focusCanvasElement(nextId);
-    if (target.kind === "logo" && locationId)
-      discardLogo(locationId, target.path, forgetLogoUrl);
   }
 
   function toggleLayer(id: string, key: "hidden" | "locked") {
@@ -442,9 +424,10 @@ function Designer({
           template={template}
           printer={printer}
           printPreview={printPreview}
-          editingId={editingId}
-          onEditStart={startEdit}
-          onEditEnd={endEdit}
+          editingId={editing.editingId}
+          onEditStart={editing.startEdit}
+          onEditEnd={editing.endEdit}
+          onTextDraft={editing.setTextPending}
           selectedId={selectedId}
           logoUrls={logoUrls}
           zoom={zoom}

@@ -14,6 +14,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Label design: you are asked before unsaved changes are lost by switching booth, following a link, reloading or closing the tab. The browser's Back button does not ask.
+- Label design: a logo restored with Undo can be saved, and edits made while a logo uploads are no longer reverted.
+- Label design: new boxes, and an options box with room for one line, can now be saved.
+- Label previews and test labels now show the queue line that real orders print.
+- Saving a label design now ships the label fonts with the dashboard routes.
 - Bluetooth bridge: after a label fails to download or print, the tab claims nothing more until the vendor presses Resume (or reconnects), so waiting labels stay queued instead of failing one after another. Saving a print result is retried twice before the "could not be saved" message.
 - Bluetooth bridge: a tab disconnects and says so when its booth's printer is removed or changed, including while paused and at once when that is done in the same tab. It offers printer setup, and no reconnect can register the removed printer again. A booth owned by another account is reported as such. Either message can be dismissed, and it clears by itself once the booth is opened again with its printer set up. A failed lookup does not disconnect.
 - Bluetooth bridge: a signed-out tab now asks the vendor to sign in again, and after three missed heartbeats it says PrintKit cannot be reached. Both clear on the next heartbeat that succeeds. While the session is not confirmed the tab calls no heartbeat, claim or result action, so it is not navigated away from its Bluetooth connection. New `GET /api/bridge/session` answers which of the two it is.

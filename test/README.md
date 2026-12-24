@@ -19,6 +19,7 @@ that don't fit that shape.
   was too tight for this suite's size under full-run load, causing
   unrelated tests to flake on `waitFor`/`findBy*` timeouts rather than a
   real assertion failure.
+- `next-config-fonts.test.ts` — the label fonts are traced into every route that renders.
 - `db/` — regex-presence guards against migration drift. See its own README.
 
 ## Parent
