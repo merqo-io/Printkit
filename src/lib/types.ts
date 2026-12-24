@@ -1,3 +1,4 @@
+import type { ShowcaseVendorsTable } from "@/lib/admin/showcase";
 export type Json =
   | string
   | number
@@ -403,6 +404,7 @@ export type Database = {
         Update: { count?: number; key?: string; window_start?: string };
         Relationships: [];
       };
+      showcase_vendors: ShowcaseVendorsTable;
       vendor_entitlements: {
         Row: {
           vendor_id: string;

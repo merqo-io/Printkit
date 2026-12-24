@@ -14,7 +14,20 @@ vi.mock("sonner", () => ({
   toast: { error: toastErrorMock, success: vi.fn() },
 }));
 
-const LOCATIONS = [{ id: "loc-1", label: "Kopitiam Cart" }];
+const own = {
+  key: "admin-1",
+  label: "Your booths",
+  showcase: false,
+  locations: [{ id: "loc-1", label: "Kopitiam Cart" }],
+};
+const demo = {
+  key: "vendor-2",
+  label: "Demo cart",
+  showcase: true,
+  locations: [{ id: "loc-2", label: "Demo booth" }],
+};
+const GROUPS = [own];
+const WARNING = /real orders will print here/i;
 
 function mockFetchSequence(jobReady: boolean) {
   const calls: Array<{ url: string; method: string }> = [];
@@ -69,7 +82,7 @@ describe("VirtualPrinterPanel", () => {
     mockFetchSequence(false);
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 
-    render(<VirtualPrinterPanel locations={LOCATIONS} />);
+    render(<VirtualPrinterPanel groups={GROUPS} />);
     await user.click(screen.getByRole("button", { name: /start virtual/i }));
 
     expect(await screen.findByText(/waiting for a job/i)).toBeInTheDocument();
@@ -79,7 +92,7 @@ describe("VirtualPrinterPanel", () => {
     const calls = mockFetchSequence(true);
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 
-    render(<VirtualPrinterPanel locations={LOCATIONS} />);
+    render(<VirtualPrinterPanel groups={GROUPS} />);
     await user.click(screen.getByRole("button", { name: /start virtual/i }));
 
     await waitFor(() => {
@@ -99,7 +112,7 @@ describe("VirtualPrinterPanel", () => {
     mockFetchSequence(false);
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 
-    render(<VirtualPrinterPanel locations={LOCATIONS} />);
+    render(<VirtualPrinterPanel groups={GROUPS} />);
     await user.click(screen.getByRole("button", { name: /start virtual/i }));
 
     await waitFor(() => {
@@ -114,7 +127,7 @@ it("allows retry after the start action rejects", async () => {
   startVirtualPrinterMock.mockRejectedValueOnce(new Error("offline"));
   mockFetchSequence(false);
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-  render(<VirtualPrinterPanel locations={LOCATIONS} />);
+  render(<VirtualPrinterPanel groups={GROUPS} />);
   const button = screen.getByRole("button", { name: /start virtual/i });
   await user.click(button);
   await waitFor(() => expect(button).toBeEnabled());
@@ -128,7 +141,7 @@ it("allows retry after the start action rejects", async () => {
 it("bounds previews and releases discarded and retained object URLs", async () => {
   mockFetchSequence(true);
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-  const { unmount } = render(<VirtualPrinterPanel locations={LOCATIONS} />);
+  const { unmount } = render(<VirtualPrinterPanel groups={GROUPS} />);
   await user.click(screen.getByRole("button", { name: /start virtual/i }));
   await act(async () => vi.advanceTimersByTimeAsync(60_100));
   expect(screen.getAllByRole("img")).toHaveLength(20);
@@ -155,7 +168,7 @@ it("does not create a preview or confirm an in-flight download after unmount", a
     .mockReturnValueOnce(download);
   vi.stubGlobal("fetch", fetchMock);
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-  const { unmount } = render(<VirtualPrinterPanel locations={LOCATIONS} />);
+  const { unmount } = render(<VirtualPrinterPanel groups={GROUPS} />);
   await user.click(screen.getByRole("button", { name: /start virtual/i }));
   await act(async () => vi.advanceTimersByTimeAsync(3100));
   expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -172,7 +185,7 @@ it("logs a failed poll and keeps polling instead of throwing", async () => {
   const fetchMock = vi.fn().mockRejectedValue(new Error("network down"));
   vi.stubGlobal("fetch", fetchMock);
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-  render(<VirtualPrinterPanel locations={LOCATIONS} />);
+  render(<VirtualPrinterPanel groups={GROUPS} />);
   await user.click(screen.getByRole("button", { name: /start virtual/i }));
   await act(async () => vi.advanceTimersByTimeAsync(6100));
   expect(errorSpy).toHaveBeenCalledWith(
@@ -192,7 +205,7 @@ describe("persistence and stop", () => {
       JSON.stringify({ token: "saved-tok", locationId: "loc-1" }),
     );
     const calls = mockFetchSequence(false);
-    render(<VirtualPrinterPanel locations={LOCATIONS} />);
+    render(<VirtualPrinterPanel groups={GROUPS} />);
 
     expect(await screen.findByText(/online, polling/i)).toBeInTheDocument();
     expect(calls[0]?.url).toBe("/api/cloudprnt/saved-tok");
@@ -202,7 +215,7 @@ describe("persistence and stop", () => {
   it("stops polling and forgets the token", async () => {
     const calls = mockFetchSequence(false);
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    render(<VirtualPrinterPanel locations={LOCATIONS} />);
+    render(<VirtualPrinterPanel groups={GROUPS} />);
     await user.click(screen.getByRole("button", { name: /start virtual/i }));
     await screen.findByText(/online, polling/i);
 
@@ -233,7 +246,7 @@ describe("persistence and stop", () => {
       ),
     );
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    render(<VirtualPrinterPanel locations={LOCATIONS} />);
+    render(<VirtualPrinterPanel groups={GROUPS} />);
     await user.click(await screen.findByRole("button", { name: /^stop$/i }));
 
     await act(async () => {
@@ -257,7 +270,7 @@ describe("persistence and stop", () => {
       "fetch",
       vi.fn(async () => new Response("{}", { status: 401 })),
     );
-    render(<VirtualPrinterPanel locations={LOCATIONS} />);
+    render(<VirtualPrinterPanel groups={GROUPS} />);
 
     await waitFor(() =>
       expect(
@@ -265,5 +278,54 @@ describe("persistence and stop", () => {
       ).toBeInTheDocument(),
     );
     expect(sessionStorage.getItem("printkit.virtual-printer")).toBeNull();
+  });
+});
+
+describe("booth groups", () => {
+  beforeEach(() => {
+    // Radix Select needs these, and jsdom has neither.
+    Element.prototype.hasPointerCapture = () => false;
+    Element.prototype.scrollIntoView = () => {};
+  });
+
+  const open = async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await user.click(screen.getByRole("combobox"));
+    return user;
+  };
+
+  it("shows no heading and no warning for only one's own booths", async () => {
+    render(<VirtualPrinterPanel groups={[own]} />);
+    expect(screen.queryByText(WARNING)).not.toBeInTheDocument();
+    await open();
+    expect(
+      screen.getByRole("option", { name: "Kopitiam Cart" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Your booths")).not.toBeInTheDocument();
+  });
+
+  it("groups own booths first and warns once a showcase booth is picked", async () => {
+    render(<VirtualPrinterPanel groups={[own, demo]} />);
+    expect(screen.queryByText(WARNING)).not.toBeInTheDocument();
+    const user = await open();
+    expect(screen.getByRole("group", { name: "Your booths" })).toBeVisible();
+    expect(screen.getByRole("group", { name: "Demo cart" })).toBeVisible();
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "Kopitiam Cart",
+      "Demo booth",
+    ]);
+    await user.click(screen.getByRole("option", { name: "Demo booth" }));
+    expect(screen.getByText(WARNING)).toBeInTheDocument();
+  });
+
+  it("preselects and starts a showcase booth when there are no own booths", async () => {
+    mockFetchSequence(false);
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    render(<VirtualPrinterPanel groups={[demo]} />);
+    expect(screen.getByRole("combobox")).toHaveTextContent("Demo booth");
+    await user.click(screen.getByRole("button", { name: /start virtual/i }));
+    expect(startVirtualPrinterMock).toHaveBeenCalledWith("loc-2");
+    expect(await screen.findByText(/waiting for a job/i)).toBeInTheDocument();
+    expect(screen.getByText(WARNING)).toBeInTheDocument();
   });
 });

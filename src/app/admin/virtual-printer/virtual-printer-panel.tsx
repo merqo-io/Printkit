@@ -6,7 +6,9 @@ import { Button } from "@merqo/ui/primitives";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@merqo/ui/primitives";
@@ -20,18 +22,90 @@ const MAX_PREVIEWS = 20;
 
 type Printed = { jobId: string; src: string; at: string };
 type Link = "connecting" | "online" | "trouble";
+export type BoothGroup = {
+  key: string;
+  label: string;
+  showcase: boolean;
+  locations: { id: string; label: string }[];
+};
+
+const boothItems = (locations: BoothGroup["locations"]) =>
+  locations.map((location) => (
+    <SelectItem key={location.id} value={location.id}>
+      {location.label}
+    </SelectItem>
+  ));
+
+const hasBooth = (group: BoothGroup, id: string | undefined) =>
+  group.locations.some((location) => location.id === id);
+
+function BoothSelect({
+  groups,
+  value,
+  onValueChange,
+}: {
+  groups: BoothGroup[];
+  value: string;
+  onValueChange: (value: string) => void;
+}) {
+  const grouped = groups.length > 1 || groups.some((group) => group.showcase);
+  return (
+    <div className="w-full space-y-1 sm:w-auto">
+      <label
+        htmlFor="virtual-booth"
+        className="text-muted-foreground text-sm font-medium"
+      >
+        Booth
+      </label>
+      <Select value={value} onValueChange={onValueChange}>
+        <SelectTrigger
+          id="virtual-booth"
+          className="min-h-11 w-full sm:w-64 md:min-h-0"
+        >
+          <SelectValue placeholder="Choose a booth" />
+        </SelectTrigger>
+        <SelectContent>
+          {grouped
+            ? groups.map((group) => (
+                <SelectGroup key={group.key}>
+                  <SelectLabel>{group.label}</SelectLabel>
+                  {boothItems(group.locations)}
+                </SelectGroup>
+              ))
+            : groups.map((group) => boothItems(group.locations))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+function ShowcaseNotice({
+  groups,
+  locationId,
+}: {
+  groups: BoothGroup[];
+  locationId: string;
+}) {
+  const shown = groups.some(
+    (group) => group.showcase && hasBooth(group, locationId),
+  );
+  if (!shown) return null;
+  return (
+    <p className="text-muted-foreground text-sm">
+      Labels from this account&apos;s real orders will print here while it runs.
+    </p>
+  );
+}
 
 /**
  * A printer made of HTML. It speaks the same CloudPRNT exchange a real Star
  * printer does, against the same endpoint, so the whole path can be proven
  * before any hardware is bought: poll, fetch the PNG, show it, confirm it.
  */
-export function VirtualPrinterPanel({
-  locations,
-}: {
-  locations: { id: string; label: string }[];
-}) {
-  const [locationId, setLocationId] = useState(locations[0]?.id ?? "");
+export function VirtualPrinterPanel({ groups }: { groups: BoothGroup[] }) {
+  const [locationId, setLocationId] = useState(
+    groups[0]?.locations[0]?.id ?? "",
+  );
   const [token, setToken] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [printed, setPrinted] = useState<Printed[]>([]);
@@ -47,10 +121,8 @@ export function VirtualPrinterPanel({
   useEffect(() => {
     mountedRef.current = true;
     const saved = loadSession();
-    if (
-      saved &&
-      locations.some((location) => location.id === saved.locationId)
-    ) {
+    const listed = groups.some((group) => hasBooth(group, saved?.locationId));
+    if (saved && listed) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage does not exist during SSR, so the resume must happen after mount
       setLocationId(saved.locationId);
       setToken(saved.token);
@@ -61,7 +133,7 @@ export function VirtualPrinterPanel({
         URL.revokeObjectURL(preview.src);
       printedRef.current = [];
     };
-  }, [locations]);
+  }, [groups]);
 
   const stop = useCallback(() => {
     activeTokenRef.current = null;
@@ -175,29 +247,11 @@ export function VirtualPrinterPanel({
     <div className="space-y-6">
       {!token && (
         <div className="flex flex-wrap items-end gap-3">
-          <div className="w-full space-y-1 sm:w-auto">
-            <label
-              htmlFor="virtual-booth"
-              className="text-muted-foreground text-sm font-medium"
-            >
-              Booth
-            </label>
-            <Select value={locationId} onValueChange={setLocationId}>
-              <SelectTrigger
-                id="virtual-booth"
-                className="min-h-11 w-full sm:w-64 md:min-h-0"
-              >
-                <SelectValue placeholder="Choose a booth" />
-              </SelectTrigger>
-              <SelectContent>
-                {locations.map((location) => (
-                  <SelectItem key={location.id} value={location.id}>
-                    {location.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <BoothSelect
+            groups={groups}
+            value={locationId}
+            onValueChange={setLocationId}
+          />
           <Button
             className="min-h-11 md:min-h-0"
             onClick={onStart}
@@ -235,6 +289,8 @@ export function VirtualPrinterPanel({
           </Button>
         </div>
       )}
+
+      <ShowcaseNotice groups={groups} locationId={locationId} />
 
       {token && printed.length === 0 && (
         <p className="text-muted-foreground text-sm">
