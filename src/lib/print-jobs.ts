@@ -7,6 +7,7 @@ import {
   resolveActiveLocation,
   listActiveLocations,
   resolveLocationAlias,
+  type LookupOptions,
 } from "@/lib/print-locations";
 import type { Json } from "@/lib/types";
 import { labelBatchSchema, type LabelBatch } from "@/lib/label-batch";
@@ -70,9 +71,8 @@ export async function notifyBatchStatus(
 }
 
 /**
- * Best-effort `locationRef` -> `location_id` resolution for
- * `createPrintJob` — never throws, since a routing failure must not block
- * job creation. `resolveActiveLocation` isn't itself vendor-scoped, so a
+ * Best-effort `locationRef` -> `location_id` resolution. Never throws unless
+ * `throwOnError` is set, since a routing failure must not block job creation. `resolveActiveLocation` isn't itself vendor-scoped, so a
  * match belonging to a different vendor is treated as unresolved rather
  * than silently routing the job somewhere that vendor's bridges will
  * never poll.
@@ -81,12 +81,23 @@ export async function resolveLocationRef(
   sourceKit: string,
   locationRef: string,
   vendorId: string,
+  options?: LookupOptions,
 ): Promise<string | null> {
   try {
-    const location = await resolveActiveLocation(sourceKit, locationRef);
+    const location = await resolveActiveLocation(
+      sourceKit,
+      locationRef,
+      options,
+    );
     if (location && location.vendorId === vendorId) return location.id;
-    return await resolveLocationAlias(vendorId, sourceKit, locationRef);
+    return await resolveLocationAlias(
+      vendorId,
+      sourceKit,
+      locationRef,
+      options,
+    );
   } catch (err) {
+    if (options?.throwOnError) throw err;
     console.error("resolveActiveLocation failed", err);
   }
   return null;

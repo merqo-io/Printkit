@@ -21,7 +21,13 @@ const ORDER_LIMIT = 6;
 
 const bodySchema = z.object({
   vendor_id: z.uuid(),
-  source_ref: z.string().trim().min(1).max(128),
+  // Receipt refs are matched with an `in` filter, whose list syntax these break.
+  source_ref: z
+    .string()
+    .trim()
+    .min(1)
+    .max(128)
+    .regex(/^[^"\\]*$/, "source_ref must not contain quotes or backslashes"),
   location_ref: z.string().trim().max(128).optional(),
 });
 

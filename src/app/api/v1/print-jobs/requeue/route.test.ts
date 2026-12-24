@@ -99,6 +99,8 @@ describe("POST /api/v1/print-jobs/requeue", () => {
     { vendor_id: VENDOR, source_ref: " " },
     { vendor_id: VENDOR, source_ref: "x".repeat(129) },
     { ...valid, location_ref: "x".repeat(129) },
+    { vendor_id: VENDOR, source_ref: 'order"1' },
+    { vendor_id: VENDOR, source_ref: "order\\1" },
   ])("answers 400 for an invalid body %#", async (body) => {
     const res = await POST(requestWith(body));
 

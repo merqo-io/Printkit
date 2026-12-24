@@ -7,6 +7,9 @@ const db = vi.hoisted(() => ({
   writes: [] as { table: string; op: string; values: unknown }[],
   failing: new Set<string>(),
   batchCalls: 0,
+  // Stand in for a printer or a second call acting around the requeue write.
+  beforeRequeue: null as (() => void) | null,
+  afterRequeue: null as (() => void) | null,
 }));
 
 // Enough of the query builder to make the filters on a write count.
@@ -19,6 +22,8 @@ vi.mock("@/lib/supabase/server", () => {
       const op = update ? "update" : "select";
       if (db.failing.has(`${op}:${table}`))
         return { data: null, error: { message: "boom" } };
+      const requeue = update?.status === "queued";
+      if (requeue) db.beforeRequeue?.();
       const rows = db.tables[table].filter((row) =>
         filters.every((f) => f(row)),
       );
@@ -27,6 +32,7 @@ vi.mock("@/lib/supabase/server", () => {
         for (const row of rows) Object.assign(row, update);
       }
       const copies = rows.map((row) => ({ ...row }));
+      if (requeue) db.afterRequeue?.();
       return { data: single ? (copies[0] ?? null) : copies, error: null };
     };
     const query = {
@@ -98,7 +104,7 @@ vi.mock("@/lib/vendor-entitlement", () => ({
   vendorHasLabelAccess: (...args: unknown[]) => accessMock(...args),
 }));
 
-import { requeueOrder } from "./requeue";
+import { requeueFailedJobs, requeueOrder } from "./requeue";
 
 const OLD = "2026-12-24T09:00:00.000001+00:00";
 
@@ -153,6 +159,8 @@ beforeEach(() => {
   db.writes = [];
   db.failing.clear();
   db.batchCalls = 0;
+  db.beforeRequeue = null;
+  db.afterRequeue = null;
   notifyMock.mockClear();
   dispatchMock.mockClear();
   accessMock.mockReset().mockResolvedValue(true);
@@ -395,5 +403,121 @@ describe("requeueOrder on single labels and receipts", () => {
     expect(result).toMatchObject({ ok: true, id: "c", requeued: 1 });
     expect(row("c").status).toBe("printed");
     expect(row("k").status).toBe("queued");
+  });
+});
+
+const SHAPES = [
+  ["a label batch", () => seedBatch([job("1", "failed")])],
+  [
+    "a single label",
+    () => {
+      db.tables.print_jobs = [job("1", "failed", { source_ref: "order-1" })];
+    },
+  ],
+  [
+    "a receipt pair",
+    () => {
+      db.tables.print_jobs = (["customer", "kitchen"] as const).map((copy, i) =>
+        job(String(i + 1), "failed", {
+          source_ref: `order-1:${copy}`,
+          job_type: "receipt",
+        }),
+      );
+    },
+  ],
+] as const;
+
+const setAll = (values: Row) => () => {
+  for (const j of db.tables.print_jobs) Object.assign(j, values);
+};
+
+describe.each(SHAPES)("requeueOrder racing on %s", (_name, seed) => {
+  it.each([
+    ["sent", "queued"],
+    ["printed", "printed"],
+    // Another requeue call won.
+    ["queued", "queued"],
+  ])("leaves a row that became %s alone", async (raced, answer) => {
+    seed();
+    let after: Row[] = [];
+    db.beforeRequeue = () => {
+      setAll({ status: raced })();
+      after = db.tables.print_jobs.map((j) => ({ ...j }));
+    };
+
+    const result = await requeueOrder(input);
+
+    expect(result).toMatchObject({ ok: true, status: answer, requeued: 0 });
+    expect(db.tables.print_jobs).toEqual(after);
+    expect(dispatchMock).not.toHaveBeenCalled();
+    expect(audits()).toEqual([]);
+  });
+
+  it("writes nothing for another vendor's job ids", async () => {
+    seed();
+    const before = db.tables.print_jobs.map((j) => ({ ...j }));
+
+    const outcome = await requeueFailedJobs(
+      "vendor-2",
+      before.map((j) => String(j.id)),
+    );
+
+    expect(outcome?.jobIds).toEqual([]);
+    expect(db.tables.print_jobs).toEqual(before);
+  });
+
+  it("answers 503 when another call's requeue has already failed again", async () => {
+    seed();
+    db.beforeRequeue = setAll({ status: "queued" });
+    db.afterRequeue = setAll({ status: "failed" });
+
+    expect(await requeueOrder(input)).toMatchObject({ status: 503 });
+    expect(dispatchMock).not.toHaveBeenCalled();
+  });
+});
+
+it("answers 503 when a requeued label fails again before the batch is read", async () => {
+  seedBatch([job("1", "failed"), job("2", "failed")]);
+  db.afterRequeue = () => {
+    row("1").status = "failed";
+  };
+
+  expect(await requeueOrder(input)).toMatchObject({ status: 503 });
+  expect(dispatchMock).toHaveBeenCalledWith(["1", "2"]);
+  expect(audits()).toHaveLength(1);
+  expect(notifyMock).not.toHaveBeenCalled();
+});
+
+describe("requeueOrder when the booth lookup fails", () => {
+  const stranded = () =>
+    seedBatch([job("1", "failed", { location_id: "gone" })]);
+
+  it.each([
+    ["location", resolveActiveMock],
+    ["alias", resolveAliasMock],
+  ])("answers 503 before any write on a %s error", async (_name, lookup) => {
+    stranded();
+    lookup.mockRejectedValue(new Error("boom"));
+
+    const result = await requeueOrder({ ...input, locationRef: "qkit-booth" });
+
+    expect(result).toMatchObject({ status: 503 });
+    expect(db.writes).toEqual([]);
+    expect(row("1").location_id).toBe("gone");
+  });
+
+  it("leaves the job unrouted when the lookup finds no booth", async () => {
+    stranded();
+    db.tables.print_locations = [];
+
+    await requeueOrder({ ...input, locationRef: "qkit-booth" });
+
+    expect(resolveAliasMock).toHaveBeenCalledWith(
+      "vendor-1",
+      "qkit",
+      "qkit-booth",
+      { throwOnError: true },
+    );
+    expect(row("1")).toMatchObject({ status: "queued", location_id: null });
   });
 });

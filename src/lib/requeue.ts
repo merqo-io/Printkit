@@ -198,13 +198,21 @@ async function routeUnrouted(
   );
   if (stranded.length === 0) return true;
 
-  const named = input.locationRef
-    ? await resolveLocationRef(
+  let named: string | null = null;
+  if (input.locationRef) {
+    try {
+      named = await resolveLocationRef(
         input.sourceKit,
         input.locationRef,
         input.vendorId,
-      )
-    : null;
+        { throwOnError: true },
+      );
+    } catch (err) {
+      // Carrying on would overwrite the job's booth with null.
+      console.error("requeueOrder: booth lookup failed", err);
+      return false;
+    }
+  }
   const locationId = named ?? (active.length === 1 ? active[0].id : null);
   const { error: writeError } = await supabase
     .from("print_jobs")
@@ -283,11 +291,16 @@ async function requeueAndFollowUp(
 async function batchResult(
   batchId: string,
   outcome: Requeued,
+  purgedRemain: boolean,
 ): Promise<RequeueOrderResult> {
   const batch = outcome?.batches.has(batchId)
     ? outcome.batches.get(batchId)
     : await notifyBatchStatus(batchId, { skipFailed: true });
   if (!batch) return UNAVAILABLE;
+  // A label that failed again before this read leaves the batch "failed" with
+  // its old timestamp, so "queued" would hide that failure from the kit. A
+  // repeated call is safe.
+  if (outcome && !purgedRemain && batch.status === "failed") return UNAVAILABLE;
   const requeued = outcome?.jobIds.length ?? 0;
   return {
     ok: true,
@@ -316,7 +329,9 @@ async function jobsResult(
   }
   // An outcome with no rows means a concurrent call got there after the read.
   const current = outcome ? await findOrder(supabase, input) : order;
-  if (!current) return UNAVAILABLE;
+  // Failed again since the other call: "queued" would hide it from the kit.
+  if (!current || current.jobs.some((job) => job.status === "failed"))
+    return UNAVAILABLE;
   return {
     ok: true,
     id: current.id,
@@ -356,6 +371,6 @@ export async function requeueOrder(
   }
 
   return order.batchId
-    ? batchResult(order.batchId, outcome)
+    ? batchResult(order.batchId, outcome, printable.length < failed.length)
     : jobsResult(supabase, input, order, outcome);
 }

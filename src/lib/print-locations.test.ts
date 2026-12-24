@@ -261,3 +261,38 @@ describe("saveLocationAlias", () => {
     ).toBe(false);
   });
 });
+
+describe("booth lookups with throwOnError", () => {
+  const answer = (error: { message: string } | null, data: unknown = null) => {
+    const chain = {
+      select: () => chain,
+      eq: () => chain,
+      maybeSingle: () => Promise.resolve({ data, error }),
+    };
+    return chain;
+  };
+  const boom = { message: "connection reset" };
+  const throwing = { throwOnError: true };
+
+  it("throws instead of reading an error as no booth", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    fromMock.mockReturnValueOnce(answer(boom));
+    await expect(
+      resolveActiveLocation("qkit", "booth-1", throwing),
+    ).rejects.toThrow("connection reset");
+
+    fromMock.mockReturnValueOnce(answer(boom));
+    await expect(
+      resolveLocationAlias("vendor-1", "qkit", "booth-9", throwing),
+    ).rejects.toThrow("connection reset");
+
+    fromMock
+      .mockReturnValueOnce(answer(null, { location_id: "loc-1" }))
+      .mockReturnValueOnce(answer(boom));
+    await expect(
+      resolveLocationAlias("vendor-1", "qkit", "booth-9", throwing),
+    ).rejects.toThrow("connection reset");
+    vi.restoreAllMocks();
+  });
+});
