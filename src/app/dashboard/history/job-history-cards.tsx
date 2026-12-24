@@ -43,7 +43,7 @@ export function JobHistoryCards({
             </div>
             {job.status === "failed" && (
               <p className="text-muted-foreground text-xs">
-                {failureReasonText(job.failure_reason)}
+                {failureReasonText(job.failure_reason, test)}
               </p>
             )}
             <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-2 text-sm">

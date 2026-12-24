@@ -1602,7 +1602,9 @@ describe("BridgeProvider with BridgePanel", () => {
         screen.getByText("Bluetooth printing does not work on iPhone or iPad"),
       ).toBeInTheDocument();
       expect(
-        screen.getByText(/Apple blocks Web Bluetooth in every iOS browser/),
+        screen.getByText(
+          /Apple blocks Bluetooth for websites on iPhone and iPad/,
+        ),
       ).toBeInTheDocument();
       expect(screen.queryByRole("button")).not.toBeInTheDocument();
       expect(connectPrinter).not.toHaveBeenCalled();

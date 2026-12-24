@@ -106,7 +106,7 @@ export async function createPrinterUrl(
     return {
       ok: false,
       error:
-        "That booth already has a different printer. Remove it from the Printers page first, using More on its row.",
+        "That booth already has a different printer. Go to Printers and press Change printer.",
     };
   }
 
@@ -177,7 +177,7 @@ export async function registerBrandCloudPrinter(
     return {
       ok: false,
       error:
-        "That booth already has a different printer. Remove it from the Printers page first, using More on its row.",
+        "That booth already has a different printer. Go to Printers and press Change printer.",
     };
   }
 
@@ -230,7 +230,7 @@ export async function createBridgePairingCode(
     return {
       ok: false,
       error:
-        "That booth already has a different printer. Remove it from the Printers page first, using More on its row.",
+        "That booth already has a different printer. Go to Printers and press Change printer.",
     };
   }
 

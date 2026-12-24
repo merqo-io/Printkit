@@ -12,7 +12,8 @@ a second device beside it all day, then gives complete steps.
   steps, Raspberry Pi
   steps (install Node 24 and git, clone the public repo from the `merqo-io` organization, run
   `bridge-agent/install.sh`, pair, choose the printer, start the service),
-  and a troubleshooting FAQ.
+  and a troubleshooting FAQ (including that a
+  failed label pauses printing until Resume is pressed).
   Headings use the display face; "Read this first" is a warning `Alert` (`role="note"`, via `WarningNotice`); step numbers match the setup flows' `Step` marker.
   Opens with `SiteNav` (Dashboard and the shared `LandingAccountNav` menu when signed in, from `getNavUser()`) and ends with `SiteFooter` (sign-in shown) and the shared `BackToTop` (the footer passes `reserveBackToTop` so the button never covers its links), like every public page.
   Ends with a "set up a printer" text link beside the help hint. Opens by naming PrintKit the print companion for QKit booths. Its tab title "Bluetooth printers" goes through the root template. The title is the shared `@merqo/ui` `PageHeader` rather than a hand-styled `h1`.

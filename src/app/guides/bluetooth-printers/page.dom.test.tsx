@@ -66,3 +66,13 @@ it("describes the Connect flow and keeps the why and pi anchors", async () => {
   const pi = container.querySelector("#pi");
   expect(pi?.querySelector("h2")?.textContent).toMatch(/^Advanced/);
 });
+
+it("says a failed label pauses printing until Resume is pressed", async () => {
+  render(await BluetoothPrintersGuide());
+  const answer = screen.getByText(
+    "Orders come in but nothing prints",
+  ).nextElementSibling;
+  expect(answer).toHaveTextContent(
+    "If a label fails, printing pauses on that device. Check the printer, then press Resume. Waiting labels are kept for 30 minutes.",
+  );
+});
