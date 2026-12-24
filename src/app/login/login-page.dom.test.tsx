@@ -185,9 +185,11 @@ describe("LoginPage festive decorations", () => {
       container.querySelector('[data-festive="login"]'),
     ).toBeInTheDocument();
     expect(container.querySelector(".festive-beside")).not.toBeNull();
-    expect(container.querySelector("h1")!.previousElementSibling).toContainHTML(
-      "<svg",
-    );
+    expect(
+      container
+        .querySelector("h1")!
+        .previousElementSibling!.querySelector("svg"),
+    ).not.toBeNull();
   });
 
   it("puts a box the width of the text behind the line under the card", () => {
