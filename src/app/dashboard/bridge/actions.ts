@@ -172,7 +172,6 @@ export type ClaimBridgeJobResult =
  */
 export async function claimBridgeJob(
   locationId: string,
-  jobId?: string,
 ): Promise<ClaimBridgeJobResult> {
   const { user } = await getVendorSession();
   const owned = await ownedLocation(locationId, user.id);
@@ -182,7 +181,7 @@ export async function claimBridgeJob(
   if (printer === null) return { ok: false, reason: "unavailable" };
   if (typeof printer === "string") return { ok: false, reason: "refused" };
 
-  const claimed = await claimJob(locationId, jobId);
+  const claimed = await claimJob(locationId);
   return claimed?.sent_at
     ? { ok: true, jobId: claimed.id, sentAt: claimed.sent_at }
     : { ok: false, reason: "empty" };

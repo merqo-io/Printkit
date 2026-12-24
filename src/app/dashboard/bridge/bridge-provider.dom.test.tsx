@@ -890,6 +890,156 @@ describe("BridgeProvider with BridgePanel", () => {
       expect(printLabel).toHaveBeenCalledTimes(1);
     });
 
+    async function reconnect() {
+      fireEvent.click(screen.getByRole("button", { name: /^disconnect$/i }));
+      fireEvent.click(
+        screen.getByRole("button", { name: /^connect printer$/i }),
+      );
+      await waitFor(() =>
+        expect(screen.getByText("Connected")).toBeInTheDocument(),
+      );
+      await act(async () => {});
+    }
+
+    it.each(["claim", "print"])(
+      "does not make a new connection wait behind an unfinished %s",
+      async (step) => {
+        await connectPrinterUi();
+        let finishOld!: () => void;
+        const hang = <T,>(value: T) =>
+          new Promise<T>((resolve) => {
+            finishOld = () => resolve(value);
+          });
+        if (step === "claim")
+          vi.mocked(claimBridgeJob).mockImplementationOnce(() => hang(EMPTY));
+        else
+          vi.mocked(printLabel).mockImplementationOnce(() => hang(undefined));
+        await act(async () =>
+          step === "claim" ? deliveredJob()() : queueJob("old"),
+        );
+
+        await reconnect();
+        await act(async () => queueJob("new"));
+
+        await waitFor(() => expect(printedIds()).toContain("new"));
+        await waitFor(() =>
+          expect(reportPrintResult).toHaveBeenCalledWith(
+            "new",
+            "printed",
+            ATTEMPT,
+          ),
+        );
+        vi.mocked(claimBridgeJob).mockClear();
+        await act(async () => finishOld());
+        expect(claimBridgeJob).not.toHaveBeenCalled();
+        expect(screen.queryByText(/Printing paused/)).toBeNull();
+        expect(screen.getByText("Connected")).toBeInTheDocument();
+      },
+    );
+
+    it("keeps the new drain's extra pass when an old claim answers late", async () => {
+      await connectPrinterUi();
+      const answers: (() => void)[] = [];
+      const held = () =>
+        new Promise<typeof EMPTY>((resolve) => {
+          answers.push(() => resolve(EMPTY));
+        });
+      vi.mocked(claimBridgeJob).mockImplementationOnce(held);
+      await act(async () => deliveredJob()());
+      vi.mocked(claimBridgeJob).mockImplementationOnce(held);
+      fireEvent.click(screen.getByRole("button", { name: /^disconnect$/i }));
+      fireEvent.click(
+        screen.getByRole("button", { name: /^connect printer$/i }),
+      );
+      await waitFor(() => expect(answers).toHaveLength(2));
+      vi.mocked(claimBridgeJob).mockResolvedValueOnce(claimOf("late"));
+
+      await act(async () => deliveredJob()());
+      await act(async () => answers[0]());
+      await act(async () => answers[1]());
+
+      await waitFor(() => expect(printedIds()).toEqual(["late"]));
+    });
+
+    it("leaves a new test print running when an old one finishes late", async () => {
+      await connectPrinterUi();
+      const releases: (() => void)[] = [];
+      vi.mocked(printLabel).mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            releases.push(resolve);
+          }),
+      );
+      const testButton = () =>
+        screen.getByRole("button", { name: /print test/i });
+      await act(async () => {
+        fireEvent.click(testButton());
+      });
+      await reconnect();
+      // Held on to, because its name changes while a test print runs.
+      const button = testButton();
+      await act(async () => {
+        fireEvent.click(button);
+      });
+      await act(async () => releases[0]());
+
+      expect(button).toBeDisabled();
+      await act(async () => releases[1]());
+      expect(button).toBeEnabled();
+    });
+
+    it("claims nothing more after the provider unmounts mid-drain", async () => {
+      const { unmount } = renderPanel();
+      fireEvent.click(
+        screen.getByRole("button", { name: /^connect printer$/i }),
+      );
+      await waitFor(() => expect(claimBridgeJob).toHaveBeenCalled());
+      await act(async () => {});
+      serverQueue(5);
+      vi.mocked(claimBridgeJob).mockClear();
+      let release!: () => void;
+      vi.mocked(printLabel).mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            release = resolve;
+          }),
+      );
+      await act(async () => deliveredJob()());
+      unmount();
+      await act(async () => release());
+
+      expect(claimBridgeJob).toHaveBeenCalledTimes(1);
+    });
+
+    it("prints a test label between two labels of a backlog", async () => {
+      await connectPrinterUi();
+      serverQueue(3);
+      let release!: () => void;
+      vi.mocked(printLabel).mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            release = resolve;
+          }),
+      );
+      const order: string[] = [];
+      vi.mocked(fetchLabelCanvas).mockImplementation(async (jobId) => {
+        order.push(jobId);
+        return document.createElement("canvas");
+      });
+      vi.mocked(fetchSampleLabelCanvas).mockImplementation(async () => {
+        order.push("test");
+        return document.createElement("canvas");
+      });
+
+      await act(async () => deliveredJob()());
+      fireEvent.click(screen.getByRole("button", { name: /print test/i }));
+      await act(async () => release());
+
+      await waitFor(() =>
+        expect(order).toEqual(["job-1", "test", "job-2", "job-3"]),
+      );
+    });
+
     describe("with the real label download", () => {
       const png = {
         ok: true,

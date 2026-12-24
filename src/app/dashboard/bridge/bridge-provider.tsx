@@ -100,6 +100,9 @@ export function BridgeProvider({
 
   const drop = useCallback(() => {
     generationRef.current += 1;
+    // The next connection must not wait behind this one's download or print,
+    // which may never settle. Old tasks check isCurrent before they act.
+    queueRef.current = Promise.resolve();
     // A queued test print from the old connection is skipped, not run.
     testPrintingRef.current = false;
     pausedRef.current = false;
@@ -431,8 +434,11 @@ export function BridgeProvider({
           console.error("Test print failed", err);
           toast.error("Test print failed.");
         } finally {
-          testPrintingRef.current = false;
-          if (mountedRef.current) setTestPrinting(false);
+          // drop() has already reset these for a newer connection.
+          if (isCurrent()) {
+            testPrintingRef.current = false;
+            setTestPrinting(false);
+          }
         }
       });
     },

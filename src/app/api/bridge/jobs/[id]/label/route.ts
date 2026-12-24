@@ -33,20 +33,30 @@ export async function GET(_request: Request, context: RouteContext) {
 
   const { data: job, error } = await supabase
     .from("print_jobs")
-    .select("id, payload, location_id")
+    .select("id, payload, location_id, status")
     .eq("id", id)
     .maybeSingle();
 
   if (error) {
     console.error("bridge label: job read failed", error.message);
-    return notFound();
+    return NextResponse.json({ error: "Try again" }, { status: 503 });
   }
   if (!job?.location_id) return notFound();
+  // Only a claimed job is printable. One already settled, for instance by an
+  // attempt whose answer was lost, must not be drawn or written again.
+  if (job.status !== "sent") {
+    return NextResponse.json(
+      { error: "This job is not waiting to print" },
+      { status: 422 },
+    );
+  }
 
   const printer = await getPrinterByLocation(job.location_id);
   if (!printer) {
     console.error("bridge label: booth has no printer", job.id);
-    await updatePrintJobStatus(job.id, "failed", "driver_error");
+    await updatePrintJobStatus(job.id, "failed", "driver_error", {
+      expectedStatus: "sent",
+    });
     return NextResponse.json(
       { error: "This booth has no printer set up" },
       { status: 422 },
@@ -58,7 +68,9 @@ export async function GET(_request: Request, context: RouteContext) {
     png = await renderJobForPrinter(job.payload as Json, printer);
   } catch (err) {
     console.error("bridge label: render failed", job.id, err);
-    await updatePrintJobStatus(job.id, "failed", "driver_error");
+    await updatePrintJobStatus(job.id, "failed", "driver_error", {
+      expectedStatus: "sent",
+    });
     // Never a 5xx once the job is marked failed: a retry that rendered would
     // print a label recorded as failed.
     // Only ReceiptJobError text is written for vendors; other errors may carry internals.

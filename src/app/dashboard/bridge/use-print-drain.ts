@@ -119,19 +119,24 @@ export function usePrintDrain({
       return;
     }
     drainingRef.current = generation;
-    enqueue(async (isCurrent) => {
-      try {
-        let more = true;
-        while (more) {
+    // One queued task per label, so a test print can go between two of them.
+    const step = () =>
+      enqueue(async (isCurrent) => {
+        let more = false;
+        try {
           rerunRef.current = false;
           const outcome = await printNext(isCurrent);
+          // A dropped connection's late task must leave the flags alone.
           more =
-            outcome === "next" || (outcome === "empty" && rerunRef.current);
+            isCurrent() &&
+            (outcome === "next" || (outcome === "empty" && rerunRef.current));
+        } finally {
+          // Cleared in the same tick as the last check, so no trigger falls between.
+          if (more) step();
+          else if (drainingRef.current === generation)
+            drainingRef.current = null;
         }
-      } finally {
-        // Cleared in the same tick as the last check, so no trigger falls between.
-        if (drainingRef.current === generation) drainingRef.current = null;
-      }
-    });
+      });
+    step();
   }, [clientRef, generationRef, printNext, enqueue]);
 }

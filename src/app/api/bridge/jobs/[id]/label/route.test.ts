@@ -60,6 +60,7 @@ beforeEach(() => {
     id: "11111111-1111-4111-8111-111111111111",
     payload: {},
     location_id: "22222222-2222-4222-8222-222222222222",
+    status: "sent",
   });
 });
 
@@ -99,6 +100,7 @@ describe("GET /api/bridge/jobs/[id]/label", () => {
         "customer",
       ),
       location_id: "22222222-2222-4222-8222-222222222222",
+      status: "sent",
     });
 
     const res = await GET(request, context);
@@ -108,6 +110,7 @@ describe("GET /api/bridge/jobs/[id]/label", () => {
       "11111111-1111-4111-8111-111111111111",
       "failed",
       "driver_error",
+      { expectedStatus: "sent" },
     );
   });
 
@@ -144,6 +147,7 @@ describe("GET /api/bridge/jobs/[id]/label", () => {
       "11111111-1111-4111-8111-111111111111",
       "failed",
       "driver_error",
+      { expectedStatus: "sent" },
     );
   });
 
@@ -157,11 +161,30 @@ describe("GET /api/bridge/jobs/[id]/label", () => {
       "11111111-1111-4111-8111-111111111111",
       "failed",
       "driver_error",
+      { expectedStatus: "sent" },
     );
   });
 
-  it("404s on a read error rather than leaking it", async () => {
+  it("answers 503 on a read error, without leaking it, so it is retried", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
     jobReturns(null, { message: "boom" });
-    expect((await GET(request, context)).status).toBe(404);
+    const res = await GET(request, context);
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: "Try again" });
   });
+
+  it.each(["queued", "printed", "failed"])(
+    "neither draws nor writes a %s job",
+    async (status) => {
+      jobReturns({
+        id: "11111111-1111-4111-8111-111111111111",
+        payload: {},
+        location_id: "22222222-2222-4222-8222-222222222222",
+        status,
+      });
+      expect((await GET(request, context)).status).toBe(422);
+      expect(rasterizeLayoutMock).not.toHaveBeenCalled();
+      expect(updatePrintJobStatusMock).not.toHaveBeenCalled();
+    },
+  );
 });
