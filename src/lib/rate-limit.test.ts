@@ -1,8 +1,31 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/supabase/server", () => ({ createServiceClient: vi.fn() }));
+const hitMock = vi.fn();
+vi.mock("@/lib/supabase/server", () => ({
+  createServiceClient: () => Promise.resolve({ rpc: hitMock }),
+}));
 
-import { clientIp, rateLimit, rateLimitStrict } from "./rate-limit";
+import {
+  clientIp,
+  enforceKitLimit,
+  enforceKitStatusLimit,
+  rateLimit,
+  rateLimitStrict,
+} from "./rate-limit";
+
+describe("kit limits", () => {
+  it("counts status polls in a bucket apart from the other kit routes", async () => {
+    hitMock.mockResolvedValue({ data: true, error: null });
+
+    await expect(enforceKitLimit("qkit")).resolves.toBeNull();
+    await expect(enforceKitStatusLimit("qkit")).resolves.toBeNull();
+
+    expect(hitMock.mock.calls.map(([, args]) => args)).toEqual([
+      { p_key: "kit:qkit", p_limit: 600, p_window_seconds: 60 },
+      { p_key: "kit-status:qkit", p_limit: 600, p_window_seconds: 60 },
+    ]);
+  });
+});
 
 describe("clientIp", () => {
   it("prefers x-vercel-forwarded-for over every other header", () => {

@@ -25,6 +25,8 @@ order-placed.
   over 402 to avoid proxy and CDN special-casing of "payment required". An omitted
   or unresolvable `location_ref` never fails the request — the job is
   still created, just without a `location_id`.
+- `status/` - `POST /api/v1/print-jobs/status`, the batch status read (see
+  [its README](status/README.md)).
 - `route.test.ts` — auth rejection, body validation, success, and the
   pass-through error-status case.
 
