@@ -54,7 +54,6 @@ export default async function NewPrinterPage({
       {booth ? (
         <PrinterPicker
           locationId={booth.id}
-          includeDev={process.env.VERCEL_ENV !== "production"}
           verifiedOnly={process.env.VERCEL_ENV === "production"}
         />
       ) : (

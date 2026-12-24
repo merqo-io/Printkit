@@ -183,7 +183,10 @@ export function VirtualPrinterPanel({
               Booth
             </label>
             <Select value={locationId} onValueChange={setLocationId}>
-              <SelectTrigger id="virtual-booth" className="w-full sm:w-64">
+              <SelectTrigger
+                id="virtual-booth"
+                className="min-h-11 w-full sm:w-64 md:min-h-0"
+              >
                 <SelectValue placeholder="Choose a booth" />
               </SelectTrigger>
               <SelectContent>

@@ -22,9 +22,7 @@ The setup wizard for the chosen printer, one flow per kind of printer.
   address". An unknown or inactive booth redirects to `/dashboard/printers/new`.
 - `WaitingForPrinter` shows "Back to printers" and "Design label" once connected;
   `canDesign={false}` (Feie) hides the design link.
-- `cloud-poll-setup.tsx` shows three steps of its own for the `virtual`
-  catalog entry (open the virtual printer page, start it for the booth, wait).
-  That page mints the token, so no address is made here.
+- A `devOnly` catalog entry has no setup page (`page.tsx` returns 404).
 - `actions.ts` refusals for a booth that already has a different printer now
   point to More on the Printers row, where it can be removed.
 - `cloud-poll-setup.tsx`, `vendor-cloud-setup.tsx`, `bridge-setup.tsx` — cloud printer (copy its private address), 4G
@@ -38,7 +36,7 @@ The setup wizard for the chosen printer, one flow per kind of printer.
   relative one. A maker refusal is logged, not shown; the user sees the shared
   `SETUP_FAILED` text from `messages.ts` (a plain module, since a "use server"
   file may only export async functions).
-  In production (`VERCEL_ENV`), `printerFor` rejects `devOnly` and not-yet-hardware-verified catalog entries, so a hand-made catalog id cannot skip the picker.
+  `printerFor` rejects `devOnly` catalog entries everywhere and not-yet-hardware-verified ones in production (`VERCEL_ENV`), so a hand-made catalog id cannot skip the picker.
 
 ## Parent
 
@@ -50,8 +48,6 @@ Every setup action parses its booth id, catalog id and cloud-printer credentials
 
 The page header (the shared `@merqo/ui` `PageHeader`) sets the "Printers" eyebrow and links back to Printers.
 
-The virtual printer step links to `/dashboard/printers/virtual`.
-
 `bridge-setup.tsx` names the Bluetooth page "Connect a Bluetooth printer" and tells the vendor to press Connect printer (the one control that replaced the old Printing switch and Pair button) on the device in the booth.
 
 The setup forms take `Button`, `Input`, `Label` and `cn` from `@merqo/ui/primitives`.
@@ -61,8 +57,6 @@ The setup forms import `useAsyncAction` from `@merqo/ui`.
 The cloud printer address copy button is `@merqo/ui`'s `CopyButton`.
 
 `loading.tsx` is the route's skeleton, using the page's `PageContainer` width `form` so the layout does not jump when data arrives; it pulses only when motion is allowed.
-
-`readPrinterState` passes the printer's `catalog_id` to `printerState`, so a virtual printer shows online for its longer 5 minute window while the wizard waits.
 
 The CloudPRNT step explains the term in plain words, and an unknown model, a missing model or a booth the vendor does not own all end in `notFound()` (covered by `page.dom.test.tsx`).
 

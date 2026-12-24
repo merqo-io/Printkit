@@ -66,10 +66,6 @@ The authenticated vendor area (`/dashboard/*`).
 - `history/` — vendor-facing print job history — see its own README.
 - `bridge/` — Bridge-mode runtime (Web Bluetooth pairing, auto-print,
   presence, wake lock) — see its own README.
-- `printers/virtual/` — a printer made of HTML that speaks the real
-  CloudPRNT exchange against the real endpoint, so the print path can be
-  tested without hardware. Reached from the cloud-poll setup steps, not the nav, and 404 in production —
-  see its own README.
 
 ## Connectivity
 
@@ -98,7 +94,7 @@ The shared `@merqo/ui` `Wordmark` always sets a size class, so `DashboardNav` an
 
 ## Page widths
 
-Pages use two `PageContainer` widths inside the `max-w-7xl` layout: `full` (no cap) for the overview and list pages (`printers`, `history`) and `printers/designer`, and `form` (`max-w-lg md:max-w-4xl`, centred) for form/flow pages (`printers/new`, `printers/setup`, `bridge`, `printers/virtual`). `error.tsx` and `loading.tsx` add no cap and fill the layout.
+Pages use two `PageContainer` widths inside the `max-w-7xl` layout: `full` (no cap) for the overview and list pages (`printers`, `history`) and `printers/designer`, and `form` (`max-w-lg md:max-w-4xl`, centred) for form/flow pages (`printers/new`, `printers/setup`, `bridge`). `error.tsx` and `loading.tsx` add no cap and fill the layout.
 
 - `design-label-card.tsx` — `DesignLabelCard`, the Overview next-step card shown when a booth has a printer but no active label design (`hasStickerDesign` in `@/lib/sticker-design-status`). It links to the designer with the first printer booth's `?location=`, since the designer 404s without one when a vendor has several booths.
 

@@ -35,15 +35,13 @@ describe("printer catalog", () => {
     expect(niimbot && worksWithIpadAlone(niimbot)).toBe(false);
   });
 
-  it("hides dev-only entries unless asked for them", () => {
-    expect(listCatalog().some((entry) => entry.id === "virtual")).toBe(false);
-    expect(
-      listCatalog({ includeDev: true }).some((entry) => entry.id === "virtual"),
-    ).toBe(true);
+  it("never lists dev-only entries, but still resolves them by id", () => {
+    expect(listCatalog().some((entry) => entry.devOnly)).toBe(false);
+    expect(getCatalogEntry("virtual")?.devOnly).toBe(true);
   });
 
   it("drops unverified entries when asked for verified ones only", () => {
-    const verified = listCatalog({ includeDev: true, verifiedOnly: true });
+    const verified = listCatalog({ verifiedOnly: true });
     expect(verified.length).toBeGreaterThan(0);
     expect(verified.every((entry) => entry.hardwareVerified)).toBe(true);
     expect(listCatalog().some((entry) => !entry.hardwareVerified)).toBe(true);

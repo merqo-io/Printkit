@@ -207,3 +207,24 @@ describe("hidden and locked elements", () => {
     );
   });
 });
+
+describe("order options in a short box", () => {
+  const options = (heightMm: number) => ({
+    ...defaultStickerTemplate,
+    elements: [{ ...defaultStickerTemplate.elements[3], heightMm }],
+  });
+  const values = { item_options: "O (black)\nHot\nNormal sugar" };
+
+  it("passes the designer's check with room for one line, drawn as a real order prints", () => {
+    const checked = renderStickerTemplate(options(4), values);
+    const printed = renderStickerTemplate(options(4), values, 203, "fit");
+    if (!checked.ok || !printed.ok) throw new Error("not rendered");
+    expect(checked.png.equals(printed.png)).toBe(true);
+  });
+  it("still rejects a box too short for one line", () => {
+    expect(renderStickerTemplate(options(3), values)).toMatchObject({
+      ok: false,
+      error: "text_overflow",
+    });
+  });
+});

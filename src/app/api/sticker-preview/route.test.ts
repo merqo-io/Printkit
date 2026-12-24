@@ -17,6 +17,7 @@ vi.mock("@/lib/rate-limit", () => ({
   RATE_WINDOW_SECONDS: 60,
 }));
 import { POST } from "./route";
+import { defaultStickerTemplate } from "@/lib/sticker-template";
 
 beforeEach(() => {
   mocks.limit.mockReset().mockResolvedValue(true);
@@ -92,5 +93,18 @@ describe("sticker preview", () => {
     );
     expect(response.status).toBe(429);
     expect(mocks.render).not.toHaveBeenCalled();
+  });
+  it("adds the queue line a real order would print to a design with no slot for it", async () => {
+    await POST(
+      new Request("http://localhost", {
+        method: "POST",
+        body: JSON.stringify(defaultStickerTemplate),
+      }),
+    );
+    const [printed, , , options] = mocks.render.mock.lastCall!;
+    expect(printed.elements).toContainEqual(
+      expect.objectContaining({ field: "queue_position" }),
+    );
+    expect(options).toMatchObject({ overflow: "fit" });
   });
 });

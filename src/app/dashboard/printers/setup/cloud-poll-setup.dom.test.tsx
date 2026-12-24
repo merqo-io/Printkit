@@ -25,20 +25,6 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-it("gives the virtual printer its own steps without CloudPRNT or WiFi copy", async () => {
-  render(<CloudPollSetup entry={entry("virtual")} locationId="location" />);
-  expect(
-    screen.getByRole("link", { name: "Open the virtual printer." }),
-  ).toHaveAttribute("href", "/dashboard/printers/virtual");
-  expect(screen.getByText(/Start virtual printer/)).toBeVisible();
-  expect(screen.queryByText(/CloudPRNT/)).toBeNull();
-  expect(screen.queryByText(/WiFi/)).toBeNull();
-  expect(
-    screen.queryByRole("button", { name: "Create the address" }),
-  ).toBeNull();
-  expect(await screen.findByText(/Waiting for your printer/)).toBeVisible();
-});
-
 it("keeps the CloudPRNT steps for a Star printer", async () => {
   render(
     <CloudPollSetup entry={entry("star-mc-label2")} locationId="location" />,
@@ -49,7 +35,6 @@ it("keeps the CloudPRNT steps for a Star printer", async () => {
   expect(screen.getByText(/cloud printing option/)).toBeVisible();
   expect(screen.getByText(/same WiFi as your phone or tablet/)).toBeVisible();
   expect(screen.queryByText(/iPad/)).toBeNull();
-  expect(screen.queryByRole("link", { name: /virtual printer/i })).toBeNull();
   expect(await screen.findByText(/Waiting for your printer/)).toBeVisible();
 });
 

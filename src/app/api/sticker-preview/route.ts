@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createServerClient, createServiceClient } from "@/lib/supabase/server";
 import { readBoundedJson, RequestBodyError } from "@/lib/bounded-json";
 import { rateLimit, RATE_WINDOW_SECONDS } from "@/lib/rate-limit";
+import { withQueueFallback } from "@/lib/render-sticker-label";
 import { renderStickerTemplate } from "@/lib/render-sticker-template";
 import { loadStickerLogos, parseStickerTemplate } from "@/lib/sticker-logos";
 
@@ -50,20 +51,26 @@ export async function POST(request: Request) {
           "preview",
         )
       : undefined;
-  const result = renderStickerTemplate(
-    body,
-    {
-      order_number: `#${"001"}`,
-      customer_name: "Alex",
-      item_name: "Kopi",
-      item_options: "O (black)\nHot\nNormal sugar",
-      unit_position: "1 / 3",
-      queue_position: "Queue #4",
-      booth_name: "Kopitiam Cart",
-    },
-    203,
-    { logos },
-  );
+  const values = {
+    order_number: `#${"001"}`,
+    customer_name: "Alex",
+    item_name: "Kopi",
+    item_options: "O (black)\nHot\nNormal sugar",
+    unit_position: "1 / 3",
+    queue_position: "Queue #4",
+    booth_name: "Kopitiam Cart",
+  };
+  let result = renderStickerTemplate(body, values, 203, { logos });
+  // A real order adds a queue line to a design that has no slot for it. The
+  // design is checked without that line first, so the line never fails a preview.
+  if (result.ok && template) {
+    const printed = withQueueFallback(template, 4);
+    if (printed !== template)
+      result = renderStickerTemplate(printed, values, 203, {
+        logos,
+        overflow: "fit",
+      });
+  }
   if (!result.ok)
     return NextResponse.json(
       { error: result.error, elementId: result.elementId },

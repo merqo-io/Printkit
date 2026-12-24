@@ -55,8 +55,8 @@ it("names a real printer by brand and model", async () => {
   expect(await titleFor("niimbot-b1")).toMatch(/^Set up the NIIMBOT /);
 });
 
-it("names the virtual printer without a brand", async () => {
-  expect(await titleFor("virtual")).toBe("Set up the Virtual printer");
+it("calls notFound for a dev-only model", async () => {
+  await expect(titleFor("virtual")).rejects.toThrow("not found");
 });
 
 async function open(searchParams: { location?: string; model?: string }) {
