@@ -14,6 +14,9 @@ import type {
 
 const DEFAULT_API_BASE = "https://api.jp.feieyun.com/Api/Open/";
 const TIMEOUT_MS = 5000;
+/** The errors that say nothing about the SN or KEY: the request never landed. */
+export const FEIE_NOT_CONFIGURED = "Feie is not configured.";
+export const FEIE_UNREACHABLE = "Could not reach the printer's service.";
 const registrationField = z
   .string()
   .trim()
@@ -72,7 +75,7 @@ async function call(
 ): Promise<CallResult> {
   const creds = credentials();
   if (!creds) {
-    return { ok: false, error: "Feie is not configured." };
+    return { ok: false, error: FEIE_NOT_CONFIGURED };
   }
 
   const stime = Math.floor(Date.now() / 1000).toString();
@@ -101,7 +104,7 @@ async function call(
     return { ok: true, data: parsed.data };
   } catch (err) {
     console.error(`feie: ${apiname} failed`, err);
-    return { ok: false, error: "Could not reach the printer's service." };
+    return { ok: false, error: FEIE_UNREACHABLE };
   }
 }
 

@@ -12,7 +12,8 @@ stall, which is what suits an outdoor cart.
 - `feie.ts` — the Feie driver (Asia-Pacific station). Signs every request
   `sha1(user + ukey + stime)`, times out after 5 seconds, and turns a
   network failure, malformed JSON or a non-zero `ret` into a failure result
-  rather than an exception. `registerPrinter` sends the printer's SN and
+  rather than an exception. The "not configured" and "unreachable" errors are
+  exported, so setup can tell them from a refused KEY. `registerPrinter` sends the printer's SN and
   KEY once and keeps only the SN, and reads Feie's `data.no` list, since
   Feie answers `ret: 0` even when it refused the printer (a wrong KEY, or
   a printer bound to 3 accounts already; "already added" counts as success); `send` posts the label markup with a `backurl` pointing at

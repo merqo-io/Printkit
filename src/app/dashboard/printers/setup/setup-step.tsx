@@ -1,15 +1,49 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePolling } from "@merqo/ui";
-import { Button } from "@merqo/ui/primitives";
+import { LiveRegion, usePolling } from "@merqo/ui";
+import { AlertDescription, AlertTitle, Button } from "@merqo/ui/primitives";
+import { TextLink } from "@/components/text-link";
+import { WarningNotice } from "@/components/warning-notice";
+import type { CatalogEntry } from "@/lib/printer-catalog";
 import { readPrinterState } from "./actions";
 import { TestPrintButton } from "../test-print-button";
 
 export { Step, Steps } from "@/components/steps";
 
 const POLL_MS = 4000;
+/** Long enough for a printer to restart and check in before advice appears. */
+const SLOW_MS = 120_000;
+/** One dropped request on a phone is not worth telling the vendor about. */
+const FAILED_READS = 3;
+
+const ADVICE: Record<CatalogEntry["connector"], React.ReactNode> = {
+  cloud_poll: (
+    <>
+      <p>Check the printer is on and on the same Wi-Fi.</p>
+      <p>Check the whole address is pasted, then restart the printer.</p>
+    </>
+  ),
+  bridge: (
+    <>
+      <p>
+        Keep the PrintKit tab open on the helper device and press Connect
+        printer.
+      </p>
+      <p>
+        On a Pi, run the status command in the{" "}
+        <TextLink href="/guides/bluetooth-printers#pi">guide</TextLink>.
+      </p>
+    </>
+  ),
+  vendor_cloud: (
+    <p>
+      Feie printers do not report here yet. Print a test label from Printers to
+      check.
+    </p>
+  ),
+};
 
 /**
  * Waits for the printer to say hello, so a vendor sees the connection land
@@ -17,52 +51,90 @@ const POLL_MS = 4000;
  */
 export function WaitingForPrinter({
   locationId,
+  connector = "cloud_poll",
   canDesign = true,
 }: {
   locationId: string;
+  connector?: CatalogEntry["connector"];
   /** Feie printers print the standard label, so a design link would mislead. */
   canDesign?: boolean;
 }) {
   const [state, setState] = useState<"online" | "offline" | "not_set_up">(
     "not_set_up",
   );
+  const [failedReads, setFailedReads] = useState(0);
+  const [slow, setSlow] = useState(false);
+  const online = state === "online";
+
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => clearTimeout(timer);
+  }, []);
 
   usePolling(
     async () => {
       try {
         setState(await readPrinterState(locationId));
+        setFailedReads(0);
       } catch (err: unknown) {
         console.error("Could not read the printer state", err);
+        setFailedReads((count) => count + 1);
       }
     },
-    { intervalMs: POLL_MS, enabled: state !== "online" },
+    { intervalMs: POLL_MS, enabled: !online },
   );
 
-  if (state === "online") {
-    return (
+  let sentence =
+    "Waiting for your printer to connect. This page updates by itself.";
+  if (online) {
+    sentence = "Connected. Your next order will print here.";
+  } else if (failedReads >= FAILED_READS) {
+    sentence = "Could not check the printer. Check your internet connection.";
+  }
+
+  return (
+    <div className="space-y-3">
+      <LiveRegion message={sentence} />
       <div className="flex flex-wrap items-center gap-3">
-        <p role="status" className="text-success-text text-sm font-medium">
-          Connected. Your next order will print here.
+        {/* The live region already gives screen readers this sentence. */}
+        <p
+          aria-hidden="true"
+          className={
+            online
+              ? "text-success-text text-sm font-medium"
+              : "text-muted-foreground text-sm"
+          }
+        >
+          {sentence}
         </p>
-        <TestPrintButton locationId={locationId} />
-        <Button asChild variant="outline">
-          <Link href="/dashboard/printers">Back to printers</Link>
-        </Button>
-        {canDesign && (
-          <Button asChild variant="outline">
-            <Link
-              href={`/dashboard/printers/designer?location=${encodeURIComponent(locationId)}`}
-            >
-              Design label
-            </Link>
-          </Button>
+        {online && (
+          <>
+            <TestPrintButton locationId={locationId} />
+            <Button asChild variant="outline">
+              <Link href="/dashboard/printers">Back to printers</Link>
+            </Button>
+            {canDesign && (
+              <Button asChild variant="outline">
+                <Link
+                  href={`/dashboard/printers/designer?location=${encodeURIComponent(locationId)}`}
+                >
+                  Design label
+                </Link>
+              </Button>
+            )}
+          </>
         )}
       </div>
-    );
-  }
-  return (
-    <p role="status" className="text-muted-foreground text-sm">
-      Waiting for your printer to connect. This page updates by itself.
-    </p>
+      {slow && !online && (
+        <WarningNotice>
+          <AlertTitle className="text-warning-text">
+            Still not connected
+          </AlertTitle>
+          <AlertDescription className="space-y-2">
+            {ADVICE[connector]}
+          </AlertDescription>
+        </WarningNotice>
+      )}
+    </div>
   );
 }

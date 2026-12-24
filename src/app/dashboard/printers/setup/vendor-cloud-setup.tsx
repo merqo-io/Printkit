@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useAsyncAction } from "@merqo/ui";
+import { FormError, useAsyncAction } from "@merqo/ui";
 import { toast } from "sonner";
 import { Button } from "@merqo/ui/primitives";
 import { Input } from "@merqo/ui/primitives";
@@ -24,10 +24,12 @@ export function VendorCloudSetup({
     fn(),
   );
   const [registered, setRegistered] = useState(false);
+  const [error, setError] = useState("");
 
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     return run(async () => {
+      setError("");
       try {
         const result = await registerBrandCloudPrinter(
           locationId,
@@ -37,7 +39,7 @@ export function VendorCloudSetup({
         );
 
         if (!result.ok) {
-          toast.error(result.error);
+          setError(result.error);
           return;
         }
         setRegistered(true);
@@ -48,7 +50,7 @@ export function VendorCloudSetup({
             : "Printer added. It will show as online once it is switched on.",
         );
       } catch {
-        toast.error(SETUP_FAILED);
+        setError(SETUP_FAILED);
       }
     });
   };
@@ -91,6 +93,7 @@ export function VendorCloudSetup({
           <p className="text-muted-foreground text-xs">
             We use the key once to claim the printer and never store it.
           </p>
+          <FormError message={error} />
           <Button type="submit" disabled={busy || !sn || !key}>
             {busy ? "Adding…" : "Add this printer"}
           </Button>
@@ -99,7 +102,11 @@ export function VendorCloudSetup({
 
       <Step number={3} title="Check it is connected">
         {registered ? (
-          <WaitingForPrinter locationId={locationId} canDesign={false} />
+          <WaitingForPrinter
+            locationId={locationId}
+            connector="vendor_cloud"
+            canDesign={false}
+          />
         ) : (
           <p className="text-muted-foreground text-sm">
             Add the printer above first.

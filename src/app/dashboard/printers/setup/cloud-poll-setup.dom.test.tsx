@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getCatalogEntry } from "@/lib/printer-catalog";
@@ -35,34 +41,110 @@ it("keeps the CloudPRNT steps for a Star printer", async () => {
   expect(screen.getByText(/cloud printing option/)).toBeVisible();
   expect(screen.getByText(/same WiFi as your phone or tablet/)).toBeVisible();
   expect(screen.queryByText(/iPad/)).toBeNull();
-  expect(await screen.findByText(/Waiting for your printer/)).toBeVisible();
+  expect(screen.getByRole("status")).toHaveTextContent(
+    /Waiting for your printer/,
+  );
 });
 
-it("shows a set-up printer without a Create button and asks before renewing", async () => {
-  m.url.mockResolvedValue({ ok: true, url: "https://x.test/api/cloudprnt/t" });
+it.each([
+  ["seen", "This printer has connected before."],
+  ["address_made", "Not connected yet"],
+] as const)(
+  "shows the %s state without a Create button and asks before renewing",
+  async (cloudState, text) => {
+    m.url.mockResolvedValue({
+      ok: true,
+      url: "https://x.test/api/cloudprnt/t",
+    });
+    render(
+      <CloudPollSetup
+        entry={entry("star-mc-label2")}
+        locationId="location"
+        cloudState={cloudState}
+        lastSeenAt={
+          cloudState === "seen" ? "2026-09-22T00:00:00.000Z" : undefined
+        }
+      />,
+    );
+    expect(screen.getByText(text)).toBeVisible();
+    expect(screen.queryByText(/Your printer is set up/)).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Create the address" }),
+    ).toBeNull();
+    expect(document.querySelector("time")?.getAttribute("datetime")).toBe(
+      cloudState === "seen" ? "2026-09-22T00:00:00.000Z" : undefined,
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Make a new address" }),
+    );
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(
+      /old address stops working at once/,
+    );
+    expect(m.url).not.toHaveBeenCalled();
+
+    await userEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Make a new address",
+      }),
+    );
+    expect(
+      await screen.findByText("https://x.test/api/cloudprnt/t"),
+    ).toBeVisible();
+    expect(screen.queryByText(text)).toBeNull();
+    expect(m.url).toHaveBeenCalledTimes(1);
+  },
+);
+
+it("keeps the dialog open with the reason when a new address fails", async () => {
+  m.url.mockResolvedValue({ ok: false, error: "No luck" });
   render(
     <CloudPollSetup
       entry={entry("star-mc-label2")}
       locationId="location"
-      addressMade
+      cloudState="address_made"
     />,
   );
-  expect(screen.getByText("Your printer is set up")).toBeVisible();
-  expect(
-    screen.queryByRole("button", { name: "Create the address" }),
-  ).toBeNull();
-
   await userEvent.click(
     screen.getByRole("button", { name: "Make a new address" }),
   );
-  expect(screen.getByText(/old address stops working at once/)).toBeVisible();
-  expect(m.url).not.toHaveBeenCalled();
-
   await userEvent.click(
-    screen.getByRole("button", { name: "Make a new address" }),
+    within(screen.getByRole("alertdialog")).getByRole("button", {
+      name: "Make a new address",
+    }),
   );
   expect(
-    await screen.findByText("https://x.test/api/cloudprnt/t"),
+    await within(screen.getByRole("alertdialog")).findByText("No luck"),
   ).toBeVisible();
-  expect(m.url).toHaveBeenCalledTimes(1);
 });
+
+it("restarts the wait when a new address is made", async () => {
+  m.state.mockResolvedValue("online");
+  m.url.mockResolvedValue({ ok: true, url: "https://x.test/two" });
+  render(
+    <CloudPollSetup
+      entry={entry("star-mc-label2")}
+      locationId="location"
+      cloudState="seen"
+      lastSeenAt="2026-09-22T00:00:00.000Z"
+    />,
+  );
+  await waitFor(
+    () => expect(screen.getByRole("status")).toHaveTextContent(/^Connected\./),
+    { timeout: 6000 },
+  );
+
+  m.state.mockResolvedValue("offline");
+  await userEvent.click(
+    screen.getByRole("button", { name: "Make a new address" }),
+  );
+  await userEvent.click(
+    within(screen.getByRole("alertdialog")).getByRole("button", {
+      name: "Make a new address",
+    }),
+  );
+
+  await screen.findByText("https://x.test/two");
+  expect(screen.getAllByText(/Waiting for your printer/)).not.toHaveLength(0);
+  expect(screen.queryByText(/^Connected\./)).toBeNull();
+}, 15_000);

@@ -27,10 +27,15 @@ vi.mock("@/lib/bridge-pairing", () => ({
 
 const registerPrinterMock = vi.fn();
 const queryPrinterMock = vi.fn();
+const unregisterPrinterMock = vi.fn();
 vi.mock("@/lib/connectors/vendor-cloud/drivers", () => ({
   getVendorCloudDriver: (id: string) =>
     id === "feie"
-      ? { registerPrinter: registerPrinterMock, queryPrinter: queryPrinterMock }
+      ? {
+          registerPrinter: registerPrinterMock,
+          queryPrinter: queryPrinterMock,
+          unregisterPrinter: unregisterPrinterMock,
+        }
       : null,
 }));
 
@@ -40,12 +45,21 @@ vi.mock("@/lib/site-url", () => ({ publicSiteUrl: () => siteUrl }));
 let ownsLocation = true;
 let updateError: { message: string } | null = null;
 const updateMock = vi.fn();
+const deleteRowMock = vi.fn();
 vi.mock("@/lib/supabase/server", () => ({
   createServiceClient: () =>
     Promise.resolve({
       from: (table: string) => {
         if (table === "printers") {
           return {
+            delete: () => ({
+              eq: (_: string, id: string) => ({
+                eq: (__: string, vendorId: string) => {
+                  deleteRowMock(id, vendorId);
+                  return Promise.resolve({ error: null });
+                },
+              }),
+            }),
             update: (values: unknown) => {
               updateMock(values);
               return {
@@ -94,6 +108,8 @@ beforeEach(() => {
   registerPrinterMock.mockReset();
   queryPrinterMock.mockReset().mockResolvedValue("online");
   updateMock.mockReset();
+  deleteRowMock.mockReset();
+  unregisterPrinterMock.mockReset();
 });
 
 describe("createPrinterUrl", () => {
@@ -126,7 +142,10 @@ describe("createPrinterUrl", () => {
       "star-mc-label2",
     );
 
-    expect(updateMock).toHaveBeenCalledWith({ device_ref: null });
+    expect(updateMock).toHaveBeenCalledWith({
+      device_ref: null,
+      last_seen_at: null,
+    });
   });
 
   it("reuses the booth's printer when it is the same model", async () => {
@@ -227,29 +246,51 @@ describe("registerBrandCloudPrinter", () => {
     expect(result).toEqual({ ok: true, state: "online" });
   });
 
-  it("hides the maker's refusal, logs it and saves nothing", async () => {
-    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
-    registerPrinterMock.mockResolvedValue({
-      ok: false,
-      error: "The printer rejected that KEY.",
-    });
-
-    const result = await registerBrandCloudPrinter(
+  const register = (key = "KEY1") =>
+    registerBrandCloudPrinter(
       "22222222-2222-4222-8222-222222222222",
       "feie-fp-n20h",
       "SN1",
-      "BAD",
+      key,
     );
+  const REFUSED =
+    "Feie did not accept that serial number and key. Check both on the sticker, then try again.";
 
-    expect(result).toEqual({
+  it("reports a refusal, never logs the key and removes the row it made", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    registerPrinterMock.mockResolvedValue({
       ok: false,
-      error: "Could not finish setup. Check the printer and try again.",
+      error: "The printer's service refused it: SN1#SECRET9 (no)",
     });
-    expect(logged).toHaveBeenCalledWith(
-      expect.any(String),
-      "The printer rejected that KEY.",
-    );
+
+    expect(await register("SECRET9")).toEqual({ ok: false, error: REFUSED });
+    expect(JSON.stringify(logged.mock.calls)).not.toContain("SECRET9");
+    expect(deleteRowMock).toHaveBeenCalledWith("printer-1", "vendor-1");
     expect(updateMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "Feie is not configured.",
+    "Could not reach the printer's service.",
+  ])("says Feie could not be reached for: %s", async (error) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    registerPrinterMock.mockResolvedValue({ ok: false, error });
+
+    expect(await register()).toEqual({
+      ok: false,
+      error: "Could not reach Feie. Try again in a moment.",
+    });
+    expect(deleteRowMock).toHaveBeenCalledWith("printer-1", "vendor-1");
+  });
+
+  it("keeps a row that was there before the refusal", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    getPrinterByLocationMock.mockResolvedValue(feiePrinter);
+    registerPrinterMock.mockResolvedValue({ ok: false, error: "no" });
+
+    await register();
+
+    expect(deleteRowMock).not.toHaveBeenCalled();
   });
 
   it("refuses a model with no brand-cloud driver", async () => {
@@ -294,23 +335,35 @@ describe("registerBrandCloudPrinter", () => {
     expect(registerPrinterMock).not.toHaveBeenCalled();
   });
 
-  it("fails when the SN cannot be saved", async () => {
-    registerPrinterMock.mockResolvedValue({ ok: true, deviceRef: "SN1" });
-    updateError = { message: "boom" };
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
+  it.each([
+    ["a new row", null, true, true],
+    ["an existing row with another serial", "OLD", true, false],
+    ["an existing row with the same serial", "SN1", false, false],
+  ])(
+    "cleans up after a failed save on %s",
+    async (_, deviceRef, unregisters, deletes) => {
+      if (!deletes) {
+        getPrinterByLocationMock.mockResolvedValue({
+          ...feiePrinter,
+          device_ref: deviceRef,
+        });
+      }
+      registerPrinterMock.mockResolvedValue({ ok: true, deviceRef: "SN1" });
+      updateError = { message: "boom" };
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
 
-    const result = await registerBrandCloudPrinter(
-      "22222222-2222-4222-8222-222222222222",
-      "feie-fp-n20h",
-      "SN1",
-      "KEY1",
-    );
-
-    expect(result).toEqual({
-      ok: false,
-      error: "Could not finish setup. Check the printer and try again.",
-    });
-  });
+      expect(await register()).toEqual({
+        ok: false,
+        error: "Could not finish setup. Check the printer and try again.",
+      });
+      expect(unregisterPrinterMock.mock.calls).toEqual(
+        unregisters ? [["SN1"]] : [],
+      );
+      expect(deleteRowMock.mock.calls).toEqual(
+        deletes ? [["printer-1", "vendor-1"]] : [],
+      );
+    },
+  );
 });
 
 describe("createBridgePairingCode", () => {

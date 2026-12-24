@@ -52,9 +52,9 @@ it("retries address creation and reports clipboard outcomes", async () => {
   render(
     <CloudPollSetup entry={entry("star-mc-label2")} locationId="location" />,
   );
-  expect(
-    await screen.findByText(/Connected\. Your next order/),
-  ).toBeInTheDocument();
+  await waitFor(() =>
+    expect(screen.getByRole("status")).toHaveTextContent(/^Connected\./),
+  );
   await user.click(screen.getByRole("button", { name: "Create the address" }));
   expect(m.error).toHaveBeenCalledWith("Try again");
   await user.click(screen.getByRole("button", { name: "Create the address" }));
@@ -126,7 +126,9 @@ it("moves focus into the new-address prompt and back on Escape or cancel", async
   await user.click(
     await screen.findByRole("button", { name: "Make a new address" }),
   );
-  expect(screen.getByText("Make a new address?")).toHaveFocus();
+  expect(
+    screen.getByRole("button", { name: "Keep the old one" }),
+  ).toHaveFocus();
   await user.keyboard("{Escape}");
   expect(trigger()).toHaveFocus();
   await user.click(trigger());
@@ -176,7 +178,7 @@ it("retains inputs on a rejected registration", async () => {
   await user.type(screen.getByLabelText("Serial number"), "SN");
   await user.type(screen.getByLabelText("Key"), "KEY");
   await user.click(screen.getByRole("button", { name: "Add this printer" }));
-  expect(m.error).toHaveBeenCalledWith("Wrong key");
+  expect(screen.getByRole("alert")).toHaveTextContent("Wrong key");
   expect(screen.getByLabelText("Key")).toHaveValue("KEY");
   expect(screen.getByText("Add the printer above first.")).toBeInTheDocument();
 });
@@ -230,11 +232,14 @@ it.each(["address", "registration", "pairing"] as const)(
     if (kind === "address") label = "Create the address";
     else if (kind === "registration") label = "Add this printer";
     await user.click(screen.getByRole("button", { name: label }));
-    await waitFor(() =>
-      expect(m.error).toHaveBeenCalledWith(
-        "Could not finish setup. Check the printer and try again.",
-      ),
-    );
+    const failed = "Could not finish setup. Check the printer and try again.";
+    await waitFor(() => {
+      if (kind === "registration") {
+        expect(screen.getByRole("alert")).toHaveTextContent(failed);
+      } else {
+        expect(m.error).toHaveBeenCalledWith(failed);
+      }
+    });
     expect(screen.getByRole("button", { name: label })).toBeEnabled();
   },
 );
@@ -268,7 +273,9 @@ it("hides the test label button until the printer connects", async () => {
   render(
     <CloudPollSetup entry={entry("star-mc-label2")} locationId="location" />,
   );
-  await screen.findByText(/Waiting for your printer/);
+  expect(await screen.findByRole("status")).toHaveTextContent(
+    /Waiting for your printer/,
+  );
   expect(screen.queryByRole("button", { name: "Print test label" })).toBeNull();
 });
 
