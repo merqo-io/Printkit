@@ -3,6 +3,15 @@
 import type { RefObject } from "react";
 import { Button } from "@merqo/ui/primitives";
 import { useBridge } from "./bridge-provider";
+import type { PauseCause } from "./bridge-context";
+
+const PAUSE_MESSAGE: Record<PauseCause, string> = {
+  printer:
+    "Printing paused after a label failed. Check the printer, then press Resume. Waiting labels are kept.",
+  download:
+    "Printing paused because a label could not be downloaded. Check the internet connection, then press Resume. Waiting labels are kept.",
+  draw: "Printing paused because a label could not be drawn. Press Resume to carry on. Waiting labels are kept.",
+};
 
 /**
  * What a connected tab has to own up to: it cannot reach PrintKit, or it has
@@ -17,8 +26,8 @@ export function BridgeNotice({
   /** Takes focus when the Resume button goes away. */
   focusAfterResume: RefObject<HTMLElement | null>;
 }) {
-  const { paused, problem, resume } = useBridge();
-  if (!paused && !problem) return null;
+  const { pauseCause, problem, resume } = useBridge();
+  if (!pauseCause && !problem) return null;
 
   return (
     <div
@@ -39,11 +48,10 @@ export function BridgeNotice({
           Cannot reach PrintKit. Check the internet connection on this device.
         </p>
       )}
-      {paused && (
+      {pauseCause && (
         <>
           <p className="text-destructive text-sm font-medium">
-            Printing paused after a label failed. Check the printer, then press
-            Resume. Waiting labels are kept.
+            {PAUSE_MESSAGE[pauseCause]}
           </p>
           <Button
             size="sm"

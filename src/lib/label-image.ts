@@ -40,10 +40,55 @@ export async function fetchSampleLabelCanvas(
   );
 }
 
-async function download(url: string): Promise<HTMLCanvasElement> {
-  const response = await fetch(url, { cache: "no-store" });
-  if (!response.ok) {
-    throw new Error(`Label download failed (${response.status})`);
+// Three attempts and two waits stay far inside the two minutes after which
+// PrintKit fails a job it has heard nothing about.
+const ATTEMPT_TIMEOUT_MS = 15_000;
+const RETRY_WAITS_MS = [500, 1500];
+
+/** Which step lost a label before it reached the printer. */
+export class LabelError extends Error {
+  constructor(
+    readonly kind: "download" | "draw",
+    message: string,
+    options?: ErrorOptions,
+  ) {
+    super(message, options);
+    this.name = "LabelError";
   }
-  return pngToCanvas(await response.blob());
+}
+
+async function download(url: string): Promise<HTMLCanvasElement> {
+  const blob = await fetchPng(url);
+  try {
+    return await pngToCanvas(blob);
+  } catch (err) {
+    throw new LabelError("draw", "Label could not be drawn", { cause: err });
+  }
+}
+
+// A dropped connection or a server fault is worth asking again; a 4xx is an
+// answer, and 422 means the server has already recorded the job as failed.
+async function fetchPng(url: string): Promise<Blob> {
+  for (let attempt = 0; ; attempt += 1) {
+    let failure: unknown;
+    try {
+      const response = await fetch(url, {
+        cache: "no-store",
+        // Also aborts a body that stalls after the headers arrive.
+        signal: AbortSignal.timeout(ATTEMPT_TIMEOUT_MS),
+      });
+      if (response.ok) return await response.blob();
+      const message = `Label download failed (${response.status})`;
+      if (response.status === 422) throw new LabelError("draw", message);
+      failure = new LabelError("download", message);
+      if (response.status < 500) throw failure;
+    } catch (err) {
+      if (err instanceof LabelError) throw err;
+      failure = new LabelError("download", "Label download failed", {
+        cause: err,
+      });
+    }
+    if (attempt >= RETRY_WAITS_MS.length) throw failure;
+    await new Promise((done) => setTimeout(done, RETRY_WAITS_MS[attempt]));
+  }
 }

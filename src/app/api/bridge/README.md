@@ -15,9 +15,10 @@ token-authenticated endpoints under `../v1/bridge-agent/`.
 - `jobs/[id]/label/route.ts` — `GET /api/bridge/jobs/[id]/label`. Reads the
   job through the vendor's session client, so `print_jobs`' RLS policy
   decides whose job it is rather than a filter written here. Renders at the
-  booth printer's own label size and dpi. Anything the caller may not see,
-  a job with no booth, or a booth with no printer all answer 404 alike, so
-  the route never reveals which of those it was.
+  booth printer's own label size and dpi. A job the caller may not see and a
+  job with no booth answer 404 alike, so the route never reveals which of
+  those it was. A failed job read is a 503; a job that is not `sent`, a booth
+  with no printer and an undrawable label are 422.
 - `session/route.ts` — `GET /api/bridge/session`. 204 while signed in, 401
   when signed out, 503 when the auth server cannot answer, so an open bridge
   tab can tell a lost session from a dropped network.

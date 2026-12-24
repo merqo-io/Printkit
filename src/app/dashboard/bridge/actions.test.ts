@@ -299,17 +299,17 @@ describe("bridge job claiming and health", () => {
   it("claims a job before the bridge prints it", async () => {
     claimJobMock.mockResolvedValue({ id: "job-1", sent_at: ATTEMPT });
 
-    expect(await claimBridgeJob("loc-1", "job-1")).toEqual({
+    expect(await claimBridgeJob("loc-1")).toEqual({
       ok: true,
       jobId: "job-1",
       sentAt: ATTEMPT,
     });
-    expect(claimJobMock).toHaveBeenCalledWith("loc-1", "job-1");
+    expect(claimJobMock).toHaveBeenCalledWith("loc-1");
   });
 
   it("reports nothing to print when the job was already claimed", async () => {
     claimJobMock.mockResolvedValue(null);
-    expect(await claimBridgeJob("loc-1", "job-1")).toEqual({
+    expect(await claimBridgeJob("loc-1")).toEqual({
       ok: false,
       reason: "empty",
     });
@@ -318,7 +318,7 @@ describe("bridge job claiming and health", () => {
   it("says a booth of another account is not the vendor's", async () => {
     locationMaybeSingleMock.mockResolvedValue({ data: null, error: null });
 
-    expect(await claimBridgeJob("loc-9", "job-1")).toEqual({
+    expect(await claimBridgeJob("loc-9")).toEqual({
       ok: false,
       reason: "not-yours",
     });

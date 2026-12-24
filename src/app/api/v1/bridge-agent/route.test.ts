@@ -50,6 +50,7 @@ import { POST as pair } from "./pair/route";
 import { GET as nextJob } from "./next-job/route";
 import { GET as label } from "./jobs/[id]/label/route";
 import { POST as result } from "./jobs/[id]/result/route";
+import { ReceiptJobError } from "@/lib/receipt-job";
 
 const printer = {
   id: "printer-1",
@@ -252,6 +253,30 @@ describe("GET /api/v1/bridge-agent/jobs/[id]/label", () => {
 
     expect(res.headers.get("content-type")).toBe("image/png");
     expect(renderJobForPrinterMock).toHaveBeenCalledWith({}, printer);
+  });
+
+  it("answers 422 once it has marked an undrawable job failed", async () => {
+    jobReturns({
+      id: "11111111-1111-4111-8111-111111111111",
+      payload: {},
+      status: "sent",
+    });
+    renderJobForPrinterMock.mockRejectedValueOnce(
+      new ReceiptJobError("Not a label"),
+    );
+
+    const res = await label(agentRequest(), context);
+
+    expect(res.status).toBe(422);
+    expect(updatePrintJobStatusMock).toHaveBeenCalledWith(
+      "11111111-1111-4111-8111-111111111111",
+      "failed",
+      "driver_error",
+      {
+        locationId: "22222222-2222-4222-8222-222222222222",
+        expectedStatus: "sent",
+      },
+    );
   });
 
   it("404s a job at another booth", async () => {

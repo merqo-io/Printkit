@@ -20,13 +20,9 @@ import {
 import { fetchSampleLabelCanvas } from "@/lib/label-image";
 import { useJobDelivery } from "./use-job-delivery";
 import { useBridgeHeartbeat } from "./use-bridge-heartbeat";
-import {
-  checkSession,
-  readLastBooth,
-  saveResult,
-  writeLastBooth,
-} from "./bridge-helpers";
-import { DRY_RUN, printClaimed, tryClaim } from "./bridge-jobs";
+import { checkSession, readLastBooth, writeLastBooth } from "./bridge-helpers";
+import { DRY_RUN } from "./bridge-jobs";
+import { usePrintDrain } from "./use-print-drain";
 import { useWakeLock } from "./use-wake-lock";
 import { logBridgeEvent, ensureBridgePrinter } from "./actions";
 import {
@@ -41,6 +37,7 @@ import {
   type BridgeProblem,
   type DryRunLabel,
   type PairState,
+  type PauseCause,
   type Refusal,
 } from "./bridge-context";
 import type { NiimbotBluetoothClient } from "@mmote/niimbluelib";
@@ -82,7 +79,6 @@ export function BridgeProvider({
   const queueRef = useRef<Promise<void>>(Promise.resolve());
   const generationRef = useRef(0);
   const mountedRef = useRef(false);
-  const drainingRef = useRef(false);
   const unsubscribeRef = useRef<(() => void) | null>(null);
   // Holds the chosen device until the booth's printer row is confirmed, so a
   // booth configured for another printer never claims a job.
@@ -94,7 +90,7 @@ export function BridgeProvider({
   const [testPrinting, setTestPrinting] = useState(false);
   // A ref as well, so a claim queued in the same tick already sees the pause.
   const pausedRef = useRef(false);
-  const [paused, setPaused] = useState(false);
+  const [pauseCause, setPauseCause] = useState<PauseCause | null>(null);
   const [problem, setProblem] = useState<BridgeProblem | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
@@ -104,12 +100,15 @@ export function BridgeProvider({
 
   const drop = useCallback(() => {
     generationRef.current += 1;
+    // The next connection must not wait behind this one's download or print,
+    // which may never settle. Old tasks check isCurrent before they act.
+    queueRef.current = Promise.resolve();
     // A queued test print from the old connection is skipped, not run.
     testPrintingRef.current = false;
     pausedRef.current = false;
     if (mountedRef.current) {
       setTestPrinting(false);
-      setPaused(false);
+      setPauseCause(null);
       setProblem(null);
     }
     unsubscribeRef.current?.();
@@ -190,96 +189,32 @@ export function BridgeProvider({
     [drop],
   );
 
-  // A job claimed for a connection that has since gone would otherwise sit in
-  // `sent` until it times out. Only for jobs that never started printing.
-  const abandon = useCallback(async (jobId: string, sentAt: string) => {
-    try {
-      await saveResult(jobId, "failed", sentAt);
-    } catch (err) {
-      console.error("Abandoned job could not be reported", err);
-    }
+  const pause = useCallback((cause: PauseCause) => {
+    pausedRef.current = true;
+    setPauseCause(cause);
   }, []);
 
-  // Only a successful claim comes back; anything else is dealt with here.
-  const claimNext = useCallback(
-    async (isCurrent: () => boolean, locationId: string, jobId?: string) => {
-      const claim = await tryClaim(locationId, jobId);
-      if (typeof claim === "string") {
-        if (claim === "signed-out" && isCurrent()) setProblem("signed-out");
-        return null;
-      }
-      if (claim.ok) return claim;
-      const { reason } = claim;
-      if (isCurrent() && (reason === "refused" || reason === "not-yours"))
-        refuse(reason);
-      return null;
-    },
-    [refuse],
+  const preview = useCallback(
+    (entry: DryRunLabel) =>
+      setDryRunLabels((prev) => [entry, ...prev].slice(0, DRY_RUN_KEEP)),
+    [],
   );
 
-  const doPrintJob = useCallback(
-    async (isCurrent: () => boolean, jobId?: string) => {
-      const client = clientRef.current;
-      const locationId = locationRef.current;
-      if (!client || !locationId || pausedRef.current || !isCurrent())
-        return false;
-      const claim = await claimNext(isCurrent, locationId, jobId);
-      if (!claim) return false;
-      const result = isCurrent()
-        ? await printClaimed(client, claim.jobId, isCurrent, (entry) =>
-            setDryRunLabels((prev) => [entry, ...prev].slice(0, DRY_RUN_KEEP)),
-          )
-        : null;
-      if (result === null) {
-        await abandon(claim.jobId, claim.sentAt);
-        return false;
-      }
-      // Whatever broke this label would break the waiting ones too.
-      if (result === "failed" && isCurrent()) {
-        pausedRef.current = true;
-        setPaused(true);
-      }
-      // A failed acknowledgement must not turn a physically printed label into a failure.
-      try {
-        await saveResult(claim.jobId, result, claim.sentAt);
-      } catch (err) {
-        console.error("Print result could not be saved", err);
-        toast.error(
-          "Print status could not be saved. Check the label before reprinting.",
-        );
-      }
-      // Read again: the vendor may have pressed Resume while this was saving.
-      return isCurrent() && !pausedRef.current;
-    },
-    [claimNext, abandon],
-  );
-
-  const printJob = useCallback(
-    (jobId?: string) => {
-      if (!clientRef.current) return;
-      if (jobId) {
-        enqueue(async (isCurrent) => {
-          await doPrintJob(isCurrent, jobId);
-        });
-        return;
-      }
-      if (drainingRef.current) return;
-      drainingRef.current = true;
-      enqueue(async (isCurrent) => {
-        for (let count = 0; count < 10 && isCurrent(); count += 1) {
-          if (!(await doPrintJob(isCurrent))) break;
-        }
-      });
-      queueRef.current = queueRef.current.finally(() => {
-        drainingRef.current = false;
-      });
-    },
-    [doPrintJob, enqueue],
-  );
+  const printJob = usePrintDrain({
+    clientRef,
+    locationRef,
+    pausedRef,
+    generationRef,
+    enqueue,
+    refuse,
+    pause,
+    preview,
+    setProblem,
+  });
 
   const resume = useCallback(() => {
     pausedRef.current = false;
-    setPaused(false);
+    setPauseCause(null);
     printJob();
   }, [printJob]);
 
@@ -499,8 +434,11 @@ export function BridgeProvider({
           console.error("Test print failed", err);
           toast.error("Test print failed.");
         } finally {
-          testPrintingRef.current = false;
-          if (mountedRef.current) setTestPrinting(false);
+          // drop() has already reset these for a newer connection.
+          if (isCurrent()) {
+            testPrintingRef.current = false;
+            setTestPrinting(false);
+          }
         }
       });
     },
@@ -520,7 +458,8 @@ export function BridgeProvider({
       connect,
       disconnect,
       testPrint,
-      paused,
+      paused: pauseCause !== null,
+      pauseCause,
       resume,
       problem,
       error,
@@ -542,7 +481,7 @@ export function BridgeProvider({
       connect,
       disconnect,
       testPrint,
-      paused,
+      pauseCause,
       resume,
       problem,
       error,

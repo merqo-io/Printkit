@@ -15,6 +15,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Bluetooth printing from the browser now prints the queue oldest first and no longer stops after 10 labels.
+- A brief network drop while downloading a label is retried instead of failing the label, and the pause message no longer blames the printer for a download or drawing problem.
 - Labels and callbacks are no longer lost when the server freezes after a response, and kit callbacks are retried.
 - Batches, receipts and rerouted orders print in label order, and the API answers without waiting for the printer maker.
 - 4G printers get one job at a time, oldest first, and waiting jobs whose send was lost are sent again; a slow printer's late "printed" report now corrects a timed-out job.

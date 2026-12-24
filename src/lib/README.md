@@ -130,7 +130,7 @@ everything else sits flat here.
   columns and the bridge's auto-print label extraction.
 - `label-image.ts` — `fetchLabelCanvas(jobId)`/`fetchSampleLabelCanvas(locationId)`/
   `pngToCanvas(blob)`: browser-side, the bridge's only image handling now
-  that no device draws its own label. It downloads the PNG the server
+  that no device draws its own label. Each download attempt is limited to 15 s, and network errors, timeouts and 5xx are retried twice; `LabelError` says whether the download or the drawing failed. It downloads the PNG the server
   rendered and decodes it into the canvas `niimbluelib` encodes, so a
   Bluetooth printer produces the same label as every other connector.
 - `printer-info-copy.ts` — `INFO_COPY` (includes `tests_offline`, the offline test-panel reason)/`BLUETOOTH_WARNING`/`PRINTER_CHOICE_ADVICE`: the
