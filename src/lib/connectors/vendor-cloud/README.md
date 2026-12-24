@@ -77,3 +77,7 @@ Driven by `../../job-dispatch.ts` (dispatch and sweep) and
 Reconciliation and callbacks conditionally persist against the captured sent attempt. Transient lookup/write failures request retry; stale or unknown attempts remain idempotent acknowledgements.
 
 Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.
+
+Jobs reach `service.ts` one at a time per booth, from the drain in
+`../../job-dispatch.ts`. `sendVendorCloudJob` returns false only when the maker
+did not take the job, which the drain counts toward stopping.

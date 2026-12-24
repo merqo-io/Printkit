@@ -13,6 +13,9 @@ vi.mock("@/lib/vendor-entitlement", () => ({
 const dispatchJobMock = vi.fn().mockResolvedValue(undefined);
 vi.mock("@/lib/job-dispatch", () => ({
   dispatchJob: (...args: unknown[]) => dispatchJobMock(...args),
+  dispatchJobs: async (ids: string[]) => {
+    for (const id of ids) await dispatchJobMock(id);
+  },
 }));
 
 const saveLocationAliasMock = vi.fn();
@@ -112,7 +115,27 @@ describe("assignPrintLocation learns the booth", () => {
     expect(eqCalls).toContainEqual(["source_kit", "qkit"]);
     expect(dispatchJobMock).toHaveBeenCalledWith(JOB);
     expect(dispatchJobMock).toHaveBeenCalledWith("other-1");
-    expect(dispatchJobMock).toHaveBeenCalledWith("other-2");
+    await vi.waitFor(() =>
+      expect(dispatchJobMock).toHaveBeenCalledWith("other-2"),
+    );
+  });
+
+  it("gives the whole batch one requeued_at, so creation order still decides", async () => {
+    vi.useFakeTimers();
+    mockAssign({ id: JOB, source_kit: "qkit", location_ref: "booth-9" });
+    saveLocationAliasMock.mockImplementation(async () => {
+      vi.advanceTimersByTime(1_000);
+      return true;
+    });
+    mockReroute({ data: [{ id: "other-1" }], error: null });
+
+    await assignPrintLocation(JOB, LOC);
+    vi.useRealTimers();
+
+    const [first, second] = updateMock.mock.calls.map(
+      (c) => (c[0] as { requeued_at: string }).requeued_at,
+    );
+    expect(second).toBe(first);
   });
 
   it("only accepts an active booth", async () => {

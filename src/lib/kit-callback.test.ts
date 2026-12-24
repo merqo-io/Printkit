@@ -13,6 +13,12 @@ import { notifyKitPrintStatus } from "./kit-callback";
 
 const originalFetch = global.fetch;
 
+// Runs the retry backoff without waiting it out.
+async function settle(pending: Promise<void>): Promise<void> {
+  await vi.runAllTimersAsync();
+  await pending;
+}
+
 describe("notifyKitPrintStatus", () => {
   beforeEach(() => {
     maybeSingleMock.mockReset();
@@ -149,10 +155,13 @@ describe("notifyKitPrintStatus", () => {
     const fetchMock = vi.fn().mockRejectedValue(new Error("network down"));
     global.fetch = fetchMock as unknown as typeof fetch;
 
-    await expect(
+    vi.useFakeTimers();
+    const pending = expect(
       notifyKitPrintStatus("qkit", "order-1", "printed", ATTEMPT_AT),
     ).resolves.toBeUndefined();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await settle(pending);
+    vi.useRealTimers();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it("never throws on a non-2xx response", async () => {
@@ -166,10 +175,13 @@ describe("notifyKitPrintStatus", () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 500 });
     global.fetch = fetchMock as unknown as typeof fetch;
 
-    await expect(
+    vi.useFakeTimers();
+    const pending = expect(
       notifyKitPrintStatus("qkit", "order-1", "printed", ATTEMPT_AT),
     ).resolves.toBeUndefined();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await settle(pending);
+    vi.useRealTimers();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 });
 
@@ -288,5 +300,56 @@ describe("callback URL guard", () => {
     expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe(
       "Bearer s3cret",
     );
+  });
+});
+
+describe("notifyKitPrintStatus retries", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    maybeSingleMock.mockReset().mockResolvedValue({
+      data: { callback_url: "https://qkit.test/cb", callback_secret: "s" },
+      error: null,
+    });
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    global.fetch = originalFetch;
+  });
+
+  async function attempts(fetchMock: ReturnType<typeof vi.fn>) {
+    global.fetch = fetchMock as unknown as typeof fetch;
+    await settle(
+      notifyKitPrintStatus("qkit", "order-1", "printed", ATTEMPT_AT),
+    );
+    return fetchMock.mock.calls.length;
+  }
+
+  it.each([429, 500, 503])("retries a %i", async (status) => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false, status });
+    expect(await attempts(fetchMock)).toBe(3);
+  });
+
+  it.each([400, 401, 404, 409])("does not retry a %i", async (status) => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false, status });
+    expect(await attempts(fetchMock)).toBe(1);
+  });
+
+  it("retries a timeout and stops at the first success", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new DOMException("timed out", "TimeoutError"))
+      .mockResolvedValue({ ok: true, status: 200 });
+    expect(await attempts(fetchMock)).toBe(2);
+    const bodies = fetchMock.mock.calls.map((c) => c[1].body);
+    expect(bodies[1]).toBe(bodies[0]);
+  });
+
+  it("starts no attempt past the deadline", async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => {
+      vi.advanceTimersByTime(9_900);
+      return { ok: false, status: 500 };
+    });
+    expect(await attempts(fetchMock)).toBe(1);
   });
 });

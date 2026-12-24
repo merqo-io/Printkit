@@ -17,7 +17,9 @@ vi.mock("@/lib/supabase/server", () => ({
 const dispatchJobMock = vi.fn().mockResolvedValue(undefined);
 const sweepUnroutedJobsMock = vi.fn().mockResolvedValue(undefined);
 vi.mock("@/lib/job-dispatch", () => ({
-  dispatchJob: (...args: unknown[]) => dispatchJobMock(...args),
+  dispatchJobs: async (ids: string[]) => {
+    for (const id of ids) await dispatchJobMock(id);
+  },
   sweepUnroutedJobs: (...args: unknown[]) => sweepUnroutedJobsMock(...args),
 }));
 

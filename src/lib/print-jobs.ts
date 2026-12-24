@@ -1,7 +1,8 @@
 import { createServiceClient } from "@/lib/supabase/server";
 import { notifyKitPrintStatus } from "@/lib/kit-callback";
 import { recordOpsEvent } from "@/lib/ops-events";
-import { dispatchJob, sweepUnroutedJobs } from "@/lib/job-dispatch";
+import { runAfterResponse } from "@/lib/after-response";
+import { dispatchJobs, sweepUnroutedJobs } from "@/lib/job-dispatch";
 import {
   resolveActiveLocation,
   listActiveLocations,
@@ -52,11 +53,14 @@ async function notifyBatchStatus(batchId: string): Promise<boolean> {
   const batch = data?.[0];
   if (error || !batch) return false;
   if (batch.status === "printed" || batch.status === "failed") {
-    void notifyKitPrintStatus(
-      batch.source_kit,
-      batch.source_ref,
-      batch.status,
-      batch.updated_at,
+    const { source_kit, source_ref, status, updated_at } = batch;
+    runAfterResponse("notifyKitPrintStatus", () =>
+      notifyKitPrintStatus(
+        source_kit,
+        source_ref,
+        status as "printed" | "failed",
+        updated_at,
+      ),
     );
   }
   return true;
@@ -146,8 +150,10 @@ async function createLabelBatch(
       error: "Could not create label batch.",
     };
   }
+  // Sent after the response: the calling kit must not wait on a printer maker.
   // Only queued children can be claimed; retries never requeue sent labels.
-  await Promise.allSettled(data[0].job_ids.map((id) => dispatchJob(id)));
+  const jobIds = data[0].job_ids;
+  runAfterResponse("createLabelBatch: dispatch", () => dispatchJobs(jobIds));
   // A repeat request also repairs a lost terminal callback, without printing again.
   if (!(await notifyBatchStatus(data[0].id)))
     console.error("Batch status reconciliation failed");
@@ -262,10 +268,9 @@ async function createReceiptJobs(
     locationRef: input.locationRef,
   });
   if (!result.ok) return result;
-  await Promise.allSettled(
-    [result.jobIds.customer, result.jobIds.kitchen].map((id) =>
-      dispatchJob(id),
-    ),
+  const { customer, kitchen } = result.jobIds;
+  runAfterResponse("createReceiptJobs: dispatch", () =>
+    dispatchJobs([customer, kitchen]),
   );
   return {
     ok: true,
@@ -273,6 +278,30 @@ async function createReceiptJobs(
     jobIds: result.jobIds,
     replayed: result.replayed,
   };
+}
+
+/**
+ * A kit repeats a request when it never heard back, which can include the
+ * outcome: tell it again. The receiver ignores an attempt it already has.
+ */
+async function replayTerminalStatus(input: CreatePrintJobInput): Promise<void> {
+  try {
+    const supabase = await createServiceClient();
+    const { data } = await supabase
+      .from("print_jobs")
+      .select(
+        "status, job_type, batch_id, source_kit, source_ref, sent_at, requeued_at, created_at",
+      )
+      .eq("source_kit", input.sourceKit)
+      .eq("source_ref", input.sourceRef)
+      .eq("vendor_id", input.vendorId)
+      .maybeSingle();
+    if (data?.status === "printed" || data?.status === "failed") {
+      await propagateStatus(data, data.status);
+    }
+  } catch (err) {
+    console.error("replayTerminalStatus failed", err);
+  }
 }
 
 /**
@@ -328,6 +357,7 @@ export async function createPrintJob(
 
   if (error) {
     if (error.code === "23505") {
+      await replayTerminalStatus(input);
       return {
         ok: false,
         status: 409,
@@ -345,9 +375,7 @@ export async function createPrintJob(
     return { ok: false, status: 500, error: "Could not create print job." };
   }
 
-  dispatchJob(data.id).catch((err: unknown) => {
-    console.error("dispatchJob failed", err);
-  });
+  runAfterResponse("createPrintJob: dispatch", () => dispatchJobs([data.id]));
 
   return { ok: true, id: data.id };
 }
@@ -380,6 +408,7 @@ type Conditions = {
   driverRef?: string;
   sentAt?: string | null;
   requeuedAt?: string | null;
+  failureReason?: PrintJobFailureReason;
 };
 
 type Filterable<Q> = {
@@ -409,6 +438,8 @@ function applyConditions<Q extends Filterable<Q>>(
     q = q.eq("vendor_id", conditions.vendorId);
   if (conditions?.driverRef !== undefined)
     q = q.eq("driver_ref", conditions.driverRef);
+  if (conditions?.failureReason !== undefined)
+    q = q.eq("failure_reason", conditions.failureReason);
   // A status may recur after reprint; match the observed attempt as well.
   if (conditions?.sentAt !== undefined)
     q = matchNullable(q, "sent_at", conditions.sentAt);
@@ -434,17 +465,19 @@ async function propagateStatus(
 ): Promise<boolean> {
   if (data.batch_id) return notifyBatchStatus(data.batch_id);
   if (status === "printed" || status === "failed") {
-    // Fire-and-forget: never throws, and must not add the callback's own
-    // timeout to this call. Kits without a callback configured are no-ops.
+    // The callback's timeouts and retries must not slow this call. Kits
+    // without a callback configured are no-ops.
     const attemptAt = data.sent_at ?? data.requeued_at ?? data.created_at;
     // The kit created one order; it never saw the :customer/:kitchen refs.
     const receipt =
       data.job_type === "receipt" ? splitReceiptRef(data.source_ref) : null;
-    void notifyKitPrintStatus(
-      data.source_kit,
-      receipt ?? data.source_ref,
-      status,
-      attemptAt,
+    runAfterResponse("notifyKitPrintStatus", () =>
+      notifyKitPrintStatus(
+        data.source_kit,
+        receipt ?? data.source_ref,
+        status,
+        attemptAt,
+      ),
     );
   }
   return true;

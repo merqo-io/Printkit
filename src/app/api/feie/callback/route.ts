@@ -3,6 +3,7 @@ import { readBoundedForm, RequestBodyError } from "@/lib/bounded-json";
 import { createVerify } from "node:crypto";
 import { recordOpsEvent } from "@/lib/ops-events";
 import { updatePrintJobStatus } from "@/lib/print-jobs";
+import { throttleAuthFailure } from "@/lib/rate-limit";
 import { createServiceClient } from "@/lib/supabase/server";
 import { feieCallbackFieldsSchema } from "@/lib/schemas";
 
@@ -88,13 +89,19 @@ function acknowledged(): Response {
   });
 }
 
+type CallbackJob = {
+  id: string;
+  status: string;
+  failure_reason: string | null;
+};
+
 async function findJobByDriverRef(
   driverRef: string,
-): Promise<{ ok: true; id: string | null } | { ok: false }> {
+): Promise<{ ok: true; job: CallbackJob | null } | { ok: false }> {
   const supabase = await createServiceClient();
   const { data, error } = await supabase
     .from("print_jobs")
-    .select("id, status")
+    .select("id, status, failure_reason")
     .eq("driver_ref", driverRef)
     .maybeSingle();
 
@@ -102,8 +109,48 @@ async function findJobByDriverRef(
     console.error("feie callback: job lookup failed", error.message);
     return { ok: false };
   }
-  // Already-settled and requeued attempts are idempotent acknowledgements.
-  return { ok: true, id: data?.status === "sent" ? data.id : null };
+  return { ok: true, job: data };
+}
+
+// A missing public key is this server's fault, so it is never throttled.
+async function refuse(
+  request: Request,
+  rejected?: { orderId: string; code: Exclude<SignatureCheck, "ok"> },
+): Promise<Response> {
+  if (rejected?.code !== "public_key_missing") {
+    const limited = await throttleAuthFailure(request, "feie-fail");
+    if (limited) return limited;
+  }
+  if (rejected) {
+    await recordRejectedCallback(rejected.orderId, rejected.code);
+  }
+  return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+}
+
+/**
+ * The write a callback calls for, or null when the job is already settled. The
+ * sweep gives up on a slow maker with `driver_error`, so a later "printed" for
+ * that same attempt is the truth. A requeue clears driver_ref, so a newer
+ * attempt never matches.
+ */
+function expectedState(
+  job: CallbackJob,
+  outcome: "printed" | "failed",
+  driverRef: string,
+) {
+  if (job.status === "sent") {
+    return { expectedStatus: "sent" as const, driverRef };
+  }
+  const lateSuccess =
+    outcome === "printed" &&
+    job.status === "failed" &&
+    job.failure_reason === "driver_error";
+  if (!lateSuccess) return null;
+  return {
+    expectedStatus: "failed" as const,
+    failureReason: "driver_error" as const,
+    driverRef,
+  };
 }
 
 export async function POST(request: Request) {
@@ -120,34 +167,32 @@ export async function POST(request: Request) {
     status: String(form.get("status") ?? ""),
     sign: String(form.get("sign") ?? ""),
   });
-  if (!fields.success) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  if (!fields.success) return refuse(request);
   const { orderId, status, sign: signature } = fields.data;
 
   const check = verifySignature(signingString(form), signature);
-  if (check !== "ok") {
-    await recordRejectedCallback(orderId, check);
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  if (check !== "ok") return refuse(request, { orderId, code: check });
 
   // An order that is not ours still gets SUCCESS: anything else makes Feie
   // retry a callback that can never succeed.
-  const job = await findJobByDriverRef(orderId);
-  if (!job.ok) {
+  const found = await findJobByDriverRef(orderId);
+  if (!found.ok) {
     return NextResponse.json(
       { error: "Could not find print job." },
       { status: 500 },
     );
   }
-  if (!job.id) return acknowledged();
-
+  const { job } = found;
   const outcome = status === "1" ? "printed" : "failed";
+  const conditions = job && expectedState(job, outcome, orderId);
+  // Anything already settled is an idempotent acknowledgement.
+  if (!job || !conditions) return acknowledged();
+
   const result = await updatePrintJobStatus(
     job.id,
     outcome,
     outcome === "failed" ? "device_reported_error" : undefined,
-    { expectedStatus: "sent", driverRef: orderId },
+    conditions,
   );
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: 500 });

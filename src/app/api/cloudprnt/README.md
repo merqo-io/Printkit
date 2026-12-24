@@ -44,3 +44,6 @@ screen that hands a vendor this URL is `dashboard/printers/setup`.
 A database error while looking up the token, or reading or claiming a job, answers 503 rather than 401 or 404, so the printer tries again.
 
 The URL token and the `token` query value are parsed with `deviceTokenSchema`; an invalid one is treated like an unknown device.
+
+The CloudPRNT route (`[token]/route.ts`) exports `maxDuration = 300`: its sweep or dispatch can drain a 4G
+booth's queue after the response (see `src/lib/README.md`).

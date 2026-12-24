@@ -24,3 +24,6 @@ this claim, even when a vendor requeues and claims the same job again.
 Per-IP before the agent token is resolved: 240 requests per 60 seconds (`agent-ip:<ip>`; the agent polls `next-job` 20 times a minute). Over the limit: 429 with `Retry-After: 60`. A limiter outage fails open.
 
 A token lookup that fails answers 503, not 401: the agent reads repeated 401s as being unpaired. The agent polls only while its printer is connected, so a printer that is off is not recorded as seen.
+
+`route.ts` exports `maxDuration = 300`: its sweep or dispatch can drain a 4G
+booth's queue after the response (see `src/lib/README.md`).

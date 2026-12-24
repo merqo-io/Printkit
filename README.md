@@ -45,6 +45,10 @@ module) out of the bundle and traces `src/assets/fonts/` into every API
 route and every dashboard route, where server actions such as saving a label
 design also render.
 
+Callbacks and printer dispatch run after the response (`src/lib/after-response.ts`);
+callbacks are retried, and a repeated `POST /api/v1/print-jobs` replays a finished
+outcome.
+
 Use Node 24 and pnpm 11.10.0 (the `packageManager` pin) for reproducible installs.
 The build allowlist grants only the locked shared-UI commit, esbuild and
 unrs-resolver; Sharp uses optional prebuilt packages without an install script.

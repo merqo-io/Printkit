@@ -14,6 +14,7 @@ export const CLOUDPRNT_LIMIT = 120;
 export const KIT_IP_LIMIT = 300;
 const KIT_LIMIT = 600;
 export const AGENT_IP_LIMIT = 240;
+export const AUTH_FAILURE_LIMIT = 30;
 export const RATE_WINDOW_SECONDS = 60;
 
 /**
@@ -122,4 +123,29 @@ export async function enforceKitLimit(
     RATE_WINDOW_SECONDS,
   );
   return allowed ? null : tooManyRequests();
+}
+
+/**
+ * Counts a failed authentication against the caller's IP and returns a 429
+ * once over the limit. Only failures are counted, because a venue's printers
+ * share one IP and a maker calls from few. A limiter outage returns null.
+ */
+export async function throttleAuthFailure(
+  request: Request,
+  prefix: "cloudprnt-fail" | "feie-fail",
+): Promise<NextResponse | null> {
+  const ip = clientIp(request.headers);
+  if (!ip) return null;
+  try {
+    const allowed = await rateLimit(
+      await createServiceClient(),
+      `${prefix}:${ip}`,
+      AUTH_FAILURE_LIMIT,
+      RATE_WINDOW_SECONDS,
+    );
+    return allowed ? null : tooManyRequests();
+  } catch (err) {
+    console.error("auth failure throttle unavailable", err);
+    return null;
+  }
 }

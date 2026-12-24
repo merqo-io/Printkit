@@ -25,6 +25,9 @@ vi.mock("@/lib/vendor-entitlement", () => ({
 const dispatchJobMock = vi.fn().mockResolvedValue(undefined);
 vi.mock("@/lib/job-dispatch", () => ({
   dispatchJob: (...args: unknown[]) => dispatchJobMock(...args),
+  dispatchJobs: async (ids: string[]) => {
+    for (const id of ids) await dispatchJobMock(id);
+  },
 }));
 
 const ATTEMPT = "2026-10-09T00:00:00.123456+00:00";

@@ -122,6 +122,17 @@ export async function createPrinterUrl(
   if (!token) {
     return { ok: false, error: SETUP_FAILED };
   }
+  // A new address is how a replacement printer is connected, so the binding to
+  // the old hardware goes. After the mint: the old token can no longer rebind.
+  const service = await createServiceClient();
+  const { error } = await service
+    .from("printers")
+    .update({ device_ref: null })
+    .eq("id", printer.id);
+  if (error) {
+    console.error("createPrinterUrl: unbind failed", error.message);
+    return { ok: false, error: SETUP_FAILED };
+  }
   return { ok: true, url: `${base}/api/cloudprnt/${token}` };
 }
 
