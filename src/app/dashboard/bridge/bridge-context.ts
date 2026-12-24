@@ -16,6 +16,9 @@ export type DryRunLabel = { jobId: string; url: string };
 /** Why a connected tab cannot currently do its job. */
 export type BridgeProblem = "signed-out" | "unreachable";
 
+/** What stopped the last label: the printer, or the label never reaching it. */
+export type PauseCause = "printer" | "download" | "draw";
+
 export type BridgeContextValue = {
   /** null until the browser has been inspected after hydration. */
   support: BluetoothSupport | null;
@@ -41,6 +44,8 @@ export type BridgeContextValue = {
   recheckRefusal: (locationId: string) => Promise<void>;
   /** True after a label failed: nothing is claimed until resume(). */
   paused: boolean;
+  /** null while not paused. */
+  pauseCause: PauseCause | null;
   resume: () => void;
   problem: BridgeProblem | null;
   /** The reason behind the "error" state, when there is one to show. */
@@ -62,6 +67,7 @@ const INERT: BridgeContextValue = {
   disconnect: () => {},
   testPrint: () => {},
   paused: false,
+  pauseCause: null,
   resume: () => {},
   problem: null,
   error: null,

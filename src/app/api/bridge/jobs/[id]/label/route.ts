@@ -59,13 +59,12 @@ export async function GET(_request: Request, context: RouteContext) {
   } catch (err) {
     console.error("bridge label: render failed", job.id, err);
     await updatePrintJobStatus(job.id, "failed", "driver_error");
+    // Never a 5xx once the job is marked failed: a retry that rendered would
+    // print a label recorded as failed.
     // Only ReceiptJobError text is written for vendors; other errors may carry internals.
-    return err instanceof ReceiptJobError
-      ? NextResponse.json({ error: err.message }, { status: 422 })
-      : NextResponse.json(
-          { error: "Could not draw the label" },
-          { status: 500 },
-        );
+    const message =
+      err instanceof ReceiptJobError ? err.message : "Could not draw the label";
+    return NextResponse.json({ error: message }, { status: 422 });
   }
 
   return new Response(new Uint8Array(png), {

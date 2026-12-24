@@ -151,7 +151,7 @@ describe("GET /api/bridge/jobs/[id]/label", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     rasterizeLayoutMock.mockRejectedValue(new Error("sharp exploded"));
     const res = await GET(request, context);
-    expect(res.status).toBe(500);
+    expect(res.status).toBe(422);
     expect(await res.json()).toEqual({ error: "Could not draw the label" });
     expect(updatePrintJobStatusMock).toHaveBeenCalledWith(
       "11111111-1111-4111-8111-111111111111",

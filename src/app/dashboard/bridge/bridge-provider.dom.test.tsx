@@ -20,7 +20,8 @@ vi.mock("@/lib/niimbot-print", () => ({
   disconnectPrinter: vi.fn().mockResolvedValue(undefined),
   onPrinterDisconnect: vi.fn().mockReturnValue(() => {}),
 }));
-vi.mock("@/lib/label-image", () => ({
+vi.mock("@/lib/label-image", async (importActual) => ({
+  ...(await importActual<typeof import("@/lib/label-image")>()),
   fetchLabelCanvas: vi.fn(),
   fetchSampleLabelCanvas: vi.fn(),
 }));
@@ -68,10 +69,20 @@ function renderPanel() {
 
 const ATTEMPT = "2026-10-08T00:00:00.123456+00:00";
 
-function deliveredJob(): (jobId?: string) => void {
+function deliveredJob(): () => void {
   const call = vi.mocked(useJobDelivery).mock.calls.at(-1);
   if (!call) throw new Error("useJobDelivery was never called");
-  return call[2] as unknown as (jobId?: string) => void;
+  return call[2];
+}
+
+// The server's queue: the next claim finds this job, the one after finds none.
+function queueJob(jobId = "job-1") {
+  vi.mocked(claimBridgeJob).mockResolvedValueOnce({
+    ok: true,
+    jobId,
+    sentAt: ATTEMPT,
+  });
+  deliveredJob()();
 }
 
 async function connectPrinterUi() {
@@ -80,9 +91,7 @@ async function connectPrinterUi() {
   await waitFor(() => {
     expect(screen.getByText("Connected")).toBeInTheDocument();
   });
-  await waitFor(() =>
-    expect(claimBridgeJob).toHaveBeenCalledWith("loc-1", undefined),
-  );
+  await waitFor(() => expect(claimBridgeJob).toHaveBeenCalledWith("loc-1"));
   await act(async () => {});
 }
 
@@ -112,11 +121,10 @@ describe("BridgeProvider with BridgePanel", () => {
     vi.mocked(logBridgeEvent).mockReset();
     vi.mocked(logBridgeEvent).mockResolvedValue({ success: true });
     vi.mocked(claimBridgeJob).mockReset();
-    vi.mocked(claimBridgeJob).mockImplementation(async (_location, jobId) =>
-      jobId
-        ? { ok: true, jobId: "job-1", sentAt: ATTEMPT }
-        : { ok: false, reason: "empty" },
-    );
+    vi.mocked(claimBridgeJob).mockResolvedValue({
+      ok: false,
+      reason: "empty",
+    });
     vi.mocked(bridgeHeartbeat).mockReset().mockResolvedValue("ok");
     vi.mocked(ensureBridgePrinter)
       .mockReset()
@@ -148,7 +156,7 @@ describe("BridgeProvider with BridgePanel", () => {
     await waitFor(() => expect(ensureBridgePrinter).toHaveBeenCalled());
     expect(vi.mocked(useJobDelivery).mock.calls.at(-1)?.[1]).toBeNull();
     expect(bridgeHeartbeat).not.toHaveBeenCalled();
-    await act(async () => deliveredJob()("job-1"));
+    await act(async () => deliveredJob()());
     expect(claimBridgeJob).not.toHaveBeenCalled();
     await act(async () => resolveRegistration({ success: true }));
     await waitFor(() =>
@@ -246,7 +254,7 @@ describe("BridgeProvider with BridgePanel", () => {
           release = resolve;
         }),
     );
-    await act(async () => deliveredJob()("job-1"));
+    await act(async () => queueJob());
     fireEvent.click(screen.getByRole("button", { name: /print test/i }));
     expect(fetchSampleLabelCanvas).not.toHaveBeenCalled();
     await act(async () => release());
@@ -256,7 +264,7 @@ describe("BridgeProvider with BridgePanel", () => {
   it("retries saving a result without failing or pausing", async () => {
     await connectPrinterUi();
     vi.mocked(reportPrintResult).mockRejectedValueOnce(new Error("offline"));
-    await act(async () => deliveredJob()("job-1"));
+    await act(async () => queueJob());
     await waitFor(() => expect(reportPrintResult).toHaveBeenCalledTimes(2));
     expect(vi.mocked(reportPrintResult).mock.calls).toEqual([
       ["job-1", "printed", ATTEMPT],
@@ -268,11 +276,11 @@ describe("BridgeProvider with BridgePanel", () => {
   it("does not pause when the result can never be saved", async () => {
     await connectPrinterUi();
     vi.mocked(reportPrintResult).mockRejectedValue(new Error("offline"));
-    await act(async () => deliveredJob()("job-1"));
+    await act(async () => queueJob());
     await waitFor(() => expect(reportPrintResult).toHaveBeenCalledTimes(3), {
       timeout: 3000,
     });
-    await act(async () => deliveredJob()("job-2"));
+    await act(async () => queueJob());
     await waitFor(() => expect(printLabel).toHaveBeenCalledTimes(2));
     expect(screen.queryByText(/Printing paused/)).toBeNull();
   });
@@ -300,7 +308,7 @@ describe("BridgeProvider with BridgePanel", () => {
           finish = resolve;
         }),
     );
-    await act(async () => deliveredJob()("job-1"));
+    await act(async () => queueJob());
     fireEvent.click(screen.getByRole("button", { name: /^disconnect$/i }));
     await act(async () => finish(document.createElement("canvas")));
     expect(printLabel).not.toHaveBeenCalled();
@@ -325,7 +333,7 @@ describe("BridgeProvider with BridgePanel", () => {
             resolve({ ok: true, jobId: "job-9", sentAt: ATTEMPT });
         }),
     );
-    await act(async () => deliveredJob()("job-9"));
+    await act(async () => deliveredJob()());
     fireEvent.click(screen.getByRole("button", { name: /^disconnect$/i }));
     await act(async () => claimed());
 
@@ -356,7 +364,7 @@ describe("BridgeProvider with BridgePanel", () => {
     await connectPrinterUi();
 
     await waitFor(() => {
-      expect(claimBridgeJob).toHaveBeenCalledWith("loc-1", undefined);
+      expect(claimBridgeJob).toHaveBeenCalledWith("loc-1");
     });
   });
 
@@ -518,11 +526,11 @@ describe("BridgeProvider with BridgePanel", () => {
       vi.mocked(claimBridgeJob).mockClear();
 
       await act(async () => {
-        deliveredJob()("job-7");
+        queueJob();
       });
 
       await waitFor(() => {
-        expect(claimBridgeJob).toHaveBeenCalledWith("loc-1", "job-7");
+        expect(claimBridgeJob).toHaveBeenCalledWith("loc-1");
       });
       expect(fetchLabelCanvas).toHaveBeenCalledWith("job-1");
       expect(printLabel).toHaveBeenCalled();
@@ -543,7 +551,7 @@ describe("BridgeProvider with BridgePanel", () => {
       });
 
       await act(async () => {
-        deliveredJob()("job-7");
+        deliveredJob()();
       });
 
       expect(printLabel).not.toHaveBeenCalled();
@@ -555,7 +563,7 @@ describe("BridgeProvider with BridgePanel", () => {
       vi.mocked(fetchLabelCanvas).mockRejectedValue(new Error("offline"));
 
       await act(async () => {
-        deliveredJob()("job-7");
+        queueJob();
       });
 
       await waitFor(() => {
@@ -572,7 +580,7 @@ describe("BridgeProvider with BridgePanel", () => {
       vi.mocked(printLabel).mockRejectedValue(new Error("paper out"));
 
       await act(async () => {
-        deliveredJob()("job-7");
+        queueJob();
       });
 
       await waitFor(() => {
@@ -597,8 +605,8 @@ describe("BridgeProvider with BridgePanel", () => {
       );
 
       await act(async () => {
-        deliveredJob()("job-7");
-        deliveredJob()("job-8");
+        queueJob("job-7");
+        queueJob("job-8");
       });
 
       expect(printLabel).toHaveBeenCalledTimes(1);
@@ -624,7 +632,7 @@ describe("BridgeProvider with BridgePanel", () => {
 
       await act(async () => deliveredJob()());
       expect(claimBridgeJob).toHaveBeenCalledTimes(1);
-      await act(async () => deliveredJob()("job-8"));
+      await act(async () => deliveredJob()());
       await act(async () => deliveredJob()());
       expect(claimBridgeJob).toHaveBeenCalledTimes(1);
       expect(screen.getAllByText(/Printing paused/)).not.toHaveLength(0);
@@ -650,7 +658,7 @@ describe("BridgeProvider with BridgePanel", () => {
     it("forgets the pause on disconnect", async () => {
       await connectPrinterUi();
       vi.mocked(printLabel).mockRejectedValueOnce(new Error("paper out"));
-      await act(async () => deliveredJob()("job-7"));
+      await act(async () => queueJob());
       expect(screen.getAllByText(/Printing paused/)).not.toHaveLength(0);
 
       fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
@@ -732,7 +740,7 @@ describe("BridgeProvider with BridgePanel", () => {
     it("announces the pause once and keeps focus after Resume", async () => {
       await connectPrinterUi();
       vi.mocked(printLabel).mockRejectedValueOnce(new Error("paper out"));
-      await act(async () => deliveredJob()("job-7"));
+      await act(async () => queueJob());
 
       const alert = screen.getByRole("alert");
       expect(screen.getByRole("status")).not.toContainElement(alert);
@@ -754,6 +762,219 @@ describe("BridgeProvider with BridgePanel", () => {
 
       expect(screen.getByText("Connected")).toBeInTheDocument();
       expect(disconnectPrinter).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("draining the queue", () => {
+    const EMPTY = { ok: false, reason: "empty" } as const;
+    const claimOf = (jobId: string) =>
+      ({ ok: true, jobId, sentAt: ATTEMPT }) as const;
+
+    // A server queue: each claim takes the oldest job still in it.
+    function serverQueue(count: number) {
+      const jobs = Array.from({ length: count }, (_, i) => `job-${i + 1}`);
+      vi.mocked(claimBridgeJob).mockImplementation(async () => {
+        const next = jobs.shift();
+        return next ? claimOf(next) : EMPTY;
+      });
+    }
+
+    const printedIds = () =>
+      vi.mocked(fetchLabelCanvas).mock.calls.map(([jobId]) => jobId);
+
+    it("leaves the order to the claim, whatever order events arrive in", async () => {
+      await connectPrinterUi();
+      serverQueue(2);
+      vi.mocked(claimBridgeJob).mockClear();
+      const hook = vi.mocked(useJobDelivery).mock.calls.at(-1)?.[2];
+
+      // The newer job's event first.
+      await act(async () => {
+        hook?.();
+        hook?.();
+      });
+
+      await waitFor(() => expect(printedIds()).toEqual(["job-1", "job-2"]));
+      for (const call of vi.mocked(claimBridgeJob).mock.calls)
+        expect(call).toEqual(["loc-1"]);
+    });
+
+    it("prints a backlog of 25 labels from one trigger", async () => {
+      await connectPrinterUi();
+      serverQueue(25);
+      await act(async () => deliveredJob()());
+      await waitFor(() => expect(printLabel).toHaveBeenCalledTimes(25), {
+        timeout: 4000,
+      });
+    });
+
+    it("looks again once for a job queued during the last empty claim", async () => {
+      await connectPrinterUi();
+      let answer!: () => void;
+      vi.mocked(claimBridgeJob)
+        .mockClear()
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              answer = () => resolve(EMPTY);
+            }),
+        )
+        .mockResolvedValueOnce(claimOf("late"));
+
+      await act(async () => deliveredJob()());
+      await act(async () => {
+        deliveredJob()();
+        deliveredJob()();
+      });
+      expect(claimBridgeJob).toHaveBeenCalledTimes(1);
+      await act(async () => answer());
+
+      await waitFor(() => expect(claimBridgeJob).toHaveBeenCalledTimes(3));
+      await act(async () => {});
+      expect(claimBridgeJob).toHaveBeenCalledTimes(3);
+      expect(printedIds()).toEqual(["late"]);
+    });
+
+    it("ends the drain on a claim that fails, even with a trigger waiting", async () => {
+      await connectPrinterUi();
+      let fail!: () => void;
+      vi.mocked(claimBridgeJob)
+        .mockClear()
+        .mockImplementationOnce(
+          () =>
+            new Promise((_resolve, reject) => {
+              fail = () => reject(new Error("offline"));
+            }),
+        );
+
+      await act(async () => deliveredJob()());
+      await act(async () => deliveredJob()());
+      await act(async () => fail());
+
+      expect(claimBridgeJob).toHaveBeenCalledTimes(1);
+      await act(async () => deliveredJob()());
+      expect(claimBridgeJob).toHaveBeenCalledTimes(2);
+    });
+
+    it("stops at a failed label and drains the rest after Resume", async () => {
+      await connectPrinterUi();
+      serverQueue(15);
+      vi.mocked(printLabel).mockRejectedValueOnce(new Error("paper out"));
+      await act(async () => deliveredJob()());
+      expect(printLabel).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        fireEvent.click(screen.getAllByRole("button", { name: "Resume" })[0]);
+      });
+      await waitFor(() => expect(printLabel).toHaveBeenCalledTimes(15), {
+        timeout: 4000,
+      });
+    });
+
+    it("stops claiming when disconnected mid-drain", async () => {
+      await connectPrinterUi();
+      serverQueue(5);
+      vi.mocked(claimBridgeJob).mockClear();
+      let release!: () => void;
+      vi.mocked(printLabel).mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            release = resolve;
+          }),
+      );
+      await act(async () => deliveredJob()());
+      fireEvent.click(screen.getByRole("button", { name: /^disconnect$/i }));
+      await act(async () => release());
+
+      expect(claimBridgeJob).toHaveBeenCalledTimes(1);
+      expect(printLabel).toHaveBeenCalledTimes(1);
+    });
+
+    describe("with the real label download", () => {
+      const png = {
+        ok: true,
+        status: 200,
+        blob: async () => new Blob(),
+      };
+      let labelFetch: ReturnType<
+        typeof vi.fn<(url: string) => Promise<unknown>>
+      >;
+
+      beforeEach(async () => {
+        const actual =
+          await vi.importActual<typeof import("@/lib/label-image")>(
+            "@/lib/label-image",
+          );
+        vi.mocked(fetchLabelCanvas).mockImplementation(actual.fetchLabelCanvas);
+        labelFetch = vi.fn<(url: string) => Promise<unknown>>();
+        vi.stubGlobal(
+          "fetch",
+          vi.fn((url: string) =>
+            url === "/api/bridge/session"
+              ? Promise.resolve({ status: 204 })
+              : labelFetch(url),
+          ),
+        );
+        vi.stubGlobal(
+          "createImageBitmap",
+          vi.fn().mockResolvedValue({ width: 1, height: 1, close: vi.fn() }),
+        );
+        vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+          drawImage: vi.fn(),
+        } as unknown as CanvasRenderingContext2D);
+      });
+      afterEach(() => {
+        vi.restoreAllMocks();
+        vi.unstubAllGlobals();
+      });
+
+      const saved = (result: string) =>
+        waitFor(
+          () =>
+            expect(reportPrintResult).toHaveBeenCalledWith(
+              "job-1",
+              result,
+              ATTEMPT,
+            ),
+          { timeout: 4000 },
+        );
+
+      it("prints once when the second attempt gets the label", async () => {
+        await connectPrinterUi();
+        labelFetch
+          .mockRejectedValueOnce(new TypeError("offline"))
+          .mockResolvedValue(png);
+        await act(async () => queueJob());
+
+        await saved("printed");
+        expect(printLabel).toHaveBeenCalledTimes(1);
+        expect(screen.queryByText(/Printing paused/)).toBeNull();
+      });
+
+      it.each([
+        [
+          500,
+          3,
+          "Could not download the label. Check the internet connection.",
+          /could not be downloaded/,
+        ],
+        [422, 1, "Could not draw the label.", /could not be drawn/],
+      ])(
+        "fails a %i label without blaming the printer",
+        async (status, attempts, message, banner) => {
+          const toastError = vi.spyOn(toast, "error");
+          await connectPrinterUi();
+          labelFetch.mockResolvedValue({ ok: false, status });
+          await act(async () => queueJob());
+
+          await saved("failed");
+          expect(labelFetch).toHaveBeenCalledTimes(attempts);
+          expect(toastError).toHaveBeenCalledWith(message);
+          expect(screen.getAllByText(banner)).not.toHaveLength(0);
+          expect(screen.queryByText(/Check the printer/)).toBeNull();
+          expect(printLabel).not.toHaveBeenCalled();
+        },
+      );
     });
   });
 
@@ -951,7 +1172,7 @@ describe("BridgeProvider with BridgePanel", () => {
       vi.mocked(bridgeHeartbeat).mockClear();
       vi.mocked(claimBridgeJob).mockClear();
       await beats(1);
-      await act(async () => deliveredJob()("job-1"));
+      await act(async () => deliveredJob()());
 
       // A signed-out action could navigate away and drop Bluetooth.
       expect(bridgeHeartbeat).not.toHaveBeenCalled();
@@ -981,7 +1202,7 @@ describe("BridgeProvider with BridgePanel", () => {
           vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ status }));
         });
         await act(async () => {
-          deliveredJob()("job-1");
+          queueJob();
           await vi.advanceTimersByTimeAsync(2000);
         });
 
@@ -1002,7 +1223,7 @@ describe("BridgeProvider with BridgePanel", () => {
       signedIn();
       await connectWithFakeTimers();
       vi.mocked(printLabel).mockRejectedValueOnce(new Error("paper out"));
-      await act(async () => deliveredJob()("job-7"));
+      await act(async () => queueJob());
       expect(screen.getAllByText(/Printing paused/)).not.toHaveLength(0);
 
       vi.mocked(bridgeHeartbeat).mockResolvedValue("refused");
@@ -1060,7 +1281,7 @@ describe("BridgeProvider with BridgePanel", () => {
       expect(disconnectPrinter).not.toHaveBeenCalled();
 
       vi.mocked(printLabel).mockClear();
-      await act(async () => deliveredJob()("job-7"));
+      await act(async () => queueJob());
       await waitFor(() => expect(printLabel).toHaveBeenCalledTimes(1));
 
       rerender(
