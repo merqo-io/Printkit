@@ -133,7 +133,7 @@ everything else sits flat here.
   that no device draws its own label. Each download attempt is limited to 15 s, and network errors, timeouts and 5xx are retried twice; `LabelError` says whether the download or the drawing failed. It downloads the PNG the server
   rendered and decodes it into the canvas `niimbluelib` encodes, so a
   Bluetooth printer produces the same label as every other connector.
-- `printer-info-copy.ts` — `INFO_COPY` (includes `tests_offline`, the offline test-panel reason)/`BLUETOOTH_WARNING`/`PRINTER_CHOICE_ADVICE`: the
+- `printer-info-copy.ts` — `INFO_COPY` (includes `tests_offline`, the offline test-panel reason)/`BLUETOOTH_WARNING`/`PRINTER_CHOICE_ADVICE`/`BLUETOOTH_ONLY_ADVICE` (the picker's advice when no listed printer works alone): the
   plain-language explanation behind every badge, icon and filter a vendor
   meets while choosing a printer. One module because the same fact has to
   appear on the picker, in a setup wizard and in the Bluetooth guide, and a

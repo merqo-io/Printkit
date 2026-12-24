@@ -88,3 +88,8 @@ export const BLUETOOTH_WARNING =
  *  topics, for a vendor who has not opened either. */
 export const PRINTER_CHOICE_ADVICE =
   "A printer that connects to the internet by itself works with just your iPad. A Bluetooth-only printer needs a second device next to it all day: an Android phone, a laptop or a Raspberry Pi.";
+
+/** Replaces the advice above when nothing listed works alone, so there is no
+ *  choice to describe. */
+export const BLUETOOTH_ONLY_ADVICE =
+  "Your printer connects by Bluetooth, so it needs an Android phone, a laptop or a Raspberry Pi next to it all day.";

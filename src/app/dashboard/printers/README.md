@@ -101,6 +101,6 @@ The list page column is `PageContainer` width `full`: uncapped, filling the layo
 
 Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.
 
-Design label is hidden for `vendor_cloud` (receipt) printers. The offline hint comes from the shared `PrinterOfflineHint` in `src/components`, which Overview also uses. `PrinterActions` no longer takes a `boothRef`. Its link has a phone-sized tap area.
+Design label is hidden for `vendor_cloud` (receipt) printers. The offline hint comes from the shared `PrinterOfflineHint` in `src/components`, which Overview also uses (the Bluetooth line covers a Chrome device and a Raspberry Pi). `PrinterActions` no longer takes a `boothRef`. Its link has a phone-sized tap area.
 
 The page and its `loading.tsx` wrap in `PageContainer` at width `full` from `@merqo/ui`; do not add a `max-w-*` class here (`../../page-width.test.ts` guards it).

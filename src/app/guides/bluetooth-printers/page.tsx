@@ -177,6 +177,9 @@ export default async function BluetoothPrintersGuide() {
                 laptop, check the tab is still open, press{" "}
                 <b>Connect printer</b> on Printers and pick the printer again.
                 On a Pi, run the status command in the Advanced section below.
+                If a label fails, printing pauses on that device. Check the
+                printer, then press <b>Resume</b>. Waiting labels are kept for
+                30 minutes.
               </dd>
             </div>
             <div>

@@ -24,7 +24,7 @@ The setup wizard for the chosen printer, one flow per kind of printer.
   `canDesign={false}` (Feie) hides the design link.
 - A `devOnly` catalog entry has no setup page (`page.tsx` returns 404).
 - `actions.ts` refusals for a booth that already has a different printer now
-  point to More on the Printers row, where it can be removed.
+  point to Change printer on the Printers page.
 - `cloud-poll-setup.tsx`, `vendor-cloud-setup.tsx`, `bridge-setup.tsx` — cloud printer (copy its private address), 4G
   printer (SN and KEY), Bluetooth (a Chrome helper device: an Android
   phone, a Windows laptop or a Mac, never an iPad, or a Raspberry Pi

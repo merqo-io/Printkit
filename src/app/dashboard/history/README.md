@@ -20,7 +20,7 @@ Vendor-facing print job history — full list, newest first.
 - `cancel-all-button.tsx` — client "Cancel all queued" button behind an `AlertDialog` that states the count; hidden when `page.tsx` counts no queued jobs. Calls `cancelAllQueuedJobs`.
 - `cancelQueuedJob(jobId)` / `cancelAllQueuedJobs()` in `actions.ts` fail queued jobs with reason `cancelled` through `updatePrintJobStatus` with `expectedStatus: "queued"` and the vendor id, so a printer that claims the job first wins ("already sent to the printer") and the kit callback and batch status run as for any failure. Cancel-all covers only the session vendor's queued jobs and returns the count cancelled. A cancelled job can be reprinted.
 
-`failure-reason-copy.ts` keeps its fallback sentence module-private; callers go through the reason lookup.
+`failure-reason-copy.ts` keeps its fallback sentence module-private; callers go through the reason lookup. Test prints have no Reprint button, so `failureReasonText(reason, true)` ends each sentence with "Send another test from Printers."
 
 ## Parent
 
