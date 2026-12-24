@@ -270,9 +270,12 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   sweep then drains the queue after the response: one send at a time, oldest
   first (`compareQueueOrder`), until nothing is queued. A job `sent` within the
   last 15 s with no `driver_ref` means another drain is sending, so this one
-  leaves; a drain that claims a job behind one already mid-send gives it back.
-  A claim error stops the drain, as do 3 consecutive maker failures, 5 claims
-  in a row lost to another drain, or 120 s (the entry points that sweep export
+  leaves. Two drains that claim at once are settled by claim time (`sent_at`,
+  then id): the later one gives its job back, even if that job is earlier in
+  the queue. A drain that cannot read what is in flight after claiming gives
+  the job back and stops. A claim error also stops the drain, as do 3
+  consecutive maker failures, 5 claims in a row lost to another drain, or 120 s
+  (the entry points that sweep export
   `maxDuration = 300`; `dashboard/layout.tsx` does it for every dashboard page
   and server action). Nothing schedules a restart: a drain that stops early is
   resumed only by the next sweep, dispatch or poll of that booth, and a label

@@ -13,10 +13,15 @@ type Row = {
 
 let rows: Row[] = [];
 
+type Fault = "error" | "throw" | null;
+// Decides whether the drain's in-flight read or claim release goes wrong.
+let fault: ((query: "in-flight" | "release") => Fault) | null = null;
+
 // Enough of the query builder for job-dispatch, over the rows above.
 function table() {
   const filters: ((row: Row) => boolean)[] = [];
   let patch: Partial<Row> | null = null;
+  let inFlight = false;
   const run = () => {
     const found = rows.filter((row) => filters.every((f) => f(row)));
     if (patch) for (const row of found) Object.assign(row, patch);
@@ -43,6 +48,7 @@ function table() {
       return query;
     },
     gt: (column: string, value: string) => {
+      inFlight ||= column === "sent_at";
       filters.push((row) => String(get(row, column) ?? "") > value);
       return query;
     },
@@ -50,8 +56,21 @@ function table() {
       filters.push((row) => values.includes(String(get(row, column))));
       return query;
     },
-    then: (resolve: (value: { data: Row[]; error: null }) => void) =>
-      resolve({ data: run(), error: null }),
+    then: (
+      resolve: (value: {
+        data: Row[] | null;
+        error: { message: string } | null;
+      }) => void,
+      reject: (reason: Error) => void,
+    ) => {
+      let kind: "in-flight" | "release" | null = inFlight ? "in-flight" : null;
+      if (patch) kind = "release";
+      const failure = kind && fault?.(kind);
+      if (failure === "throw") return reject(new Error("socket hang up"));
+      if (failure)
+        return resolve({ data: null, error: { message: "timeout" } });
+      return resolve({ data: run(), error: null });
+    },
   };
   return query;
 }
@@ -134,6 +153,7 @@ beforeEach(() => {
   rows = [];
   sends = [];
   claimError = null;
+  fault = null;
   active = 0;
   overlapped = false;
   duringSend = null;
@@ -216,6 +236,104 @@ describe("vendor_cloud drain", () => {
     await settle();
 
     expect(sends).toEqual(["mine"]);
+  });
+
+  it.each([
+    ["a-rival", [], "queued"],
+    ["z-rival", ["mine"], "printed"],
+  ])(
+    "breaks a claim-time tie by id against %s",
+    async (id, expected, status) => {
+      rows = [queued("mine", 1_000)];
+      const claim = rpcMock.getMockImplementation() as (
+        fn: string,
+        args: unknown,
+      ) => Promise<unknown>;
+      rpcMock.mockImplementationOnce(async (fn: string, args: unknown) => {
+        const result = await claim(fn, args);
+        const { sent_at } = row("mine");
+        rows.push(queued(id, 5_000, { status: "sent", sent_at }));
+        return result;
+      });
+
+      await sweepLocation("loc-1");
+      await settle();
+
+      expect(sends).toEqual(expected);
+      expect(row("mine").status).toBe(status);
+    },
+  );
+
+  it("gives the job back and stops when the check after a claim fails", async () => {
+    rows = backlog(2);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    let reads = 0;
+    // The first read is the one before the claim.
+    fault = (query) =>
+      query === "in-flight" && ++reads === 2 ? "error" : null;
+
+    await sweepLocation("loc-1");
+    await settle();
+
+    expect(sends).toEqual([]);
+    expect(rpcMock).toHaveBeenCalledTimes(1);
+    expect(row("job-00")).toMatchObject({ status: "queued", sent_at: null });
+  });
+
+  it.each(["error", "throw"] as const)(
+    "retries a release that fails once by %s",
+    async (failure) => {
+      rows = [queued("mine", 5_000)];
+      rivalClaims(rival(1_000, 50));
+      let releases = 0;
+      fault = (query) =>
+        query === "release" && ++releases === 1 ? failure : null;
+
+      await sweepLocation("loc-1");
+      await settle();
+
+      expect(releases).toBe(2);
+      expect(row("mine")).toMatchObject({ status: "queued", sent_at: null });
+    },
+  );
+
+  it("logs a release only when the retry fails too", async () => {
+    rows = [queued("mine", 5_000)];
+    rivalClaims(rival(1_000, 50));
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    log.mockClear();
+    let releases = 0;
+    fault = (query) => {
+      if (query !== "release") return null;
+      releases += 1;
+      return "error";
+    };
+
+    await sweepLocation("loc-1");
+    await settle();
+
+    expect(releases).toBe(2);
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(row("mine").status).toBe("sent");
+    expect(sends).toEqual([]);
+  });
+
+  it("stops between sends once the time budget is spent", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      rows = backlog(3);
+      duringSend = async () => {
+        vi.setSystemTime(Date.now() + 61_000);
+      };
+
+      await sweepLocation("loc-1");
+      await settle();
+
+      expect(sends).toEqual(["job-00", "job-01"]);
+      expect(row("job-02").status).toBe("queued");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("sends a released job itself, in order, once the rival is done", async () => {

@@ -241,17 +241,27 @@ async function nextQueued(locationId: string): Promise<QueueRow | null> {
 }
 
 // Puts a claimed, unsent job back where it was: requeued_at stays untouched.
+// Tried twice: a claim left behind has no maker id, so a later sweep would
+// fail a job that was never sent.
 async function releaseClaim(job: ClaimedJob): Promise<void> {
-  if (!job.sent_at) return;
-  const supabase = await createServiceClient();
-  const { error } = await supabase
-    .from("print_jobs")
-    .update({ status: "queued", sent_at: null })
-    .eq("id", job.id)
-    .eq("status", "sent")
-    .eq("sent_at", job.sent_at)
-    .is("driver_ref", null);
-  if (error) console.error("drainLocation: release failed", error.message);
+  const { id, sent_at } = job;
+  if (!sent_at) return;
+  const release = async () => {
+    const supabase = await createServiceClient();
+    const { error } = await supabase
+      .from("print_jobs")
+      .update({ status: "queued", sent_at: null })
+      .eq("id", id)
+      .eq("status", "sent")
+      .eq("sent_at", sent_at)
+      .is("driver_ref", null);
+    if (error) throw new Error(error.message);
+  };
+  try {
+    await release().catch(release);
+  } catch (err) {
+    console.error("drainLocation: release failed", id, err);
+  }
 }
 
 // By claim time and then id, so exactly one of two rivals gives way.
@@ -281,7 +291,12 @@ async function claimNext(
     locationId,
     new Set([...own, attemptKey(claimed)]),
   );
-  if (rivals?.some((rival) => claimedBefore(rival, claimed))) {
+  // Unable to tell whether another drain is sending, so sending is not safe.
+  if (!rivals) {
+    await releaseClaim(claimed);
+    return "stop";
+  }
+  if (rivals.some((rival) => claimedBefore(rival, claimed))) {
     await releaseClaim(claimed);
     return "lost";
   }
