@@ -74,6 +74,8 @@ not executable by `authenticated`.
 
 `vendor-entitlements.test.sql` covers the entitlement cache: RLS own-row read, no client write grant, service-role-only execute on `apply_vendor_entitlement` and `vendor_has_label_access`, stale-push no-op, and the access truth table (no row, live paid, lapsed paid, running and expired event pass).
 
+`showcase-vendors.test.sql` covers the showcase list: no access for `anon` or `authenticated`, select only for `service_role`, and removal with the auth user.
+
 `cloudprnt-revision.test.sql` covers conditional claim revisions and stale outcomes. `admin-membership-scope.test.sql` checks authenticated users cannot probe another user through the admin-membership helper. These prepared SQL regressions remain unrun while the local database engine is unavailable.
 
 CloudPRNT mutation assertions attach their data-modifying CTE to the top-level SELECT, as PostgreSQL requires. Each assertion retains its exact attempt/location/revision predicates and verifies the number of matched rows.

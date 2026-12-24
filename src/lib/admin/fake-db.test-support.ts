@@ -1,7 +1,7 @@
 // An in-memory stand-in for the service client that really applies the filters,
 // so a test can show which rows a query reaches.
 export type Row = Record<string, unknown>;
-type Failure = { message: string };
+type Failure = { message: string; code?: string };
 
 export function fakeDb(
   tables: Record<string, Row[]>,

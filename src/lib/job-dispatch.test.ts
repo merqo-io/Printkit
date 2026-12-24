@@ -57,16 +57,6 @@ function sweepReturns(rows: unknown[]) {
   });
 }
 
-function jobRowReturns(row: unknown, sweepRows: unknown[] = []) {
-  const page = sweepPage(sweepRows);
-  selectMock.mockReturnValue({
-    eq: () => ({
-      maybeSingle: () => Promise.resolve({ data: row, error: null }),
-      in: () => page,
-    }),
-  });
-}
-
 beforeEach(() => {
   rpcMock.mockReset();
   selectMock.mockReset();
@@ -201,82 +191,43 @@ describe("sweepLocation", () => {
 });
 
 describe("dispatchJob", () => {
-  it("does nothing for a pull connector", async () => {
-    jobRowReturns({ ...job, status: "queued" });
-    getPrinterByLocationMock.mockResolvedValue({
-      connector: "cloud_poll",
-      driver: "star-cloudprnt",
+  const booths = (rows: { location_id: string | null }[]) =>
+    selectMock.mockReturnValue({
+      in: () => Promise.resolve({ data: rows, error: null }),
     });
 
+  it("does nothing for a pull connector", async () => {
+    booths([{ location_id: "loc-1" }]);
+    getPrinterByLocationMock.mockResolvedValue({ connector: "cloud_poll" });
+
     await dispatchJob("job-1");
-    expect(updatePrintJobStatusMock).not.toHaveBeenCalled();
+
+    expect(selectMock).toHaveBeenCalledTimes(1);
+    expect(rpcMock).not.toHaveBeenCalled();
   });
 
   it("does nothing when the job has no location yet", async () => {
-    jobRowReturns({ ...job, location_id: null, status: "queued" });
+    booths([{ location_id: null }]);
 
     await dispatchJob("job-1");
+
     expect(getPrinterByLocationMock).not.toHaveBeenCalled();
   });
 
   it("does nothing when the location has no printer", async () => {
-    jobRowReturns({ ...job, status: "queued" });
+    booths([{ location_id: "loc-1" }]);
     getPrinterByLocationMock.mockResolvedValue(null);
 
     await expect(dispatchJob("job-1")).resolves.toBeUndefined();
   });
 
-  it("does not throw when the job row is missing", async () => {
-    jobRowReturns(null);
+  it("does not throw when the job lookup fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    selectMock.mockReturnValue({
+      in: () => Promise.resolve({ data: null, error: { message: "boom" } }),
+    });
+
     await expect(dispatchJob("job-1")).resolves.toBeUndefined();
-  });
-
-  it("claims a push-connector job before sending it", async () => {
-    jobRowReturns({ ...job, status: "queued" });
-    getPrinterByLocationMock.mockResolvedValue({
-      connector: "vendor_cloud",
-      driver: "feie",
-      device_ref: "SN1",
-    });
-    rpcMock.mockResolvedValue({
-      data: [
-        {
-          id: "job-1",
-          payload: { order_number: "7" },
-          sent_at: "2026-10-08T12:00:00Z",
-        },
-      ],
-      error: null,
-    });
-
-    await dispatchJob("job-1");
-
-    expect(rpcMock).toHaveBeenCalledWith("claim_job", {
-      p_location_id: "loc-1",
-      p_job_id: "job-1",
-    });
-    expect(sendVendorCloudJobMock).toHaveBeenCalledWith(
-      {
-        id: "job-1",
-        payload: { order_number: "7" },
-        sent_at: "2026-10-08T12:00:00Z",
-      },
-      expect.objectContaining({ driver: "feie" }),
-    );
-  });
-
-  it("sends nothing when the job was already claimed", async () => {
-    jobRowReturns({ ...job, status: "queued" });
-    getPrinterByLocationMock.mockResolvedValue({
-      connector: "vendor_cloud",
-      driver: "feie",
-      device_ref: "SN1",
-    });
-    rpcMock.mockResolvedValue({ data: [], error: null });
-
-    await dispatchJob("job-1");
-
-    expect(sendVendorCloudJobMock).not.toHaveBeenCalled();
   });
 });
 

@@ -4,6 +4,9 @@ import { enforceIpLimit, AGENT_IP_LIMIT } from "@/lib/rate-limit";
 import { claimJob, sweepLocation } from "@/lib/job-dispatch";
 import { touchPrinterSeen } from "@/lib/printers";
 
+// A sweep or dispatch started here drains a 4G booth's queue after the response.
+export const maxDuration = 300;
+
 /**
  * The agent's poll. One request does everything a pull needs: it proves the
  * agent, runs the booth's lazy sweep, records the printer as alive, and

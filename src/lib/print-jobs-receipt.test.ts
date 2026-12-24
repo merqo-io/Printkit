@@ -26,6 +26,9 @@ vi.mock("@/lib/supabase/server", () => ({
 const dispatchJobMock = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 vi.mock("@/lib/job-dispatch", () => ({
   dispatchJob: dispatchJobMock,
+  dispatchJobs: async (ids: string[]) => {
+    for (const id of ids) await dispatchJobMock(id);
+  },
   sweepUnroutedJobs: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@/lib/kit-callback", () => ({ notifyKitPrintStatus: vi.fn() }));

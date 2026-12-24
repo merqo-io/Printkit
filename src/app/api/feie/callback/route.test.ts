@@ -65,11 +65,18 @@ function callback(
   });
 }
 
-function jobFound(id: string | null, status = "sent") {
+function jobFound(
+  id: string | null,
+  status = "sent",
+  failureReason: string | null = null,
+) {
   selectMock.mockReturnValue({
     eq: () => ({
       maybeSingle: () =>
-        Promise.resolve({ data: id ? { id, status } : null, error: null }),
+        Promise.resolve({
+          data: id ? { id, status, failure_reason: failureReason } : null,
+          error: null,
+        }),
     }),
   });
 }
@@ -305,4 +312,44 @@ it("returns400 for a malformed form content type before crypto or storage", asyn
   expect(response.status).toBe(400);
   expect(verifySpy).not.toHaveBeenCalled();
   expect(selectMock).not.toHaveBeenCalled();
+});
+
+describe("late Feie callback", () => {
+  it("marks a timed-out attempt printed", async () => {
+    jobFound("job-1", "failed", "driver_error");
+
+    expect((await POST(callback(fields))).status).toBe(200);
+    expect(updatePrintJobStatusMock).toHaveBeenCalledWith(
+      "job-1",
+      "printed",
+      undefined,
+      {
+        expectedStatus: "failed",
+        failureReason: "driver_error",
+        driverRef: "order-9",
+      },
+    );
+  });
+
+  it.each([
+    ["failed", "cancelled", "1"],
+    ["failed", "expired", "1"],
+    ["failed", "driver_error", "0"],
+    ["queued", null, "1"],
+    ["printed", null, "1"],
+  ])("ignores a %s (%s) job on status %s", async (status, reason, code) => {
+    jobFound("job-1", status, reason);
+
+    const res = await POST(callback({ ...fields, status: code }));
+
+    expect(res.status).toBe(200);
+    expect(updatePrintJobStatusMock).not.toHaveBeenCalled();
+  });
+
+  it("ignores a newer attempt, whose driver_ref no longer matches", async () => {
+    jobFound(null);
+
+    expect((await POST(callback(fields))).status).toBe(200);
+    expect(updatePrintJobStatusMock).not.toHaveBeenCalled();
+  });
 });

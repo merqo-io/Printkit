@@ -10,12 +10,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - The merqo dashboard can show a vendor's own PrintKit numbers: labels printed and failed print jobs in the last 7 days, and printers set up (`GET /api/merqo/vendor-metrics`).
 - A staff-only portal at `/admin`: Overview (what needs attention, then key numbers) and a read-only Activity log with action and date filters. Only admins with a second factor get in (set up at `/mfa`); everyone else gets a 404.
+- The staff virtual printer can also run on booths of showcase accounts, such as a demo vendor, listed by hand in the database (migration `0024`).
 - Bench booths at `/admin/bench`: admins create, rename and delete test booths of their own, each change recorded in the Activity log. They are left out of vendor booth lists, the Overview figures and the data sent to merqo.
 
 ### Fixed
 
 - Bluetooth printing from the browser now prints the queue oldest first and no longer stops after 10 labels.
 - A brief network drop while downloading a label is retried instead of failing the label, and the pause message no longer blames the printer for a download or drawing problem.
+- Labels and callbacks are no longer lost when the server freezes after a response, and kit callbacks are retried.
+- Batches, receipts and rerouted orders print in label order, and the API answers without waiting for the printer maker.
+- 4G printers get one job at a time, oldest first, and waiting jobs whose send was lost are sent again; a slow printer's late "printed" report now corrects a timed-out job.
+- Replacing a Star CloudPRNT printer works after making a new address.
 - History now refreshes on its own (every 15 seconds while a label is waiting or sent, otherwise every minute), and Overview marks timed-out labels as failed before showing them instead of leaving them queued.
 - A tab connected to a Bluetooth printer refreshes Overview, History and Printers only while it is confirmed signed in, so an ended session no longer sends it to the sign-in page and drops the printer.
 - Label design: you are asked before unsaved changes are lost by switching booth, following a link, reloading or closing the tab. The browser's Back button does not ask.
@@ -30,6 +35,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Bluetooth bridge: a job claimed just before the tab disconnected, and never printed, is reported failed instead of waiting in `sent` for the timeout.
 - The offline advice for a Bluetooth printer no longer says "from this page" on Overview, which has no connect control.
 - The Bluetooth test label now uses the booth's active saved design, as real orders do.
+- Raspberry Pi agent: after a failed print (out of labels, lid open) it stops claiming for 30 seconds, doubling to 5 minutes, then tries one job again, so a queue is no longer failed label after label. Pi owners get it by pulling and running `sudo ./install.sh` again.
 - Raspberry Pi agent: it now connects to the printer before asking for a job, so a printer that is off no longer claims and fails every label or shows as online.
 - Raspberry Pi agent: the label download and the result report are retried, so one network fault no longer fails a job or leads to a duplicate reprint. A report that never gets through is logged and never turned into "failed".
 - A database error while checking a device token, or while reading a job for the Pi agent, now answers 503 (also on the CloudPRNT route) instead of 401 or 404. The agent treats 401 as unpaired only after at least five in a row over two minutes, then exits with code 78, which systemd does not restart.

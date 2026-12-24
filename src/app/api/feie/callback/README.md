@@ -32,3 +32,11 @@ or `public_key_missing`) against the vendor of the job its `orderId` names.
 An `orderId` that matches no job is not logged. The log never changes the 401.
 
 The `orderId`, `status` and `sign` form fields are parsed with `feieCallbackFieldsSchema` before the signature check.
+
+A correctly signed "printed" callback is also accepted for an attempt the sweep
+already failed with `driver_error`, as long as `orderId` still matches its
+`driver_ref` (a requeue clears it). Cancelled, expired and newer attempts are
+never overridden.
+
+Bad or missing signatures are throttled per IP (429 after 30 a minute). A
+missing public key and correctly signed callbacks are never throttled.

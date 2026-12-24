@@ -74,3 +74,5 @@ Migration 0010 limits `is_admin(uuid)` to the signed-in user or trusted service-
 `0019_receipt_job_type.sql` widens the `print_jobs.job_type` check to accept `receipt`. A receipt order is stored as two jobs, `<source_ref>:customer` and `<source_ref>:kitchen`, with the copy name in the payload `variant`. Label and label-batch rows are unchanged.
 
 `0020_location_aliases.sql` adds `print_jobs.location_ref` (the booth id the calling kit sent, kept so an unrouted job can be matched later) and `location_aliases`, a vendor-readable, service-write table mapping `(vendor_id, source_kit, external_ref)` to a printkit location. `create_label_batch` gains an optional `p_location_ref` that it stores on each child job.
+
+`0024_showcase_vendors.sql` adds `showcase_vendors`, the accounts whose booths staff may attach the virtual printer to. RLS with no policies; `service_role` can only select, so rows are added by hand in the SQL editor. Deleting the auth user removes the row.

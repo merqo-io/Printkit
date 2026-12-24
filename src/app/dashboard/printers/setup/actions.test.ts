@@ -118,6 +118,17 @@ describe("createPrinterUrl", () => {
     });
   });
 
+  it("unbinds the old hardware so a replacement printer can connect", async () => {
+    getPrinterByLocationMock.mockResolvedValue(starPrinter);
+
+    await createPrinterUrl(
+      "22222222-2222-4222-8222-222222222222",
+      "star-mc-label2",
+    );
+
+    expect(updateMock).toHaveBeenCalledWith({ device_ref: null });
+  });
+
   it("reuses the booth's printer when it is the same model", async () => {
     getPrinterByLocationMock.mockResolvedValue(starPrinter);
 

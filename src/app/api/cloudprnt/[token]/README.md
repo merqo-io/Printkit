@@ -49,3 +49,8 @@ The URL token and the `token` query value are parsed with `deviceTokenSchema`; a
 A receipt job this printer cannot print is failed with `driver_error` and answered with 422.
 
 A token that cannot be looked up answers 503 on every method; only an unknown token is 401. A failed job read or claim in `GET` and `DELETE` is 503 too; 404 means there is no such revision.
+
+Unknown or malformed tokens are also throttled per IP (429 after 30 a minute);
+a valid printer is never counted. A hardware mismatch is audited once per bound
+and presented MAC pair, and "Make a new address" clears the bound MAC so a
+replacement printer can connect.

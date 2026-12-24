@@ -26,6 +26,12 @@ export class PrinterUnreachableError extends Error {
 
 export const POLL_INTERVAL_MS = 3000;
 const MAX_BACKOFF_MS = 60_000;
+/**
+ * A printer that is out of labels or open still connects, so without a pause
+ * of its own it would claim and fail the whole queue.
+ */
+const PRINT_PAUSE_MS = 30_000;
+const MAX_PRINT_PAUSE_MS = 5 * 60_000;
 
 /**
  * PrintKit fails a job it has heard nothing about for 120 seconds. The label
@@ -122,11 +128,12 @@ async function unlessStopped(
  * One poll: claim at most one job, print it, and say what happened. A print
  * failure is reported rather than retried, because printkit owns the retry
  * decision (a vendor reprints from the dashboard) and a silent retry loop
- * would burn labels.
+ * would burn labels. A printer fault is told apart from a label that could not
+ * be downloaded, because only the former says the next job would fail too.
  */
 export async function runOnce(
   deps: LoopDeps,
-): Promise<"idle" | "printed" | "failed"> {
+): Promise<"idle" | "printed" | "failed" | "print-failed"> {
   // Claiming is what marks a job sent and the printer online, so neither may
   // happen while there is nothing to print on.
   try {
@@ -162,7 +169,7 @@ export async function runOnce(
     deps.log(`Print failed: ${String(err)}`);
     await deps.printer.reconnect();
     await report(deps, job, "failed");
-    return "failed";
+    return "print-failed";
   }
 
   await report(deps, job, "printed");
@@ -206,7 +213,8 @@ function noteFailure(
 
 /**
  * The service loop. It backs off while printkit or the printer is
- * unreachable, and stops entirely once the agent has been unpaired, so a
+ * unreachable, holds off claiming for a growing while after a failed print
+ * until a label prints again, and stops entirely once the agent has been unpaired, so a
  * revoked printer's agent does not keep knocking forever.
  */
 export async function runLoop(
@@ -214,19 +222,29 @@ export async function runLoop(
   shouldContinue: () => boolean = () => true,
 ): Promise<"unpaired" | "stopped"> {
   let backoff = POLL_INTERVAL_MS;
+  let printPause = PRINT_PAUSE_MS;
   const refusals: Refusals = { count: 0, since: 0 };
 
   while (!deps.stop?.aborted && shouldContinue()) {
+    let hold = 0;
     try {
-      await runOnce(deps);
+      const outcome = await runOnce(deps);
       backoff = POLL_INTERVAL_MS;
       refusals.count = 0;
+      if (outcome === "printed") printPause = PRINT_PAUSE_MS;
+      if (outcome === "print-failed") {
+        hold = printPause;
+        printPause = Math.min(printPause * 2, MAX_PRINT_PAUSE_MS);
+        deps.log(
+          `The print failed. Check the labels and the printer lid. Trying again in ${hold / 1000} seconds.`,
+        );
+      }
     } catch (err) {
       if (noteFailure(deps, err, refusals) === "unpaired") return "unpaired";
       backoff = Math.min(backoff * 2, MAX_BACKOFF_MS);
     }
 
-    await unlessStopped(deps.sleep(backoff), deps.stop);
+    await unlessStopped(deps.sleep(Math.max(backoff, hold)), deps.stop);
   }
   return "stopped";
 }

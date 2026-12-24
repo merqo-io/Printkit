@@ -77,16 +77,25 @@ export async function claimCloudPollJob(
 
 /**
  * Records a device-level event worth disputing later (a printer presenting
- * a token bound to different hardware). Never throws: an audit failure must
- * not change what the route answers.
+ * a token bound to different hardware). A printer repeats the same request
+ * every few seconds, so an event already on file is not written again. Never
+ * throws: an audit failure must not change what the route answers.
  */
-export async function logDeviceEvent(
+export async function logDeviceEventOnce(
   printer: PrinterRow,
   action: string,
-  detail: Record<string, unknown>,
+  detail: Record<string, string>,
 ): Promise<void> {
   try {
     const supabase = await createServiceClient();
+    const { data: seen } = await supabase
+      .from("admin_audit")
+      .select("id")
+      .eq("action", action)
+      .eq("target_id", printer.id)
+      .contains("detail", detail)
+      .limit(1);
+    if (seen?.length) return;
     const { error } = await supabase.from("admin_audit").insert({
       admin_id: printer.vendor_id,
       action,

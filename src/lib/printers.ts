@@ -1,6 +1,8 @@
 import { createServiceClient } from "@/lib/supabase/server";
 import { catalogName, getCatalogEntry } from "@/lib/printer-catalog";
 import { JOB_EXPIRY_MS } from "@/lib/job-expiry";
+import { compareQueueOrder } from "@/lib/queue-order";
+import { MAX_BATCH_LABELS } from "@/lib/label-batch";
 import type { Database } from "@/lib/types";
 import { PRINTER_COLUMNS } from "@/lib/columns";
 
@@ -158,10 +160,11 @@ export async function peekClaimableJob(locationId: string): Promise<{
 } | null> {
   const supabase = await createServiceClient();
   const cutoff = new Date(Date.now() - JOB_EXPIRY_MS).toISOString();
+  // A whole batch ties without migration 0021, so read enough to sort it.
   const query = () =>
     supabase
       .from("print_jobs")
-      .select("id, created_at, requeued_at")
+      .select("id, created_at, requeued_at, source_ref")
       .eq("location_id", locationId)
       .eq("status", "queued");
   const [fresh, requeued] = await Promise.all([
@@ -170,12 +173,13 @@ export async function peekClaimableJob(locationId: string): Promise<{
       .gt("created_at", cutoff)
       .order("created_at", { ascending: true })
       .order("id", { ascending: true })
-      .limit(1),
+      .limit(MAX_BATCH_LABELS),
     query()
       .gt("requeued_at", cutoff)
       .order("requeued_at", { ascending: true })
+      .order("created_at", { ascending: true })
       .order("id", { ascending: true })
-      .limit(1),
+      .limit(MAX_BATCH_LABELS),
   ]);
   if (fresh.error || requeued.error) {
     console.error(
@@ -185,13 +189,11 @@ export async function peekClaimableJob(locationId: string): Promise<{
     return null;
   }
   const candidates = [...(fresh.data ?? []), ...(requeued.data ?? [])];
-  candidates.sort((a, b) => {
-    const delta =
-      Date.parse(a.requeued_at ?? a.created_at) -
-      Date.parse(b.requeued_at ?? b.created_at);
-    return delta || a.id.localeCompare(b.id);
-  });
-  return candidates[0] ?? null;
+  candidates.sort(compareQueueOrder);
+  const first = candidates[0];
+  if (!first) return null;
+  const { id, created_at, requeued_at } = first;
+  return { id, created_at, requeued_at };
 }
 
 /**

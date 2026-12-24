@@ -65,3 +65,6 @@ Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowerc
 `BridgeSetup` (Raspberry Pi) offers "Show a new code" once a pairing code is shown, reusing `createBridgePairingCode`, and links to the Raspberry Pi section (`#pi`) of the Bluetooth guide.
 
 The page and its `loading.tsx` wrap in `PageContainer` at width `form` from `@merqo/ui`; do not add a `max-w-*` class here (`../../page-width.test.ts` guards it).
+
+Making a new printer address also clears the hardware the old one was bound
+to, so a replacement printer can connect.

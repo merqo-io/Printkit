@@ -68,7 +68,7 @@ describe("runOnce", () => {
     nextJob.mockResolvedValue({ jobId: "job-1", sentAt: ATTEMPT });
     print.mockRejectedValue(new Error("paper out"));
 
-    expect(await runOnce(deps())).toBe("failed");
+    expect(await runOnce(deps())).toBe("print-failed");
 
     expect(reportResult).toHaveBeenCalledWith("job-1", "failed", ATTEMPT);
     expect(print).toHaveBeenCalledTimes(1);
@@ -291,7 +291,7 @@ it("prints three batch children independently and reconnects after the middle la
     .mockRejectedValueOnce(new Error("paper out"))
     .mockResolvedValueOnce(undefined);
   expect(await runOnce(deps())).toBe("printed");
-  expect(await runOnce(deps())).toBe("failed");
+  expect(await runOnce(deps())).toBe("print-failed");
   expect(await runOnce(deps())).toBe("printed");
   expect(print).toHaveBeenCalledTimes(3);
   expect(reportResult.mock.calls).toEqual([
@@ -300,6 +300,97 @@ it("prints three batch children independently and reconnects after the middle la
     ["three", "printed", ATTEMPT],
   ]);
   expect(reconnect).toHaveBeenCalledTimes(1);
+});
+
+describe("after a failed print", () => {
+  const job = { jobId: "job-1", sentAt: ATTEMPT };
+  const fault = new Error("paper out");
+
+  beforeEach(() => {
+    nextJob.mockResolvedValue(job);
+    print.mockRejectedValue(fault);
+  });
+
+  function times(count: number): () => boolean {
+    let left = count;
+    return () => left-- > 0;
+  }
+
+  const waits = () => sleep.mock.calls.map((call) => call[0]);
+
+  it("waits twice as long each time, up to five minutes", async () => {
+    await runLoop(deps(), times(6));
+
+    expect(waits()).toEqual([
+      30_000, 60_000, 120_000, 240_000, 300_000, 300_000,
+    ]);
+    expect(log).toHaveBeenCalledWith(
+      "The print failed. Check the labels and the printer lid. Trying again in 30 seconds.",
+    );
+  });
+
+  it("starts over only after a label prints", async () => {
+    print
+      .mockRejectedValueOnce(fault)
+      .mockRejectedValueOnce(fault)
+      .mockResolvedValueOnce(undefined);
+
+    await runLoop(deps(), times(4));
+
+    expect(waits()).toEqual([30_000, 60_000, 3000, 30_000]);
+  });
+
+  it("keeps the wait growing across an idle poll", async () => {
+    nextJob.mockResolvedValueOnce(job).mockResolvedValueOnce(null);
+
+    await runLoop(deps(), times(3));
+
+    expect(waits()).toEqual([30_000, 3000, 60_000]);
+  });
+
+  it("keeps the wait growing while the printer or PrintKit is unreachable", async () => {
+    connect
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error("printer off"));
+    nextJob
+      .mockResolvedValueOnce(job)
+      .mockRejectedValueOnce(new Error("network down"));
+
+    await runLoop(deps(), times(4));
+
+    expect(waits()).toEqual([30_000, 6000, 12_000, 60_000]);
+  });
+
+  it("does not pause for a label that cannot be downloaded", async () => {
+    fetchLabel.mockRejectedValue(new HttpError("Label download failed", 422));
+
+    await runLoop(deps(), times(2));
+
+    expect(waits()).toEqual([3000, 3000]);
+  });
+
+  it("keeps the wait growing across a failed download", async () => {
+    fetchLabel
+      .mockResolvedValueOnce(new Uint8Array([1]))
+      .mockRejectedValueOnce(new HttpError("Label download failed", 422));
+
+    await runLoop(deps(), times(3));
+
+    expect(waits()).toEqual([30_000, 3000, 60_000]);
+  });
+
+  it("claims nothing until the wait is over, and stops without sitting it out", async () => {
+    const stop = new AbortController();
+    const held = vi.fn(() => new Promise<void>(() => undefined));
+    const running = runLoop({ ...deps(), sleep: held, stop: stop.signal });
+    await vi.waitFor(() => expect(held).toHaveBeenCalledWith(30_000));
+    expect(nextJob).toHaveBeenCalledTimes(1);
+
+    stop.abort();
+
+    expect(await running).toBe("stopped");
+    expect(nextJob).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("stopping", () => {
