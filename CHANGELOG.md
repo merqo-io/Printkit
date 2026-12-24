@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Festive decorations on the vendor dashboard and the sign-in page during the Chinese New Year, Hari Raya Puasa, National Day, Deepavali and Christmas runs (Singapore dates): a strip under the nav, an ornament beside the wordmark and a pattern in the empty space below the content. The account menu has a per-device Subtle, Colour or Off choice while a run is on. Nothing shows outside a run, on the label designer, on admin pages or in print.
 - The merqo dashboard can show a vendor's own PrintKit numbers: labels printed and failed print jobs in the last 7 days, and printers set up (`GET /api/merqo/vendor-metrics`).
 - A staff-only portal at `/admin`: Overview (what needs attention, then key numbers) and a read-only Activity log with action and date filters. Only admins with a second factor get in (set up at `/mfa`); everyone else gets a 404.
 - The staff virtual printer can also run on booths of showcase accounts, such as a demo vendor, listed by hand in the database (migration `0024`).
@@ -47,6 +48,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Bumped @merqo/ui to 0.83.0: the festive components, plus the shared fixes from 0.82.0 and 0.83.0 (audit log columns line up with their values, the admin tab strip shows that more tabs are off-screen).
 - The virtual printer moved to the staff portal at `/admin/virtual-printer`, for booths on the admin's own account, and each start is recorded in the Activity log. Vendor pages, the printer picker and the setup steps no longer mention it in any environment; a booth using it shows as a normal printer named "Label printer". The old `/dashboard/printers/virtual` and `/dashboard/dev/virtual-printer` addresses are gone.
 - The landing page and public guides describe only what a vendor can use: the NIIMBOT B1 over Bluetooth with a helper device. The WiFi and 4G printer claims are gone, the Bluetooth guide's steps follow the order the dashboard allows, reconnecting after a reload is stated, and they say printing labels needs a paid plan or an event pass.
 

@@ -4,6 +4,8 @@ import { Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   AuthShell,
+  FestiveLoginDecoration,
+  FestiveMotif,
   LoginForm,
   authErrorMessage,
   navigatingAway,
@@ -91,7 +93,16 @@ function LoginScreen() {
 
   return (
     <AuthShell
-      wordmark={<Wordmark className="text-3xl" />}
+      wordmark={
+        <span className="relative inline-block">
+          <Wordmark className="text-3xl" />
+          <FestiveMotif />
+        </span>
+      }
+      // No `now`: the device clock alone decides here, so there is nothing to
+      // hydrate differently.
+      signature={<FestiveMotif placement="corner" />}
+      decoration={<FestiveLoginDecoration />}
       tagline={
         <>
           New to PrintKit? Start in{" "}

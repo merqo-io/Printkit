@@ -19,6 +19,7 @@ The authenticated vendor area (`/dashboard/*`).
   The layout is a full-height column: nav, `main` (grows to fill), then
   `SiteFooter`, so the footer sits at the bottom of short pages instead of
   under the content. Nav and footer are hidden when printing. On phones, while the label designer (`[data-designer-phone]`) is open, the footer is hidden and `main` loses its vertical padding so the page is exactly one viewport tall.
+- `festive-plain.tsx` — `isFestivePlain(path)` and `FestiveUnlessPlain`, which keep the festive decorations off the label designer. See [Festive decorations](#festive-decorations).
 - `loading.tsx` — the placeholder shown while a dashboard page reads printers and jobs on the server: a header built from the shared `@merqo/ui/primitives` `Skeleton` and two rows from the shared `ListSkeleton`, which carries the `role="status"` announcement. It and the Overview (`page.tsx`) add no width cap of their own, so they fill the layout's `max-w-7xl` like the other merqo kits; History, Printers and the error boundary do the same; form/flow sub-pages such as Bridge use the `form` width.
 - `printers/`, `history/`, `printers/designer/`, `printers/setup/` and `bridge/` each have their own `loading.tsx` skeleton using the page's width cap; `not-found.tsx` is the dashboard-scoped 404 that keeps the nav and links back to the overview; `[...slug]/` is the catch-all that throws `notFound()` for unmatched URLs so they reach it.
 - `error.tsx` — the error fallback for dashboard pages. It renders inside the layout, so the nav and footer stay, with "Try again" and a link back to the overview, and logs the error with `console.error`. "Try again" calls `retry()`, which re-fetches the failed segment from the server; `reset()` only re-renders the cached payload, so a Server Component error would come straight back. It does not catch an error thrown by `layout.tsx` itself: that reaches the root `src/app/error.tsx`. Proven in a real browser by `e2e/dashboard-states.spec.ts` through `src/app/dev/ui-states/`.
@@ -34,6 +35,7 @@ The authenticated vendor area (`/dashboard/*`).
   only feeds the avatar's initials) carries the visible vendor name — see
   `AccountMenuProps` in `@merqo/ui`. No plan/tier/tour concept exists in
   PrintKit yet, so those optional shared-component props are omitted.
+  It turns on the account menu's `festiveSwitch` and hangs `FestiveMotif` beside the wordmark link.
   `extraLink` adds a "Bluetooth guide" entry to the avatar menu, pointing at
   `/guides/bluetooth-printers`. `textSizeKey="printkit:scale:dashboard"` adds the shared "Text size · 100%" submenu (preset radio list, 75-200%) under the account menu's "Preferences" group; it is the only owner of the root font size under `/dashboard`. The layout's `<main>` uses QKit's
   `max-w-7xl px-5 py-7` rhythm.
@@ -66,6 +68,14 @@ The authenticated vendor area (`/dashboard/*`).
 - `history/` — vendor-facing print job history — see its own README.
 - `bridge/` — Bridge-mode runtime (Web Bluetooth pairing, auto-print,
   presence, wake lock) — see its own README.
+
+## Festive decorations
+
+During a festival run (Singapore dates, picked by `@merqo/ui`) `layout.tsx` shows `FestiveStrip` under the nav and `FestiveBackdrop` below the page content, and `dashboard-nav.tsx` hangs `FestiveMotif` beside the wordmark and turns on the account menu's `festiveSwitch`. The layout passes one `now` to all of them so they are in the server HTML. Outside a run they render nothing.
+
+The label designer (`printers/designer`) shows the label as it will print, so it gets no strip, pattern or ornament. The path is checked in client components (`festive-plain.tsx`) because this layout does not re-render between dashboard pages, and the check also runs in the server render, so nothing shifts on load. The account menu choice stays available there.
+
+`main` is a flex column so the backdrop can take the room left over, and goes back to a block in print. A page that returns a root centred with `mx-auto` also needs `w-full` (`PageContainer` has it).
 
 ## Connectivity
 
