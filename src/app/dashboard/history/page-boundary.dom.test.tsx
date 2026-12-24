@@ -56,6 +56,8 @@ vi.mock("@/lib/print-locations", () => ({
   listActiveLocations: vi.fn().mockResolvedValue([]),
 }));
 
+vi.mock("../auto-refresh", () => ({ AutoRefresh: () => null }));
+
 import HistoryPage from "./page";
 
 /**
