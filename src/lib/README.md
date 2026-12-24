@@ -16,7 +16,9 @@ everything else sits flat here.
   `supabase gen types typescript --local --schema printkit` (see the
   `supabase-migrate` skill) and regenerated after any schema change. Satisfies
   Supabase's `GenericSchema` constraint with proper `Tables`, `Views`, and
-  `Functions` typing for the `printkit` schema.
+  `Functions` typing for the `printkit` schema. The `showcase_vendors` table
+  type lives in `admin/showcase.ts` and is only referenced here; keep that
+  reference when regenerating.
 - `site-url.ts` — `publicSiteUrl()`: the absolute origin a printer can
   reach PrintKit on (`PRINTKIT_PUBLIC_URL`, else Vercel's production or
   deployment host), or null. Used for a CloudPRNT printer's address, the status API's `manage_url` and

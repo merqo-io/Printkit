@@ -1,11 +1,13 @@
 "use server";
 import { requireAdmin } from "@/lib/admin/access";
 import { writeAudit } from "@/lib/admin/audit";
+import { isShowcaseVendor } from "@/lib/admin/showcase";
 import { createPrinter, getPrinterByLocation } from "@/lib/printers";
 import { mintDeviceCredential } from "@/lib/device-credentials";
 // eslint-disable-next-line no-restricted-imports -- RLS has no client policy for this write; the caller is verified first
 import { createServiceClient } from "@/lib/supabase/server";
 import { uuidSchema } from "@/lib/schemas";
+import { BENCH_SOURCE_KIT } from "@/lib/test-print";
 
 export type StartVirtualPrinterResult =
   { ok: true; token: string; printerId: string } | { ok: false; error: string };
@@ -13,11 +15,34 @@ export type StartVirtualPrinterResult =
 // Vendors see this name, so it must not read as a test fixture.
 const PRINTER_NAME = "Label printer";
 const OLD_PRINTER_NAME = "Virtual printer";
+// One message for every refusal, so it cannot reveal whether a booth exists.
+const NOT_AVAILABLE = "That booth is not available. Reload the page.";
+
+async function mayAttach(
+  booth: { vendor_id: string; source_kit: string },
+  adminId: string,
+): Promise<boolean> {
+  if (booth.vendor_id === adminId) return true;
+  return (
+    booth.source_kit !== BENCH_SOURCE_KIT && isShowcaseVendor(booth.vendor_id)
+  );
+}
+
+async function renameOldPrinter(
+  service: Awaited<ReturnType<typeof createServiceClient>>,
+  printerId: string,
+): Promise<void> {
+  const { error } = await service
+    .from("printers")
+    .update({ display_name: PRINTER_NAME })
+    .eq("id", printerId);
+  if (error) console.error("virtual printer rename failed", error.message);
+}
 
 /**
- * Attaches a virtual printer to one of the admin's own booths and hands back
- * its device token. Never another vendor's booth: it claims that booth's real
- * labels.
+ * Attaches a virtual printer to a booth of the admin or of a showcase account
+ * and hands back its device token. Never any other vendor's booth: it claims
+ * that booth's real labels.
  */
 export async function startVirtualPrinter(
   locationInput: string,
@@ -30,9 +55,8 @@ export async function startVirtualPrinter(
   const service = await createServiceClient();
   const { data: location, error } = await service
     .from("print_locations")
-    .select("id")
+    .select("vendor_id, source_kit")
     .eq("id", locationId)
-    .eq("vendor_id", user.id)
     .eq("active", true)
     .maybeSingle();
 
@@ -40,12 +64,11 @@ export async function startVirtualPrinter(
     console.error("virtual printer booth read failed", error.message);
     return { ok: false, error: "Could not check that booth. Try again." };
   }
-  if (!location) {
-    return {
-      ok: false,
-      error: "That booth is not an active booth on your account.",
-    };
+  if (!location || !(await mayAttach(location, user.id))) {
+    return { ok: false, error: NOT_AVAILABLE };
   }
+  const vendorId = location.vendor_id;
+  const showcase = vendorId !== user.id;
 
   const existing = await getPrinterByLocation(locationId);
   if (existing && existing.catalog_id !== "virtual") {
@@ -59,7 +82,7 @@ export async function startVirtualPrinter(
     adminId: user.id,
     action: "virtual_printer_started",
     targetId: locationId,
-    detail: { printerId: existing?.id ?? null },
+    detail: { printerId: existing?.id ?? null, vendorId, showcase },
   });
   if (!logged) {
     return {
@@ -69,19 +92,13 @@ export async function startVirtualPrinter(
   }
 
   if (existing?.display_name === OLD_PRINTER_NAME) {
-    const { error: renameError } = await service
-      .from("printers")
-      .update({ display_name: PRINTER_NAME })
-      .eq("id", existing.id);
-    if (renameError) {
-      console.error("virtual printer rename failed", renameError.message);
-    }
+    await renameOldPrinter(service, existing.id);
   }
 
   const printer =
     existing ??
     (await createPrinter({
-      vendorId: user.id,
+      vendorId,
       locationId,
       catalogId: "virtual",
       displayName: PRINTER_NAME,
