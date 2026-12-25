@@ -36,16 +36,23 @@ const db: {
 // (and delete) another vendor's row and fail the forged-id cases.
 function printersQuery() {
   let op = "select";
+  let values: Row = {};
   const filters: [string, unknown][] = [];
   const matches = (row: Row) => filters.every(([k, v]) => row[k] === v);
   const run = () => {
     if (op === "delete") {
       if (db.deleteError) return { data: null, error: { message: "boom" } };
       m.log.push("delete");
+      const deleted = db.printers.filter(matches);
       db.printers = db.printers.filter((row) => !matches(row));
-      return { data: null, error: null };
+      return { data: deleted, error: null };
     }
     if (op === "update") {
+      if (!db.updateError) {
+        db.printers
+          .filter(matches)
+          .forEach((row) => Object.assign(row, values));
+      }
       return {
         data: null,
         error: db.updateError ? { message: "boom" } : null,
@@ -56,14 +63,17 @@ function printersQuery() {
   const q = {
     select: () => q,
     delete: () => ((op = "delete"), q),
-    update: () => ((op = "update"), q),
+    update: (next: Row) => ((op = "update"), (values = next), q),
     eq: (k: string, v: unknown) => (filters.push([k, v]), q),
     is: (k: string, v: unknown) => (filters.push([k, v]), q),
     limit: async () => run(),
     maybeSingle: async () =>
       db.readError
         ? { data: null, error: { message: "boom" } }
-        : { data: db.printers.find(matches) ?? null, error: null },
+        : {
+            data: structuredClone(db.printers.find(matches) ?? null),
+            error: null,
+          },
     then: (resolve: (value: unknown) => unknown) => resolve(run()),
   };
   return q;
@@ -151,7 +161,9 @@ function old(over: Row = {}): Row {
 
 function hold(row: Row) {
   db.printers = [row];
-  m.byLocation.mockImplementation(async () => db.printers[0] ?? null);
+  m.byLocation.mockImplementation(async () =>
+    structuredClone(db.printers[0] ?? null),
+  );
 }
 
 // Every path that can replace, each with a target model unlike the old one.
@@ -159,13 +171,8 @@ const PATHS = [
   ["address", (id?: string) => createPrinterUrl(BOOTH, "star-mc-label2", id)],
   [
     "Feie",
-    (id?: string) =>
-      registerBrandCloudPrinter(
-        BOOTH,
-        "feie-fp-n80wc",
-        { sn: "NEWSN", key: "KEY" },
-        id,
-      ),
+    (id?: string, sn = "NEWSN") =>
+      registerBrandCloudPrinter(BOOTH, "feie-fp-n80wc", { sn, key: "KEY" }, id),
   ],
   ["pairing code", (id?: string) => createBridgePairingCode(BOOTH, id)],
   [
@@ -397,5 +404,68 @@ describe("what never replaces", () => {
     });
     expect(db.printers).toHaveLength(1);
     expect(m.create).not.toHaveBeenCalled();
+  });
+});
+
+// Both requests read the old row before either deletes it.
+describe.each([PATHS[0], PATHS[1], PATHS[3]])(
+  "two replacements by %s at once",
+  (name, run) => {
+    it("lets one save and tells the other the printer changed", async () => {
+      // Feie: two different units, so each request claims its own serial.
+      const results = await Promise.all([
+        run(OLD_ID, "NEWSN"),
+        run(OLD_ID, "OTHERSN"),
+      ]);
+
+      expect(results.filter((result) => result.ok)).toHaveLength(1);
+      expect(results.find((result) => !result.ok)).toMatchObject({
+        error: PRINTER_CHANGED_ERROR,
+      });
+      expect(m.log.filter((step) => step === "delete")).toHaveLength(2);
+      expect(m.create).toHaveBeenCalledTimes(1);
+      expect(db.audit).toHaveLength(1);
+      expect(m.log.filter((step) => step === "unregister OLDSN")).toHaveLength(
+        1,
+      );
+      // The loser of a Feie race frees the serial it had just claimed.
+      if (name === "Feie") {
+        expect(m.log).toContain("unregister OTHERSN");
+        expect(m.log).not.toContain("unregister NEWSN");
+      }
+    });
+  },
+);
+
+describe("swapping in another unit of the same Feie model", () => {
+  const add = (sn: string) =>
+    registerBrandCloudPrinter(BOOTH, "feie-fp-n20h", { sn, key: "KEY" });
+
+  it("frees the old serial once the new one is saved", async () => {
+    expect(await add("NEWSN")).toMatchObject({ ok: true });
+    expect(m.unregister).toHaveBeenCalledExactlyOnceWith("OLDSN");
+    expect(m.create).not.toHaveBeenCalled();
+  });
+
+  it("keeps a serial that is added again", async () => {
+    await add("OLDSN");
+    expect(m.unregister).not.toHaveBeenCalled();
+  });
+
+  it("keeps a serial another row holds", async () => {
+    db.printers.push(old({ id: OTHER_ID, location_id: "elsewhere" }));
+    await add("NEWSN");
+    expect(m.unregister).not.toHaveBeenCalled();
+  });
+
+  it("keeps the old serial when the new one is not saved", async () => {
+    db.updateError = true;
+    await add("NEWSN");
+    expect(m.unregister).not.toHaveBeenCalledWith("OLDSN");
+  });
+
+  it("still succeeds when the maker cannot free it", async () => {
+    m.unregister.mockRejectedValue(new Error("down"));
+    expect(await add("NEWSN")).toMatchObject({ ok: true });
   });
 });

@@ -36,6 +36,11 @@ The setup wizard for the chosen printer, one flow per kind of printer.
   the old printer is gone, so the retry asks nothing. While a replacement is
   unconfirmed the connection wait is hidden, as it would report the old
   printer.
+  When two requests replace at once, the one that deletes no row is told the
+  printer changed and saves nothing.
+- Adding another unit of the same Feie model frees the old serial after the
+  new one is saved, unless a printer row still holds it.
+- Cancelling a replace dialog returns focus to the button that opened it.
 - A replacement by Bluetooth connects on this page (`BridgeConnect` with
   `replacing`), because the link to the Bluetooth page cannot carry the
   confirmation. The row is replaced only once a device is connected.

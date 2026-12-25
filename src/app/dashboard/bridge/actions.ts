@@ -306,13 +306,18 @@ async function replaceWithBridge(
     return { success: false, error: PRINTER_CHANGED_ERROR };
   }
   if (isBridgeB1(old)) return { success: true };
-  const removed = await unpairPrinter({
+  const outcome = await unpairPrinter({
     vendorId,
     locationId,
     printer: old,
     replacement: { deviceRef: null },
   });
-  if (!removed) return { success: false, error: REPLACE_FAILED_ERROR };
+  if (outcome !== "removed") {
+    return {
+      success: false,
+      error: outcome === "gone" ? PRINTER_CHANGED_ERROR : REPLACE_FAILED_ERROR,
+    };
+  }
   const created = await createPrinter({
     vendorId,
     locationId,

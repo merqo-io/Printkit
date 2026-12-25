@@ -39,14 +39,15 @@ export async function removePrinter(
     return { ok: false, error: "That booth has no printer to remove." };
   }
 
-  const removed = await unpairPrinter({
+  // "gone" is a success too: the printer the vendor wanted removed is.
+  const outcome = await unpairPrinter({
     vendorId: user.id,
     locationId: parsed.data,
     printer: current.printer,
   });
-  return removed
-    ? { ok: true }
-    : { ok: false, error: "Could not remove the printer." };
+  return outcome === "failed"
+    ? { ok: false, error: "Could not remove the printer." }
+    : { ok: true };
 }
 
 export type SendTestPrintResult =

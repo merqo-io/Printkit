@@ -120,16 +120,20 @@ async function fillSlot(
     return { ok: true, printer: slot.keep, created: false, replaced: false };
   }
   const { old } = slot;
-  if (
-    old &&
-    !(await unpairPrinter({
+  if (old) {
+    const outcome = await unpairPrinter({
       vendorId,
       locationId,
       printer: old,
       replacement: { deviceRef: newDeviceRef },
-    }))
-  ) {
-    return { ok: false, error: REPLACE_FAILED_ERROR };
+    });
+    if (outcome !== "removed") {
+      return {
+        ok: false,
+        error:
+          outcome === "gone" ? PRINTER_CHANGED_ERROR : REPLACE_FAILED_ERROR,
+      };
+    }
   }
   const printer = await createPrinter({ vendorId, locationId, catalogId });
   if (!printer) {
@@ -278,6 +282,24 @@ async function releaseSerial(
 }
 
 /**
+ * After another unit of the same model is saved, frees the serial that left
+ * the booth. Best effort, as the new printer is already set up.
+ */
+async function releaseSwappedSerial(
+  driver: MakerDriver,
+  slot: Slot,
+  newRef: string,
+): Promise<void> {
+  const oldRef = slot.keep?.device_ref;
+  if (!oldRef || oldRef === newRef) return;
+  try {
+    await releaseSerial(driver, oldRef);
+  } catch (err) {
+    console.error("registerBrandCloudPrinter: old serial kept", err);
+  }
+}
+
+/**
  * Claims the serial with the maker and saves it on the booth's row. A
  * replacement claims it first, so a refusal leaves the old printer where it is.
  */
@@ -336,6 +358,8 @@ async function addMakerPrinter(
       ? { ok: false, error: NOT_SAVED_ERROR, removed: true }
       : { ok: false, error: SETUP_FAILED };
   }
+
+  await releaseSwappedSerial(driver, slot, registered.deviceRef);
 
   const state = await driver.queryPrinter(registered.deviceRef);
   return { ok: true, state };

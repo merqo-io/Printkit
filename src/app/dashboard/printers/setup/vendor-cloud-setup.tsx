@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FormError, useAsyncAction } from "@merqo/ui";
 import { toast } from "sonner";
 import { Button } from "@merqo/ui/primitives";
@@ -34,6 +34,14 @@ export function VendorCloudSetup({
 
   const replacement = useReplacement(replacing, locationId);
   const [confirming, setConfirming] = useState(false);
+  // This dialog has no trigger of its own to hand focus back to. Doing it
+  // before the dialog has closed is undone by its focus trap.
+  const addRef = useRef<HTMLButtonElement>(null);
+  const wasConfirming = useRef(false);
+  useEffect(() => {
+    if (wasConfirming.current && !confirming) addRef.current?.focus();
+    wasConfirming.current = confirming;
+  }, [confirming]);
 
   const add = async () => {
     return run(async () => {
@@ -104,7 +112,7 @@ export function VendorCloudSetup({
             We use the key once to claim the printer and never store it.
           </p>
           <FormError message={error} />
-          <Button type="submit" disabled={busy || !sn || !key}>
+          <Button ref={addRef} type="submit" disabled={busy || !sn || !key}>
             {busy ? "Adding…" : "Add this printer"}
           </Button>
         </form>

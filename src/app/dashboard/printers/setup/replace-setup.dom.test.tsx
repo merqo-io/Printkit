@@ -247,3 +247,65 @@ it("passes the confirmed id to a dry run", async () => {
     }),
   );
 });
+
+it.each([
+  [
+    "address",
+    "Create the address",
+    () => (
+      <CloudPollSetup
+        entry={entry("star-mc-label2")}
+        locationId="loc-1"
+        replacing={replacing}
+      />
+    ),
+  ],
+  [
+    "Feie",
+    "Add this printer",
+    () => (
+      <VendorCloudSetup
+        entry={entry("feie-fp-n80wc")}
+        locationId="loc-1"
+        replacing={replacing}
+      />
+    ),
+  ],
+  [
+    "pairing code",
+    "Show a pairing code",
+    () => <BridgeSetup locationId="loc-1" boothRef="b" replacing={replacing} />,
+  ],
+  [
+    "Bluetooth",
+    "Connect a Bluetooth printer",
+    () => <BridgeSetup locationId="loc-1" boothRef="b" replacing={replacing} />,
+  ],
+])(
+  "returns focus to the %s button on cancel and Escape",
+  async (kind, name, ui) => {
+    const user = userEvent.setup();
+    render(<BridgeProvider vendorId="v">{ui()}</BridgeProvider>);
+    if (kind === "Feie") {
+      await user.type(screen.getByLabelText("Serial number"), "SN");
+      await user.type(screen.getByLabelText("Key"), "K");
+    }
+    if (kind === "pairing code") {
+      await user.click(screen.getByRole("button", { name: /Raspberry Pi/ }));
+    }
+    if (kind === "Bluetooth") {
+      await user.click(screen.getByRole("button", { name: /Android/ }));
+    }
+    const opener = screen.getByRole("button", { name });
+
+    await user.click(opener);
+    await answer(user, "Keep current printer");
+    await waitFor(() => expect(opener).toHaveFocus());
+
+    await user.click(opener);
+    await screen.findByRole("alertdialog");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    await waitFor(() => expect(opener).toHaveFocus());
+  },
+);

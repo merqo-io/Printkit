@@ -42,6 +42,11 @@ export async function readBoothPrinter(
   return { printer: data };
 }
 
+function revalidatePrinters(): void {
+  revalidatePath("/dashboard/printers");
+  revalidatePath("/dashboard");
+}
+
 // Best effort: a maker outage must not leave the vendor stuck with a printer
 // they asked to be rid of.
 async function unregister(printer: BoothPrinter): Promise<void> {
@@ -59,7 +64,8 @@ async function unregister(printer: BoothPrinter): Promise<void> {
  * Takes a printer off a booth: frees its serial in the maker's account, deletes
  * the row and records it. Device credentials and pairing codes go with the row
  * (on delete cascade); queued jobs are keyed to the booth, so they wait for the
- * next printer. False means the row is still there.
+ * next printer. "failed" means the row is still there; "gone" means another
+ * request deleted it first, so there is nothing left to record.
  *
  * With `replacement`, the maker is only told after the delete succeeds, so a
  * failed replacement leaves the old printer working, and a serial the new
@@ -75,19 +81,24 @@ export async function unpairPrinter({
   locationId: string;
   printer: BoothPrinter;
   replacement?: { deviceRef: string | null };
-}): Promise<boolean> {
+}): Promise<"removed" | "gone" | "failed"> {
   // Frees the serial number in the maker's account so it can be added again.
   if (!replacement) await unregister(printer);
 
   const service = await createServiceClient();
-  const { error } = await service
+  const { data: deleted, error } = await service
     .from("printers")
     .delete()
     .eq("id", printer.id)
-    .eq("vendor_id", vendorId);
+    .eq("vendor_id", vendorId)
+    .select("id");
   if (error) {
     console.error("unpairPrinter: delete failed", error.message);
-    return false;
+    return "failed";
+  }
+  if (deleted.length === 0) {
+    revalidatePrinters();
+    return "gone";
   }
 
   if (replacement && replacement.deviceRef !== printer.device_ref) {
@@ -114,7 +125,6 @@ export async function unpairPrinter({
     console.error("unpairPrinter: admin_audit insert rejected", err);
   }
 
-  revalidatePath("/dashboard/printers");
-  revalidatePath("/dashboard");
-  return true;
+  revalidatePrinters();
+  return "removed";
 }
