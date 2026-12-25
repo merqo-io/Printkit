@@ -1,6 +1,7 @@
 "use server";
+import type { ActionResult } from "@merqo/ui/kit-api";
 import { requireAdmin } from "@/lib/admin/access";
-import { writeAudit } from "@/lib/admin/audit";
+import { runAdminAction } from "@/lib/admin/runner";
 import { isShowcaseVendor } from "@/lib/admin/showcase";
 import { createPrinter, getPrinterByLocation } from "@/lib/printers";
 import { mintDeviceCredential } from "@/lib/device-credentials";
@@ -9,8 +10,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { uuidSchema } from "@/lib/schemas";
 import { BENCH_SOURCE_KIT } from "@/lib/test-print";
 
-export type StartVirtualPrinterResult =
-  { ok: true; token: string; printerId: string } | { ok: false; error: string };
+type Started = { token: string; printerId: string };
 
 // Vendors see this name, so it must not read as a test fixture.
 const PRINTER_NAME = "Label printer";
@@ -46,10 +46,11 @@ async function renameOldPrinter(
  */
 export async function startVirtualPrinter(
   locationInput: string,
-): Promise<StartVirtualPrinterResult> {
+): Promise<ActionResult<Started>> {
   const { user } = await requireAdmin();
   const parsedLocation = uuidSchema.safeParse(locationInput);
-  if (!parsedLocation.success) return { ok: false, error: "Unknown booth." };
+  if (!parsedLocation.success)
+    return { success: false, error: "Unknown booth." };
   const locationId = parsedLocation.data;
 
   const service = await createServiceClient();
@@ -62,10 +63,10 @@ export async function startVirtualPrinter(
 
   if (error) {
     console.error("virtual printer booth read failed", error.message);
-    return { ok: false, error: "Could not check that booth. Try again." };
+    return { success: false, error: "Could not check that booth. Try again." };
   }
   if (!location || !(await mayAttach(location, user.id))) {
-    return { ok: false, error: NOT_AVAILABLE };
+    return { success: false, error: NOT_AVAILABLE };
   }
   const vendorId = location.vendor_id;
   const showcase = vendorId !== user.id;
@@ -73,45 +74,49 @@ export async function startVirtualPrinter(
   const existing = await getPrinterByLocation(locationId);
   if (existing && existing.catalog_id !== "virtual") {
     return {
-      ok: false,
+      success: false,
       error: "That booth already has a real printer set up.",
     };
   }
 
-  const logged = await writeAudit({
-    adminId: user.id,
-    action: "virtual_printer_started",
-    targetId: locationId,
-    detail: { printerId: existing?.id ?? null, vendorId, showcase },
-  });
-  if (!logged) {
-    return {
-      ok: false,
-      error: "Could not record this in the activity log. Try again.",
-    };
-  }
+  // The device token is only returned: it never goes into the audit detail.
+  return runAdminAction<Started>(
+    "printkit.virtual_printer.start",
+    {
+      targetId: locationId,
+      detail: { printerId: existing?.id ?? null, vendorId, showcase },
+    },
+    async () => {
+      if (existing?.display_name === OLD_PRINTER_NAME) {
+        await renameOldPrinter(service, existing.id);
+      }
 
-  if (existing?.display_name === OLD_PRINTER_NAME) {
-    await renameOldPrinter(service, existing.id);
-  }
+      const printer =
+        existing ??
+        (await createPrinter({
+          vendorId,
+          locationId,
+          catalogId: "virtual",
+          displayName: PRINTER_NAME,
+        }));
+      if (!printer) {
+        return {
+          success: false,
+          error: "Could not create the virtual printer.",
+        };
+      }
 
-  const printer =
-    existing ??
-    (await createPrinter({
-      vendorId,
-      locationId,
-      catalogId: "virtual",
-      displayName: PRINTER_NAME,
-    }));
-
-  if (!printer) {
-    return { ok: false, error: "Could not create the virtual printer." };
-  }
-
-  const token = await mintDeviceCredential(printer.id, "cloudprnt_url_token");
-  if (!token) {
-    return { ok: false, error: "Could not create the printer's token." };
-  }
-
-  return { ok: true, token, printerId: printer.id };
+      const token = await mintDeviceCredential(
+        printer.id,
+        "cloudprnt_url_token",
+      );
+      if (!token) {
+        return {
+          success: false,
+          error: "Could not create the printer's token.",
+        };
+      }
+      return { success: true, token, printerId: printer.id };
+    },
+  );
 }

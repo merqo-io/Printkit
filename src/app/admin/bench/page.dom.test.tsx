@@ -31,7 +31,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   listBenchBooths.mockResolvedValue(ONE);
   for (const action of Object.values(actions)) {
-    action.mockResolvedValue({ ok: true });
+    action.mockResolvedValue({ success: true });
   }
 });
 
@@ -95,7 +95,7 @@ describe("bench booths page", () => {
     const button = screen.getByRole("button", { name: "Create booth" });
     await userEvent.click(button);
     expect(button).toBeDisabled();
-    finish({ ok: false, error: "Could not create the booth. Try again." });
+    finish({ success: false, error: "Could not create the booth. Try again." });
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Could not create the booth.",
     );
@@ -119,7 +119,7 @@ describe("bench booths page", () => {
 
   it("asks before deleting, and keeps the dialog open on an error", async () => {
     actions.deleteBoothAction.mockResolvedValue({
-      ok: false,
+      success: false,
       error: "Could not delete the booth. Try again.",
     });
     await show();

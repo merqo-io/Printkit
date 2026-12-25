@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { useRouter } from "next/navigation";
 import { usePolling } from "@merqo/ui";
-import { useBridge } from "./bridge/bridge-context";
-import { checkSession } from "./bridge/bridge-helpers";
+import { useBridgeSafeRefresh } from "./bridge/use-bridge-safe-refresh";
 
 const INTERVAL_MS = 60_000;
 
@@ -14,9 +13,8 @@ const INTERVAL_MS = 60_000;
  * visible; a hidden tab never refreshes. The page has only just rendered on
  * mount, so the polling hook's immediate first tick is skipped.
  *
- * While this tab holds a Bluetooth printer, it refreshes only once the session
- * is confirmed: refreshing a signed-out tab redirects to /login, which
- * unmounts the dashboard layout and drops the connection.
+ * While this tab holds a Bluetooth printer, `useBridgeSafeRefresh` decides
+ * whether the refresh may run.
  */
 export function AutoRefresh({
   intervalMs = INTERVAL_MS,
@@ -24,21 +22,8 @@ export function AutoRefresh({
   intervalMs?: number;
 }) {
   const router = useRouter();
-  const { state } = useBridge();
-  const bridgeState = useRef(state);
+  const safeRefresh = useBridgeSafeRefresh();
   const firstTickDone = useRef(false);
-  const mounted = useRef(true);
-
-  useEffect(() => {
-    bridgeState.current = state;
-  }, [state]);
-
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
 
   usePolling(
     () => {
@@ -46,14 +31,7 @@ export function AutoRefresh({
         firstTickDone.current = true;
         return;
       }
-      // A paused bridge stays "connected", so it is covered too.
-      if (bridgeState.current !== "connected") {
-        router.refresh();
-        return;
-      }
-      return checkSession().then((session) => {
-        if (session === "ok" && mounted.current) router.refresh();
-      });
+      return safeRefresh(() => router.refresh());
     },
     { intervalMs, enabled: true, refetchOnFocus: true },
   );

@@ -73,6 +73,6 @@ it("says a failed label pauses printing until Resume is pressed", async () => {
     "Orders come in but nothing prints",
   ).nextElementSibling;
   expect(answer).toHaveTextContent(
-    "If a label fails, printing pauses on that device. Check the printer, then press Resume. Waiting labels are kept for 30 minutes.",
+    "If it says printing is paused, check the printer and press Resume. Otherwise press Connect printer on Printers and pick the printer again. On a Pi, run the status command in the Advanced section below. Waiting labels are kept for 30 minutes.",
   );
 });

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- The staff portal's actions, audit writes and Activity page now use the shared admin standard from `@merqo/ui`. Each staff action writes a "started" row before it changes anything, stops if that fails, then writes "completed" or "failed". The Activity page filters by action from a list, names who acted by email ("System" for device events) and shows only known details.
+
 ### Added
 
 - Festive decorations on the vendor dashboard and the sign-in page during the Chinese New Year, Hari Raya Puasa, National Day, Deepavali and Christmas runs (Singapore dates): a strip under the nav, an ornament beside the wordmark and a pattern in the empty space below the content. The account menu has a per-device Subtle, Colour or Off choice while a run is on. Nothing shows outside a run, on the label designer, on admin pages or in print.
@@ -26,6 +30,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - 4G printers get one job at a time, oldest first, and waiting jobs whose send was lost are sent again; a slow printer's late "printed" report now corrects a timed-out job.
 - Replacing a Star CloudPRNT printer works after making a new address.
 - History now refreshes on its own (every 15 seconds while a label is waiting or sent, otherwise every minute), and Overview marks timed-out labels as failed before showing them instead of leaving them queued.
+- A tab holding a Bluetooth printer is no longer redirected away (and disconnected) by its own background requests, or by the label designer's offline check, when you are signed out or new terms are waiting.
+- Connecting a Bluetooth printer while signed out now says so instead of leaving the page.
+- A paused Bluetooth printer now shows as offline instead of online until you press Resume, and the pause message says waiting labels are kept for 30 minutes.
+- The Bluetooth activity log accepts no extra data and at most 30 entries a minute per account.
 - A tab connected to a Bluetooth printer refreshes Overview, History and Printers only while it is confirmed signed in, so an ended session no longer sends it to the sign-in page and drops the printer.
 - Label design: you are asked before unsaved changes are lost by switching booth, following a link, reloading or closing the tab. The browser's Back button does not ask.
 - Label design: a logo restored with Undo can be saved, and edits made while a logo uploads are no longer reverted.

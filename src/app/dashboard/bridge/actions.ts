@@ -1,7 +1,8 @@
 "use server";
 import { z } from "zod";
 import { printAttemptSchema } from "@/lib/print-attempt";
-import { getVendorSession } from "@/lib/vendor-session";
+import { getSignedInSession } from "@/lib/vendor-session";
+import { rateLimit, RATE_WINDOW_SECONDS } from "@/lib/rate-limit";
 import { updatePrintJobStatus } from "@/lib/print-jobs";
 import { claimJob, sweepLocation } from "@/lib/job-dispatch";
 import {
@@ -18,7 +19,10 @@ import {
 // eslint-disable-next-line no-restricted-imports -- RLS has no client policy for this write; the caller is verified first
 import { createServiceClient } from "@/lib/supabase/server";
 import type { ActionResult } from "@merqo/ui/kit-api";
-import type { Json } from "@/lib/types";
+
+const SESSION_ERROR = "Could not confirm your sign-in.";
+// Audit rows per user per minute; far above what pairing by hand produces.
+const AUDIT_LIMIT = 30;
 
 /**
  * Only a job's own vendor may report its outcome — same ownership check as
@@ -40,7 +44,9 @@ export async function reportPrintResult(
   const parsedAttempt = printAttemptSchema.safeParse(sentAt);
   if (!parsedAttempt.success)
     return { success: false, error: "Invalid print attempt" };
-  const { supabase, user } = await getVendorSession();
+  const session = await getSignedInSession();
+  if (session.status !== "ok") return { success: false, error: SESSION_ERROR };
+  const { supabase, user } = session;
 
   const { data: job } = await supabase
     .from("print_jobs")
@@ -77,23 +83,29 @@ export async function reportPrintResult(
  * (admin_audit's own RLS restricts reads to admins, so writing needs the
  * service-role client, same as reprintJob's insert).
  */
-export async function logBridgeEvent(
-  action: string,
-  detail?: Record<string, unknown>,
-): Promise<ActionResult> {
+export async function logBridgeEvent(action: string): Promise<ActionResult> {
   const parsedAction = z
     .enum(["printer_paired", "bridge_disconnected"])
     .safeParse(action);
   if (!parsedAction.success)
     return { success: false, error: "Invalid bridge event" };
-  const { user } = await getVendorSession();
+  const session = await getSignedInSession();
+  if (session.status !== "ok") return { success: false, error: SESSION_ERROR };
+  const { user } = session;
   const service = await createServiceClient();
+  const allowed = await rateLimit(
+    service,
+    `bridge-log:${user.id}`,
+    AUDIT_LIMIT,
+    RATE_WINDOW_SECONDS,
+  );
+  if (!allowed) return { success: false, error: "Could not log event." };
 
   const { error } = await service.from("admin_audit").insert({
     admin_id: user.id,
-    action,
+    action: parsedAction.data,
     target_id: null,
-    detail: (detail ?? null) as unknown as Json,
+    detail: null,
   });
 
   if (error) {
@@ -173,8 +185,10 @@ export type ClaimBridgeJobResult =
 export async function claimBridgeJob(
   locationId: string,
 ): Promise<ClaimBridgeJobResult> {
-  const { user } = await getVendorSession();
-  const owned = await ownedLocation(locationId, user.id);
+  const session = await getSignedInSession();
+  // Signed out reads as unavailable: it says nothing about the booth or queue.
+  if (session.status !== "ok") return { ok: false, reason: "unavailable" };
+  const owned = await ownedLocation(locationId, session.user.id);
   if (owned === null) return { ok: false, reason: "unavailable" };
   if (!owned) return { ok: false, reason: "not-yours" };
   const printer = await bridgePrinter(locationId);
@@ -200,8 +214,9 @@ export async function bridgeHeartbeat(
   locationId: string,
   printerPaired: boolean,
 ): Promise<BridgeBeat> {
-  const { user } = await getVendorSession();
-  const owned = await ownedLocation(locationId, user.id);
+  const session = await getSignedInSession();
+  if (session.status !== "ok") return "unavailable";
+  const owned = await ownedLocation(locationId, session.user.id);
   if (owned === null) return "unavailable";
   if (!owned) return "not-yours";
 
@@ -229,7 +244,10 @@ export async function ensureBridgePrinter(
   options?: { createIfMissing?: boolean },
 ): Promise<ActionResult> {
   const { createIfMissing } = ensureOptionsSchema.parse(options ?? {});
-  const { user } = await getVendorSession();
+  const session = await getSignedInSession();
+  if (session.status !== "ok")
+    return { success: false, error: CHECK_FAILED_ERROR };
+  const { user } = session;
   const owned = await ownedLocation(locationId, user.id);
   if (owned === false) return { success: false, error: "Booth not found." };
   const printer = owned ? await bridgePrinter(locationId) : null;

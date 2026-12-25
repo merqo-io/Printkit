@@ -1,113 +1,182 @@
+import {
+  ADMIN_PAGE_SIZE,
+  adminActivityRange,
+  adminAuditEntry,
+  type AdminActivityState,
+  type AuditLogEntry,
+} from "@merqo/ui/admin";
+import { admin } from "@/lib/admin/manifest";
 import { createServiceClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/types";
 
-export const ACTIVITY_PAGE_SIZE = 25;
-
-export type ActivityFilters = { action: string; from: string; to: string };
-
-export type ActivityEntry = {
+type Service = Awaited<ReturnType<typeof createServiceClient>>;
+type Row = {
   id: string;
-  actor: string;
+  admin_id: string;
   action: string;
-  target: string | null;
-  detail: string | null;
-  createdAt: string;
+  target_id: string | null;
+  detail: Json | null;
+  created_at: string;
 };
 
-export type ActivityResult =
-  | { status: "ok"; entries: ActivityEntry[]; total: number }
-  | { status: "past-end" }
-  | { status: "failed" };
+const COLUMNS = "id, admin_id, action, target_id, detail, created_at";
 
-// Midnight in Singapore, the zone the table shows, or null for a bad date.
-function sgMidnight(day: string): Date | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
-  const utc = new Date(`${day}T00:00:00Z`);
-  if (Number.isNaN(utc.getTime()) || !utc.toISOString().startsWith(day)) {
-    return null;
+// Written by a printer's own request, so admin_id is only the booth's owner.
+const DEVICE_ACTIONS = new Set(["cloudprnt_mac_mismatch"]);
+
+// Rows only staff actions write, so their whole detail can be believed. Matched
+// by exact name: a vendor's row must never pass as one of these.
+const STAFF_ACTIONS = new Set([
+  ...Object.keys(admin.capabilities),
+  "bench_booth_created",
+  "bench_booth_renamed",
+  "bench_booth_deleted",
+  "virtual_printer_started",
+]);
+
+// A vendor or a device can put anything in the detail of any other row, so only
+// the keys the server itself sets are read. An action not listed has none.
+const SERVER_KEYS = new Map([
+  ["printer_removed", ["location_id", "connector", "catalog_id"]],
+  ["test_print_sent", ["location_id"]],
+  ["cloudprnt_mac_mismatch", ["bound", "presented"]],
+]);
+
+// What target_id points at, by the start of the action name.
+const TARGET_NOUNS: [prefix: string, noun: string][] = [
+  ["printkit.bench_booth.", "booth"],
+  ["bench_booth_", "booth"],
+  ["printkit.virtual_printer.", "booth"],
+  ["virtual_printer_", "booth"],
+  ["printer_removed", "printer"],
+  ["cloudprnt_", "printer"],
+  ["test_print_", "job"],
+  ["manual_reprint_", "job"],
+];
+
+// An allowlist, so a secret stored under some other key is never shown.
+const SHOWN_KEYS: [key: string, words: string][] = [
+  ["printerId", "printer"],
+  ["location_id", "booth"],
+  ["connector", "connector"],
+  ["catalog_id", "model"],
+  ["bound", "bound to"],
+  ["presented", "presented"],
+];
+
+type Detail = Partial<Record<string, Json>>;
+
+function trustedDetail({ action, detail }: Row): Detail {
+  if (typeof detail !== "object" || detail === null || Array.isArray(detail)) {
+    return {};
   }
-  return new Date(`${day}T00:00:00+08:00`);
+  if (STAFF_ACTIONS.has(action)) return detail;
+  const keys = SERVER_KEYS.get(action) ?? [];
+  return Object.fromEntries(keys.map((key) => [key, detail[key]]));
 }
 
-export function parseActivityParams(
-  params: Record<string, string | string[] | undefined>,
-): { filters: ActivityFilters; page: number } {
-  const one = (key: string) => {
-    const value = params[key];
-    return typeof value === "string" ? value.trim() : "";
-  };
-  const day = (key: string) => (sgMidnight(one(key)) ? one(key) : "");
-  const page = Number(one("page"));
-  return {
-    filters: { action: one("action"), from: day("from"), to: day("to") },
-    page: Number.isSafeInteger(page) && page > 1 ? page : 1,
-  };
-}
-
-function describeDetail(detail: Json | null): string | null {
-  if (detail === null) return null;
-  if (typeof detail !== "object" || Array.isArray(detail)) {
-    return typeof detail === "string" ? detail : JSON.stringify(detail);
-  }
-  const { reason, ...rest } = detail;
-  const parts = Object.entries(rest).map(
-    ([key, value]) =>
-      `${key}: ${typeof value === "string" ? value : JSON.stringify(value)}`,
+function textsOf(detail: Detail): Partial<Record<string, string>> {
+  return Object.fromEntries(
+    Object.entries(detail).flatMap(([key, value]) =>
+      typeof value === "string" && value ? [[key, value]] : [],
+    ),
   );
-  if (typeof reason === "string") parts.unshift(`Reason: ${reason}`);
-  return parts.length ? parts.join(", ") : null;
 }
 
+function summarise(row: Row, vendorName: string | undefined): string {
+  const trusted = trustedDetail(row);
+  const detail = textsOf(trusted);
+  const parts: string[] = [];
+  if (detail.from && detail.to) {
+    parts.push(`renamed from "${detail.from}" to "${detail.to}"`);
+  }
+  for (const [key, words] of SHOWN_KEYS) {
+    if (detail[key]) parts.push(`${words} ${detail[key]}`);
+  }
+  if (trusted.showcase === true) parts.push("showcase booth");
+  if (detail.vendorId && !vendorName) parts.push(`vendor ${detail.vendorId}`);
+  const noun = TARGET_NOUNS.find(([prefix]) => row.action.startsWith(prefix));
+  if (noun && row.target_id) parts.push(`${noun[1]} ${row.target_id}`);
+  const line = parts.join(", ");
+  return line.charAt(0).toUpperCase() + line.slice(1);
+}
+
+// An id with no readable email is left out, and the entry shows the id.
+async function emailsFor(service: Service, ids: (string | undefined)[]) {
+  const emails = new Map<string, string>();
+  const unique = new Set(ids.filter((id): id is string => Boolean(id)));
+  await Promise.all(
+    [...unique].map(async (id) => {
+      try {
+        const { data } = await service.auth.admin.getUserById(id);
+        if (data.user?.email) emails.set(id, data.user.email);
+      } catch (err) {
+        console.error("admin activity user read failed", err);
+      }
+    }),
+  );
+  return emails;
+}
+
+async function toEntries(
+  service: Service,
+  rows: Row[],
+): Promise<AuditLogEntry[]> {
+  const emails = await emailsFor(
+    service,
+    rows.flatMap((row) => [
+      DEVICE_ACTIONS.has(row.action) ? undefined : row.admin_id,
+      textsOf(trustedDetail(row)).vendorId,
+    ]),
+  );
+  return rows.map((row) => {
+    const trusted = trustedDetail(row);
+    const detail = textsOf(trusted);
+    const vendorName = emails.get(detail.vendorId ?? "");
+    return adminAuditEntry({
+      ...row,
+      // The package reads the reason and outcome straight from this.
+      detail: trusted,
+      actor: DEVICE_ACTIONS.has(row.action)
+        ? "System"
+        : emails.get(row.admin_id),
+      target: detail.label ?? detail.to ?? vendorName ?? null,
+      summary: summarise(row, vendorName),
+    });
+  });
+}
+
+/** One page of the audit log, or null when it cannot be read. */
 export async function listActivity(
-  { action, from, to }: ActivityFilters,
-  page: number,
-): Promise<ActivityResult> {
+  state: AdminActivityState,
+): Promise<{ rows: AuditLogEntry[]; total: number } | null> {
   try {
     const service = await createServiceClient();
-    let query = service
-      .from("admin_audit")
-      .select("id, admin_id, action, target_id, detail, created_at", {
-        count: "exact",
-      });
-    if (action) {
-      // The table shows "a_b" as "A b", so staff type it with spaces.
-      const raw = action.replace(/\s+/g, "_");
-      query = query.ilike("action", `%${raw.replace(/[\\%_]/g, "\\$&")}%`);
-    }
-    const start = sgMidnight(from);
-    if (start) query = query.gte("created_at", start.toISOString());
-    const end = sgMidnight(to);
-    if (end) {
-      end.setUTCDate(end.getUTCDate() + 1);
-      query = query.lt("created_at", end.toISOString());
-    }
-    const offset = (page - 1) * ACTIVITY_PAGE_SIZE;
-    const { data, count, error } = await query
+    const { fromInclusive, toExclusive } = adminActivityRange(state);
+    // The page and the past-the-end count must apply the same filters.
+    const matching = (options: { count: "exact"; head?: boolean }) => {
+      let query = service.from("admin_audit").select(COLUMNS, options);
+      if (state.action) query = query.eq("action", state.action);
+      if (fromInclusive) query = query.gte("created_at", fromInclusive);
+      if (toExclusive) query = query.lt("created_at", toExclusive);
+      return query;
+    };
+    const start = (state.page - 1) * ADMIN_PAGE_SIZE;
+    const { data, count, error } = await matching({ count: "exact" })
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
-      .range(offset, offset + ACTIVITY_PAGE_SIZE - 1);
+      .range(start, start + ADMIN_PAGE_SIZE - 1);
 
-    // PostgREST refuses an offset beyond the last row.
-    if (error?.code === "PGRST103") return { status: "past-end" };
-    if (error || count === null) {
-      console.error("admin activity read failed", error?.message);
-      return { status: "failed" };
+    // PostgREST refuses an offset beyond the last row, and gives no count.
+    if (error?.code === "PGRST103") {
+      const past = await matching({ count: "exact", head: true });
+      if (past.error) throw new Error(past.error.message);
+      return { rows: [], total: past.count ?? 0 };
     }
-    if (page > 1 && data.length === 0) return { status: "past-end" };
-    return {
-      status: "ok",
-      total: count,
-      entries: data.map((row) => ({
-        id: row.id,
-        actor: row.admin_id,
-        action: row.action,
-        target: row.target_id,
-        detail: describeDetail(row.detail),
-        createdAt: row.created_at,
-      })),
-    };
+    if (error) throw new Error(error.message);
+    return { rows: await toEntries(service, data), total: count ?? 0 };
   } catch (err) {
     console.error("admin activity read failed", err);
-    return { status: "failed" };
+    return null;
   }
 }

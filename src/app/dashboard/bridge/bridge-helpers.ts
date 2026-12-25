@@ -44,9 +44,16 @@ export type SessionCheck = "ok" | "signed-out" | "unknown";
 // Asked before the claim, heartbeat and result actions: a signed-out server
 // action can be redirected to /login, which would take the Bluetooth
 // connection with it.
-export async function checkSession(): Promise<SessionCheck> {
+// `gate` also asks whether a page render would be redirected to the terms page,
+// which the actions do not care about but a page refresh does.
+export async function checkSession({
+  gate = false,
+} = {}): Promise<SessionCheck> {
   try {
-    const response = await fetch("/api/bridge/session", { cache: "no-store" });
+    const response = await fetch(
+      gate ? "/api/bridge/session?gate=1" : "/api/bridge/session",
+      { cache: "no-store" },
+    );
     if (response.status === 401) return "signed-out";
     return response.status === 204 ? "ok" : "unknown";
   } catch {

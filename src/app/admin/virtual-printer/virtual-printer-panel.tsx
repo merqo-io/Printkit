@@ -226,7 +226,7 @@ export function VirtualPrinterPanel({ groups }: { groups: BoothGroup[] }) {
     try {
       const result = await startVirtualPrinter(locationId);
       if (!mountedRef.current) return;
-      if (!result.ok) {
+      if (!result.success) {
         toast.error(result.error);
         return;
       }
