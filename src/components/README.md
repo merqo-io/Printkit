@@ -55,6 +55,7 @@ lastSeenAt })`: one booth's printer and whether it is reachable. On a phone the 
 
 [PrintKit](../../README.md)
 
+- `labels-plan-notice.tsx` - `LabelsPlanNotice({ vendorId })`: async server component that warns (`WarningNotice`) when `vendorHasLabelAccess` is `false`, and renders nothing when it is `true` or the lookup failed. Overview, Printers, Choose a printer and Set up a printer call it inside their `Promise.all`, directly under `PageHeader`; it never blocks setup.
 - `labels-upgrade-message.tsx` - `LabelsUpgradeMessage`: the labels-blocked message with "Upgrade in your merqo account" rendered as a `TextLink` to the merqo dashboard (same tab).
 
 Shared components import shadcn primitives and `cn` from `@merqo/ui/primitives`; `Alert` too. `button-touch.dom.test.tsx` guards the 44px touch sizes of the shared `Button`. `warning-notice.tsx` is `Alert` in the warning colours (`@merqo/ui` has no warning variant) with `role="note"`, for notices that are on the page at load. `warning-notice.dom.test.tsx` covers it.
