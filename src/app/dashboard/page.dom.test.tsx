@@ -23,6 +23,11 @@ vi.mock("@/lib/location-printer-summaries", () => ({
   listLocationPrinterSummaries: vi.fn().mockResolvedValue([]),
 }));
 
+const labelAccess = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/vendor-entitlement", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/vendor-entitlement")>()),
+  vendorHasLabelAccess: labelAccess,
+}));
 vi.mock("@/lib/job-dispatch", () => ({
   sweepVendorJobs: vi.fn().mockResolvedValue(undefined),
 }));
@@ -62,7 +67,32 @@ describe("DashboardPage", () => {
     vi.mocked(hasPrintedJob).mockReset().mockResolvedValue(false);
     vi.mocked(hasStickerDesign).mockReset().mockResolvedValue(true);
     vi.mocked(countWaitingJobs).mockReset().mockResolvedValue(0);
+    labelAccess.mockReset().mockResolvedValue(true);
   });
+
+  it("warns above the other notices when labels are not included", async () => {
+    labelAccess.mockResolvedValue(false);
+    vi.mocked(countUnroutedJobs).mockResolvedValue(1);
+    render(await DashboardPage());
+    expect(labelAccess).toHaveBeenCalledWith("vendor-1");
+    const [first] = screen.getAllByRole("note");
+    expect(first).toHaveTextContent(
+      /needs a paid plan or an active event pass/,
+    );
+    // Setting a printer up stays open to a vendor without a plan.
+    expect(screen.getByRole("list")).toBeVisible();
+  });
+
+  it.each([true, null])(
+    "shows no plan notice when access is %s",
+    async (value) => {
+      labelAccess.mockResolvedValue(value);
+      render(await DashboardPage());
+      expect(
+        screen.queryByText(/needs a paid plan or an active event pass/),
+      ).not.toBeInTheDocument();
+    },
+  );
 
   it("asks for waiting labels only at booths that are not online", async () => {
     vi.mocked(listLocationPrinterSummaries).mockResolvedValue([
