@@ -231,7 +231,8 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   its filter, so the two can never disagree.
 - `label-layout.ts` — `buildLabelLayout(payload, size)`: the
   device-independent description of one label (size in mm plus positioned
-  text and QR elements, `MAX_LABEL_CHARS` truncation on the customer name).
+  text and QR elements). Text is carried whole; each default-label text also
+  names its block, width and line limit for the raster driver to fit.
   Pure, so it is unit-testable without a canvas, and it is the one place
   label content changes: raster drivers render it through `label-raster.ts`,
   markup drivers translate it into their own tags.
@@ -252,7 +253,15 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
 - `label-raster.ts` — `rasterizeLayout(layout, dpi)`/`mmToPx(mm, dpi)`:
   draws a layout to a monochrome PNG with `@napi-rs/canvas`, thresholding
   every pixel to pure black or white because a thermal head has no grey.
-  Text goes through `print-fonts.ts`.
+  Text goes through `print-fonts.ts`. `layoutLabelBlocks(layout, dpi)` places
+  the marked blocks of the default label, stacked and centred inside a 2 mm
+  margin: order number, queue, name (2 lines), item (2 lines), options
+  (newlines joined with ", "), index. Text shrinks to fit, down to 2.5 mm
+  (bold under `MIN_REGULAR_PRINT_PX`), the order number last. If the blocks are
+  still too tall it cuts options lines, then item and name to one line, then
+  drops the queue line and then the options; the order number and index always
+  stay. Unmarked texts (the calibration label) print where the layout puts them.
+  Feie markup cuts name, item and options at 22 characters instead.
 - `print-fonts.ts` — the one font setup for labels, sticker designs and
   receipts. Registers the bundled fonts in `src/assets/fonts/` explicitly
   (Vercel has no usable system fonts) and builds the fallback stack
@@ -375,7 +384,7 @@ Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowerc
 
 printer-info-copy.ts calls a Bluetooth printer's extra requirement a "second device" everywhere, in the badge title and in PRINTER_CHOICE_ADVICE.
 
-`label-layout.ts` adds a "Queue #n" line from `payload.queue_position` (read by `payloadPositiveInt` in `print-job-payload.ts`) between the ticket number and the name with at least 0.5 mm of clear space; absent or invalid values add nothing. Saved designs without a queue field get one through `withQueueFallback` (`render-sticker-label.ts`). Covered by `label-layout-queue.test.ts` and `queue-fallback.test.ts`.
+`label-layout.ts` adds a "Queue #n" line from `payload.queue_position` (read by `payloadPositiveInt` in `print-job-payload.ts`) between the ticket number and the name; absent or invalid values add nothing. Saved designs without a queue field get one through `withQueueFallback` (`render-sticker-label.ts`). Covered by `label-layout-queue.test.ts` and `queue-fallback.test.ts`.
 
 Sticker templates also accept a custom `text` element (fixed vendor text, 1-80 characters, at most 5 per sticker) that renders with the same font, wrapping, alignment and auto-fit as field text. Elements are drawn in array order, so array order is z-order (later on top). Every element takes optional `hidden` (not drawn in preview or print, and it frees the queue-number slot) and `locked` (editor-only; a locked element is still printed) flags.
 

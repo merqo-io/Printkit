@@ -6,6 +6,7 @@ import {
   toFeieMarkup,
   FEIE_DOTS_PER_MM,
   FEIE_CONTENT_LIMIT,
+  FEIE_MAX_LABEL_CHARS,
 } from "./feie-markup";
 import type { LabelLayout } from "@/lib/label-layout";
 
@@ -121,6 +122,61 @@ describe("toFeieMarkup", () => {
       ),
     );
     expect(markup).toContain("陈明");
+  });
+
+  it("cuts an over-long name, item and options at 22 characters", () => {
+    const markup = toFeieMarkup(
+      buildLabelLayout(
+        {
+          _printkit_label_batch: "v1",
+          order_number: "7",
+          customer_name: "n".repeat(40),
+          item_name: "i".repeat(40),
+          item_options: "o".repeat(40),
+          label_index: "1",
+          label_total: "2",
+        },
+        { widthMm: 50, heightMm: 30 },
+      ),
+    );
+    const line = (x: number, y: number, w: number, text: string) =>
+      `<TEXT x="${x}" y="${y}" font="12" w="${w}" h="${w}" r="0">${text}</TEXT>`;
+
+    expect(markup).toBe(
+      "<SIZE>50,30</SIZE><GAP>2,0</GAP><DIRECTION>1</DIRECTION>" +
+        line(164, 34, 3, "#7") +
+        line(68, 110, 1, `${"n".repeat(21)}…`) +
+        line(68, 144, 1, `${"i".repeat(21)}…`) +
+        line(68, 178, 1, `${"o".repeat(21)}…`) +
+        line(182, 214, 1, "1/2"),
+    );
+  });
+
+  it.each([
+    ["an emoji", "😀"],
+    ["a skin-tone emoji", "👍🏽"],
+    ["a flag", "🇸🇬"],
+    ["a Tamil cluster", "நி"],
+  ])("drops %s that does not fit whole before the cut", (_name, cluster) => {
+    const lead = "a".repeat(FEIE_MAX_LABEL_CHARS - 2);
+    const markup = toFeieMarkup(
+      buildLabelLayout(
+        { customer_name: `${lead}${cluster}tail`, order_number: "1" },
+        { widthMm: 50, heightMm: 30 },
+      ),
+    );
+    expect(markup).toContain(`>${lead}…</TEXT>`);
+  });
+
+  it("keeps a grapheme that ends exactly at the cut", () => {
+    const kept = `${"a".repeat(FEIE_MAX_LABEL_CHARS - 3)}😀`;
+    const markup = toFeieMarkup(
+      buildLabelLayout(
+        { customer_name: `${kept}tail`, order_number: "1" },
+        { widthMm: 50, heightMm: 30 },
+      ),
+    );
+    expect(markup).toContain(`>${kept}…</TEXT>`);
   });
 
   it("drops whole elements rather than exceeding the content limit", () => {
