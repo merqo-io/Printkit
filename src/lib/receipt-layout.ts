@@ -56,11 +56,28 @@ function isWide(char: string): boolean {
   return WIDE_RANGES.some(([lo, hi]) => cp >= lo && cp <= hi);
 }
 
-/** Width in half-width cells: a CJK character fills two. */
-export function cellCount(text: string): number {
+// Marks, joiners and variation selectors draw on the character before them.
+const ZERO_WIDTH = /\p{Mark}|\u200D|\p{Variation_Selector}/u;
+const EMOJI =
+  /\p{Emoji_Presentation}|\p{Extended_Pictographic}\uFE0F|\p{Regional_Indicator}|\u20E3/u;
+
+function graphemes(text: string): string[] {
+  const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+  return Array.from(segmenter.segment(text), ({ segment }) => segment);
+}
+
+function graphemeCells(grapheme: string): number {
+  if (EMOJI.test(grapheme)) return 2;
   let cells = 0;
-  for (const char of text) cells += isWide(char) ? 2 : 1;
+  for (const char of grapheme) {
+    if (!ZERO_WIDTH.test(char)) cells += isWide(char) ? 2 : 1;
+  }
   return cells;
+}
+
+/** Width in half-width cells: a CJK character or an emoji fills two. */
+export function cellCount(text: string): number {
+  return graphemes(text).reduce((sum, g) => sum + graphemeCells(g), 0);
 }
 
 export function columnsFor(
@@ -74,26 +91,66 @@ export function columnsFor(
 export function wrapText(text: string, width: number): string[] {
   const out: string[] = [];
   for (const paragraph of text.split(/\r?\n/)) {
-    let line = "";
-    for (const char of paragraph) {
-      if (cellCount(line) + cellCount(char) > width) {
-        const [done, rest] = splitLine(line, char);
+    let line: string[] = [];
+    let cells = 0;
+    for (const next of graphemes(paragraph)) {
+      const nextCells = graphemeCells(next);
+      if (cells + nextCells > width) {
+        const [done, rest] = splitLine(line, next);
         out.push(done);
         line = rest;
+        cells = cellCount(rest.join(""));
       }
-      if (line !== "" || char !== " ") line += char;
+      if (line.length > 0 || next !== " ") {
+        line.push(next);
+        cells += nextCells;
+      }
     }
-    out.push(line.trimEnd());
+    out.push(line.join("").trimEnd());
   }
   return out;
 }
 
-function splitLine(line: string, next: string): [string, string] {
+function splitLine(line: string[], next: string): [string, string[]] {
   const space = line.lastIndexOf(" ");
   if (next !== " " && space > 0) {
-    return [line.slice(0, space).trimEnd(), line.slice(space + 1)];
+    return [line.slice(0, space).join("").trimEnd(), line.slice(space + 1)];
   }
-  return [line.trimEnd(), ""];
+  return [line.join("").trimEnd(), []];
+}
+
+/**
+ * Breaks text and row blocks into lines that fit the character grid, for a
+ * printer that draws the text itself.
+ */
+export function wrapReceiptToCells(receipt: Receipt): Receipt {
+  const blocks = receipt.blocks.flatMap((block): ReceiptBlock[] => {
+    if (block.kind === "text") {
+      const width = columnsFor(receipt.paperWidthMm, block.size) - block.indent;
+      return wrapText(block.text, Math.max(width, 4)).map((text) => ({
+        ...block,
+        text,
+      }));
+    }
+    if (block.kind === "row") {
+      const cols = columnsFor(receipt.paperWidthMm, block.size);
+      const leftWidth = Math.max(cols - cellCount(block.right) - 1, 8);
+      const [first = "", ...rest] = wrapText(block.left, leftWidth);
+      return [
+        { ...block, left: first },
+        ...rest.map((text): ReceiptBlock => ({
+          kind: "text",
+          text,
+          align: "left",
+          size: block.size,
+          bold: block.bold,
+          indent: 2,
+        })),
+      ];
+    }
+    return [block];
+  });
+  return { ...receipt, blocks };
 }
 
 function formatTime(iso: string): string | null {
@@ -119,10 +176,9 @@ function money(value: number): string {
   return value.toFixed(2);
 }
 
+// Text is left unwrapped: each renderer breaks lines by its own measure.
 class Builder {
   readonly blocks: ReceiptBlock[] = [];
-
-  constructor(private readonly paper: PaperWidthMm) {}
 
   text(
     text: string,
@@ -134,27 +190,11 @@ class Builder {
     } = {},
   ): void {
     const { align = "left", size = "normal", bold = false, indent = 0 } = opts;
-    const width = columnsFor(this.paper, size) - indent;
-    for (const line of wrapText(text, Math.max(width, 4))) {
-      this.blocks.push({ kind: "text", text: line, align, size, bold, indent });
-    }
+    this.blocks.push({ kind: "text", text, align, size, bold, indent });
   }
 
   row(left: string, right: string, size: ReceiptSize, bold = false): void {
-    const cols = columnsFor(this.paper, size);
-    const leftWidth = Math.max(cols - cellCount(right) - 1, 8);
-    const [first = "", ...rest] = wrapText(left, leftWidth);
-    this.blocks.push({ kind: "row", left: first, right, size, bold });
-    for (const line of rest) {
-      this.blocks.push({
-        kind: "text",
-        text: line,
-        align: "left",
-        size,
-        bold,
-        indent: 2,
-      });
-    }
+    this.blocks.push({ kind: "row", left, right, size, bold });
   }
 
   divider(): void {
@@ -216,7 +256,7 @@ export function buildReceipt(
   payload: ReceiptPayload,
   opts: { variant: ReceiptVariant; paperWidthMm: PaperWidthMm },
 ): Receipt {
-  const b = new Builder(opts.paperWidthMm);
+  const b = new Builder();
   if (opts.variant === "kitchen") kitchenCopy(b, payload);
   else customerCopy(b, payload);
   b.feed(3);
