@@ -24,7 +24,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - 4G printers get one job at a time, oldest first, and waiting jobs whose send was lost are sent again; a slow printer's late "printed" report now corrects a timed-out job.
 - Replacing a Star CloudPRNT printer works after making a new address.
 - History now refreshes on its own (every 15 seconds while a label is waiting or sent, otherwise every minute), and Overview marks timed-out labels as failed before showing them instead of leaving them queued.
-- A tab holding a Bluetooth printer is no longer redirected away (and disconnected) by its own background requests when you are signed out or new terms are waiting.
+- A tab holding a Bluetooth printer is no longer redirected away (and disconnected) by its own background requests, or by the label designer's offline check, when you are signed out or new terms are waiting.
+- Connecting a Bluetooth printer while signed out now says so instead of leaving the page.
 - A paused Bluetooth printer now shows as offline instead of online until you press Resume, and the pause message says waiting labels are kept for 30 minutes.
 - The Bluetooth activity log accepts no extra data and at most 30 entries a minute per account.
 - A tab connected to a Bluetooth printer refreshes Overview, History and Printers only while it is confirmed signed in, so an ended session no longer sends it to the sign-in page and drops the printer.

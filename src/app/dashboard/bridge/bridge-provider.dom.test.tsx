@@ -357,7 +357,9 @@ describe("BridgeProvider with BridgePanel", () => {
         createIfMissing: true,
       });
     });
-    expect(logBridgeEvent).toHaveBeenCalledWith("printer_paired");
+    await waitFor(() =>
+      expect(logBridgeEvent).toHaveBeenCalledWith("printer_paired"),
+    );
   });
 
   it("claims any job already waiting when pairing finishes", async () => {
@@ -397,6 +399,36 @@ describe("BridgeProvider with BridgePanel", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Resume" })[0]);
     await waitFor(() => expect(bridgeHeartbeat).toHaveBeenCalledTimes(2));
     expect(bridgeHeartbeat).toHaveBeenLastCalledWith("loc-1", true);
+  });
+
+  it.each([
+    [401, /You are signed out, so nothing is printing/],
+    [503, /Could not check this booth/],
+  ])(
+    "registers nothing and says why when the probe answers %i",
+    async (status, message) => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ status }));
+      renderPanel();
+      fireEvent.click(screen.getByRole("button", { name: "Connect printer" }));
+      // Asked for inside the click, before any await, to keep the gesture.
+      expect(connectPrinter).toHaveBeenCalled();
+      expect((await screen.findAllByText(message)).length).toBeGreaterThan(0);
+      expect(ensureBridgePrinter).not.toHaveBeenCalled();
+      expect(logBridgeEvent).not.toHaveBeenCalled();
+      expect(disconnectPrinter).toHaveBeenCalled();
+    },
+  );
+
+  it("disconnects without logging when the session is gone", async () => {
+    await connectPrinterUi();
+    vi.mocked(logBridgeEvent).mockClear();
+    const probe = vi.fn().mockResolvedValue({ status: 401 });
+    vi.stubGlobal("fetch", probe);
+    fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
+    expect(disconnectPrinter).toHaveBeenCalled();
+    await waitFor(() => expect(probe).toHaveBeenCalled());
+    await act(async () => {});
+    expect(logBridgeEvent).not.toHaveBeenCalled();
   });
 
   it("beats every 60 seconds, inside the 150 second online window", async () => {
@@ -462,7 +494,9 @@ describe("BridgeProvider with BridgePanel", () => {
     expect(
       screen.getByRole("button", { name: /^connect printer$/i }),
     ).toBeInTheDocument();
-    expect(logBridgeEvent).toHaveBeenCalledWith("bridge_disconnected");
+    await waitFor(() =>
+      expect(logBridgeEvent).toHaveBeenCalledWith("bridge_disconnected"),
+    );
   });
 
   it("previews without printing and prints the selected calibration sample once", async () => {

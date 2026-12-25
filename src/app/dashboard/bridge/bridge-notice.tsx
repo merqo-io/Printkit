@@ -4,6 +4,7 @@ import type { RefObject } from "react";
 import { Button } from "@merqo/ui/primitives";
 import { useBridge } from "./bridge-provider";
 import type { PauseCause } from "./bridge-context";
+import { SIGNED_OUT_MESSAGE } from "./bridge-messages";
 
 const PAUSE_MESSAGE: Record<PauseCause, string> = {
   printer:
@@ -36,7 +37,7 @@ export function BridgeNotice({
     >
       {problem === "signed-out" && (
         <p className="text-destructive text-sm font-medium">
-          You are signed out, so nothing is printing.{" "}
+          {SIGNED_OUT_MESSAGE}{" "}
           {/* A new tab, so this one keeps its Bluetooth connection. */}
           <a className="underline" href="/login" target="_blank">
             Sign in again

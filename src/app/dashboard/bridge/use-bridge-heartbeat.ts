@@ -12,13 +12,14 @@ const UNREACHABLE_AFTER = 3;
 // can be redirected to /login and take the Bluetooth connection with it.
 async function sendBeat(
   locationId: string,
-  paired: boolean,
+  isPaired: () => boolean,
 ): Promise<BridgeBeat | "signed-out"> {
   const session = await checkSession();
   if (session === "signed-out") return "signed-out";
   if (session !== "ok") return "unavailable";
   try {
-    return await bridgeHeartbeat(locationId, paired);
+    // Read after the probe: printing may have paused while it was slow.
+    return await bridgeHeartbeat(locationId, isPaired());
   } catch (err) {
     console.error("Heartbeat failed", err);
     return "unavailable";
@@ -50,7 +51,7 @@ export function useBridgeHeartbeat({
     let stopped = false;
     let failures = 0;
     const beat = async () => {
-      const outcome = await sendBeat(locationId, isPaired());
+      const outcome = await sendBeat(locationId, isPaired);
       if (stopped) return;
       if (outcome === "signed-out") {
         setProblem("signed-out");
