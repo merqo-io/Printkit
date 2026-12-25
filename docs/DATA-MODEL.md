@@ -43,7 +43,13 @@ Moved out of `AGENTS.md` to keep the always-loaded context small.
 - `admins`/`is_admin(uid)`/`admin_audit`: internal platform-operator
   allow-list + immutable audit trail (service-role insert/select only, no
   update/delete grant ever issued, RLS admin-read-only). `admin_id` is a bare
-  id, not a foreign key, so erasing an account leaves its audit rows. Logs bridge
-  connected/disconnected, printer paired, printer removed, test print sent,
-  manual reprint triggered, QKit link connected/disconnected, print-job
-  config changed.
+  id, not a foreign key, so erasing an account leaves its audit rows. It holds
+  the acting vendor or staff member, or for a device event the printer's
+  vendor. Actions written:
+  - vendor: `printer_paired`, `bridge_disconnected`, `test_print_sent`,
+    `manual_reprint_triggered`, `printer_removed`;
+  - device: `cloudprnt_mac_mismatch` (once per distinct mismatch);
+  - staff: `bench_booth_created`, `bench_booth_renamed`,
+    `bench_booth_deleted`, `virtual_printer_started`.
+
+  Staff read the trail on the `/admin/activity` page.
