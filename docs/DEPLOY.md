@@ -23,7 +23,8 @@ schema (it calls `merqo.*` RPCs there), Vercel-deployed from
      unset talks to production merqo.
    - `MERQO_CUSTOMER_SECRET`: unset, vendors are bounced to the terms page and
      cannot accept there (a current acceptance cached in the last 24 hours may
-     still let one through).
+     still let one through). It also signs the print-failure alert to merqo,
+     which is skipped when unset.
    - `MERQO_METRICS_SECRET`: unset, merqo's calls to `/api/merqo/*` metrics and
      activity routes get 401.
    - `MERQO_PROVISION_SECRET`: see

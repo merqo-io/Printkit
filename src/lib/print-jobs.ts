@@ -1,6 +1,8 @@
 import { createServiceClient } from "@/lib/supabase/server";
 import { notifyKitPrintStatus } from "@/lib/kit-callback";
 import { recordOpsEvent } from "@/lib/ops-events";
+import { alertOperatorOfPrintFailure } from "@/lib/operator-alert";
+import { BENCH_SOURCE_KIT, TEST_PRINT_SOURCE_KIT } from "@/lib/test-print";
 import { runAfterResponse } from "@/lib/after-response";
 import { dispatchJobs, sweepUnroutedJobs } from "@/lib/job-dispatch";
 import {
@@ -498,6 +500,26 @@ async function propagateStatus(
 }
 
 /**
+ * Not awaited: a print result must not depend on the alert. Call after the ops
+ * event is recorded, which the alert's count reads.
+ */
+function alertOnFailedJob(
+  job: { vendor_id: string; source_kit: string },
+  status: PrintJobStatus,
+  failureReason: PrintJobFailureReason | undefined,
+): void {
+  if (status !== "failed" || failureReason === "cancelled") return;
+  if (
+    job.source_kit === TEST_PRINT_SOURCE_KIT ||
+    job.source_kit === BENCH_SOURCE_KIT
+  )
+    return;
+  runAfterResponse("print failure alert", () =>
+    alertOperatorOfPrintFailure(job.vendor_id, failureReason),
+  );
+}
+
+/**
  * The single choke point for changing a print_jobs row's status — every
  * caller (manual reprint, the bridge's print-result handler) is a thin
  * wrapper around this, rather than each reinventing "update the row, then
@@ -550,6 +572,8 @@ export async function updatePrintJobStatus(
       code: failureReason ?? "unknown",
     });
   }
+
+  alertOnFailedJob(data, status, failureReason);
 
   if (!(await propagateStatus(data, status)))
     return {

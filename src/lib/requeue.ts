@@ -1,6 +1,7 @@
 import { createServiceClient } from "@/lib/supabase/server";
 import { runAfterResponse } from "@/lib/after-response";
 import { dispatchJobs } from "@/lib/job-dispatch";
+import { formatAttemptAt } from "@/lib/kit-callback";
 import { notifyBatchStatus, resolveLocationRef } from "@/lib/print-jobs";
 import { receiptSourceRef, RECEIPT_VARIANTS } from "@/lib/receipt-job";
 import type { Json } from "@/lib/types";
@@ -226,14 +227,9 @@ async function routeUnrouted(
   return !writeError;
 }
 
-/**
- * The callback's `attempt_at` form: six fractional digits and Z, keeping the
- * microseconds the database returns so a kit can compare the two.
- */
+/** The callback's `attempt_at` form, so a kit can compare the two. */
 function attemptStamp(timestamp: string): string {
-  const [, seconds, fraction = ""] =
-    /^([^.Z+]+)(?:\.(\d{1,6}))?(?:Z|\+00:00)$/.exec(timestamp) ?? [];
-  return seconds ? `${seconds}.${fraction.padEnd(6, "0")}Z` : timestamp;
+  return formatAttemptAt(timestamp) ?? timestamp;
 }
 
 /** The newest attempt a status callback would carry for any of these jobs. */
