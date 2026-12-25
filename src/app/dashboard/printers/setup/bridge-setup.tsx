@@ -146,7 +146,7 @@ export function BridgeSetup({
         )}
 
         <Step number={3} title="Check it is connected">
-          <WaitingForPrinter locationId={locationId} />
+          <WaitingForPrinter locationId={locationId} connector="bridge" />
         </Step>
       </Steps>
     </div>

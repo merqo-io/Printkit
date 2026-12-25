@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useAsyncAction } from "@merqo/ui";
+import { FormError, useAsyncAction } from "@merqo/ui";
 import { toast } from "sonner";
 import { Button } from "@merqo/ui/primitives";
 import { Input } from "@merqo/ui/primitives";
@@ -9,7 +9,7 @@ import { Label } from "@merqo/ui/primitives";
 import type { CatalogEntry } from "@/lib/printer-catalog";
 import { registerBrandCloudPrinter } from "./actions";
 import { SETUP_FAILED } from "./messages";
-import { Step, Steps, WaitingForPrinter } from "./setup-step";
+import { Step, Steps } from "./setup-step";
 
 export function VendorCloudSetup({
   entry,
@@ -23,11 +23,12 @@ export function VendorCloudSetup({
   const { pending: busy, run } = useAsyncAction((fn: () => Promise<void>) =>
     fn(),
   );
-  const [registered, setRegistered] = useState(false);
+  const [error, setError] = useState("");
 
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     return run(async () => {
+      setError("");
       try {
         const result = await registerBrandCloudPrinter(
           locationId,
@@ -37,18 +38,13 @@ export function VendorCloudSetup({
         );
 
         if (!result.ok) {
-          toast.error(result.error);
+          setError(result.error);
           return;
         }
-        setRegistered(true);
         setKey("");
-        toast.success(
-          result.state === "online"
-            ? "Printer added and online"
-            : "Printer added. It will show as online once it is switched on.",
-        );
+        toast.success("Printer added.");
       } catch {
-        toast.error(SETUP_FAILED);
+        setError(SETUP_FAILED);
       }
     });
   };
@@ -91,6 +87,7 @@ export function VendorCloudSetup({
           <p className="text-muted-foreground text-xs">
             We use the key once to claim the printer and never store it.
           </p>
+          <FormError message={error} />
           <Button type="submit" disabled={busy || !sn || !key}>
             {busy ? "Adding…" : "Add this printer"}
           </Button>
@@ -98,13 +95,10 @@ export function VendorCloudSetup({
       </Step>
 
       <Step number={3} title="Check it is connected">
-        {registered ? (
-          <WaitingForPrinter locationId={locationId} canDesign={false} />
-        ) : (
-          <p className="text-muted-foreground text-sm">
-            Add the printer above first.
-          </p>
-        )}
+        <p className="text-muted-foreground text-sm">
+          Feie printers do not report here yet. Print a test label from Printers
+          to check.
+        </p>
       </Step>
     </Steps>
   );

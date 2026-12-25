@@ -28,7 +28,9 @@ export type SendResult =
   { ok: true; driverRef: string } | { ok: false; error: string };
 
 export type RegisterResult =
-  { ok: true; deviceRef: string } | { ok: false; error: string };
+  | { ok: true; deviceRef: string }
+  /** `rejected`: the serial or key was refused, not merely unanswered. */
+  | { ok: false; error: string; rejected?: true };
 
 /**
  * Connector 1: the printer asks printkit for work. The connector owns the
