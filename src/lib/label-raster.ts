@@ -96,6 +96,8 @@ type Draft = {
   /** The largest size that needs no cut; `px` goes below it to save height. */
   fittedPx: number;
   px: number;
+  /** Set on a queue too wide to sit beside the unit position. */
+  ownRow?: boolean;
 };
 
 type Metrics = {
@@ -203,9 +205,13 @@ function textTools(ctx: SKRSContext2D, floorPx: number) {
   return { measure, setSize, linesAt, pitchAt, fittedSize };
 }
 
-// The unit position sits on the queue's row, so it adds no height of its own.
+const sharesRow = (drafts: Draft[]) =>
+  drafts.some((draft) => draft.block === "queue" && !draft.ownRow) &&
+  drafts.some((draft) => draft.block === "index");
+
+// A unit position on the queue's row adds no height of its own.
 function stackHeight(drafts: Draft[], { linesAt, pitchAt }: Metrics): number {
-  const shared = drafts.some((draft) => draft.block === "queue");
+  const shared = sharesRow(drafts);
   return drafts.reduce(
     (sum, draft) =>
       shared && draft.block === "index"
@@ -267,7 +273,7 @@ function cutToFit(
     () => oneLine("item"),
     () => oneLine("name"),
     () => {
-      if (!find("index")) drop("queue");
+      if (!sharesRow(kept)) drop("queue");
     },
     () => drop("options"),
     () => drop("item"),
@@ -359,9 +365,8 @@ function draftBlocks(
 }
 
 /**
- * Keeps the queue and the unit position apart on their shared row: both get
- * the largest size that fits them side by side, and the queue goes if none
- * does.
+ * Keeps the queue and the unit position apart: they share a row at the largest
+ * size up to which they never meet, and otherwise the queue takes its own.
  */
 function fitRow(
   drafts: Draft[],
@@ -370,23 +375,28 @@ function fitRow(
     measure,
     setSize,
   }: Pick<ReturnType<typeof textTools>, "measure" | "setSize">,
-): Draft[] {
+): void {
   const { widthPx, gapPx, floorPx } = row;
   const queue = drafts.find((draft) => draft.block === "queue");
   const index = drafts.find((draft) => draft.block === "index");
-  if (!queue || !index) return drafts;
+  if (!queue || !index) return;
 
   const widthAt = (draft: Draft, px: number) => {
     setSize(draft.bold, px);
     return measure(draft.text);
   };
-  let px = Math.min(queue.px, index.px);
-  const collides = () =>
-    widthAt(queue, px) + gapPx + widthAt(index, px) > widthPx;
-  while (px > floorPx && collides()) px--;
-  if (collides()) return drafts.filter((draft) => draft !== queue);
-  queue.px = index.px = px;
-  return drafts;
+  const fits = (px: number) =>
+    widthAt(queue, px) + gapPx + widthAt(index, px) <= widthPx;
+  if (!fits(floorPx)) {
+    queue.ownRow = true;
+    return;
+  }
+  // Counting up, since text shrinking into the bold face gets wider and any
+  // later, smaller size must still fit.
+  const largest = Math.min(queue.px, index.px);
+  let px = floorPx;
+  while (px < largest && fits(px + 1)) px++;
+  queue.px = queue.fittedPx = index.px = index.fittedPx = px;
 }
 
 /**
@@ -428,24 +438,21 @@ export function layoutLabelBlocks(
     gapPx: mmToPx(ROW_GAP_MM, dpi),
     floorPx,
   };
-  const rowed = fitRow(drafts, row, tools);
-  for (const draft of rowed) draft.fittedPx = draft.px;
+  fitRow(drafts, row, tools);
 
   const isTop = (draft: Draft) => TOP_GROUP.includes(draft.block);
   const available = height - margin * 2;
   const gap = mmToPx(GROUP_GAP_MM, dpi);
   // The gap is given up, rather than any text, on a label too small for both.
-  const smallest = rowed.map((draft) => ({ ...draft, px: floorPx }));
+  const smallest = drafts.map((draft) => ({ ...draft, px: floorPx }));
   const spare =
-    rowed.some(isTop) && stackHeight(smallest, metrics) + gap <= available;
-  const fitted = fitHeight(
-    rowed,
+    drafts.some(isTop) && stackHeight(smallest, metrics) + gap <= available;
+  const kept = fitHeight(
+    drafts,
     spare ? available - gap : available,
     floorPx,
     metrics,
   );
-  // Text turns bold as it shrinks, so the shared row is checked again.
-  const kept = fitRow(fitted, row, tools);
 
   const place = (draft: Draft, topPx: number): PlacedBlock => ({
     block: draft.block,
@@ -462,8 +469,7 @@ export function layoutLabelBlocks(
   let top = margin;
   const upper = kept.filter(isTop).map((draft) => {
     const placed = place(draft, top);
-    const sharesNext =
-      draft.block === "queue" && kept.some((other) => other.block === "index");
+    const sharesNext = draft.block === "queue" && sharesRow(kept);
     if (!sharesNext) top += placed.lines.length * placed.lineHeightPx;
     return placed;
   });

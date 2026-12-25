@@ -26,7 +26,7 @@ describe("fitTemplateToSize", () => {
     const first = fitted.elements[0];
     expect(first.xMm).toBeCloseTo(2, 1);
     expect(first.widthMm).toBeCloseTo(35 * (76 / 36), 1);
-    expect(first.yMm).toBeCloseTo(2 + (41 - 2) * (116 / 56), 1);
+    expect(first.yMm).toBeCloseTo(2 + (40 - 2) * (116 / 56), 1);
     expect(valid(fitted)).toBe(true);
   });
 

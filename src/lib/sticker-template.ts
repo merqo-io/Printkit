@@ -148,9 +148,9 @@ export const stickerTemplateSchema = z
 
 export type StickerTemplate = z.infer<typeof stickerTemplateSchema>;
 
-// The default label's cup-sticker layout: the unit position and the drink at the
-// top, the order number and the customer name at the bottom. Elements stay in
-// this order because their ids are stable.
+// The default label's cup-sticker layout: the queue, unit position and drink at
+// the top, the order number and the customer name at the bottom. Boxes are
+// taller than their line so rounding at another size cannot overflow them.
 export const defaultStickerTemplate: StickerTemplate = {
   version: 1,
   widthMm: 40,
@@ -162,9 +162,9 @@ export const defaultStickerTemplate: StickerTemplate = {
       kind: "field",
       field: "order_number",
       xMm: 2,
-      yMm: 41,
+      yMm: 40,
       widthMm: 35,
-      heightMm: 12,
+      heightMm: 13,
       fontSizeMm: 9.5,
       bold: true,
       align: "left",
@@ -176,7 +176,7 @@ export const defaultStickerTemplate: StickerTemplate = {
       xMm: 26,
       yMm: 2,
       widthMm: 11,
-      heightMm: 5,
+      heightMm: 6,
       fontSizeMm: 3.5,
       bold: false,
       align: "right",
@@ -186,7 +186,7 @@ export const defaultStickerTemplate: StickerTemplate = {
       kind: "field",
       field: "item_name",
       xMm: 2,
-      yMm: 7.5,
+      yMm: 8,
       widthMm: 35,
       heightMm: 13.5,
       fontSizeMm: 5.2,
@@ -217,11 +217,24 @@ export const defaultStickerTemplate: StickerTemplate = {
       bold: true,
       align: "left",
     },
+    {
+      id: "10000000-0000-4000-8000-000000000006",
+      kind: "field",
+      field: "queue_position",
+      xMm: 2,
+      yMm: 2,
+      widthMm: 23.5,
+      heightMm: 6,
+      fontSizeMm: 3.5,
+      bold: false,
+      align: "left",
+    },
   ],
 };
 
-// Hand-laid for the 50x30 mm label every catalog printer ships with: fitting
-// the portrait default down to it would leave three fields near the legibility floor.
+// The same arrangement laid out for the 50x30 mm label every catalog printer
+// ships with: fitting the portrait default down to it would leave most fields
+// near the legibility floor.
 export const landscape50x30StickerTemplate: StickerTemplate = {
   version: 1,
   widthMm: 50,
@@ -233,10 +246,10 @@ export const landscape50x30StickerTemplate: StickerTemplate = {
       kind: "field",
       field: "order_number",
       xMm: 2,
-      yMm: 2,
-      widthMm: 30,
-      heightMm: 7,
-      fontSizeMm: 5.5,
+      yMm: 17.4,
+      widthMm: 46,
+      heightMm: 7.1,
+      fontSizeMm: 5.6,
       bold: true,
       align: "left",
     },
@@ -247,9 +260,9 @@ export const landscape50x30StickerTemplate: StickerTemplate = {
       xMm: 33,
       yMm: 2,
       widthMm: 15,
-      heightMm: 7,
-      fontSizeMm: 3,
-      bold: true,
+      heightMm: 3.5,
+      fontSizeMm: 2.75,
+      bold: false,
       align: "right",
     },
     {
@@ -257,10 +270,10 @@ export const landscape50x30StickerTemplate: StickerTemplate = {
       kind: "field",
       field: "item_name",
       xMm: 2,
-      yMm: 9.5,
+      yMm: 5.5,
       widthMm: 46,
-      heightMm: 5,
-      fontSizeMm: 3.5,
+      heightMm: 4.9,
+      fontSizeMm: 3.9,
       bold: true,
       align: "left",
     },
@@ -269,10 +282,10 @@ export const landscape50x30StickerTemplate: StickerTemplate = {
       kind: "field",
       field: "item_options",
       xMm: 2,
-      yMm: 15,
+      yMm: 10.4,
       widthMm: 46,
-      heightMm: 9.2,
-      fontSizeMm: 2.2,
+      heightMm: 7,
+      fontSizeMm: 2.75,
       bold: false,
       align: "left",
     },
@@ -284,8 +297,20 @@ export const landscape50x30StickerTemplate: StickerTemplate = {
       yMm: 24.5,
       widthMm: 46,
       heightMm: 3.5,
-      fontSizeMm: 2.5,
+      fontSizeMm: 2.75,
       bold: true,
+      align: "left",
+    },
+    {
+      id: "20000000-0000-4000-8000-000000000006",
+      kind: "field",
+      field: "queue_position",
+      xMm: 2,
+      yMm: 2,
+      widthMm: 30,
+      heightMm: 3.5,
+      fontSizeMm: 2.75,
+      bold: false,
       align: "left",
     },
   ],

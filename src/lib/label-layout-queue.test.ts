@@ -77,4 +77,26 @@ describe("buildLabelLayout queue position", () => {
         MIN_GAP_MM,
       );
   });
+
+  it.each([
+    ["batch", base],
+    ["batch without a queue", { ...base, queue_position: 0 }],
+    ["single", { customer_name: "A", order_number: "1" }],
+  ])("keeps the order number clear on a short %s label", (_name, payload) => {
+    for (let heightMm = 20; heightMm <= 30; heightMm += 0.5) {
+      const rows = buildLabelLayout(
+        { queue_position: 9, ...payload },
+        { widthMm: 40, heightMm },
+      )
+        .elements.flatMap((e) =>
+          e.kind === "text" && e.block !== "index"
+            ? [{ top: e.yMm, bottom: e.yMm + HEIGHT_MM[e.size] }]
+            : [],
+        )
+        .sort((a, b) => a.top - b.top);
+      for (let i = 1; i < rows.length; i++)
+        expect(rows[i].top).toBeGreaterThanOrEqual(rows[i - 1].bottom);
+      expect(rows.at(-1)!.bottom).toBeLessThanOrEqual(heightMm);
+    }
+  });
 });

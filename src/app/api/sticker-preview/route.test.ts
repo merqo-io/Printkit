@@ -17,7 +17,7 @@ vi.mock("@/lib/rate-limit", () => ({
   RATE_WINDOW_SECONDS: 60,
 }));
 import { POST } from "./route";
-import { defaultStickerTemplate } from "@/lib/sticker-template";
+import { portraitStickerTemplate } from "@/test/fixtures/portrait-sticker-template";
 
 beforeEach(() => {
   mocks.limit.mockReset().mockResolvedValue(true);
@@ -98,7 +98,7 @@ describe("sticker preview", () => {
     await POST(
       new Request("http://localhost", {
         method: "POST",
-        body: JSON.stringify(defaultStickerTemplate),
+        body: JSON.stringify(portraitStickerTemplate),
       }),
     );
     const [printed, , , options] = mocks.render.mock.lastCall!;

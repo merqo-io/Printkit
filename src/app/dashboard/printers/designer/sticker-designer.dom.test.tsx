@@ -692,7 +692,7 @@ describe("sticker designer prototype", () => {
       ).toBeInTheDocument();
     });
     it("removes the selected canvas element with Delete or Backspace", () => {
-      render(<StickerDesigner />);
+      render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
       const field = screen.getByRole("button", {
         name: "Select Customer name",
       });
@@ -740,7 +740,7 @@ describe("sticker designer prototype", () => {
       ).toBeDisabled();
     });
     it("removes through the panel header button", () => {
-      render(<StickerDesigner />);
+      render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
       fireEvent.click(screen.getByRole("button", { name: "Remove field" }));
       expect(screen.getAllByRole("button", { name: /^Select / })).toHaveLength(
         portraitStickerTemplate.elements.length - 1,

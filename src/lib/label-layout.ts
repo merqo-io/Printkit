@@ -38,6 +38,32 @@ export type LabelLayout = {
  */
 const NOMINAL_HEIGHT_MM = { sm: 3, md: 6, lg: 9, xl: 12 };
 
+const ORDER_SIZES = ["xl", "lg", "md", "sm"] as const;
+
+/**
+ * Nominal places of the order number and name: against the bottom margin, the
+ * order number taking the largest size that clears what is above it. A label
+ * too short for that pushes both down instead of printing over the options.
+ */
+function bottomPositions(
+  heightMm: number,
+  has: { item: boolean; queue: boolean },
+) {
+  const nameSize: "sm" | "md" = has.item ? "sm" : "md";
+  const anchored = heightMm - LABEL_MARGIN_MM - NOMINAL_HEIGHT_MM[nameSize];
+  // The queue row ends 3 mm below the margin and the options line 10 mm.
+  let above = has.queue ? 3.5 : 0;
+  if (has.item) above = 10.5;
+  const top = LABEL_MARGIN_MM + above;
+  const wanted = ORDER_SIZES.slice(has.item ? 1 : 0);
+  const orderSize =
+    wanted.find((size) => top + NOMINAL_HEIGHT_MM[size] <= anchored - 0.5) ??
+    "sm";
+  const orderY = Math.max(top, anchored - NOMINAL_HEIGHT_MM[orderSize] - 0.5);
+  const nameY = Math.max(anchored, orderY + NOMINAL_HEIGHT_MM[orderSize] + 0.5);
+  return { orderSize, orderY, nameSize, nameY };
+}
+
 /**
  * Device-independent label content. Every connector renders this same
  * layout: raster drivers through rasterizeLayout, markup drivers by
@@ -82,12 +108,9 @@ export function buildLabelLayout(
     maxLines: style.maxLines,
   });
 
-  const orderSize = item ? "lg" : "xl";
-  const nameSize = item ? "sm" : "md";
-  const nameY = size.heightMm - LABEL_MARGIN_MM - NOMINAL_HEIGHT_MM[nameSize];
-  const orderY = Math.max(
-    LABEL_MARGIN_MM,
-    nameY - NOMINAL_HEIGHT_MM[orderSize] - 0.5,
+  const { orderSize, orderY, nameSize, nameY } = bottomPositions(
+    size.heightMm,
+    { item: !!item, queue: !!queue },
   );
   const row = { y: LABEL_MARGIN_MM, size: "sm" } as const;
 

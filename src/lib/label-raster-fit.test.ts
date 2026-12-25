@@ -94,13 +94,14 @@ function expectSound(
   let previous = margin;
   const queue = find(blocks, "queue");
   const index = find(blocks, "index");
-  if (queue && index)
+  const sharing = !!queue && !!index && queue.topPx === index.topPx;
+  if (queue && index && sharing)
     expect(
       rowWidth(queue) + rowWidth(index) + mmToPx(1, dpi),
     ).toBeLessThanOrEqual(mmToPx(widthMm - 4, dpi));
   for (const placed of blocks) {
-    // The unit position shares the queue's row.
-    if (!(queue && placed === index))
+    // A unit position on the queue's row starts where the queue does.
+    if (!(sharing && placed === index))
       expect(placed.topPx).toBeGreaterThanOrEqual(previous);
     previous = bottom(placed);
     expect(placed.fontPx).toBeGreaterThanOrEqual(mmToPx(2.5, dpi));
@@ -303,9 +304,8 @@ describe("layoutLabelBlocks", () => {
     (widthMm, heightMm) => {
       const blocks = blocksFor(PAYLOADS["a short order"], widthMm, heightMm);
 
-      // 20 mm is too narrow for the queue beside the unit position.
       expect(blocks.map((placed) => placed.block)).toEqual([
-        ...(widthMm > 20 ? ["queue"] : []),
+        "queue",
         "index",
         "item",
         "options",
@@ -449,17 +449,28 @@ describe("layoutLabelBlocks", () => {
     ).toBeLessThanOrEqual(mmToPx(36, 203));
   });
 
-  it("drops the queue rather than let it meet the unit position", () => {
-    const long = "9".repeat(12);
-    const blocks = blocksFor(
-      batch({ label_index: long, label_total: long }),
-      30,
-      20,
-    );
+  it.each(DPIS)(
+    "gives the queue its own line on a 20 mm width at %i dpi",
+    (dpi) => {
+      const blocks = blocksFor(batch(), 20, 60, dpi);
+      const queue = find(blocks, "queue")!;
+      const index = find(blocks, "index")!;
 
-    expect(find(blocks, "queue")).toBeUndefined();
-    expect(find(blocks, "index")!.lines).toHaveLength(1);
-    expectSound(blocks, 30, 20, 203);
+      expect(queue.lines).toEqual(["Queue #4"]);
+      expect(index.topPx).toBe(bottom(queue));
+      expect(find(blocks, "item")!.topPx).toBe(bottom(index));
+      expectSound(blocks, 20, 60, dpi);
+    },
+  );
+
+  it("drops a queue on its own line only when the height cannot hold it", () => {
+    const tall = blocksFor(batch(), 20, 30);
+    const short = blocksFor(batch(), 20, 16);
+
+    expect(find(tall, "queue")).toBeDefined();
+    expect(find(short, "queue")).toBeUndefined();
+    expect(find(short, "index")!.lines).toEqual(["1/3"]);
+    expectSound(short, 20, 16, 203);
   });
 
   it.each([
