@@ -25,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Waiting for a printer to connect in setup no longer drops this tab's Bluetooth printer when the session has ended or the terms need accepting.
 - Printer setup no longer claims a printer is set up or connected when it is not: an address that was never used says "Not connected yet", a new address waits for its own first check-in, a long wait or a lost connection says what to check, and 4G printer setup no longer waits for a connection it cannot report, shows why Feie failed and does not leave the printer on the booth.
+- The default label (no saved design, or a design that cannot print) no longer clips text: the order number, names, items and options now wrap and shrink to fit the label, small text stays readable, and options are no longer cut at 22 characters when there is room.
 - Tamil, Thai, Arabic, Korean and emoji now print on labels and receipts instead of empty boxes. A character no bundled font has prints as `?`, in the designer preview too.
 - Setup, History, Bluetooth and guide wording now matches the buttons vendors actually have: failed labels say to press Reprint (test prints say to send another test), an unconfirmed label is no longer blamed on the paper, and the printer picker shows only filters that apply to the printers listed.
 - Bluetooth printing from the browser now prints the queue oldest first and no longer stops after 10 labels.

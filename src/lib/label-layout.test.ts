@@ -1,9 +1,5 @@
 import { describe, it, expect } from "vitest";
-import {
-  buildB1CalibrationLabel,
-  buildLabelLayout,
-  MAX_LABEL_CHARS,
-} from "./label-layout";
+import { buildB1CalibrationLabel, buildLabelLayout } from "./label-layout";
 
 const size = { widthMm: 50, heightMm: 30 };
 
@@ -38,39 +34,22 @@ describe("buildLabelLayout", () => {
     expect(name?.kind === "text" && name.size).toBe("md");
   });
 
-  it("truncates an over-long name instead of overflowing the label", () => {
+  it("carries long text whole, for each driver to fit", () => {
+    const long = "a".repeat(60);
     const layout = buildLabelLayout(
-      { customer_name: "a".repeat(40), order_number: "1" },
+      {
+        _printkit_label_batch: "v1",
+        customer_name: long,
+        item_name: long,
+        item_options: `${long}\n${long}`,
+        order_number: "1",
+      },
       size,
     );
-    const name = layout.elements.find(
-      (el) => el.kind === "text" && el.text !== "#1",
+    const texts = layout.elements.map((el) =>
+      el.kind === "text" ? el.text : "",
     );
-    expect(name?.kind === "text" && name.text.length).toBe(MAX_LABEL_CHARS);
-    expect(name?.kind === "text" && name.text.endsWith("…")).toBe(true);
-  });
-
-  it.each([
-    ["an emoji", "😀"],
-    ["a skin-tone emoji", "👍🏽"],
-    ["a flag", "🇸🇬"],
-    ["a Tamil cluster", "நி"],
-  ])("drops %s that does not fit whole before the cut", (_name, cluster) => {
-    const lead = "a".repeat(MAX_LABEL_CHARS - 2);
-    const layout = buildLabelLayout(
-      { customer_name: `${lead}${cluster}tail`, order_number: "1" },
-      size,
-    );
-    expect(layout.elements[1]).toMatchObject({ text: `${lead}…` });
-  });
-
-  it("keeps a grapheme that ends exactly at the cut", () => {
-    const kept = `${"a".repeat(MAX_LABEL_CHARS - 3)}😀`;
-    const layout = buildLabelLayout(
-      { customer_name: `${kept}tail`, order_number: "1" },
-      size,
-    );
-    expect(layout.elements[1]).toMatchObject({ text: `${kept}…` });
+    expect(texts).toEqual(expect.arrayContaining([long, `${long}\n${long}`]));
   });
 
   it("falls back to readable placeholders on a missing payload", () => {
