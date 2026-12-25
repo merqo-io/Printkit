@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { LiveRegion, usePolling } from "@merqo/ui";
 import { AlertDescription, AlertTitle, Button } from "@merqo/ui/primitives";
@@ -9,6 +9,8 @@ import { WarningNotice } from "@/components/warning-notice";
 import type { CatalogEntry } from "@/lib/printer-catalog";
 import { readPrinterState } from "./actions";
 import { TestPrintButton } from "../test-print-button";
+import { useBridge } from "../../bridge/bridge-context";
+import { checkSession } from "../../bridge/bridge-helpers";
 
 export { Step, Steps } from "@/components/steps";
 
@@ -64,6 +66,12 @@ export function WaitingForPrinter({
   const [failedReads, setFailedReads] = useState(0);
   const [slow, setSlow] = useState(false);
   const online = state === "online";
+  const { state: bridge } = useBridge();
+  const bridgeState = useRef(bridge);
+
+  useEffect(() => {
+    bridgeState.current = bridge;
+  }, [bridge]);
 
   useEffect(() => {
     if (!timed) return;
@@ -74,6 +82,14 @@ export function WaitingForPrinter({
   usePolling(
     async () => {
       try {
+        // A signed-out or unaccepted-terms server action redirects, which
+        // unmounts the dashboard layout and drops this tab's Bluetooth printer.
+        if (
+          bridgeState.current === "connected" &&
+          (await checkSession({ gate: true })) !== "ok"
+        ) {
+          throw new Error("session not confirmed");
+        }
         const next = await readPrinterState(locationId);
         setState(next);
         setFailedReads(0);

@@ -2,17 +2,26 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import { WaitingForPrinter } from "./setup-step";
+import {
+  BridgeContext,
+  type BridgeContextValue,
+} from "../../bridge/bridge-context";
 
 const readPrinterStateMock = vi.hoisted(() => vi.fn());
 vi.mock("./actions", () => ({
   readPrinterState: (...args: unknown[]) => readPrinterStateMock(...args),
 }));
 vi.mock("../actions", () => ({ sendTestPrint: vi.fn() }));
+const checkSessionMock = vi.hoisted(() => vi.fn());
+vi.mock("../../bridge/bridge-helpers", () => ({
+  checkSession: (...args: unknown[]) => checkSessionMock(...args),
+}));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   readPrinterStateMock.mockReset();
+  checkSessionMock.mockReset();
 });
 
 afterEach(() => {
@@ -120,5 +129,45 @@ describe("WaitingForPrinter", () => {
     render(<WaitingForPrinter locationId="loc-1" timed={false} />);
     await advance(200_000);
     expect(screen.queryByText("Still not connected")).toBeNull();
+  });
+
+  const connectedTab = (
+    <BridgeContext.Provider
+      value={{ state: "connected", paused: true } as BridgeContextValue}
+    >
+      <WaitingForPrinter locationId="loc-1" />
+    </BridgeContext.Provider>
+  );
+
+  it("reads with a printer connected once the session is confirmed", async () => {
+    checkSessionMock.mockResolvedValue("ok");
+    readPrinterStateMock.mockResolvedValue("online");
+    render(connectedTab);
+    await advance(4100);
+    expect(checkSessionMock).toHaveBeenCalledWith({ gate: true });
+    expect(status()).toHaveTextContent(/^Connected\./);
+  });
+
+  it.each(["signed-out", "unknown"])(
+    "never reads with a printer connected when the session is %s",
+    async (session) => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      checkSessionMock.mockResolvedValue(session);
+      render(connectedTab);
+      await advance(8100);
+      expect(checkSessionMock.mock.calls.length).toBeGreaterThanOrEqual(3);
+      expect(readPrinterStateMock).not.toHaveBeenCalled();
+      expect(status()).toHaveTextContent(
+        "Could not check the printer. Check your internet connection.",
+      );
+    },
+  );
+
+  it("does not probe the session without a connected printer", async () => {
+    readPrinterStateMock.mockResolvedValue("offline");
+    render(<WaitingForPrinter locationId="loc-1" />);
+    await advance(8100);
+    expect(readPrinterStateMock).toHaveBeenCalled();
+    expect(checkSessionMock).not.toHaveBeenCalled();
   });
 });
