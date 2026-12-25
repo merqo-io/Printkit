@@ -6,6 +6,7 @@ import { getVendorSession } from "@/lib/vendor-session";
 import { listActiveLocations } from "@/lib/print-locations";
 import { catalogName, getCatalogEntry } from "@/lib/printer-catalog";
 import { PageContainer, PageHeader } from "@merqo/ui";
+import { LabelsPlanNotice } from "@/components/labels-plan-notice";
 import { PrintersBackLink } from "@/components/printers-back-link";
 import { CloudPollSetup, VendorCloudSetup, BridgeSetup } from "./setup-wizard";
 
@@ -19,9 +20,10 @@ export default async function PrinterSetupPage({
   searchParams: Promise<{ location?: string; model?: string }>;
 }) {
   const { user } = await getVendorSession();
-  const [locations, { location, model }] = await Promise.all([
+  const [locations, { location, model }, planNotice] = await Promise.all([
     listActiveLocations(user.id),
     searchParams,
+    LabelsPlanNotice({ vendorId: user.id }),
   ]);
 
   const booth = locations.find((item) => item.id === location);
@@ -31,12 +33,17 @@ export default async function PrinterSetupPage({
   if (!booth) redirect("/dashboard/printers/new");
   if (!entry || entry.devOnly) notFound();
 
-  let addressMade = false;
+  let cloudState: "none" | "address_made" | "seen" = "none";
+  let lastSeenAt: string | null = null;
   if (entry.connector === "cloud_poll") {
     const printer = await getPrinterByLocation(booth.id);
-    addressMade =
+    if (
       printer?.catalog_id === entry.id &&
-      (await hasDeviceCredential(printer.id));
+      (await hasDeviceCredential(printer.id))
+    ) {
+      lastSeenAt = printer.last_seen_at;
+      cloudState = lastSeenAt ? "seen" : "address_made";
+    }
   }
 
   return (
@@ -49,12 +56,15 @@ export default async function PrinterSetupPage({
         description={`Labels for ${booth.label}, ${entry.defaultLabelMm.width} mm by ${entry.defaultLabelMm.height} mm.`}
       />
 
+      {planNotice && <div className="mb-4">{planNotice}</div>}
+
       <div>
         {entry.connector === "cloud_poll" && (
           <CloudPollSetup
             entry={entry}
             locationId={booth.id}
-            addressMade={addressMade}
+            cloudState={cloudState}
+            lastSeenAt={lastSeenAt}
           />
         )}
         {entry.connector === "vendor_cloud" && (

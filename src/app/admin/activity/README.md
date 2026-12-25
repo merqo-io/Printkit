@@ -6,10 +6,13 @@
 
 ## Contents
 
-- `page.tsx` — calls `requireAdmin()`, then lists who, what, target, when and
-  why in the shared `AuditLogTable`, filtered by action and Singapore date, with
-  separate "nothing yet", "no results" and "could not load" states.
-- `activity-pager.tsx` — the shared `DataTablePager`, keeping the filters in the
-  URL.
-- `loading.tsx` — the loading skeleton.
-- `page.dom.test.tsx` — rows, states, paging and filters.
+- `page.tsx` — calls `requireAdmin()`, then renders the shared
+  `AdminActivityPage`: filters by action (current capabilities and the legacy
+  names in `@/lib/admin/manifest`) and Singapore date, paging, and the empty and
+  "could not load" states.
+- `loading.tsx` — the shared Activity skeleton.
+- `page.dom.test.tsx` — rows, filters, paging and states.
+
+## Parent
+
+[admin](../README.md)

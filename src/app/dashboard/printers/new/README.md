@@ -9,6 +9,7 @@ The printer picker: choose a model for a booth from the catalog.
 - `page.tsx` â€” loads the booth and the catalog (never dev-only entries). With `?location=` it opens that booth or, when the vendor
   has no such active location, no picker at all; without it, the vendor's
   first booth.
+- `page.tsx` shows `LabelsPlanNotice` under the header when the vendor has no paid plan or event pass; the picker stays usable.
 - `page.tsx` renders a `PageHeader` with a way back to Printers, and sets the tab title "Choose a printer".
 - `page.dom.test.tsx` â€” the named booth, the no-parameter default, and that
   an unknown booth never opens another booth's picker.
@@ -18,7 +19,7 @@ The printer picker: choose a model for a booth from the catalog.
   `isRecommended` in the catalog: printers that work with an iPad alone and
   cost nothing more first (cheapest first), 4G printers second, Bluetooth
   last. The recommended card gets a stronger border.
-  The "Works with iPad alone" filter starts off so Bluetooth printers are visible. Above the filters it shows `PRINTER_CHOICE_ADVICE` and a "Read why" link
+  The "Works with iPad alone" filter starts off so Bluetooth printers are visible. A filter is offered only when it can tell the listed printers apart: no filters or sort for a single entry, the iPad chip only when some entries work alone and others do not, and connection chips only for two or more listed types. Above the filters it shows `PRINTER_CHOICE_ADVICE` (`BLUETOOTH_ONLY_ADVICE` when no entry works alone) and a "Read why" link
   to the guide's `#why` section.
   Cards are `Panel`s. Sort stays a native `<select>` on purpose, so iPadOS opens its own touch picker; it is styled to match the shared select. Filter chips grow to 44px on touch screens, and so does the sort select (`pointer-coarse:h-11`). The iPad badge sits in an `inline-flex` group with its `InfoButton`, so the two wrap as one.
 - `printer-picker.tsx` also takes `verifiedOnly`: page.tsx sets it in production so only `hardwareVerified` printers are listed (staging, preview and dev also show untested ones).

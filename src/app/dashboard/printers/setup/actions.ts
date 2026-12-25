@@ -22,6 +22,9 @@ import {
 } from "@/lib/schemas";
 
 const INVALID_INPUT = "Check the details and try again.";
+const FEIE_REFUSED =
+  "Feie did not accept that serial number and key. Check both on the sticker, then try again.";
+const FEIE_NO_ANSWER = "Could not reach Feie. Try again in a moment.";
 
 const refSchema = z.object({
   locationId: uuidSchema,
@@ -53,7 +56,7 @@ async function printerFor(
   locationId: string,
   catalogId: string,
   vendorId: string,
-): Promise<PrinterRow | null> {
+): Promise<{ printer: PrinterRow; created: boolean } | null> {
   const entry = getCatalogEntry(catalogId);
   // The picker hides dev-only models everywhere and untested ones in
   // production; this stops a hand-made catalog id from skipping it.
@@ -65,9 +68,46 @@ async function printerFor(
     return null;
   const existing = await getPrinterByLocation(locationId);
   if (existing) {
-    return existing.catalog_id === catalogId ? existing : null;
+    return existing.catalog_id === catalogId
+      ? { printer: existing, created: false }
+      : null;
   }
-  return createPrinter({ vendorId, locationId, catalogId });
+  const printer = await createPrinter({ vendorId, locationId, catalogId });
+  return printer ? { printer, created: true } : null;
+}
+
+/** Undoes a row made by a setup call that then failed. */
+async function discardPrinter(
+  printerId: string,
+  vendorId: string,
+): Promise<void> {
+  const service = await createServiceClient();
+  const { error } = await service
+    .from("printers")
+    .delete()
+    .eq("id", printerId)
+    .eq("vendor_id", vendorId)
+    // Another tab may have finished setting this row up in the meantime.
+    .is("device_ref", null);
+  if (error) console.error("discardPrinter failed", error.message);
+}
+
+/**
+ * Whether any vendor's printer row carries this serial. A failed lookup counts
+ * as held: unregistering a serial in use would cut off a working printer.
+ */
+async function serialHeld(deviceRef: string): Promise<boolean> {
+  const service = await createServiceClient();
+  const { data, error } = await service
+    .from("printers")
+    .select("id")
+    .eq("device_ref", deviceRef)
+    .limit(1);
+  if (error) {
+    console.error("serialHeld failed", error.message);
+    return true;
+  }
+  return data.length > 0;
 }
 
 /**
@@ -101,12 +141,12 @@ export async function createPrinterUrl(
         "That printer does not use an address. Choose its setup from the Printers page.",
     };
   }
-  const printer = await printerFor(locationId, catalogId, user.id);
+  const printer = (await printerFor(locationId, catalogId, user.id))?.printer;
   if (!printer) {
     return {
       ok: false,
       error:
-        "That booth already has a different printer. Remove it from the Printers page first, using More on its row.",
+        "That booth already has a different printer. Go to Printers and press Change printer.",
     };
   }
 
@@ -123,11 +163,13 @@ export async function createPrinterUrl(
     return { ok: false, error: SETUP_FAILED };
   }
   // A new address is how a replacement printer is connected, so the binding to
-  // the old hardware goes. After the mint: the old token can no longer rebind.
+  // the old hardware goes, and with it the old hardware's last check-in, which
+  // would otherwise read as this address being connected. After the mint: the
+  // old token can no longer rebind.
   const service = await createServiceClient();
   const { error } = await service
     .from("printers")
-    .update({ device_ref: null })
+    .update({ device_ref: null, last_seen_at: null })
     .eq("id", printer.id);
   if (error) {
     console.error("createPrinterUrl: unbind failed", error.message);
@@ -172,14 +214,15 @@ export async function registerBrandCloudPrinter(
     };
   }
 
-  const printer = await printerFor(locationId, catalogId, user.id);
-  if (!printer) {
+  const found = await printerFor(locationId, catalogId, user.id);
+  if (!found) {
     return {
       ok: false,
       error:
-        "That booth already has a different printer. Remove it from the Printers page first, using More on its row.",
+        "That booth already has a different printer. Go to Printers and press Change printer.",
     };
   }
+  const { printer, created } = found;
 
   const registered = await driver.registerPrinter({
     sn,
@@ -187,8 +230,16 @@ export async function registerBrandCloudPrinter(
     name: printer.display_name,
   });
   if (!registered.ok) {
-    console.error("registerBrandCloudPrinter: maker refused", registered.error);
-    return { ok: false, error: SETUP_FAILED };
+    // The maker's reason can quote the line it was sent, KEY included.
+    console.error(
+      "registerBrandCloudPrinter: maker refused",
+      registered.error.replaceAll(key, "[key]"),
+    );
+    if (created) await discardPrinter(printer.id, user.id);
+    return {
+      ok: false,
+      error: registered.rejected ? FEIE_REFUSED : FEIE_NO_ANSWER,
+    };
   }
 
   const service = await createServiceClient();
@@ -199,6 +250,10 @@ export async function registerBrandCloudPrinter(
 
   if (error) {
     console.error("registerBrandCloudPrinter: save failed", error.message);
+    if (!(await serialHeld(registered.deviceRef))) {
+      await driver.unregisterPrinter(registered.deviceRef);
+    }
+    if (created) await discardPrinter(printer.id, user.id);
     return { ok: false, error: SETUP_FAILED };
   }
 
@@ -225,12 +280,13 @@ export async function createBridgePairingCode(
     };
   }
 
-  const printer = await printerFor(locationId, "niimbot-b1", user.id);
+  const printer = (await printerFor(locationId, "niimbot-b1", user.id))
+    ?.printer;
   if (!printer) {
     return {
       ok: false,
       error:
-        "That booth already has a different printer. Remove it from the Printers page first, using More on its row.",
+        "That booth already has a different printer. Go to Printers and press Change printer.",
     };
   }
 

@@ -1,6 +1,12 @@
 import { createCanvas, type SKRSContext2D } from "@napi-rs/canvas";
-import { binarize, fontStack, registerFonts } from "@/lib/label-raster";
+import { binarize } from "@/lib/label-raster";
 import { mmToPx } from "@/lib/mm";
+import {
+  printable,
+  printFont,
+  registerPrintFonts,
+  warnUnprintable,
+} from "@/lib/print-fonts";
 import {
   SIZE_MULTIPLIER,
   columnsFor,
@@ -30,10 +36,10 @@ export function fitFont(
 ): string {
   const { scale, bold } = style;
   let px = BASE_FONT_PX * scale;
-  ctx.font = fontStack(px, bold);
+  ctx.font = printFont(px, bold);
   while (px > MIN_FONT_PX && ctx.measureText(text).width > maxWidth) {
     px -= 1;
-    ctx.font = fontStack(px, bold);
+    ctx.font = printFont(px, bold);
   }
   return ctx.font;
 }
@@ -61,7 +67,7 @@ function blockHeight(block: ReceiptBlock): number {
  * are skipped (no QR encoder is bundled); the Feie markup prints them natively.
  */
 export async function rasterizeReceipt(receipt: Receipt): Promise<Buffer> {
-  registerFonts();
+  registerPrintFonts();
 
   const width = receiptWidthPx(receipt.paperWidthMm);
   const height =
@@ -76,6 +82,7 @@ export async function rasterizeReceipt(receipt: Receipt): Promise<Buffer> {
 
   const cellPx = width / columnsFor(receipt.paperWidthMm, "normal");
   let y = PADDING_PX;
+  const replaced: number[][] = [];
   for (const block of receipt.blocks) {
     const h = blockHeight(block);
     const mid = y + h / 2;
@@ -84,33 +91,37 @@ export async function rasterizeReceipt(receipt: Receipt): Promise<Buffer> {
     } else if (block.kind === "text") {
       const scale = SIZE_MULTIPLIER[block.size];
       const indentPx = block.indent * cellPx * scale;
+      const text = printable(block.text, replaced);
       ctx.font = fitFont(
         ctx,
-        block.text,
+        text,
         { scale, bold: block.bold },
         width - indentPx,
       );
       ctx.textAlign = block.align;
       const anchor = { left: indentPx, center: width / 2, right: width };
-      ctx.fillText(block.text, anchor[block.align], mid);
+      ctx.fillText(text, anchor[block.align], mid);
     } else if (block.kind === "row") {
       const scale = SIZE_MULTIPLIER[block.size];
-      ctx.font = fitFont(ctx, block.right, { scale, bold: block.bold }, width);
-      const rightWidth = ctx.measureText(block.right).width;
+      const right = printable(block.right, replaced);
+      const left = printable(block.left, replaced);
+      ctx.font = fitFont(ctx, right, { scale, bold: block.bold }, width);
+      const rightWidth = ctx.measureText(right).width;
       ctx.textAlign = "right";
-      ctx.fillText(block.right, width, mid);
+      ctx.fillText(right, width, mid);
       ctx.font = fitFont(
         ctx,
-        block.left,
+        left,
         { scale, bold: block.bold },
         width - rightWidth - ROW_GAP_PX,
       );
       ctx.textAlign = "left";
-      ctx.fillText(block.left, 0, mid);
+      ctx.fillText(left, 0, mid);
     }
     y += h;
   }
 
+  warnUnprintable(replaced);
   binarize(ctx, width, height);
   return canvas.toBuffer("image/png");
 }

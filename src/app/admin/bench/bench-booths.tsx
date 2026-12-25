@@ -3,14 +3,16 @@
 import { useId, useState, useTransition, type FormEvent } from "react";
 import { unstable_rethrow } from "next/navigation";
 import {
+  AdminActionDialog,
   AsyncSubmitButton,
-  ConfirmDialog,
   FORM_LABEL_CLASS,
   FormError,
   Timestamp,
 } from "@merqo/ui";
+import type { ActionResult } from "@merqo/ui/kit-api";
 import { Button, Input } from "@merqo/ui/primitives";
-import type { BenchBooth, BenchWriteResult } from "@/lib/admin/bench";
+import type { BenchBooth } from "@/lib/admin/bench";
+import { admin } from "@/lib/admin/manifest";
 import {
   createBoothAction,
   deleteBoothAction,
@@ -33,7 +35,7 @@ function NameForm({
   initial?: string;
   maxLength: number;
   submitLabel: string;
-  save: (name: string) => Promise<BenchWriteResult>;
+  save: (name: string) => Promise<ActionResult>;
   onSaved?: () => void;
   onCancel?: () => void;
   focused?: boolean;
@@ -49,9 +51,9 @@ function NameForm({
     startTransition(async () => {
       const result = await save(name).catch((err: unknown) => {
         unstable_rethrow(err);
-        return { ok: false as const, error: "Could not save. Try again." };
+        return { success: false as const, error: "Could not save. Try again." };
       });
-      if (!result.ok) {
+      if (!result.success) {
         setError(result.error);
         return;
       }
@@ -119,14 +121,15 @@ export function BoothRow({
   const [renaming, setRenaming] = useState<boolean | null>(null);
   const [, startTransition] = useTransition();
 
-  async function remove() {
-    const failed = "Could not delete the booth. Try again.";
-    const result = await deleteBoothAction(booth.id).catch((err: unknown) => {
+  function remove() {
+    return deleteBoothAction(booth.id).catch((err: unknown) => {
       // Next's redirect and 404 errors belong to its boundaries.
       startTransition(() => unstable_rethrow(err));
-      throw new Error(failed);
+      return {
+        success: false as const,
+        error: "Could not delete the booth. Try again.",
+      };
     });
-    if (!result.ok) throw new Error(result.error);
   }
 
   return (
@@ -160,24 +163,18 @@ export function BoothRow({
             >
               Rename
             </Button>
-            <ConfirmDialog
-              trigger={
-                <Button
-                  variant="outline"
-                  className="min-h-11"
-                  aria-label={`Delete ${booth.label}`}
-                >
-                  Delete
-                </Button>
-              }
+            {/* The name is part of the trigger so each row's button is distinct. */}
+            <AdminActionDialog
+              capability={admin.capabilities["printkit.bench_booth.delete"]}
+              triggerLabel={`Delete ${booth.label}`}
+              className="h-auto min-h-11 whitespace-normal wrap-anywhere"
               title={
                 <span className="wrap-anywhere">Delete {booth.label}?</span>
               }
               description="Its test prints are deleted too. This cannot be undone."
               confirmLabel="Delete booth"
               pendingLabel="Deleting…"
-              variant="destructive"
-              onConfirm={remove}
+              onAction={remove}
             />
           </div>
         </div>

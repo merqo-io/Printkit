@@ -1,4 +1,4 @@
-import { writeAudit } from "@/lib/admin/audit";
+import type { ActionResult } from "@merqo/ui/kit-api";
 import { createServiceClient } from "@/lib/supabase/server";
 import { BENCH_SOURCE_KIT } from "@/lib/test-print";
 
@@ -9,12 +9,14 @@ export type BenchBooth = { id: string; label: string; createdAt: string };
 export type BenchListResult =
   { status: "ok"; booths: BenchBooth[] } | { status: "failed" };
 
-export type BenchWriteResult = { ok: true } | { ok: false; error: string };
+export const BOOTH_NOT_FOUND = "Booth not found. Reload the page.";
 
-const NOT_FOUND = "Booth not found. Reload the page.";
-const NOT_LOGGED = "Could not record this in the activity log. Try again.";
+const COULD_NOT = {
+  rename: "Could not rename the booth. Try again.",
+  delete: "Could not delete the booth. Try again.",
+};
 
-const fail = (error: string): BenchWriteResult => ({ ok: false, error });
+const fail = (error: string) => ({ success: false as const, error });
 
 export async function listBenchBooths(
   adminId: string,
@@ -45,19 +47,34 @@ export async function listBenchBooths(
   }
 }
 
-export async function createBenchBooth(
+/**
+ * Read before the audit row is written, so a foreign or missing id leaves none.
+ */
+export async function findBenchBooth(
   adminId: string,
-  label: string,
-): Promise<BenchWriteResult> {
-  const id = crypto.randomUUID();
-  const audited = await writeAudit({
-    adminId,
-    action: "bench_booth_created",
-    targetId: id,
-    detail: { label },
-  });
-  if (!audited) return fail(NOT_LOGGED);
+  id: string,
+  intent: keyof typeof COULD_NOT,
+): Promise<ActionResult<{ label: string }>> {
+  const service = await createServiceClient();
+  const { data, error } = await service
+    .from("print_locations")
+    .select("label")
+    .eq("id", id)
+    .eq("vendor_id", adminId)
+    .eq("source_kit", BENCH_SOURCE_KIT)
+    .maybeSingle();
+  if (error) {
+    console.error("bench booth read failed", error.message);
+    return fail(COULD_NOT[intent]);
+  }
+  return data ? { success: true, label: data.label } : fail(BOOTH_NOT_FOUND);
+}
 
+export async function insertBenchBooth(
+  adminId: string,
+  id: string,
+  label: string,
+): Promise<ActionResult> {
   const service = await createServiceClient();
   const { error } = await service.from("print_locations").insert({
     id,
@@ -71,41 +88,15 @@ export async function createBenchBooth(
     console.error("bench booth create failed", error.message);
     return fail("Could not create the booth. Try again.");
   }
-  return { ok: true };
+  return { success: true };
 }
 
-// Looked up before auditing, so a foreign or missing id leaves no audit row.
-async function findBooth(adminId: string, id: string) {
-  const service = await createServiceClient();
-  const { data, error } = await service
-    .from("print_locations")
-    .select("label")
-    .eq("id", id)
-    .eq("vendor_id", adminId)
-    .eq("source_kit", BENCH_SOURCE_KIT)
-    .maybeSingle();
-  if (error) console.error("bench booth read failed", error.message);
-  return { service, booth: data, error };
-}
-
-export async function renameBenchBooth(
+export async function updateBenchBooth(
   adminId: string,
   id: string,
   label: string,
-): Promise<BenchWriteResult> {
-  const failed = "Could not rename the booth. Try again.";
-  const { service, booth, error: readError } = await findBooth(adminId, id);
-  if (readError) return fail(failed);
-  if (!booth) return fail(NOT_FOUND);
-
-  const audited = await writeAudit({
-    adminId,
-    action: "bench_booth_renamed",
-    targetId: id,
-    detail: { from: booth.label, to: label },
-  });
-  if (!audited) return fail(NOT_LOGGED);
-
+): Promise<ActionResult> {
+  const service = await createServiceClient();
   const { data, error } = await service
     .from("print_locations")
     .update({ label })
@@ -115,28 +106,16 @@ export async function renameBenchBooth(
     .select("id");
   if (error) {
     console.error("bench booth rename failed", error.message);
-    return fail(failed);
+    return fail(COULD_NOT.rename);
   }
-  return data.length ? { ok: true } : fail(NOT_FOUND);
+  return data.length ? { success: true } : fail(BOOTH_NOT_FOUND);
 }
 
-export async function deleteBenchBooth(
+export async function removeBenchBooth(
   adminId: string,
   id: string,
-): Promise<BenchWriteResult> {
-  const failed = "Could not delete the booth. Try again.";
-  const { service, booth, error: readError } = await findBooth(adminId, id);
-  if (readError) return fail(failed);
-  if (!booth) return fail(NOT_FOUND);
-
-  const audited = await writeAudit({
-    adminId,
-    action: "bench_booth_deleted",
-    targetId: id,
-    detail: { label: booth.label },
-  });
-  if (!audited) return fail(NOT_LOGGED);
-
+): Promise<ActionResult> {
+  const service = await createServiceClient();
   // print_jobs.location_id does not cascade; everything else on the booth does.
   const jobs = await service
     .from("print_jobs")
@@ -145,7 +124,7 @@ export async function deleteBenchBooth(
     .eq("vendor_id", adminId);
   if (jobs.error) {
     console.error("bench booth job delete failed", jobs.error.message);
-    return fail(failed);
+    return fail(COULD_NOT.delete);
   }
 
   const { data, error } = await service
@@ -161,5 +140,5 @@ export async function deleteBenchBooth(
       "Deleted the test prints but not the booth. Try deleting it again.",
     );
   }
-  return data.length ? { ok: true } : fail(NOT_FOUND);
+  return data.length ? { success: true } : fail(BOOTH_NOT_FOUND);
 }

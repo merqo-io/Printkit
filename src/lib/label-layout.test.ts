@@ -50,6 +50,29 @@ describe("buildLabelLayout", () => {
     expect(name?.kind === "text" && name.text.endsWith("…")).toBe(true);
   });
 
+  it.each([
+    ["an emoji", "😀"],
+    ["a skin-tone emoji", "👍🏽"],
+    ["a flag", "🇸🇬"],
+    ["a Tamil cluster", "நி"],
+  ])("drops %s that does not fit whole before the cut", (_name, cluster) => {
+    const lead = "a".repeat(MAX_LABEL_CHARS - 2);
+    const layout = buildLabelLayout(
+      { customer_name: `${lead}${cluster}tail`, order_number: "1" },
+      size,
+    );
+    expect(layout.elements[1]).toMatchObject({ text: `${lead}…` });
+  });
+
+  it("keeps a grapheme that ends exactly at the cut", () => {
+    const kept = `${"a".repeat(MAX_LABEL_CHARS - 3)}😀`;
+    const layout = buildLabelLayout(
+      { customer_name: `${kept}tail`, order_number: "1" },
+      size,
+    );
+    expect(layout.elements[1]).toMatchObject({ text: `${kept}…` });
+  });
+
   it("falls back to readable placeholders on a missing payload", () => {
     const layout = buildLabelLayout({}, size);
     const texts = layout.elements.map((el) =>

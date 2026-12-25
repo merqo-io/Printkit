@@ -30,6 +30,31 @@ order-placed.
 - `route.test.ts` — auth rejection, body validation, success, and the
   pass-through error-status case.
 
+- `requeue/route.ts` — `POST /api/v1/print-jobs/requeue`, a kit's "reprint":
+  puts only the failed labels of one order back in the queue. Auth, IP and
+  kit limits as the create route, plus 6 per minute per order
+  (`requeue:<kit>:<source_ref>`). Logic lives in `@/lib/requeue`.
+
+## Requeue failed labels
+
+Body: `{ "vendor_id": uuid, "source_ref": string, "location_ref"?: string }`.
+Response 200: `{ "id", "status": "queued" | "printed", "requeued": n,
+"attempt_at": "YYYY-MM-DDTHH:mm:ss.ffffffZ" }`. `attempt_at` is comparable
+with the one in a later status callback.
+
+| Code | When                                                                    |
+| ---- | ----------------------------------------------------------------------- |
+| 400  | invalid body                                                            |
+| 401  | bad bearer                                                              |
+| 403  | `code: labels_not_entitled`, plan lapsed; nothing is written            |
+| 404  | `code: order_not_found`; another vendor's or kit's order looks the same |
+| 410  | `code: payload_expired`, every failed label was purged after 90 days    |
+| 429  | rate limit                                                              |
+| 503  | entitlement or database lookup failed                                   |
+
+Printed, sent and queued labels are never touched, so nothing failed means
+`requeued: 0`, and a repeated call is safe. No "queued" callback is sent.
+
 ## Connectivity
 
 Calls `createPrintJob` (`@/lib/print-jobs`), which resolves `location_ref`
@@ -76,7 +101,7 @@ Required: `_printkit_receipt` (`"v1"`), `order_number` (1-40 chars) and 1-100 `i
 
 Per-IP before authentication: 300 requests per 60 seconds (`kit-ip:<ip>`, from the Vercel/real-IP/last-forwarded hop; skipped when no IP is resolvable). Per kit after authentication: 600 per 60 seconds (`kit:<slug>`). Over either: 429 with `Retry-After: 60`. A limiter outage fails open so orders still print.
 
-`payload.queue_position` is optional: an integer from 1 to 9999 (open orders ahead plus one). Anything else is a 400. It is printed as "Queue #n" under the ticket number on the default label. A saved sticker design can place it with the Queue position field; a design without that field gets it small in the first free spot in the bottom-right corner (customer name or other text is narrowed if needed, and it is skipped if a logo is in the way), never overlapping other elements. Label payloads over 4 KB are a 400; receipts are exempt. `print-chain.integration.test.ts` drives `src/test/fixtures/qkit-print-job.json` (the exact request qkit sends) through route, job creation, claim, label render, dry-run result and the kit callback against an in-memory Supabase fake; copy the fixture byte-for-byte into qkit's tests.
+`payload.queue_position` is optional: an integer from 1 to 9999 (open orders ahead plus one). Anything else is a 400. It is printed as "Queue #n" under the ticket number on the default label. A saved sticker design can place it with the Queue position field; a design without that field gets it small in the first free spot in the bottom-right corner (customer name or other text is narrowed if needed, and it is skipped if a logo is in the way), never overlapping other elements. Label payloads over 4 KB are a 400; receipts are exempt. `print-chain.integration.test.ts` drives `src/test/fixtures/qkit-print-job.json` (the exact request qkit sends) through route, job creation, claim, label render, dry-run result and the kit callback against an in-memory Supabase fake (the claim and result actions see a signed-in session); copy the fixture byte-for-byte into qkit's tests.
 
 The response never waits for a printer maker: jobs are sent after it, one at a
 time in label order. Repeating a request for a single-label job that already

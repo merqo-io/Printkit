@@ -10,6 +10,11 @@ vi.mock("@/lib/vendor-session", () => ({
   getVendorSession: async () => session,
 }));
 vi.mock("@/lib/print-locations", () => ({ listActiveLocations }));
+const labelAccess = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/vendor-entitlement", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/vendor-entitlement")>()),
+  vendorHasLabelAccess: labelAccess,
+}));
 vi.mock("./printer-picker", () => ({
   PrinterPicker: ({ locationId }: { locationId: string }) => (
     <div data-testid="picker">{locationId}</div>
@@ -29,10 +34,44 @@ function page(location?: string) {
 
 beforeEach(() => {
   session.user.email = "vendor@example.com";
+  labelAccess.mockReset().mockResolvedValue(true);
   listActiveLocations.mockReset().mockResolvedValue(LOCATIONS);
 });
 
 describe("NewPrinterPage", () => {
+  it("warns a vendor without label access and keeps the picker", async () => {
+    labelAccess.mockResolvedValue(false);
+    render(await page());
+
+    expect(labelAccess).toHaveBeenCalledWith("vendor-a");
+    expect(
+      screen.getByText(/needs a paid plan or an active event pass/),
+    ).toBeVisible();
+    expect(screen.getByTestId("picker")).toBeInTheDocument();
+  });
+
+  it("warns in the empty state too", async () => {
+    labelAccess.mockResolvedValue(false);
+    listActiveLocations.mockResolvedValue([]);
+    render(await page());
+
+    expect(
+      screen.getByText(/needs a paid plan or an active event pass/),
+    ).toBeVisible();
+  });
+
+  it.each([true, null])(
+    "shows no plan notice when access is %s",
+    async (value) => {
+      labelAccess.mockResolvedValue(value);
+      render(await page());
+
+      expect(
+        screen.queryByText(/needs a paid plan or an active event pass/),
+      ).not.toBeInTheDocument();
+    },
+  );
+
   it("opens the picker for the booth the link names", async () => {
     render(await page("loc-b"));
 

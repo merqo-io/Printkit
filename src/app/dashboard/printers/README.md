@@ -12,6 +12,7 @@ is online or it is not.
 
 ## Contents
 
+- `page.tsx` also shows `LabelsPlanNotice` under the header when the vendor has no paid plan or event pass; it warns only, above the booth list or the empty state.
 - `page.tsx` — one row per booth: the printer, whether it is online (from
   the shared `last_seen_at` signal), loaded through one vendor-scoped printer summary query, what kind it is in plain words, and the
   one action that makes sense next. A booth with no printer offers only
@@ -101,6 +102,6 @@ The list page column is `PageContainer` width `full`: uncapped, filling the layo
 
 Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.
 
-Design label is hidden for `vendor_cloud` (receipt) printers. The offline hint comes from the shared `PrinterOfflineHint` in `src/components`, which Overview also uses. `PrinterActions` no longer takes a `boothRef`. Its link has a phone-sized tap area.
+Design label is hidden for `vendor_cloud` (receipt) printers. The offline hint comes from the shared `PrinterOfflineHint` in `src/components`, which Overview also uses (the Bluetooth line covers a Chrome device and a Raspberry Pi). `PrinterActions` no longer takes a `boothRef`. Its link has a phone-sized tap area.
 
 The page and its `loading.tsx` wrap in `PageContainer` at width `full` from `@merqo/ui`; do not add a `max-w-*` class here (`../../page-width.test.ts` guards it).

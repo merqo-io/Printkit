@@ -49,8 +49,9 @@ everything else sits flat here.
   `GET /api/merqo/legal-status` call, cached in the new `legal_check_state`
   table (migration `0007`) for 5 minutes to keep the call off every gated
   render. Fails closed (returns `false`/redirects to `/legal/accept`) on a
-  missing secret, an unreachable merqo, a non-2xx response, or a malformed
-  body. A failed cache write is logged and ignored, so it never gates a
+  missing secret. When merqo gives no answer (unreachable, non-2xx or a
+  malformed body), a current acceptance cached under 24 hours ago still lets
+  the vendor in; otherwise it fails closed. A failed cache write is logged and ignored, so it never gates a
   vendor whose acceptance was just confirmed current.
   `requireCurrentLegalAcceptance` is a no-op when `email` is falsy (the
   caller already handled the no-session case) and redirects a stale vendor to
@@ -112,6 +113,11 @@ everything else sits flat here.
   never throwing.
 - `print-history.ts` — `listPrintHistoryPage`: 50 jobs per page behind a validated `created_at`/`id` cursor; throws on query errors and on a repeated cursor (compared as strings, so microsecond-apart batch labels page correctly). `isHistoryCursor` lets the history page drop a malformed cursor instead of throwing.
 - `waiting-jobs.ts` / `waiting-jobs.test.ts` — `countWaitingJobs(supabase, vendorId, offlineLocationIds)`: queued routed jobs at booths whose printer is not online, read with the vendor session client.
+- `requeue.ts` — `requeueOrder`, behind `POST /api/v1/print-jobs/requeue`:
+  finds a kit's order (batch, single label or receipt pair), gives unrouted
+  jobs a booth and requeues only the failed ones. `requeueFailedJobs(vendorId,
+jobIds)` is its single-statement write, which reads each batch's status once
+  and never re-sends a "failed" callback; the caller leaves out purged jobs.
 - `print-jobs-list.ts` — `listPrintJobs(supabase, vendorId)`: the vendor's
   own job history, newest first, narrowed to the `PrintJob` type (`status`/
   `job_type` as real literal unions instead of the generated `string`),
@@ -133,7 +139,7 @@ everything else sits flat here.
   that no device draws its own label. Each download attempt is limited to 15 s, and network errors, timeouts and 5xx are retried twice; `LabelError` says whether the download or the drawing failed. It downloads the PNG the server
   rendered and decodes it into the canvas `niimbluelib` encodes, so a
   Bluetooth printer produces the same label as every other connector.
-- `printer-info-copy.ts` — `INFO_COPY` (includes `tests_offline`, the offline test-panel reason)/`BLUETOOTH_WARNING`/`PRINTER_CHOICE_ADVICE`: the
+- `printer-info-copy.ts` — `INFO_COPY` (includes `tests_offline`, the offline test-panel reason)/`BLUETOOTH_WARNING`/`PRINTER_CHOICE_ADVICE`/`BLUETOOTH_ONLY_ADVICE` (the picker's advice when no listed printer works alone): the
   plain-language explanation behind every badge, icon and filter a vendor
   meets while choosing a printer. One module because the same fact has to
   appear on the picker, in a setup wizard and in the Bluetooth guide, and a
@@ -204,6 +210,10 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   vendor's terms/privacy acceptance is stale). This is PrintKit's single
   vendor-gate entry point (`dashboard/layout.tsx` calls it), so the legal
   check lives here once rather than duplicated per call site.
+  `getSignedInSession()` is the sign-in-only check for the bridge's server
+  actions: it returns `ok`, `signed-out` or `unavailable`, never redirects and
+  skips the terms gate. `isAuthUnavailable(error)` is shared with
+  `api/bridge/session`.
 - `merqo-rpc.ts` — shared `.schema("merqo").rpc(...)` caller for every cross-kit `merqo.*` RPC below.
 - `merqo-vendor-profile.ts` — `getOrCreateVendorProfile`/`upsertVendorProfile`, the shared vendor display-name source used by `dashboard-nav.tsx`.
 - `merqo-vendor-feedback.ts` — `submitVendorFeedback`, backs `AccountMenu`'s required `onFeedbackSubmit`.
@@ -242,14 +252,20 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   height is whatever the blocks add up to.
 - `receipt-raster.ts` — `rasterizeReceipt(receipt)`: monochrome PNG at 203 dpi
   as tall as its content, 48 mm wide for 58 mm paper and 72 mm for 80 mm.
-  Reuses the fonts and thresholding of `label-raster.ts`, so CJK renders; QR
+  Uses the fonts of `print-fonts.ts` and the thresholding of `label-raster.ts`; QR
   blocks are not drawn (no encoder bundled).
 - `label-raster.ts` — `rasterizeLayout(layout, dpi)`/`mmToPx(mm, dpi)`:
   draws a layout to a monochrome PNG with `@napi-rs/canvas`, thresholding
   every pixel to pure black or white because a thermal head has no grey.
-  Registers the bundled fonts in `src/assets/fonts/` explicitly (Vercel has
-  no usable system fonts), listing the CJK face after the Latin one so a
-  Chinese customer name still prints.
+  Text goes through `print-fonts.ts`.
+- `print-fonts.ts` — the one font setup for labels, sticker designs and
+  receipts. Registers the bundled fonts in `src/assets/fonts/` explicitly
+  (Vercel has no usable system fonts) and builds the fallback stack
+  (`printFont`), so Chinese, Tamil, Thai, Arabic, Korean and emoji print.
+  `printable(text)` replaces characters none of them has with `?` instead of
+  an empty box; `warnUnprintable` logs their code points, never the text.
+- `text-fit.ts` — wraps, shrinks and truncates text into a box
+  (`fitText`, `wrapText`, `ellipsize`) without cutting a grapheme in half.
 - `connectors/` — the driver layer: `types.ts` holds the three driver
   interfaces (one per connector), `registry.ts` maps a driver id to its
   metadata. See its own README.

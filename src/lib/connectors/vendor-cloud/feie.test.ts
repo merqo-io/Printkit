@@ -91,6 +91,7 @@ describe("feie: registerPrinter", () => {
     expect(result).toEqual({
       ok: false,
       error: "Enter the printer's SN and KEY.",
+      rejected: true,
     });
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -108,6 +109,7 @@ describe("feie: registerPrinter", () => {
       ok: false,
       error:
         "The printer rejected that KEY. Check the label under the printer.",
+      rejected: true,
     });
   });
 
@@ -131,10 +133,10 @@ describe("feie: registerPrinter", () => {
     });
 
     const result = await feieDriver.registerPrinter({ sn: "SN1", key: "K" });
-    expect(result.ok).toBe(false);
+    expect(result).toMatchObject({ ok: false, rejected: true });
   });
 
-  it("surfaces the maker's own reason for a rejection", async () => {
+  it("does not call a failed request a refusal of the serial or key", async () => {
     feieResponds({ ret: 1002, msg: "printer already bound" });
 
     expect(

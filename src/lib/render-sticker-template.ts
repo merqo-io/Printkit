@@ -1,5 +1,4 @@
-import path from "node:path";
-import { createCanvas, GlobalFonts, type Image } from "@napi-rs/canvas";
+import { createCanvas, type Image } from "@napi-rs/canvas";
 import {
   MIN_FONT_MM,
   stickerTemplateSchema,
@@ -9,29 +8,13 @@ import { fillInk, textInk } from "@/lib/sticker-color";
 import { mmToPx } from "@/lib/mm";
 import { needsBoldFace } from "@/lib/print-legibility";
 import { drawLogoBitmap } from "@/lib/sticker-logo-bitmap";
-
-const NORMAL = "StickerTemplateNormal";
-const BOLD = "StickerTemplateBold";
-const CJK = "StickerTemplateCJK";
-
-const MIN_FONT_RATIO = 0.6;
-let ready = false;
-
-function ensureFonts() {
-  if (ready) return;
-  const dir = path.join(process.cwd(), "src/assets/fonts");
-  if (
-    !GlobalFonts.registerFromPath(
-      path.join(dir, "NotoSans-Regular.ttf"),
-      NORMAL,
-    ) ||
-    !GlobalFonts.registerFromPath(path.join(dir, "NotoSans-Bold.ttf"), BOLD) ||
-    !GlobalFonts.registerFromPath(path.join(dir, "NotoSansSC-Regular.otf"), CJK)
-  ) {
-    throw new Error("Sticker fonts could not be loaded");
-  }
-  ready = true;
-}
+import {
+  printable,
+  printFont,
+  registerPrintFonts,
+  warnUnprintable,
+} from "@/lib/print-fonts";
+import { fitText, wrapText, type Fitted } from "@/lib/text-fit";
 
 export type StickerValues = Partial<
   Record<
@@ -53,137 +36,6 @@ export type StickerRenderResult =
       error: "invalid_template" | "text_overflow";
       elementId?: string;
     };
-
-function splitLongWord(
-  word: string,
-  maxWidth: number,
-  measure: (text: string) => number,
-): string[] | null {
-  const parts: string[] = [];
-  let part = "";
-  const graphemes = new Intl.Segmenter(undefined, {
-    granularity: "grapheme",
-  }).segment(word);
-  for (const { segment } of graphemes) {
-    if (measure(segment) > maxWidth) return null;
-    if (part && measure(part + segment) > maxWidth) {
-      parts.push(part);
-      part = segment;
-    } else part += segment;
-  }
-  if (part) parts.push(part);
-  return parts;
-}
-
-function wrapParagraph(
-  paragraph: string,
-  maxWidth: number,
-  measure: (text: string) => number,
-): string[] | null {
-  const lines: string[] = [];
-  let line = "";
-  for (const word of paragraph.trim().split(/\s+/).filter(Boolean)) {
-    if (measure(word) > maxWidth) {
-      if (line) lines.push(line);
-      const parts = splitLongWord(word, maxWidth, measure);
-      if (!parts) return null;
-      lines.push(...parts.slice(0, -1));
-      line = parts.at(-1) ?? "";
-      continue;
-    }
-    const candidate = line ? `${line} ${word}` : word;
-    if (measure(candidate) <= maxWidth) line = candidate;
-    else {
-      lines.push(line);
-      line = word;
-    }
-  }
-  lines.push(line);
-  return lines;
-}
-
-function wrapText(
-  text: string,
-  maxWidth: number,
-  measure: (text: string) => number,
-): string[] | null {
-  const lines: string[] = [];
-  for (const paragraph of text.split(/\r?\n/)) {
-    const wrapped = wrapParagraph(paragraph, maxWidth, measure);
-    if (!wrapped) return null;
-    lines.push(...wrapped);
-  }
-  return lines;
-}
-
-// Drops whole graphemes so an emoji or combined character is never cut in half.
-function ellipsize(
-  text: string,
-  maxWidth: number,
-  measure: (text: string) => number,
-): string {
-  const graphemes = [
-    ...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text),
-  ].map((part) => part.segment);
-  while (graphemes.length && measure(`${graphemes.join("")}…`) > maxWidth)
-    graphemes.pop();
-  const kept = graphemes.join("").trimEnd();
-  return measure(`${kept}…`) <= maxWidth ? `${kept}…` : "";
-}
-
-const CJK_CHAR =
-  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
-
-// CJK lines were split without whitespace, so rejoining them must not add one.
-export function joinLines(last: string, rest: string): string {
-  const unspaced =
-    CJK_CHAR.test(last.slice(-1)) || CJK_CHAR.test(rest.slice(0, 1));
-  return unspaced ? `${last}${rest}` : `${last} ${rest}`;
-}
-
-type Measure = (text: string) => number;
-type Fitted = { fontSize: number; lineHeight: number; lines: string[] };
-
-// Wrap at the design size, shrink to a floor, then truncate the last line.
-// Returns null only when not even one line fits the box height.
-function fitText(
-  text: string,
-  box: { width: number; height: number },
-  sizes: { design: number; min: number },
-  tools: { setSize: (size: number) => void; measure: Measure },
-): Fitted | null {
-  const { width: maxWidth, height: maxHeight } = box;
-  const { design: designSize, min: minSizePx } = sizes;
-  const { setSize, measure } = tools;
-  const floor = Math.min(
-    designSize,
-    Math.max(minSizePx, Math.floor(designSize * MIN_FONT_RATIO)),
-  );
-  for (let size = designSize; size >= floor; size--) {
-    setSize(size);
-    const lineHeight = Math.ceil(size * 1.25);
-    const lines = wrapText(text, maxWidth, measure);
-    if (lines && lines.length * lineHeight <= maxHeight)
-      return { fontSize: size, lineHeight, lines };
-  }
-  setSize(floor);
-  const lineHeight = Math.ceil(floor * 1.25);
-  const maxLines = Math.floor(maxHeight / lineHeight);
-  if (maxLines < 1) return null;
-  const wrapped = wrapText(text, maxWidth, measure);
-  // A single glyph wider than the box cannot be wrapped; truncate the raw text.
-  const source = wrapped ?? [text.replace(/\s+/g, " ").trim()];
-  const kept = source.slice(0, maxLines);
-  if (!kept.length) return { fontSize: floor, lineHeight, lines: [] };
-  const rest = source.slice(maxLines).join(" ");
-  const last = kept[kept.length - 1];
-  kept[kept.length - 1] = ellipsize(
-    rest ? joinLines(last, rest) : last,
-    maxWidth,
-    measure,
-  );
-  return { fontSize: floor, lineHeight, lines: kept };
-}
 
 export type RenderOptions = {
   /** Decoded logos by storage path; an element whose logo is absent is skipped. */
@@ -239,7 +91,7 @@ export function renderStickerTemplate(
   if (!parsed.success || !Number.isFinite(dpi) || dpi < 72 || dpi > 600)
     return { ok: false, error: "invalid_template" };
   const template: StickerTemplate = parsed.data;
-  ensureFonts();
+  registerPrintFonts();
   const { width, height, placement } = placeDesign(
     template,
     options.fitTo,
@@ -251,12 +103,15 @@ export function renderStickerTemplate(
   ctx.fillRect(0, 0, width, height);
   ctx.fillStyle = "black";
   ctx.textBaseline = "top";
+  const replaced: number[][] = [];
   const issue = drawElements(ctx, template, values, {
+    replaced,
     dpi,
     overflow,
     placement,
     logos: options.logos,
   });
+  warnUnprintable(replaced);
   if (issue) return issue;
   const pixels = ctx.getImageData(0, 0, width, height);
   for (let i = 0; i < pixels.data.length; i += 4) {
@@ -297,7 +152,7 @@ function layoutField(
       const bold =
         element.bold ||
         (autoBold && needsBoldFace({ bold: false, designPx: size, scale }));
-      ctx.font = `${size}px "${bold ? BOLD : NORMAL}", "${CJK}"`;
+      ctx.font = printFont(size, bold);
     };
     if (mode === "fit")
       return fitText(
@@ -425,6 +280,8 @@ function drawElements(
     overflow: OverflowMode;
     placement: Placement;
     logos?: ReadonlyMap<string, Image>;
+    /** Collects the code points of characters that were printed as "?". */
+    replaced: number[][];
   },
 ): Exclude<StickerRenderResult, { ok: true }> | null {
   const { dpi, overflow, placement, logos } = opts;
@@ -438,7 +295,7 @@ function drawElements(
     }
     // The fill block is part of the design, so it is drawn even when the text is empty or does not fit.
     drawFill(ctx, element, { dpi, placement });
-    const text = elementText(element, values);
+    const text = printable(elementText(element, values), opts.replaced);
     const fitted = layoutField(ctx, element, text, { dpi, overflow, scale });
     if (!fitted) {
       if (overflow === "fit") continue;
