@@ -26,8 +26,26 @@ The setup wizard for the chosen printer, one flow per kind of printer.
   Feie setup shows neither.
 - `page.tsx` shows `LabelsPlanNotice` under the header when the vendor has no paid plan or event pass; setup stays usable.
 - A `devOnly` catalog entry has no setup page (`page.tsx` returns 404).
-- `actions.ts` refusals for a booth that already has a different printer now
-  point to Change printer on the Printers page.
+- **Replacing a printer.** When the booth's printer is another model,
+  `page.tsx` passes `replacing` and the committing button asks first
+  (`replace-confirm.tsx`). The actions take the confirmed printer's id as
+  `replacePrinterId`; without it they refuse, and if the booth's printer is no
+  longer that id they delete nothing. Every check runs before the delete, a
+  Feie printer is registered with the maker before the old row goes, and the
+  old serial is freed only after the delete. `removed: true` on a failure means
+  the old printer is gone, so the retry asks nothing. While a replacement is
+  unconfirmed the connection wait is hidden, as it would report the old
+  printer.
+  When two requests replace at once, the one that deletes no row is told the
+  printer changed and saves nothing, and leaves its Feie claim in place
+  because the other request may be saving that serial. A replacement frees the
+  old serial only when no other row holds it.
+- Adding another unit of the same Feie model frees the old serial after the
+  new one is saved, unless a printer row still holds it.
+- Cancelling a replace dialog returns focus to the button that opened it.
+- A replacement by Bluetooth connects on this page (`BridgeConnect` with
+  `replacing`), because the link to the Bluetooth page cannot carry the
+  confirmation. The row is replaced only once a device is connected.
 - `cloud-poll-setup.tsx`, `vendor-cloud-setup.tsx`, `bridge-setup.tsx` — cloud printer (copy its private address), 4G
   printer (SN and KEY), Bluetooth (a Chrome helper device: an Android
   phone, a Windows laptop or a Mac, never an iPad, or a Raspberry Pi

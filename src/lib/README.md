@@ -288,6 +288,11 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
 - `connectors/` — the driver layer: `types.ts` holds the three driver
   interfaces (one per connector), `registry.ts` maps a driver id to its
   metadata. See its own README.
+- `replace-printer.ts` — `unpairPrinter` (unregister, delete, `printer_removed`
+  audit; used by removal and every replacement), the vendor-scoped
+  `readBoothPrinter`, `serialHeld` and `catalogAllowed`. Server only and not a "use server"
+  module, so it is not a callable endpoint. `printer-replace-copy.ts` holds the
+  refusal text, apart so client code can import it.
 - `printers.ts` — `getPrinterByLocation`/`getPrinterByTokenHash`/
   `touchPrinterSeen`/`printerState`: reads of the `printers` table plus the
   one health signal every connector shares (`last_seen_at`, online inside

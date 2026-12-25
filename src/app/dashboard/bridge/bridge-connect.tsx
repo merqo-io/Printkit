@@ -8,6 +8,10 @@ import type { BluetoothSupport } from "@/lib/bluetooth-support";
 import { useBridge } from "./bridge-provider";
 import { BridgeNotice } from "./bridge-notice";
 import { BridgeRefusal, useRefusalRecheck } from "./bridge-refusal";
+import {
+  ReplaceConfirm,
+  type Replacing,
+} from "../printers/setup/replace-confirm";
 
 const UNSUPPORTED_COPY: Record<
   Exclude<BluetoothSupport, "supported">,
@@ -60,12 +64,15 @@ export function BridgeConnect({
   label = null,
   size = "default",
   inRow = false,
+  replacing = null,
 }: {
   locationId: string;
   label?: string | null;
   size?: "default" | "sm";
   /** Items join the caller's flex row; the error message takes a full-width line. */
   inRow?: boolean;
+  /** Set while the booth has another printer, which connecting would replace. */
+  replacing?: Replacing | null;
 }) {
   const { support, refusal } = useBridge();
   useRefusalRecheck(locationId);
@@ -81,7 +88,8 @@ export function BridgeConnect({
     }
     return <UnsupportedAlert support={support} />;
   }
-  if (refusal?.locationId === locationId) {
+  // A confirmed replacement is a fresh start, which a past refusal cannot block.
+  if (!replacing && refusal?.locationId === locationId) {
     return (
       <div className={inRow ? "basis-full" : undefined}>
         <BridgeRefusal />
@@ -94,6 +102,7 @@ export function BridgeConnect({
       label={label}
       size={size}
       inRow={inRow}
+      replacing={replacing}
     />
   );
 }
@@ -147,18 +156,79 @@ function ConnectedControl({ size }: { size: "default" | "sm" }) {
   );
 }
 
+/** The button shown while this booth is neither connected nor connecting. */
+function IdleControl({
+  locationId,
+  label,
+  size,
+  replacing,
+  disabled,
+  error,
+}: {
+  locationId: string;
+  label: string | null;
+  size: "default" | "sm";
+  replacing: Replacing | null;
+  /** Another booth holds this tab's connection. */
+  disabled: boolean;
+  error: string | null;
+}) {
+  const { connect } = useBridge();
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      {replacing ? (
+        <>
+          {error && (
+            <div className="basis-full">
+              <FormError message={error} />
+            </div>
+          )}
+          <ReplaceConfirm
+            replacing={replacing}
+            // Not awaited: the Bluetooth chooser opens from this click, and the
+            // control shows the progress once the dialog closes.
+            onConfirm={async () => {
+              void connect(locationId, label, replacing.id);
+            }}
+            trigger={
+              <Button size={size} disabled={disabled}>
+                Connect a Bluetooth printer
+              </Button>
+            }
+          />
+        </>
+      ) : (
+        <Button
+          size={size}
+          disabled={disabled}
+          onClick={() => connect(locationId, label)}
+        >
+          Connect printer
+        </Button>
+      )}
+      {disabled && (
+        <p className="text-muted-foreground text-sm">
+          Another booth is connected on this device. Disconnect it first.
+        </p>
+      )}
+    </div>
+  );
+}
+
 function BoothControl({
   locationId,
   label,
   size,
   inRow,
+  replacing,
 }: {
   locationId: string;
   label: string | null;
   size: "default" | "sm";
   inRow: boolean;
+  replacing: Replacing | null;
 }) {
-  const { state, booth, connect, retry, error } = useBridge();
+  const { state, booth, retry, error } = useBridge();
 
   const mine = booth?.locationId === locationId;
   const otherBusy =
@@ -172,7 +242,8 @@ function BoothControl({
   if (mine && state === "connected") {
     return <ConnectedControl size={size} />;
   }
-  if (mine && (state === "lost" || state === "error")) {
+  // Retrying never replaces, so a failed replacement is asked about again.
+  if (!replacing && mine && (state === "lost" || state === "error")) {
     return (
       <ConnectError
         lost={state === "lost"}
@@ -184,19 +255,13 @@ function BoothControl({
     );
   }
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <Button
-        size={size}
-        disabled={otherBusy}
-        onClick={() => connect(locationId, label)}
-      >
-        Connect printer
-      </Button>
-      {otherBusy && (
-        <p className="text-muted-foreground text-sm">
-          Another booth is connected on this device. Disconnect it first.
-        </p>
-      )}
-    </div>
+    <IdleControl
+      locationId={locationId}
+      label={label}
+      size={size}
+      replacing={replacing}
+      disabled={otherBusy}
+      error={mine ? error : null}
+    />
   );
 }

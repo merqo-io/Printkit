@@ -194,7 +194,7 @@ describe("createPrinterUrl", () => {
     expect(result).toEqual({
       ok: false,
       error:
-        "That booth already has a different printer. Go to Printers and press Change printer.",
+        "That booth already has a different printer. Open Printers and press Change printer.",
     });
   });
 
@@ -242,8 +242,7 @@ describe("registerBrandCloudPrinter", () => {
     const result = await registerBrandCloudPrinter(
       "22222222-2222-4222-8222-222222222222",
       "feie-fp-n20h",
-      "SN1",
-      "KEY1",
+      { sn: "SN1", key: "KEY1" },
     );
 
     expect(registerPrinterMock).toHaveBeenCalledWith({
@@ -259,8 +258,7 @@ describe("registerBrandCloudPrinter", () => {
     registerBrandCloudPrinter(
       "22222222-2222-4222-8222-222222222222",
       "feie-fp-n20h",
-      "SN1",
-      key,
+      { sn: "SN1", key: key },
     );
   const REFUSED =
     "Feie did not accept that serial number and key. Check both on the sticker, then try again.";
@@ -318,8 +316,7 @@ describe("registerBrandCloudPrinter", () => {
     const result = await registerBrandCloudPrinter(
       "22222222-2222-4222-8222-222222222222",
       "star-mc-label2",
-      "SN1",
-      "KEY1",
+      { sn: "SN1", key: "KEY1" },
     );
 
     expect(result).toEqual({
@@ -334,8 +331,7 @@ describe("registerBrandCloudPrinter", () => {
     const result = await registerBrandCloudPrinter(
       "33333333-3333-4333-8333-333333333333",
       "feie-fp-n20h",
-      "SN1",
-      "KEY1",
+      { sn: "SN1", key: "KEY1" },
     );
 
     expect(result.ok).toBe(false);
@@ -348,8 +344,7 @@ describe("registerBrandCloudPrinter", () => {
     const result = await registerBrandCloudPrinter(
       "22222222-2222-4222-8222-222222222222",
       "feie-fp-n20h",
-      "SN1",
-      "KEY1",
+      { sn: "SN1", key: "KEY1" },
     );
 
     expect(result.ok).toBe(false);
@@ -547,8 +542,7 @@ describe("malformed input", () => {
     const result = await registerBrandCloudPrinter(
       "22222222-2222-4222-8222-222222222222",
       "feie-fp-n20h",
-      "x".repeat(65),
-      "key",
+      { sn: "x".repeat(65), key: "key" },
     );
 
     expect(result.ok).toBe(false);

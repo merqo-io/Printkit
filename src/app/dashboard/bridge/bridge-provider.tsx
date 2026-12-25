@@ -65,6 +65,13 @@ async function registerBooth(
   return ensureBridgePrinter(...args);
 }
 
+function pairingOptions(reconnect: boolean, replacePrinterId?: string) {
+  return {
+    createIfMissing: !reconnect,
+    ...(replacePrinterId && { replacePrinterId }),
+  };
+}
+
 // Not awaited by callers: the audit row must not delay connect or disconnect.
 function logIfSignedIn(action: "printer_paired" | "bridge_disconnected"): void {
   void checkSession()
@@ -269,7 +276,12 @@ export function BridgeProvider({
   useJobDelivery(vendorId, connected ? locationId : null, printJob);
 
   const openBooth = useCallback(
-    async (targetId: string, label: string | null, reconnect: boolean) => {
+    async (
+      targetId: string,
+      label: string | null,
+      reconnect: boolean,
+      replacePrinterId?: string,
+    ) => {
       // One booth per tab: another booth must be disconnected first.
       if (connectingRef.current || state === "connected") return;
       connectingRef.current = true;
@@ -302,9 +314,10 @@ export function BridgeProvider({
           setState("lost");
           toast.error("Printer disconnected.");
         });
-        const registration = await registerBooth(targetId, {
-          createIfMissing: !reconnect,
-        });
+        const registration = await registerBooth(
+          targetId,
+          pairingOptions(reconnect, replacePrinterId),
+        );
         if (!isCurrent()) return;
         if (registration === "signed-out") {
           failSignedOut();
@@ -350,8 +363,11 @@ export function BridgeProvider({
   );
 
   const connect = useCallback(
-    (targetId: string, label: string | null = null) =>
-      openBooth(targetId, label, false),
+    (
+      targetId: string,
+      label: string | null = null,
+      replacePrinterId?: string,
+    ) => openBooth(targetId, label, false, replacePrinterId),
     [openBooth],
   );
 
@@ -386,7 +402,11 @@ export function BridgeProvider({
   }, []);
 
   const connectDryRun = useCallback(
-    async (targetId: string, label: string | null = null) => {
+    async (
+      targetId: string,
+      label: string | null = null,
+      replacePrinterId?: string,
+    ) => {
       if (connectingRef.current || state === "connected") return;
       connectingRef.current = true;
       const generation = generationRef.current;
@@ -399,7 +419,10 @@ export function BridgeProvider({
       setProblem(null);
       setState("connecting");
       try {
-        const registration = await registerBooth(targetId);
+        const registration = await registerBooth(
+          targetId,
+          ...(replacePrinterId ? [{ replacePrinterId }] : []),
+        );
         if (!isCurrent()) return;
         if (registration === "signed-out") {
           failSignedOut();

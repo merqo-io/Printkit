@@ -146,3 +146,27 @@ it.each([true, null])(
     ).not.toBeInTheDocument();
   },
 );
+
+it("asks to replace only a printer of another model", async () => {
+  m.printer.mockResolvedValue({
+    id: "p1",
+    catalog_id: "niimbot-b1",
+    connector: "bridge",
+    display_name: "Booth printer",
+  });
+  await open({ location: "loc-1", model: "star-mc-label2" });
+  expect(m.cloudProps.mock.lastCall?.[0]).toMatchObject({
+    replacing: {
+      id: "p1",
+      name: "NIIMBOT B1",
+      connector: "bridge",
+      boothLabel: "Stall",
+    },
+  });
+});
+
+it("asks nothing for the same model", async () => {
+  m.printer.mockResolvedValue({ id: "p1", catalog_id: "star-mc-label2" });
+  await open({ location: "loc-1", model: "star-mc-label2" });
+  expect(m.cloudProps.mock.lastCall?.[0]).toMatchObject({ replacing: null });
+});
