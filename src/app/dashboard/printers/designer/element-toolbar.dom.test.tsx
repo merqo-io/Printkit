@@ -8,15 +8,15 @@ vi.mock("./actions", () => ({
   uploadStickerLogo: vi.fn(),
   removeStickerLogo: vi.fn(),
 }));
-import { defaultStickerTemplate } from "@/lib/sticker-template";
+import { portraitStickerTemplate } from "@/test/fixtures/portrait-sticker-template";
 import { StickerDesigner } from "./sticker-designer";
 
 const logoPath =
   "00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000002/00000000-0000-4000-8000-000000000003.png";
 const withLogo = {
-  ...defaultStickerTemplate,
+  ...portraitStickerTemplate,
   elements: [
-    ...defaultStickerTemplate.elements,
+    ...portraitStickerTemplate.elements,
     {
       id: "20000000-0000-4000-8000-000000000001",
       kind: "logo" as const,
@@ -39,7 +39,7 @@ const fontSize = () => within(toolbar()).getByRole("status");
 
 describe("element mini-toolbar", () => {
   it("shows text controls for a field and follows the selection", () => {
-    render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     expect(screen.getAllByRole("group", { name: /Quick edit/ })).toHaveLength(
       1,
     );
@@ -68,7 +68,7 @@ describe("element mini-toolbar", () => {
   });
 
   it("steps the font size as one Undo entry per click", () => {
-    render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     expect(fontSize()).toHaveTextContent("6.0");
     fireEvent.click(inToolbar("Increase font size"));
     expect(fontSize()).toHaveTextContent("6.1");
@@ -84,7 +84,7 @@ describe("element mini-toolbar", () => {
   });
 
   it("toggles bold in one Undo step", () => {
-    render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     expect(inToolbar("Toggle bold")).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(inToolbar("Toggle bold"));
     expect(inToolbar("Toggle bold")).toHaveAttribute("aria-pressed", "false");
@@ -97,7 +97,7 @@ describe("element mini-toolbar", () => {
   });
 
   it("toggles italic and underline from the toolbar, each one Undo step", () => {
-    render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     for (const name of ["Toggle italic", "Toggle underline"]) {
       expect(inToolbar(name)).toHaveAttribute("aria-pressed", "false");
       fireEvent.click(inToolbar(name));
@@ -108,7 +108,7 @@ describe("element mini-toolbar", () => {
   });
 
   it("changes the text alignment in one Undo step", () => {
-    render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     fireEvent.click(inToolbar("Align text center"));
     expect(inToolbar("Align text center")).toHaveAttribute(
       "aria-pressed",
@@ -126,7 +126,7 @@ describe("element mini-toolbar", () => {
   });
 
   it("deletes the selection and Undo brings it back", () => {
-    render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     fireEvent.click(inToolbar("Delete Order number"));
     expect(
       screen.queryByRole("button", { name: "Select Order number" }),
@@ -138,7 +138,7 @@ describe("element mini-toolbar", () => {
   });
 
   it("blocks Delete when locked, hides edit controls and unlocks", () => {
-    render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     fireEvent.click(screen.getByRole("button", { name: "Lock Order number" }));
     const remove = inToolbar("Delete Order number");
     expect(remove).toHaveAttribute("aria-disabled", "true");
@@ -171,8 +171,8 @@ describe("element mini-toolbar", () => {
     render(
       <StickerDesigner
         initialTemplate={{
-          ...defaultStickerTemplate,
-          elements: [defaultStickerTemplate.elements[0]],
+          ...portraitStickerTemplate,
+          elements: [portraitStickerTemplate.elements[0]],
         }}
       />,
     );
@@ -189,7 +189,7 @@ describe("element mini-toolbar", () => {
 
 describe("compact side panel", () => {
   it("collapses Position & size by default and toggles it", () => {
-    render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     const toggle = screen.getByRole("button", { name: /Position & size/ });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     const left = screen.getByLabelText("Left (mm)");
@@ -202,7 +202,7 @@ describe("compact side panel", () => {
   });
 
   it("aligns on the sticker with one Undo step per action", () => {
-    render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     fireEvent.click(
       screen.getByRole("button", { name: "Center horizontally on sticker" }),
     );
@@ -220,7 +220,7 @@ describe("compact side panel", () => {
   });
 
   it("disables align-on-sticker while locked", () => {
-    render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     fireEvent.click(screen.getByRole("button", { name: "Lock Order number" }));
     expect(
       screen.getByRole("button", { name: "Center horizontally on sticker" }),
@@ -228,7 +228,7 @@ describe("compact side panel", () => {
   });
 
   it("keeps Remove as an icon-only button with a name and tooltip", () => {
-    render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     const remove = screen.getByRole("button", { name: "Remove field" });
     expect(remove).toHaveAttribute("title", "Remove Order number");
     expect(remove.textContent).toBe("");

@@ -258,7 +258,7 @@ describe("qkit label order through the print chain (dry run, no printer)", () =>
       (e) => e.kind === "field" && e.field === "order_number",
     );
     expect(queueSlot).toMatchObject({ fontSizeMm: 2.5 });
-    expect(ticket).toMatchObject({ fontSizeMm: 6 });
+    expect(ticket).toMatchObject({ fontSizeMm: 9.5 });
   });
 
   it("route -> job -> claim -> label -> result -> kit callback", async () => {

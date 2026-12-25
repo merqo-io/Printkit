@@ -144,11 +144,11 @@ describe("toFeieMarkup", () => {
 
     expect(markup).toBe(
       "<SIZE>50,30</SIZE><GAP>2,0</GAP><DIRECTION>1</DIRECTION>" +
-        line(164, 34, 3, "#7") +
-        line(68, 110, 1, `${"n".repeat(21)}…`) +
-        line(68, 144, 1, `${"i".repeat(21)}…`) +
-        line(68, 178, 1, `${"o".repeat(21)}…`) +
-        line(182, 214, 1, "1/2"),
+        line(348, 16, 1, "1/2") +
+        line(16, 44, 1, `${"i".repeat(21)}…`) +
+        line(16, 72, 1, `${"o".repeat(21)}…`) +
+        line(16, 124, 3, "#7") +
+        line(16, 200, 1, `${"n".repeat(21)}…`),
     );
   });
 

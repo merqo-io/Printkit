@@ -8,7 +8,7 @@ vi.mock("./actions", () => ({
   uploadStickerLogo: vi.fn(),
   removeStickerLogo: vi.fn(),
 }));
-import { defaultStickerTemplate } from "@/lib/sticker-template";
+import { portraitStickerTemplate } from "@/test/fixtures/portrait-sticker-template";
 import { StickerDesigner } from "./sticker-designer";
 
 const undo = () => screen.getByRole("button", { name: "Undo" });
@@ -19,7 +19,7 @@ const click = (name: string | RegExp) =>
 
 describe("Editing card text styling", () => {
   it("toggles italic and underline, each one Undo step", () => {
-    render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     for (const name of ["Italic", "Underline"]) {
       expect(press(name)).toBe("false");
       click(name);
@@ -30,7 +30,7 @@ describe("Editing card text styling", () => {
   });
 
   it("picks text colour and fill from the palette, each one Undo step", () => {
-    render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     const bar = (kind: string) =>
       screen.getByTestId(`${kind}-color-bar`).style.backgroundColor;
     expect(bar("text")).toBe("rgb(0, 0, 0)");
@@ -53,7 +53,7 @@ describe("Editing card text styling", () => {
   });
 
   it("clears the fill and darkens light text with it, saying so", () => {
-    render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     click(/^Text colour /);
     click("White");
     click(/^Fill colour /);
@@ -68,7 +68,7 @@ describe("Editing card text styling", () => {
   });
 
   it("offers only dark fill presets and calls light fills out", () => {
-    render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     click(/^Fill colour /);
     const palette = screen.getByRole("group", { name: "Fill colour" });
     for (const name of ["Black", "Red", "Blue"])
@@ -82,7 +82,7 @@ describe("Editing card text styling", () => {
   });
 
   it("takes a custom colour from the native picker live, as one Undo step", () => {
-    render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     click(/^Fill colour /);
     const custom = screen.getByLabelText("Custom fill colour");
     fireEvent.change(custom, { target: { value: "#1a73e8" } });
@@ -103,7 +103,7 @@ describe("Editing card text styling", () => {
   });
 
   it("keeps text colour and fill apart: A-and-bar versus bucket", () => {
-    render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     const text = screen.getByRole("button", { name: /^Text colour / });
     const fill = screen.getByRole("button", { name: /^Fill colour / });
     expect(text.querySelector("svg path")).not.toBeNull();
@@ -111,7 +111,7 @@ describe("Editing card text styling", () => {
   });
 
   it("lays the sticker alignment buttons out as two labelled rows of three", () => {
-    render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     const grid = screen.getByRole("group", { name: "Align on sticker" });
     for (const name of ["Horizontal", "Vertical"]) {
       const row = within(grid).getByRole("group", { name });
@@ -126,7 +126,7 @@ describe("Editing card text styling", () => {
   });
 
   it("allows 1.0 mm text and warns below 1.5 mm", () => {
-    render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     const input = screen.getByRole("spinbutton", { name: "Text size" });
     const hint = "Under 1.5 mm may not print clearly.";
     expect(input).toHaveAttribute("min", "1");
@@ -148,7 +148,7 @@ describe("Editing card text styling", () => {
   });
 
   it("shows the size with one decimal and rounds typed values", () => {
-    render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     const input = screen.getByRole("spinbutton", { name: "Text size" });
     expect(input).toHaveValue(6);
     expect(input).toHaveAttribute("step", "0.1");
@@ -160,7 +160,7 @@ describe("Editing card text styling", () => {
   });
 
   it("keeps the size field wide enough for 30.0 with the mm suffix", () => {
-    render(<StickerDesigner initialTemplate={defaultStickerTemplate} />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     const input = screen.getByRole("spinbutton", { name: "Text size" });
     // jsdom has no layout, so pin the classes that give the content box room (about 39px for "2.3").
     expect(input.closest(".w-24")).not.toBeNull();

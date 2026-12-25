@@ -24,7 +24,7 @@ vi.mock("./actions", () => ({
   uploadStickerLogo: mocks.upload,
   removeStickerLogo: mocks.removeLogo,
 }));
-import { defaultStickerTemplate } from "@/lib/sticker-template";
+import { portraitStickerTemplate } from "@/test/fixtures/portrait-sticker-template";
 import { StickerDesigner } from "./sticker-designer";
 import { BoothSwitcher } from "./booth-switcher";
 
@@ -90,7 +90,7 @@ describe("sticker designer prototype", () => {
   it("never shows a printer-size notice, whatever the printer label is", () => {
     render(
       <StickerDesigner
-        initialTemplate={defaultStickerTemplate}
+        initialTemplate={portraitStickerTemplate}
         printer={{
           model: "FP-N20W",
           connector: "cloud_poll",
@@ -106,7 +106,7 @@ describe("sticker designer prototype", () => {
   it("shrinks below the field extents without an error when a printer is paired", () => {
     render(
       <StickerDesigner
-        initialTemplate={defaultStickerTemplate}
+        initialTemplate={portraitStickerTemplate}
         printer={{
           model: "FP-N20W",
           connector: "cloud_poll",
@@ -131,7 +131,7 @@ describe("sticker designer prototype", () => {
     expect(screen.getByLabelText("Left (mm)")).toHaveValue(4);
   });
   it("moves a focused element with the arrow keys and clamps to the label", () => {
-    render(<StickerDesigner />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     const element = screen.getByRole("button", { name: "Select Order number" });
     expect(element).toHaveAccessibleDescription(/arrow keys/i);
     element.focus();
@@ -222,7 +222,12 @@ describe("sticker designer prototype", () => {
   });
   it("saves an owned booth design and clears the saved status after an edit", async () => {
     save.mockResolvedValueOnce({ ok: true });
-    render(<StickerDesigner locationId="booth" />);
+    render(
+      <StickerDesigner
+        initialTemplate={portraitStickerTemplate}
+        locationId="booth"
+      />,
+    );
     fireEvent.click(screen.getByRole("button", { name: "Save design" }));
     const savedNote = await screen.findByText("Design saved for this booth.");
     expect(savedNote).toBeInTheDocument();
@@ -261,7 +266,7 @@ describe("sticker designer prototype", () => {
     }
   });
   it("places a new field clear of the existing ones", async () => {
-    render(<StickerDesigner />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     // The default layout has no 30 x 6 mm gap, so free the bottom row first.
     fireEvent.click(
       screen.getByRole("button", { name: "Select Customer name" }),
@@ -276,7 +281,7 @@ describe("sticker designer prototype", () => {
       read("Field width (mm)"),
       read("Field height (mm)"),
     ];
-    for (const e of defaultStickerTemplate.elements.slice(0, -1)) {
+    for (const e of portraitStickerTemplate.elements.slice(0, -1)) {
       const apart =
         x >= e.xMm + e.widthMm ||
         e.xMm >= x + w ||
@@ -302,7 +307,7 @@ describe("sticker designer prototype", () => {
         .mockResolvedValue({ ok: true, blob: async () => new Blob(["x"]) }),
     );
     try {
-      render(<StickerDesigner />);
+      render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
       fireEvent.click(
         screen.getByRole("button", { name: "Render print preview" }),
       );
@@ -358,7 +363,13 @@ describe("sticker designer prototype", () => {
     it("saves a changed design first, then sends", async () => {
       save.mockResolvedValueOnce({ ok: true });
       testPrint.mockResolvedValueOnce({ ok: true, offline: true });
-      render(<StickerDesigner locationId="booth" printer={online} />);
+      render(
+        <StickerDesigner
+          initialTemplate={portraitStickerTemplate}
+          locationId="booth"
+          printer={online}
+        />,
+      );
       fireEvent.change(screen.getByLabelText("Left (mm)"), {
         target: { value: "4" },
       });
@@ -370,7 +381,13 @@ describe("sticker designer prototype", () => {
     });
     it("does not send when the save fails", async () => {
       save.mockResolvedValueOnce({ ok: false, error: "Save broke" });
-      render(<StickerDesigner locationId="booth" printer={online} />);
+      render(
+        <StickerDesigner
+          initialTemplate={portraitStickerTemplate}
+          locationId="booth"
+          printer={online}
+        />,
+      );
       fireEvent.change(screen.getByLabelText("Left (mm)"), {
         target: { value: "4" },
       });
@@ -391,7 +408,13 @@ describe("sticker designer prototype", () => {
       });
       save.mockResolvedValueOnce({ ok: true });
       testPrint.mockResolvedValueOnce({ ok: true, offline: false });
-      render(<StickerDesigner locationId="booth" printer={online} />);
+      render(
+        <StickerDesigner
+          initialTemplate={portraitStickerTemplate}
+          locationId="booth"
+          printer={online}
+        />,
+      );
       fireEvent.change(screen.getByLabelText("Left (mm)"), {
         target: { value: "4" },
       });
@@ -408,7 +431,13 @@ describe("sticker designer prototype", () => {
         });
         return { ok: true };
       });
-      render(<StickerDesigner locationId="booth" printer={online} />);
+      render(
+        <StickerDesigner
+          initialTemplate={portraitStickerTemplate}
+          locationId="booth"
+          printer={online}
+        />,
+      );
       editLeft();
       press();
       expect(
@@ -424,7 +453,13 @@ describe("sticker designer prototype", () => {
         error: "A test label was just sent.",
         retryAfterSeconds: 7,
       });
-      render(<StickerDesigner locationId="booth" printer={online} />);
+      render(
+        <StickerDesigner
+          initialTemplate={portraitStickerTemplate}
+          locationId="booth"
+          printer={online}
+        />,
+      );
       press();
       expect(
         await screen.findByText("Printer is busy, try again in 7s."),
@@ -437,7 +472,13 @@ describe("sticker designer prototype", () => {
         offline: false,
         designIgnored: true,
       });
-      render(<StickerDesigner locationId="booth" printer={online} />);
+      render(
+        <StickerDesigner
+          initialTemplate={portraitStickerTemplate}
+          locationId="booth"
+          printer={online}
+        />,
+      );
       press();
       expect(
         await screen.findByText(/Saved design couldn.t be used/),
@@ -446,6 +487,7 @@ describe("sticker designer prototype", () => {
     it("notes that a Feie printer prints the standard label", () => {
       render(
         <StickerDesigner
+          initialTemplate={portraitStickerTemplate}
           locationId="booth"
           printer={{ ...online, connector: "vendor_cloud" }}
         />,
@@ -456,7 +498,13 @@ describe("sticker designer prototype", () => {
     });
     it("shows the cooldown refusal and a thrown failure", async () => {
       testPrint.mockResolvedValueOnce({ ok: false, error: "Wait a minute" });
-      render(<StickerDesigner locationId="booth" printer={online} />);
+      render(
+        <StickerDesigner
+          initialTemplate={portraitStickerTemplate}
+          locationId="booth"
+          printer={online}
+        />,
+      );
       fireEvent.click(screen.getByRole("button", { name: "Print test label" }));
       expect(await screen.findByRole("alert")).toHaveTextContent(
         "Wait a minute",
@@ -470,9 +518,9 @@ describe("sticker designer prototype", () => {
   });
   it("no longer offers Queue position but still renders a saved one", async () => {
     const template = {
-      ...defaultStickerTemplate,
+      ...portraitStickerTemplate,
       elements: [
-        ...defaultStickerTemplate.elements,
+        ...portraitStickerTemplate.elements,
         {
           id: "queue",
           kind: "field" as const,
@@ -524,7 +572,7 @@ describe("sticker designer prototype", () => {
     render(
       <StickerDesigner
         initialTemplate={{
-          ...defaultStickerTemplate,
+          ...portraitStickerTemplate,
           widthMm: 40,
           heightMm: 30,
         }}
@@ -655,7 +703,7 @@ describe("sticker designer prototype", () => {
       const other = screen.getAllByRole("button", { name: /^Select / })[0];
       fireEvent.keyDown(other, { key: "Backspace" });
       expect(screen.getAllByRole("button", { name: /^Select / })).toHaveLength(
-        defaultStickerTemplate.elements.length - 2,
+        portraitStickerTemplate.elements.length - 2,
       );
     });
     it("selects and focuses the adjacent element after Delete", async () => {
@@ -676,7 +724,7 @@ describe("sticker designer prototype", () => {
     });
     it("never removes the last element", () => {
       render(<StickerDesigner />);
-      const count = defaultStickerTemplate.elements.length;
+      const count = portraitStickerTemplate.elements.length;
       for (let index = 0; index < count; index += 1) {
         const [first] = screen.getAllByRole("button", { name: /^Select / });
         fireEvent.keyDown(first, { key: "Delete" });
@@ -695,7 +743,7 @@ describe("sticker designer prototype", () => {
       render(<StickerDesigner />);
       fireEvent.click(screen.getByRole("button", { name: "Remove field" }));
       expect(screen.getAllByRole("button", { name: /^Select / })).toHaveLength(
-        defaultStickerTemplate.elements.length - 1,
+        portraitStickerTemplate.elements.length - 1,
       );
     });
     it("titles the panel with the selected element and follows selection", () => {
@@ -1083,7 +1131,7 @@ describe("sticker designer prototype", () => {
         <StickerDesigner
           locationId="booth"
           initialTemplate={{
-            ...defaultStickerTemplate,
+            ...portraitStickerTemplate,
             elements: [
               {
                 id,

@@ -35,17 +35,41 @@ const TALL_LINE_GAP_EM = 0.1;
 const NON_LATIN = /[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u;
 /** Far more than any label can show; bounds the work one payload can cause. */
 const MAX_BLOCK_GRAPHEMES = 500;
-const SECONDARY_WIDTH_RATIO = 0.09;
 const ORDER_FILL = 0.9;
 const ORDER_SAMPLE = `#${"0".repeat(4)}`;
-const STACK: LabelBlock[] = [
-  "order",
-  "queue",
-  "name",
-  "item",
-  "options",
-  "index",
-];
+/** Space kept between the two groups when a label can spare it. */
+const GROUP_GAP_MM = 0.5;
+/** Least space between the queue and the unit position sharing a row. */
+const ROW_GAP_MM = 1;
+
+const TOP_GROUP: LabelBlock[] = ["queue", "index", "item", "options"];
+const STACK: LabelBlock[] = [...TOP_GROUP, "order", "name"];
+
+/** Starting size as shares of the label's height and width; the smaller wins. */
+type Share = { height: number; width: number };
+// The shares are the dots chosen for 50 x 30 mm (240 dots high) and 40 x 60 mm
+// (320 dots wide) stickers at 203 dpi.
+const share = (on50x30: number, on40x60: number): Share => ({
+  height: on50x30 / 240,
+  width: on40x60 / 320,
+});
+const ROW_SHARE = share(22, 28);
+const ITEM_SHARE = share(32, 42);
+const SMALL_SHARE = share(22, 29);
+const START: Record<LabelBlock, Share> = {
+  queue: ROW_SHARE,
+  index: ROW_SHARE,
+  item: ITEM_SHARE,
+  options: SMALL_SHARE,
+  order: share(46, 76),
+  name: SMALL_SHARE,
+};
+// A label without an item has room for a larger order number and name.
+const START_WITHOUT_ITEM: Record<LabelBlock, Share> = {
+  ...START,
+  order: { height: 0.3, width: 0.3 },
+  name: ITEM_SHARE,
+};
 
 type TextElement = Extract<LabelElement, { kind: "text" }>;
 
@@ -179,16 +203,26 @@ function textTools(ctx: SKRSContext2D, floorPx: number) {
   return { measure, setSize, linesAt, pitchAt, fittedSize };
 }
 
-const stackHeight = (drafts: Draft[], { linesAt, pitchAt }: Metrics) =>
-  drafts.reduce(
-    (sum, draft) => sum + linesAt(draft).length * pitchAt(draft),
+// The unit position sits on the queue's row, so it adds no height of its own.
+function stackHeight(drafts: Draft[], { linesAt, pitchAt }: Metrics): number {
+  const shared = drafts.some((draft) => draft.block === "queue");
+  return drafts.reduce(
+    (sum, draft) =>
+      shared && draft.block === "index"
+        ? sum
+        : sum + linesAt(draft).length * pitchAt(draft),
     0,
   );
+}
 
-/** Shrinks towards the floor, the order number last since staff call it out. */
+/**
+ * Shrinks towards the floor: the small texts first, then the item, and the
+ * order number last since staff call it out.
+ */
 function shrinkToFit(drafts: Draft[], floorPx: number, fits: () => boolean) {
+  const item = drafts.find((draft) => draft.block === "item");
   const order = drafts.find((draft) => draft.block === "order");
-  const others = drafts.filter((draft) => draft !== order);
+  const others = drafts.filter((draft) => draft !== item && draft !== order);
   for (
     let cap = Math.max(floorPx, ...others.map((d) => d.fittedPx)) - 1;
     cap >= floorPx && !fits();
@@ -196,7 +230,9 @@ function shrinkToFit(drafts: Draft[], floorPx: number, fits: () => boolean) {
   ) {
     for (const draft of others) draft.px = Math.min(draft.fittedPx, cap);
   }
-  while (order && order.px > floorPx && !fits()) order.px--;
+  for (const draft of [item, order]) {
+    while (draft && draft.px > floorPx && !fits()) draft.px--;
+  }
 }
 
 /** Gives up the least important content first until the blocks fit. */
@@ -224,12 +260,15 @@ function cutToFit(
     options.maxLines = Math.max(1, lines);
   };
   // Nothing may overlap, so a label too small even without options loses the
-  // item and name too; the order number and index always stay.
+  // item and name too; the order number and index always stay. A queue that
+  // shares its row with the index stays, as dropping it would free no height.
   const cuts = [
     () => {},
     () => oneLine("item"),
     () => oneLine("name"),
-    () => drop("queue"),
+    () => {
+      if (!find("index")) drop("queue");
+    },
     () => drop("options"),
     () => drop("item"),
     () => drop("name"),
@@ -263,27 +302,22 @@ function fitHeight(
   return fits() ? drafts : cutToFit(drafts, availablePx, metrics);
 }
 
-/**
- * Where each marked text of a layout prints, in dots: stacked in reading
- * order, centred vertically, and sized so that nothing leaves the label.
- */
-export function layoutLabelBlocks(
-  layout: LabelLayout,
-  dpi: number,
-  replaced?: number[][],
-): PlacedBlock[] {
-  registerPrintFonts();
-  const width = mmToPx(layout.widthMm, dpi);
-  const height = mmToPx(layout.heightMm, dpi);
-  const margin = mmToPx(LABEL_MARGIN_MM, dpi);
-  const floorPx = mmToPx(MIN_TEXT_MM, dpi);
-  const ctx = createCanvas(1, 1).getContext("2d");
-  const { measure, setSize, linesAt, pitchAt, fittedSize } = textTools(
-    ctx,
-    floorPx,
-  );
-  const metrics = { linesAt, pitchAt };
+type Frame = {
+  dpi: number;
+  width: number;
+  height: number;
+  margin: number;
+  floorPx: number;
+  shares: Record<LabelBlock, Share>;
+};
 
+/** Each marked text of a layout at the largest size that needs no cut. */
+function draftBlocks(
+  layout: LabelLayout,
+  { dpi, width, height, margin, floorPx, shares }: Frame,
+  { measure, setSize, fittedSize }: ReturnType<typeof textTools>,
+  replaced?: number[][],
+): Draft[] {
   const drafts: Draft[] = [];
   for (const element of layout.elements) {
     if (element.kind !== "text" || !element.block) continue;
@@ -310,39 +344,143 @@ export function layoutLabelBlocks(
       px: floorPx,
     };
 
-    let cap = width * SECONDARY_WIDTH_RATIO;
+    const { height: byHeight, width: byWidth } = shares[element.block];
+    let start = Math.min(height * byHeight, width * byWidth);
     if (element.block === "order") {
       setSize(true, 100);
-      cap = (widthPx * ORDER_FILL * 100) / measure(ORDER_SAMPLE);
+      const sample = measure(ORDER_SAMPLE);
+      start = Math.min(start, (widthPx * ORDER_FILL * 100) / sample);
     }
-    const start = Math.round(Math.min(height * SIZE_SCALE[element.size], cap));
-    draft.fittedPx = fittedSize(draft, Math.max(floorPx, start));
+    draft.fittedPx = fittedSize(draft, Math.max(floorPx, Math.round(start)));
     draft.px = draft.fittedPx;
     drafts.push(draft);
   }
+  return drafts;
+}
+
+/**
+ * Keeps the queue and the unit position apart on their shared row: both get
+ * the largest size that fits them side by side, and the queue goes if none
+ * does.
+ */
+function fitRow(
+  drafts: Draft[],
+  row: { widthPx: number; gapPx: number; floorPx: number },
+  {
+    measure,
+    setSize,
+  }: Pick<ReturnType<typeof textTools>, "measure" | "setSize">,
+): Draft[] {
+  const { widthPx, gapPx, floorPx } = row;
+  const queue = drafts.find((draft) => draft.block === "queue");
+  const index = drafts.find((draft) => draft.block === "index");
+  if (!queue || !index) return drafts;
+
+  const widthAt = (draft: Draft, px: number) => {
+    setSize(draft.bold, px);
+    return measure(draft.text);
+  };
+  let px = Math.min(queue.px, index.px);
+  const collides = () =>
+    widthAt(queue, px) + gapPx + widthAt(index, px) > widthPx;
+  while (px > floorPx && collides()) px--;
+  if (collides()) return drafts.filter((draft) => draft !== queue);
+  queue.px = index.px = px;
+  return drafts;
+}
+
+/**
+ * Where each marked text of a layout prints, in dots, in reading order: the
+ * top group hangs from the top margin and the order number group stands on the
+ * bottom one, sized so that nothing leaves the label or overlaps.
+ */
+export function layoutLabelBlocks(
+  layout: LabelLayout,
+  dpi: number,
+  replaced?: number[][],
+): PlacedBlock[] {
+  registerPrintFonts();
+  const width = mmToPx(layout.widthMm, dpi);
+  const height = mmToPx(layout.heightMm, dpi);
+  const margin = mmToPx(LABEL_MARGIN_MM, dpi);
+  const floorPx = mmToPx(MIN_TEXT_MM, dpi);
+  const ctx = createCanvas(1, 1).getContext("2d");
+  const tools = textTools(ctx, floorPx);
+  const { linesAt, pitchAt } = tools;
+  const metrics = { linesAt, pitchAt };
+
+  const hasItem = layout.elements.some(
+    (element) => element.kind === "text" && element.block === "item",
+  );
+  const frame = {
+    dpi,
+    width,
+    height,
+    margin,
+    floorPx,
+    shares: hasItem ? START : START_WITHOUT_ITEM,
+  };
+  const drafts = draftBlocks(layout, frame, tools, replaced);
 
   drafts.sort((a, b) => STACK.indexOf(a.block) - STACK.indexOf(b.block));
-  const available = height - margin * 2;
-  const kept = fitHeight(drafts, available, floorPx, metrics);
-  const stacked = kept.map((draft) => ({ draft, lines: linesAt(draft) }));
-  const total = stackHeight(kept, metrics);
+  const row = {
+    widthPx: width - margin * 2,
+    gapPx: mmToPx(ROW_GAP_MM, dpi),
+    floorPx,
+  };
+  const rowed = fitRow(drafts, row, tools);
+  for (const draft of rowed) draft.fittedPx = draft.px;
 
-  let top = margin + Math.floor((available - total) / 2);
-  return stacked.map(({ draft, lines }) => {
-    const placed: PlacedBlock = {
-      block: draft.block,
-      lines,
-      fontPx: draft.px,
-      bold: boldAt(draft.bold, draft.px),
-      align: draft.align,
-      xPx: draft.xPx,
-      topPx: top,
-      lineHeightPx: pitchAt(draft),
-      widthPx: draft.widthPx,
-    };
-    top += lines.length * placed.lineHeightPx;
+  const isTop = (draft: Draft) => TOP_GROUP.includes(draft.block);
+  const available = height - margin * 2;
+  const gap = mmToPx(GROUP_GAP_MM, dpi);
+  // The gap is given up, rather than any text, on a label too small for both.
+  const smallest = rowed.map((draft) => ({ ...draft, px: floorPx }));
+  const spare =
+    rowed.some(isTop) && stackHeight(smallest, metrics) + gap <= available;
+  const fitted = fitHeight(
+    rowed,
+    spare ? available - gap : available,
+    floorPx,
+    metrics,
+  );
+  // Text turns bold as it shrinks, so the shared row is checked again.
+  const kept = fitRow(fitted, row, tools);
+
+  const place = (draft: Draft, topPx: number): PlacedBlock => ({
+    block: draft.block,
+    lines: linesAt(draft),
+    fontPx: draft.px,
+    bold: boldAt(draft.bold, draft.px),
+    align: draft.align,
+    xPx: draft.xPx,
+    topPx,
+    lineHeightPx: pitchAt(draft),
+    widthPx: draft.widthPx,
+  });
+
+  let top = margin;
+  const upper = kept.filter(isTop).map((draft) => {
+    const placed = place(draft, top);
+    const sharesNext =
+      draft.block === "queue" && kept.some((other) => other.block === "index");
+    if (!sharesNext) top += placed.lines.length * placed.lineHeightPx;
     return placed;
   });
+
+  const lower = kept.filter((draft) => !isTop(draft));
+  const free = height - margin - top - stackHeight(lower, metrics);
+  // With no item there is no upper body to balance, so the order number sits
+  // in the middle of what the row leaves.
+  let next = top + (hasItem ? free : Math.floor(free / 2));
+  return [
+    ...upper,
+    ...lower.map((draft) => {
+      const placed = place(draft, next);
+      next += placed.lines.length * placed.lineHeightPx;
+      return placed;
+    }),
+  ];
 }
 
 /** Forces every pixel to pure black or white in place. */

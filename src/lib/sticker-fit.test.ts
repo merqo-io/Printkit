@@ -24,9 +24,9 @@ describe("fitTemplateToSize", () => {
   it("scales positions by the ratio of the printable areas", () => {
     const fitted = fitTemplateToSize(defaultStickerTemplate, 80, 120);
     const first = fitted.elements[0];
-    expect(first.xMm).toBeCloseTo(2 + (3 - 2) * (76 / 36), 1);
-    expect(first.widthMm).toBeCloseTo(24 * (76 / 36), 1);
-    expect(first.yMm).toBeCloseTo(2 + (3 - 2) * (116 / 56), 1);
+    expect(first.xMm).toBeCloseTo(2, 1);
+    expect(first.widthMm).toBeCloseTo(35 * (76 / 36), 1);
+    expect(first.yMm).toBeCloseTo(2 + (41 - 2) * (116 / 56), 1);
     expect(valid(fitted)).toBe(true);
   });
 
@@ -34,7 +34,7 @@ describe("fitTemplateToSize", () => {
     const fitted = fitTemplateToSize(defaultStickerTemplate, 50, 30);
     const scaled = fitted.elements[0];
     expect(scaled.kind === "field" && scaled.fontSizeMm).toBeCloseTo(
-      6 * Math.min(46 / 36, 26 / 56),
+      9.5 * Math.min(46 / 36, 26 / 56),
       1,
     );
   });

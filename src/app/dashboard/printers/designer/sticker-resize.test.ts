@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultStickerTemplate } from "@/lib/sticker-template";
+import { portraitStickerTemplate } from "@/test/fixtures/portrait-sticker-template";
 import {
   clampEdit,
   clampSize,
@@ -7,7 +7,7 @@ import {
   resizeBox,
 } from "./sticker-move";
 
-const template = defaultStickerTemplate;
+const template = portraitStickerTemplate;
 const box = { xMm: 10, yMm: 10, widthMm: 10, heightMm: 8 };
 const { widthMm: W, heightMm: H, marginMm: m } = template;
 

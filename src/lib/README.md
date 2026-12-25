@@ -254,14 +254,21 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   draws a layout to a monochrome PNG with `@napi-rs/canvas`, thresholding
   every pixel to pure black or white because a thermal head has no grey.
   Text goes through `print-fonts.ts`. `layoutLabelBlocks(layout, dpi)` places
-  the marked blocks of the default label, stacked and centred inside a 2 mm
-  margin: order number, queue, name (2 lines), item (2 lines), options
-  (newlines joined with ", "), index. Text shrinks to fit, down to 2.5 mm
-  (bold under `MIN_REGULAR_PRINT_PX`), the order number last. If the blocks are
-  still too tall it cuts options lines, then item and name to one line, then
-  drops the queue line and then the options; the order number and index always
-  stay. A block whose drawn ink reaches past Latin's (Thai, Tamil) gets taller
-  lines, and each block is capped at 500 graphemes before fitting.
+  the marked blocks of the default label, a left-aligned cup-sticker layout
+  inside a 2 mm margin. The top group hangs from the top margin: the queue with
+  the unit position at the right of the same row, the item (2 lines) and the
+  options (newlines joined with ", "). The bottom group stands on the bottom
+  margin: the order number, then the customer name (2 lines). Without an item
+  the order number and name are larger and centred in the space left. Starting
+  sizes are shares of the label's height and width, so they scale with size and
+  dpi. Text shrinks to fit, down to 2.5 mm (bold under `MIN_REGULAR_PRINT_PX`):
+  small texts first, then the item, the order number last. A 0.5 mm gap between
+  the groups is kept where there is room. If the blocks are still too tall it
+  cuts options lines, then item and name to one line, then the queue (only when
+  it has its own row) and then the options; the order number and unit position
+  always stay. The queue is dropped if it cannot fit beside the unit position.
+  A block whose drawn ink reaches past Latin's (Thai, Tamil) gets taller lines,
+  and each block is capped at 500 graphemes before fitting.
   Unmarked texts (the calibration label) print where the layout puts them.
   Feie markup cuts name, item and options at 22 characters instead.
 - `print-fonts.ts` — the one font setup for labels, sticker designs and
