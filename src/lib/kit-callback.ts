@@ -54,6 +54,23 @@ function orderParts(order: string | { ref: string; variant?: string }) {
   return typeof order === "string" ? { ref: order, variant: undefined } : order;
 }
 
+/**
+ * The attempt_at a kit receives: UTC with six fractional digits. Null for
+ * anything else.
+ */
+export function formatAttemptAt(value: string): string | null {
+  // Supabase returns UTC offsets; preserve microseconds when canonicalizing.
+  const match =
+    /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,6}))?(?:Z|\+00:00)$/.exec(
+      value,
+    );
+  if (!match) return null;
+  const attempt = match[1] + "." + (match[2] ?? "").padEnd(6, "0") + "Z";
+  return z.string().datetime({ precision: 6 }).safeParse(attempt).success
+    ? attempt
+    : null;
+}
+
 export async function notifyKitPrintStatus(
   kitSlug: string,
   order: string | { ref: string; variant: "customer" | "kitchen" },
@@ -64,15 +81,8 @@ export async function notifyKitPrintStatus(
   // A dashboard test label belongs to no order, so there is nobody to tell.
   if (isTestPrint(kitSlug)) return;
   try {
-    // Supabase returns UTC offsets; preserve microseconds when canonicalizing.
-    const match =
-      /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,6}))?(?:Z|\+00:00)$/.exec(
-        attemptAt,
-      );
-    if (!match) return;
-    const attempt = match[1] + "." + (match[2] ?? "").padEnd(6, "0") + "Z";
-    if (!z.string().datetime({ precision: 6 }).safeParse(attempt).success)
-      return;
+    const attempt = formatAttemptAt(attemptAt);
+    if (!attempt) return;
     const supabase = await createServiceClient();
     const { data, error } = await supabase
       .from("kit_api_keys")
