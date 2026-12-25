@@ -8,6 +8,7 @@ vi.mock("./actions", () => ({
   uploadStickerLogo: vi.fn(),
   removeStickerLogo: vi.fn(),
 }));
+import { portraitStickerTemplate } from "@/test/fixtures/portrait-sticker-template";
 import { StickerDesigner } from "./sticker-designer";
 
 const width = () => screen.getByLabelText("Field width (mm)");
@@ -37,12 +38,12 @@ describe("sticker designer resizing", () => {
   });
 
   it("shows eight handles on the selected element only", () => {
-    render(<StickerDesigner />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     expect(document.querySelectorAll("[data-resize-handle]")).toHaveLength(8);
   });
 
   it("draws the selection frame from theme tokens, not literal colours", () => {
-    render(<StickerDesigner />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     const frame = document.querySelector("[data-resize-frame]");
     expect(handle("se")).toHaveClass("border-primary", "bg-card");
     expect(frame?.innerHTML).not.toMatch(/blue-|bg-white/);
@@ -51,7 +52,7 @@ describe("sticker designer resizing", () => {
   });
 
   it("resizes live from a handle as one Undo step without an error", () => {
-    render(<StickerDesigner />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     const startWidth = Number(width().getAttribute("value"));
     const startHeight = Number(height().getAttribute("value"));
     fireEvent.pointerDown(handle("se"), { clientX: 100, clientY: 100 });
@@ -67,7 +68,7 @@ describe("sticker designer resizing", () => {
   });
 
   it("clamps a drag to the printable margins instead of erroring", () => {
-    render(<StickerDesigner />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     fireEvent.pointerDown(handle("se"), { clientX: 0, clientY: 0 });
     fireEvent.pointerMove(handle("se"), { clientX: 9000, clientY: 9000 });
     expect(screen.queryByRole("alert")).toBeNull();
@@ -75,7 +76,7 @@ describe("sticker designer resizing", () => {
   });
 
   it("resizes with Alt+Arrow and Ctrl+Shift+Arrow", () => {
-    render(<StickerDesigner />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     const startWidth = Number(width().getAttribute("value"));
     const element = document.querySelector("[data-element-id]");
     if (!element) throw new Error("no element");
@@ -92,7 +93,7 @@ describe("sticker designer resizing", () => {
 
 describe("number inputs", () => {
   it("does not reject a half-typed value and clamps on commit", () => {
-    render(<StickerDesigner />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     const input = width();
     fireEvent.change(input, { target: { value: "" } });
     fireEvent.change(input, { target: { value: "2" } });
@@ -105,7 +106,7 @@ describe("number inputs", () => {
   });
 
   it("clamps an oversized value to the margins on blur", () => {
-    render(<StickerDesigner />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     fireEvent.change(width(), { target: { value: "999" } });
     fireEvent.blur(width());
     expect(screen.queryByRole("alert")).toBeNull();
@@ -113,7 +114,7 @@ describe("number inputs", () => {
   });
 
   it("falls back to the current value when left empty", () => {
-    render(<StickerDesigner />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     const before = Number(width().getAttribute("value"));
     fireEvent.change(width(), { target: { value: "" } });
     fireEvent.blur(width());

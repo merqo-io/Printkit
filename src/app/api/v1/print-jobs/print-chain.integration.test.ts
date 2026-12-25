@@ -257,8 +257,8 @@ describe("qkit label order through the print chain (dry run, no printer)", () =>
     const ticket = template.elements.find(
       (e) => e.kind === "field" && e.field === "order_number",
     );
-    expect(queueSlot).toMatchObject({ fontSizeMm: 2.5 });
-    expect(ticket).toMatchObject({ fontSizeMm: 6 });
+    expect(queueSlot).toMatchObject({ fontSizeMm: 3.5 });
+    expect(ticket).toMatchObject({ fontSizeMm: 9.5 });
   });
 
   it("route -> job -> claim -> label -> result -> kit callback", async () => {

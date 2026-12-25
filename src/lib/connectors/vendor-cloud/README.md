@@ -25,12 +25,14 @@ stall, which is what suits an outdoor cart.
   `failed`, so a network blip cannot invent a print failure.
 - `feie-markup.ts` — `toFeieMarkup(layout)`. Feie prints text itself, so a
   label is sent as tags rather than a PNG: its `<IMG>` tag only accepts a
-  square image of at most 224 px, far too small for a whole label. Name, item
+  square image of at most 224 px, far too small for a whole label. The standard
+  label arrives from `buildLabelLayout` as a left-aligned cup-sticker layout
+  with the unit position right-aligned on the top row. Name, item
   and options are cut at 22 characters (`FEIE_MAX_LABEL_CHARS`).
   Coordinates are dots at 8 per millimetre; label size stays in
   millimetres. Text uses font `12`, Feie's Simplified Chinese 24x24 font,
   which also covers Latin; a Chinese character counts as two Latin widths
-  when centring. Layout sizes map to Feie magnification 1 to 4, alignment
+  when centring or right-aligning. Layout sizes map to Feie magnification 1 to 4, alignment
   becomes an x offset (Feie has no alignment attribute), markup-breaking
   characters are escaped, and elements are dropped whole rather than
   letting the content exceed Feie's 5000 byte limit.

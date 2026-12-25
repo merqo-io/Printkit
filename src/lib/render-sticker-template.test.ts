@@ -211,7 +211,9 @@ describe("hidden and locked elements", () => {
 describe("order options in a short box", () => {
   const options = (heightMm: number) => ({
     ...defaultStickerTemplate,
-    elements: [{ ...defaultStickerTemplate.elements[3], heightMm }],
+    elements: [
+      { ...defaultStickerTemplate.elements[3], fontSizeMm: 3, heightMm },
+    ],
   });
   const values = { item_options: "O (black)\nHot\nNormal sugar" };
 

@@ -77,6 +77,12 @@ const find = (blocks: PlacedBlock[], block: LabelBlock) =>
 const bottom = (placed: PlacedBlock) =>
   placed.topPx + placed.lines.length * placed.lineHeightPx;
 
+const rowWidth = (placed: PlacedBlock) => {
+  const ctx = createCanvas(1, 1).getContext("2d");
+  ctx.font = printFont(placed.fontPx, placed.bold);
+  return ctx.measureText(placed.lines[0]).width;
+};
+
 function expectSound(
   blocks: PlacedBlock[],
   widthMm: number,
@@ -86,8 +92,17 @@ function expectSound(
   const margin = mmToPx(2, dpi);
   const ctx = createCanvas(1, 1).getContext("2d");
   let previous = margin;
+  const queue = find(blocks, "queue");
+  const index = find(blocks, "index");
+  const sharing = !!queue && !!index && queue.topPx === index.topPx;
+  if (queue && index && sharing)
+    expect(
+      rowWidth(queue) + rowWidth(index) + mmToPx(1, dpi),
+    ).toBeLessThanOrEqual(mmToPx(widthMm - 4, dpi));
   for (const placed of blocks) {
-    expect(placed.topPx).toBeGreaterThanOrEqual(previous);
+    // A unit position on the queue's row starts where the queue does.
+    if (!(sharing && placed === index))
+      expect(placed.topPx).toBeGreaterThanOrEqual(previous);
     previous = bottom(placed);
     expect(placed.fontPx).toBeGreaterThanOrEqual(mmToPx(2.5, dpi));
     if (placed.fontPx < MIN_REGULAR_PRINT_PX) expect(placed.bold).toBe(true);
@@ -125,19 +140,17 @@ function expectCutOrder(blocks: PlacedBlock[]): string[] {
   const options = lines("options");
   const item = lines("item");
   const name = lines("name");
-  const queue = lines("queue");
   if (item === 1) expect(options).toBeLessThanOrEqual(2);
   if (name === 1) expect(item).toBeLessThanOrEqual(1);
-  if (queue === 0) expect(name).toBeLessThanOrEqual(1);
-  if (options === 0) expect(queue).toBe(0);
+  if (options === 0) expect(name).toBeLessThanOrEqual(1);
 
   const shown = {
     "options cut": find(blocks, "options")?.lines.at(-1)?.endsWith("…"),
     "item cut": item === 1 && name === 2,
-    "name cut": name === 1 && queue === 1,
-    "queue dropped": name === 1 && queue === 0 && options > 0,
+    "name cut": name === 1 && options > 0,
     "options dropped": options === 0,
   };
+  expect(lines("queue")).toBe(1);
   return Object.entries(shown)
     .filter(([, on]) => on)
     .map(([cut]) => cut);
@@ -209,7 +222,8 @@ describe("tall scripts", () => {
       expectSound(blocks, widthMm, heightMm, dpi);
 
       let above = 0;
-      for (const placed of blocks) {
+      // The unit position shares the queue's row.
+      for (const placed of blocks.filter((b) => b.block !== "index")) {
         placed.lines.forEach((line, i) => {
           const ink = inkRows(placed, line, i, mmToPx(widthMm, dpi));
           expect(ink.first, line).toBeGreaterThan(above);
@@ -285,35 +299,178 @@ describe("very long text", () => {
 });
 
 describe("layoutLabelBlocks", () => {
-  it("stacks the blocks in reading order, centred on the height", () => {
-    const blocks = blocksFor(PAYLOADS["a short order"], 40, 60);
+  it.each(SIZES)(
+    "lists the blocks in reading order on %i x %i, sharing one left edge",
+    (widthMm, heightMm) => {
+      const blocks = blocksFor(PAYLOADS["a short order"], widthMm, heightMm);
 
-    expect(blocks.map((placed) => placed.block)).toEqual([
-      "order",
-      "queue",
-      "name",
-      "item",
-      "options",
-      "index",
-    ]);
-    const above = blocks[0].topPx;
-    const below = mmToPx(60, 203) - bottom(blocks[blocks.length - 1]);
-    expect(Math.abs(above - below)).toBeLessThanOrEqual(1);
+      expect(blocks.map((placed) => placed.block)).toEqual([
+        "queue",
+        "index",
+        "item",
+        "options",
+        "order",
+        "name",
+      ]);
+      for (const placed of blocks.filter((b) => b.block !== "index")) {
+        expect(placed.align).toBe("left");
+        expect(placed.xPx).toBe(mmToPx(2, 203));
+      }
+    },
+  );
+
+  it("sets the unit position at the right of the queue's row", () => {
+    const blocks = blocksFor(PAYLOADS["a short order"], 50, 30);
+    const queue = find(blocks, "queue")!;
+    const index = find(blocks, "index")!;
+
+    expect(index.align).toBe("right");
+    expect(index.xPx).toBe(mmToPx(48, 203));
+    expect(index.topPx).toBe(queue.topPx);
+    expect(index.fontPx).toBe(queue.fontPx);
+    expect(find(blocks, "item")!.topPx).toBe(bottom(queue));
+  });
+
+  it.each([
+    { widthMm: 50, heightMm: 30, sizes: [22, 22, 32, 22, 46, 22] },
+    { widthMm: 40, heightMm: 60, sizes: [28, 28, 42, 29, 76, 29] },
+  ])(
+    "starts at the chosen sizes on $widthMm x $heightMm",
+    ({ widthMm, heightMm, sizes }) => {
+      const blocks = blocksFor(
+        batch({ item_options: "Less sugar" }),
+        widthMm,
+        heightMm,
+      );
+
+      expect(blocks.map((placed) => placed.fontPx)).toEqual(sizes);
+    },
+  );
+
+  it.each(SIZES)(
+    "hangs the drink from the top and stands the order number on the bottom margin of %i x %i",
+    (widthMm, heightMm) => {
+      for (const payload of Object.values(PAYLOADS)) {
+        const blocks = blocksFor(payload, widthMm, heightMm);
+        expect(blocks[0].topPx).toBe(mmToPx(2, 203));
+        expect(bottom(blocks[blocks.length - 1])).toBe(
+          mmToPx(heightMm, 203) - mmToPx(2, 203),
+        );
+      }
+    },
+  );
+
+  it("keeps a gap between the two groups where there is room", () => {
+    const blocks = blocksFor(batch(), 50, 30);
+
+    expect(
+      find(blocks, "order")!.topPx - bottom(find(blocks, "options")!),
+    ).toBeGreaterThanOrEqual(mmToPx(0.5, 203));
     expect(find(blocks, "options")!.lines).toEqual(["Less sugar, Extra hot"]);
   });
 
-  it("gives a non-batch order only its number, queue and name", () => {
+  it("keeps the unit position on the first row without a queue", () => {
+    const blocks = blocksFor(batch({ queue_position: 0 }), 50, 30);
+
+    expect(blocks[0].block).toBe("index");
+    expect(blocks[0].topPx).toBe(mmToPx(2, 203));
+    expect(find(blocks, "item")!.topPx).toBe(bottom(blocks[0]));
+  });
+
+  it("has no first row without a queue or unit position", () => {
+    const blocks = blocksFor(
+      batch({ queue_position: 0, label_index: "", label_total: "" }),
+      50,
+      30,
+    );
+
+    expect(blocks[0].block).toBe("item");
+    expect(blocks[0].topPx).toBe(mmToPx(2, 203));
+  });
+
+  it("centres a large order number under the queue on a label without an item", () => {
     const blocks = blocksFor(
       { order_number: "0000", customer_name: "Test", queue_position: 2 },
       50,
       30,
     );
+    const [queue, order, name] = blocks;
 
     expect(blocks.map((placed) => placed.lines.join())).toEqual([
-      "#0000",
       "Queue #2",
+      "#0000",
       "Test",
     ]);
+    expect(order.fontPx).toBeGreaterThan(
+      find(blocksFor(batch({ order_number: "0000" }), 50, 30), "order")!.fontPx,
+    );
+    const above = order.topPx - bottom(queue);
+    const below = mmToPx(30, 203) - mmToPx(2, 203) - bottom(name);
+    expect(Math.abs(above - below)).toBeLessThanOrEqual(1);
+  });
+
+  it("centres the order number on a label with nothing above it", () => {
+    const [order, name] = blocksFor(
+      { order_number: "001", customer_name: "Test" },
+      40,
+      60,
+    );
+
+    const above = order.topPx - mmToPx(2, 203);
+    const below = mmToPx(60, 203) - mmToPx(2, 203) - bottom(name);
+    expect(Math.abs(above - below)).toBeLessThanOrEqual(1);
+  });
+
+  it.each(DPIS)(
+    "keeps the options of a short order on 30 x 20 at %i dpi",
+    (dpi) => {
+      const blocks = blocksFor(
+        batch({ item_options: "Less sugar\nHot" }),
+        30,
+        20,
+        dpi,
+      );
+
+      expect(find(blocks, "options")!.lines).toEqual(["Less sugar, Hot"]);
+      expectSound(blocks, 30, 20, dpi);
+    },
+  );
+
+  it("shrinks the queue row before the queue meets the unit position", () => {
+    const wide = { label_index: "12345", label_total: "12345" };
+    const blocks = blocksFor(batch({ ...wide, queue_position: 12345 }), 40, 60);
+    const queue = find(blocks, "queue")!;
+    const index = find(blocks, "index")!;
+
+    expect(queue.fontPx).toBeLessThan(28);
+    expect(index.fontPx).toBe(queue.fontPx);
+    expect(
+      rowWidth(queue) + rowWidth(index) + mmToPx(1, 203),
+    ).toBeLessThanOrEqual(mmToPx(36, 203));
+  });
+
+  it.each(DPIS)(
+    "gives the queue its own line on a 20 mm width at %i dpi",
+    (dpi) => {
+      const blocks = blocksFor(batch(), 20, 60, dpi);
+      const queue = find(blocks, "queue")!;
+      const index = find(blocks, "index")!;
+
+      expect(queue.lines).toEqual(["Queue #4"]);
+      expect(index.topPx).toBe(bottom(queue));
+      expect(find(blocks, "item")!.topPx).toBe(bottom(index));
+      expectSound(blocks, 20, 60, dpi);
+    },
+  );
+
+  it("drops a queue on its own line only when the height cannot hold it", () => {
+    const tall = blocksFor(batch(), 20, 30);
+    const short = blocksFor(batch(), 20, 16);
+
+    expect(find(tall, "queue")).toBeDefined();
+    expect(find(short, "queue")).toBeUndefined();
+    expect(find(short, "index")!.lines).toEqual(["1/3"]);
+    expectSound(short, 20, 16, 203);
   });
 
   it.each([
@@ -382,10 +539,19 @@ describe("layoutLabelBlocks", () => {
         "name cut",
         "options cut",
         "options dropped",
-        "queue dropped",
       ]);
     },
   );
+
+  it("drops the queue for height where there is no unit position", () => {
+    const blocks = blocksFor(
+      { order_number: "001", customer_name: CHINESE, queue_position: 4 },
+      30,
+      12,
+    );
+
+    expect(blocks.map((placed) => placed.block)).toEqual(["order", "name"]);
+  });
 
   it("shortens an order number only once it is at the smallest size", () => {
     const payload = batch({ order_number: "1234567890".repeat(4) });
