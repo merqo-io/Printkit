@@ -112,17 +112,29 @@ export async function enforceIpLimit(
   return allowed ? null : tooManyRequests();
 }
 
-/** Post-auth per-kit check; returns a 429 response when limited. */
-export async function enforceKitLimit(
-  kitSlug: string,
-): Promise<NextResponse | null> {
+async function enforceKitBucket(key: string): Promise<NextResponse | null> {
   const allowed = await rateLimit(
     await createServiceClient(),
-    `kit:${kitSlug}`,
+    key,
     KIT_LIMIT,
     RATE_WINDOW_SECONDS,
   );
   return allowed ? null : tooManyRequests();
+}
+
+/** Post-auth per-kit check; returns a 429 response when limited. */
+export function enforceKitLimit(kitSlug: string): Promise<NextResponse | null> {
+  return enforceKitBucket(`kit:${kitSlug}`);
+}
+
+/**
+ * Like `enforceKitLimit`, for status polls. A separate bucket, so that polling
+ * cannot use up the allowance order creation needs.
+ */
+export function enforceKitStatusLimit(
+  kitSlug: string,
+): Promise<NextResponse | null> {
+  return enforceKitBucket(`kit-status:${kitSlug}`);
 }
 
 /**
