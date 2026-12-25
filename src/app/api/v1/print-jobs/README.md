@@ -28,6 +28,31 @@ order-placed.
 - `route.test.ts` — auth rejection, body validation, success, and the
   pass-through error-status case.
 
+- `requeue/route.ts` — `POST /api/v1/print-jobs/requeue`, a kit's "reprint":
+  puts only the failed labels of one order back in the queue. Auth, IP and
+  kit limits as the create route, plus 6 per minute per order
+  (`requeue:<kit>:<source_ref>`). Logic lives in `@/lib/requeue`.
+
+## Requeue failed labels
+
+Body: `{ "vendor_id": uuid, "source_ref": string, "location_ref"?: string }`.
+Response 200: `{ "id", "status": "queued" | "printed", "requeued": n,
+"attempt_at": "YYYY-MM-DDTHH:mm:ss.ffffffZ" }`. `attempt_at` is comparable
+with the one in a later status callback.
+
+| Code | When                                                                    |
+| ---- | ----------------------------------------------------------------------- |
+| 400  | invalid body                                                            |
+| 401  | bad bearer                                                              |
+| 403  | `code: labels_not_entitled`, plan lapsed; nothing is written            |
+| 404  | `code: order_not_found`; another vendor's or kit's order looks the same |
+| 410  | `code: payload_expired`, every failed label was purged after 90 days    |
+| 429  | rate limit                                                              |
+| 503  | entitlement or database lookup failed                                   |
+
+Printed, sent and queued labels are never touched, so nothing failed means
+`requeued: 0`, and a repeated call is safe. No "queued" callback is sent.
+
 ## Connectivity
 
 Calls `createPrintJob` (`@/lib/print-jobs`), which resolves `location_ref`

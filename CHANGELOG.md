@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - A read-only Vendors section in the staff portal: a list at `/admin/vendors`, most urgent first, with search and a status filter, and a page per vendor with plan, booths, printers, recent jobs and activity. The Activity log can be narrowed to one vendor, and the portal header links to the hub and shows who is signed in.
+- Kits can reprint only the failed labels of an order (`POST /api/v1/print-jobs/requeue`); labels that printed or are still waiting are left alone.
 - Overview, Printers, Choose a printer and Set up a printer now say up front when your account has no paid plan or active event pass, so labels will not print, with a link to upgrade. Printer setup stays open.
 - Festive decorations on the vendor dashboard and the sign-in page during the Chinese New Year, Hari Raya Puasa, National Day, Deepavali and Christmas runs (Singapore dates): a strip under the nav, an ornament beside the wordmark and a pattern in the empty space below the content. The account menu has a per-device Subtle, Colour or Off choice while a run is on. Nothing shows outside a run, on the label designer, on admin pages or in print.
 - The merqo dashboard can show a vendor's own PrintKit numbers: labels printed and failed print jobs in the last 7 days, and printers set up (`GET /api/merqo/vendor-metrics`).
