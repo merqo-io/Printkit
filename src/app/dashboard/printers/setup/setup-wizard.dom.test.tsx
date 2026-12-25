@@ -144,16 +144,15 @@ it("moves focus into the new-address prompt and back on Escape or cancel", async
   expect(await screen.findByText("https://test.invalid/two")).toBeTruthy();
   expect(trigger()).toHaveFocus();
 });
-it.each([
-  ["feie-fp-n20w", "online"],
-  ["feie-fp-n20h", "offline"],
-] as const)(
-  "registers %s, clears the temporary key, and reports %s",
-  async (id, state) => {
+it.each(["feie-fp-n20w", "feie-fp-n20h"])(
+  "registers %s, clears the temporary key, and never waits for it",
+  async (id) => {
     const user = userEvent.setup();
-    m.register.mockResolvedValue({ ok: true, state });
-    m.state.mockResolvedValue(state);
+    m.register.mockResolvedValue({ ok: true, state: "online" });
     render(<VendorCloudSetup entry={entry(id)} locationId="location" />);
+    const advice =
+      /Feie printers do not report here yet\. Print a test label from Printers to check\./;
+    expect(screen.getByText(advice)).toBeVisible();
     expect(
       screen.getByRole("button", { name: "Add this printer" }),
     ).toBeDisabled();
@@ -162,11 +161,10 @@ it.each([
     await user.click(screen.getByRole("button", { name: "Add this printer" }));
     expect(m.register).toHaveBeenCalledWith("location", id, "SN", "KEY");
     await waitFor(() => expect(screen.getByLabelText("Key")).toHaveValue(""));
-    expect(m.success).toHaveBeenCalledWith(
-      state === "online"
-        ? "Printer added and online"
-        : "Printer added. It will show as online once it is switched on.",
-    );
+    expect(m.success).toHaveBeenCalledWith("Printer added.");
+    expect(screen.getByText(advice)).toBeVisible();
+    expect(screen.queryByText(/Waiting for your printer|Connected/)).toBeNull();
+    expect(m.state).not.toHaveBeenCalled();
   },
 );
 it("retains inputs on a rejected registration", async () => {
@@ -180,7 +178,6 @@ it("retains inputs on a rejected registration", async () => {
   await user.click(screen.getByRole("button", { name: "Add this printer" }));
   expect(screen.getByRole("alert")).toHaveTextContent("Wrong key");
   expect(screen.getByLabelText("Key")).toHaveValue("KEY");
-  expect(screen.getByText("Add the printer above first.")).toBeInTheDocument();
 });
 it("offers an encoded Android bridge link and retries Pi pairing", async () => {
   const user = userEvent.setup();

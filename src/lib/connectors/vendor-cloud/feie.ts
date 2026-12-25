@@ -14,9 +14,6 @@ import type {
 
 const DEFAULT_API_BASE = "https://api.jp.feieyun.com/Api/Open/";
 const TIMEOUT_MS = 5000;
-/** The errors that say nothing about the SN or KEY: the request never landed. */
-export const FEIE_NOT_CONFIGURED = "Feie is not configured.";
-export const FEIE_UNREACHABLE = "Could not reach the printer's service.";
 const registrationField = z
   .string()
   .trim()
@@ -75,7 +72,7 @@ async function call(
 ): Promise<CallResult> {
   const creds = credentials();
   if (!creds) {
-    return { ok: false, error: FEIE_NOT_CONFIGURED };
+    return { ok: false, error: "Feie is not configured." };
   }
 
   const stime = Math.floor(Date.now() / 1000).toString();
@@ -104,7 +101,7 @@ async function call(
     return { ok: true, data: parsed.data };
   } catch (err) {
     console.error(`feie: ${apiname} failed`, err);
-    return { ok: false, error: FEIE_UNREACHABLE };
+    return { ok: false, error: "Could not reach the printer's service." };
   }
 }
 
@@ -144,7 +141,11 @@ export const feieDriver: VendorCloudDriver = {
   ): Promise<RegisterResult> {
     const parsed = registrationSchema.safeParse(input);
     if (!parsed.success) {
-      return { ok: false, error: "Enter the printer's SN and KEY." };
+      return {
+        ok: false,
+        error: "Enter the printer's SN and KEY.",
+        rejected: true,
+      };
     }
 
     const { sn, key } = parsed.data;
@@ -157,7 +158,7 @@ export const feieDriver: VendorCloudDriver = {
     const rejection = addRejection(result.data);
     return rejection === null
       ? { ok: true, deviceRef: sn }
-      : { ok: false, error: rejection };
+      : { ok: false, error: rejection, rejected: true };
   },
 
   async unregisterPrinter(deviceRef: string): Promise<void> {

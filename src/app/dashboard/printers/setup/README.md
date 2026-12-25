@@ -8,7 +8,7 @@ The setup wizard for the chosen printer, one flow per kind of printer.
 
 - `page.tsx` — resolves the booth and catalog entry, and renders a `PageHeader` with a way back to Printers. The tab title is a static "Set up a printer"; the heading is "Set up the" plus `catalogName(entry)`. An unknown booth or model goes to the root `not-found.tsx`.
 - `setup-wizard.tsx` — compatibility exports for the connector components.
-- `setup-step.tsx` — re-exports `Step`/`Steps` from `@/components/steps` and owns `WaitingForPrinter`, the printer-state poll with teardown, which stops once the printer is online. One `LiveRegion` carries the state sentence (waiting, "Could not check the printer" after 3 failed reads in a row, or connected); after 2 minutes a "Still not connected" notice with advice for the connector appears outside it while polling continues. Once connected it also shows the shared "Print test label" button from `../test-print-button.tsx`.
+- `setup-step.tsx` — re-exports `Step`/`Steps` from `@/components/steps` and owns `WaitingForPrinter`, the printer-state poll with teardown, which stops once the printer is online. One `LiveRegion` carries the state sentence (waiting, "Could not check the printer" after 3 failed reads in a row, or connected); after 2 minutes a "Still not connected" notice with advice for the connector appears outside it while polling continues. The cloud page starts that timer only once an address exists. Feie printers never check in, so their setup does not use it: it says to print a test label from Printers. Once connected it also shows the shared "Print test label" button from `../test-print-button.tsx`.
 - In `bridge-setup.tsx` the help icon after the helper-device buttons sits 4px
   further right (`ml-1`): its 44px touch area reaches 10px past the 24px icon,
   and the row's 8px gap alone let it cover the last button's edge.
@@ -18,19 +18,19 @@ The setup wizard for the chosen printer, one flow per kind of printer.
   `WaitingForPrinter` (`key={url}`) so the wait starts over.
 - `page.tsx` passes `cloudState` to `CloudPollSetup`: `seen` (the booth's cloud
   printer has an address and `last_seen_at`; shows when it was last seen),
-  `address_made` (an address, never used; "Not connected yet") or `none`. An
+  `address_made` (an address, never used; "Not connected yet") or `none`. Once the wait reads online, `CloudPollSetup` shows the `seen` state. An
   address is stored hashed, so the first two have no Create button, only the
   confirmed, warning-styled "Make a new address". An unknown or inactive booth
   redirects to `/dashboard/printers/new`.
 - `WaitingForPrinter` shows "Back to printers" and "Design label" once connected;
-  `canDesign={false}` (Feie) hides the design link.
+  Feie setup shows neither.
 - A `devOnly` catalog entry has no setup page (`page.tsx` returns 404).
 - `actions.ts` refusals for a booth that already has a different printer now
   point to Change printer on the Printers page.
 - `cloud-poll-setup.tsx`, `vendor-cloud-setup.tsx`, `bridge-setup.tsx` — cloud printer (copy its private address), 4G
   printer (SN and KEY), Bluetooth (a Chrome helper device: an Android
   phone, a Windows laptop or a Mac, never an iPad, or a Raspberry Pi
-  pairing code), each ending in a live wait for the printer's first check-in.
+  pairing code), the first and last ending in a live wait for the printer's first check-in.
   The Bluetooth flow opens with a warning `WarningNotice`. Until a helper device is chosen, its step 2 says to choose one, so the steps read 1, 2, 3 rather than skipping to 3.
 - `actions.ts` — the server actions behind each step. Each re-checks the
   booth belongs to the caller. The printer address needs an absolute
@@ -38,8 +38,9 @@ The setup wizard for the chosen printer, one flow per kind of printer.
   relative one. A Feie failure shows inline in the form and says either that
   the serial number and key were not accepted or that Feie could not be
   reached; the maker's reason is logged with the key removed. A printer row
-  that call created is deleted again (an existing one is kept), and a failed
-  save also unregisters a serial the row did not already hold. Other failures
+  that call created is deleted again if it still has no serial (an existing one
+  is kept), and a failed save also unregisters the serial, unless some printer
+  row holds it or that cannot be checked. Other failures
   use `SETUP_FAILED` from `messages.ts` (a plain module, since a "use server"
   file may only export async functions).
   `printerFor` rejects `devOnly` catalog entries everywhere and not-yet-hardware-verified ones in production (`VERCEL_ENV`), so a hand-made catalog id cannot skip the picker.

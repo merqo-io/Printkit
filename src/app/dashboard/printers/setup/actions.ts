@@ -10,10 +10,6 @@ import { mintDeviceCredential } from "@/lib/device-credentials";
 import { createPairingCode, formatPairingCode } from "@/lib/bridge-pairing";
 import { getCatalogEntry } from "@/lib/printer-catalog";
 import { getVendorCloudDriver } from "@/lib/connectors/vendor-cloud/drivers";
-import {
-  FEIE_NOT_CONFIGURED,
-  FEIE_UNREACHABLE,
-} from "@/lib/connectors/vendor-cloud/feie";
 // eslint-disable-next-line no-restricted-imports -- RLS has no client policy for this write; the caller is verified first
 import { createServiceClient } from "@/lib/supabase/server";
 import { publicSiteUrl } from "@/lib/site-url";
@@ -90,8 +86,28 @@ async function discardPrinter(
     .from("printers")
     .delete()
     .eq("id", printerId)
-    .eq("vendor_id", vendorId);
+    .eq("vendor_id", vendorId)
+    // Another tab may have finished setting this row up in the meantime.
+    .is("device_ref", null);
   if (error) console.error("discardPrinter failed", error.message);
+}
+
+/**
+ * Whether any vendor's printer row carries this serial. A failed lookup counts
+ * as held: unregistering a serial in use would cut off a working printer.
+ */
+async function serialHeld(deviceRef: string): Promise<boolean> {
+  const service = await createServiceClient();
+  const { data, error } = await service
+    .from("printers")
+    .select("id")
+    .eq("device_ref", deviceRef)
+    .limit(1);
+  if (error) {
+    console.error("serialHeld failed", error.message);
+    return true;
+  }
+  return data.length > 0;
 }
 
 /**
@@ -220,10 +236,10 @@ export async function registerBrandCloudPrinter(
       registered.error.replaceAll(key, "[key]"),
     );
     if (created) await discardPrinter(printer.id, user.id);
-    const unanswered =
-      registered.error === FEIE_NOT_CONFIGURED ||
-      registered.error === FEIE_UNREACHABLE;
-    return { ok: false, error: unanswered ? FEIE_NO_ANSWER : FEIE_REFUSED };
+    return {
+      ok: false,
+      error: registered.rejected ? FEIE_REFUSED : FEIE_NO_ANSWER,
+    };
   }
 
   const service = await createServiceClient();
@@ -234,9 +250,7 @@ export async function registerBrandCloudPrinter(
 
   if (error) {
     console.error("registerBrandCloudPrinter: save failed", error.message);
-    // A serial this row already held was registered before this call, so
-    // unregistering it would cut off a working printer.
-    if (registered.deviceRef !== printer.device_ref) {
+    if (!(await serialHeld(registered.deviceRef))) {
       await driver.unregisterPrinter(registered.deviceRef);
     }
     if (created) await discardPrinter(printer.id, user.id);

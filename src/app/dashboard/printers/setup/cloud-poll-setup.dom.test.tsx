@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -148,3 +149,58 @@ it("restarts the wait when a new address is made", async () => {
   expect(screen.getAllByText(/Waiting for your printer/)).not.toHaveLength(0);
   expect(screen.queryByText(/^Connected\./)).toBeNull();
 }, 15_000);
+
+it("drops the never-connected warning once the printer is online, until a new address", async () => {
+  m.state.mockResolvedValue("online");
+  m.url.mockResolvedValue({ ok: true, url: "https://x.test/three" });
+  render(
+    <CloudPollSetup
+      entry={entry("star-mc-label2")}
+      locationId="location"
+      cloudState="address_made"
+    />,
+  );
+  expect(screen.getByText("Not connected yet")).toBeVisible();
+
+  expect(
+    await screen.findByText("This printer has connected before.", undefined, {
+      timeout: 6000,
+    }),
+  ).toBeVisible();
+  expect(screen.queryByText("Not connected yet")).toBeNull();
+
+  m.state.mockResolvedValue("offline");
+  await userEvent.click(
+    screen.getByRole("button", { name: "Make a new address" }),
+  );
+  await userEvent.click(
+    within(screen.getByRole("alertdialog")).getByRole("button", {
+      name: "Make a new address",
+    }),
+  );
+  expect(await screen.findByText("https://x.test/three")).toBeVisible();
+  expect(screen.queryByText("This printer has connected before.")).toBeNull();
+}, 15_000);
+
+it.each([
+  ["none", false],
+  ["address_made", true],
+] as const)(
+  "times the wait only once an address exists (%s)",
+  async (cloudState, advised) => {
+    vi.useFakeTimers();
+    try {
+      render(
+        <CloudPollSetup
+          entry={entry("star-mc-label2")}
+          locationId="location"
+          cloudState={cloudState}
+        />,
+      );
+      await act(async () => vi.advanceTimersByTimeAsync(121_000));
+      expect(screen.queryByText("Still not connected") !== null).toBe(advised);
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);

@@ -18,7 +18,10 @@ const SLOW_MS = 120_000;
 /** One dropped request on a phone is not worth telling the vendor about. */
 const FAILED_READS = 3;
 
-const ADVICE: Record<CatalogEntry["connector"], React.ReactNode> = {
+/** Feie printers never check in, so there is nothing to wait for. */
+type Waitable = Exclude<CatalogEntry["connector"], "vendor_cloud">;
+
+const ADVICE: Record<Waitable, React.ReactNode> = {
   cloud_poll: (
     <>
       <p>Check the printer is on and on the same Wi-Fi.</p>
@@ -37,12 +40,6 @@ const ADVICE: Record<CatalogEntry["connector"], React.ReactNode> = {
       </p>
     </>
   ),
-  vendor_cloud: (
-    <p>
-      Feie printers do not report here yet. Print a test label from Printers to
-      check.
-    </p>
-  ),
 };
 
 /**
@@ -52,12 +49,14 @@ const ADVICE: Record<CatalogEntry["connector"], React.ReactNode> = {
 export function WaitingForPrinter({
   locationId,
   connector = "cloud_poll",
-  canDesign = true,
+  timed = true,
+  onOnline,
 }: {
   locationId: string;
-  connector?: CatalogEntry["connector"];
-  /** Feie printers print the standard label, so a design link would mislead. */
-  canDesign?: boolean;
+  connector?: Waitable;
+  /** False while there is nothing the printer could connect with yet. */
+  timed?: boolean;
+  onOnline?: () => void;
 }) {
   const [state, setState] = useState<"online" | "offline" | "not_set_up">(
     "not_set_up",
@@ -67,15 +66,18 @@ export function WaitingForPrinter({
   const online = state === "online";
 
   useEffect(() => {
+    if (!timed) return;
     const timer = setTimeout(() => setSlow(true), SLOW_MS);
     return () => clearTimeout(timer);
-  }, []);
+  }, [timed]);
 
   usePolling(
     async () => {
       try {
-        setState(await readPrinterState(locationId));
+        const next = await readPrinterState(locationId);
+        setState(next);
         setFailedReads(0);
+        if (next === "online") onOnline?.();
       } catch (err: unknown) {
         console.error("Could not read the printer state", err);
         setFailedReads((count) => count + 1);
@@ -113,15 +115,13 @@ export function WaitingForPrinter({
             <Button asChild variant="outline">
               <Link href="/dashboard/printers">Back to printers</Link>
             </Button>
-            {canDesign && (
-              <Button asChild variant="outline">
-                <Link
-                  href={`/dashboard/printers/designer?location=${encodeURIComponent(locationId)}`}
-                >
-                  Design label
-                </Link>
-              </Button>
-            )}
+            <Button asChild variant="outline">
+              <Link
+                href={`/dashboard/printers/designer?location=${encodeURIComponent(locationId)}`}
+              >
+                Design label
+              </Link>
+            </Button>
           </>
         )}
       </div>

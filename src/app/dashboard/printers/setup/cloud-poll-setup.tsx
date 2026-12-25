@@ -28,6 +28,9 @@ export function CloudPollSetup({
   lastSeenAt?: string | null;
 }) {
   const [url, setUrl] = useState<string | null>(null);
+  // `cloudState` is what the server saw at load; the wait below can learn more.
+  const [connected, setConnected] = useState(false);
+  const shownState = connected && cloudState !== "none" ? "seen" : cloudState;
   const { pending: busy, run } = useAsyncAction((fn: () => Promise<void>) =>
     fn(),
   );
@@ -42,6 +45,7 @@ export function CloudPollSetup({
     }
     if (!result.ok) throw new Error(result.error);
     setUrl(result.url);
+    setConnected(false);
   };
 
   const onCreate = async () => {
@@ -73,7 +77,7 @@ export function CloudPollSetup({
         </p>
       </>
     );
-  } else if (cloudState === "seen") {
+  } else if (shownState === "seen") {
     current = (
       <>
         <p className="text-sm font-medium">
@@ -86,7 +90,7 @@ export function CloudPollSetup({
         )}
       </>
     );
-  } else if (cloudState === "address_made") {
+  } else if (shownState === "address_made") {
     current = (
       <WarningNotice>
         <AlertTitle className="text-warning-text">Not connected yet</AlertTitle>
@@ -159,7 +163,12 @@ export function CloudPollSetup({
 
       <Step number={4} title="Wait for it to connect">
         {/* A new address restarts the wait: one already online has stopped polling. */}
-        <WaitingForPrinter key={url} locationId={locationId} />
+        <WaitingForPrinter
+          key={url}
+          locationId={locationId}
+          timed={url !== null || cloudState !== "none"}
+          onOnline={() => setConnected(true)}
+        />
       </Step>
     </Steps>
   );

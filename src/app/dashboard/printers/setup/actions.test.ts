@@ -46,18 +46,26 @@ let ownsLocation = true;
 let updateError: { message: string } | null = null;
 const updateMock = vi.fn();
 const deleteRowMock = vi.fn();
+const holderQueryMock = vi.fn();
 vi.mock("@/lib/supabase/server", () => ({
   createServiceClient: () =>
     Promise.resolve({
       from: (table: string) => {
         if (table === "printers") {
           return {
+            select: () => ({
+              eq: (column: string, value: string) => ({
+                limit: () => holderQueryMock(column, value),
+              }),
+            }),
             delete: () => ({
               eq: (_: string, id: string) => ({
-                eq: (__: string, vendorId: string) => {
-                  deleteRowMock(id, vendorId);
-                  return Promise.resolve({ error: null });
-                },
+                eq: (__: string, vendorId: string) => ({
+                  is: (column: string, value: null) => {
+                    deleteRowMock(id, vendorId, column, value);
+                    return Promise.resolve({ error: null });
+                  },
+                }),
               }),
             }),
             update: (values: unknown) => {
@@ -110,6 +118,7 @@ beforeEach(() => {
   updateMock.mockReset();
   deleteRowMock.mockReset();
   unregisterPrinterMock.mockReset();
+  holderQueryMock.mockReset().mockResolvedValue({ data: [], error: null });
 });
 
 describe("createPrinterUrl", () => {
@@ -261,18 +270,25 @@ describe("registerBrandCloudPrinter", () => {
     registerPrinterMock.mockResolvedValue({
       ok: false,
       error: "The printer's service refused it: SN1#SECRET9 (no)",
+      rejected: true,
     });
 
     expect(await register("SECRET9")).toEqual({ ok: false, error: REFUSED });
     expect(JSON.stringify(logged.mock.calls)).not.toContain("SECRET9");
-    expect(deleteRowMock).toHaveBeenCalledWith("printer-1", "vendor-1");
+    expect(deleteRowMock).toHaveBeenCalledWith(
+      "printer-1",
+      "vendor-1",
+      "device_ref",
+      null,
+    );
     expect(updateMock).not.toHaveBeenCalled();
   });
 
   it.each([
     "Feie is not configured.",
     "Could not reach the printer's service.",
-  ])("says Feie could not be reached for: %s", async (error) => {
+    "sig error",
+  ])("does not blame the key for a failed call: %s", async (error) => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     registerPrinterMock.mockResolvedValue({ ok: false, error });
 
@@ -280,7 +296,12 @@ describe("registerBrandCloudPrinter", () => {
       ok: false,
       error: "Could not reach Feie. Try again in a moment.",
     });
-    expect(deleteRowMock).toHaveBeenCalledWith("printer-1", "vendor-1");
+    expect(deleteRowMock).toHaveBeenCalledWith(
+      "printer-1",
+      "vendor-1",
+      "device_ref",
+      null,
+    );
   });
 
   it("keeps a row that was there before the refusal", async () => {
@@ -336,19 +357,18 @@ describe("registerBrandCloudPrinter", () => {
   });
 
   it.each([
-    ["a new row", null, true, true],
-    ["an existing row with another serial", "OLD", true, false],
-    ["an existing row with the same serial", "SN1", false, false],
+    ["no row holds the serial", { data: [], error: null }, [["SN1"]]],
+    [
+      "another row holds the serial",
+      { data: [{ id: "printer-2" }], error: null },
+      [],
+    ],
+    ["the lookup fails", { data: null, error: { message: "boom" } }, []],
   ])(
-    "cleans up after a failed save on %s",
-    async (_, deviceRef, unregisters, deletes) => {
-      if (!deletes) {
-        getPrinterByLocationMock.mockResolvedValue({
-          ...feiePrinter,
-          device_ref: deviceRef,
-        });
-      }
+    "after a failed save, unregisters only when safe: %s",
+    async (_, holders, unregistered) => {
       registerPrinterMock.mockResolvedValue({ ok: true, deviceRef: "SN1" });
+      holderQueryMock.mockResolvedValue(holders);
       updateError = { message: "boom" };
       vi.spyOn(console, "error").mockImplementation(() => undefined);
 
@@ -356,14 +376,27 @@ describe("registerBrandCloudPrinter", () => {
         ok: false,
         error: "Could not finish setup. Check the printer and try again.",
       });
-      expect(unregisterPrinterMock.mock.calls).toEqual(
-        unregisters ? [["SN1"]] : [],
-      );
-      expect(deleteRowMock.mock.calls).toEqual(
-        deletes ? [["printer-1", "vendor-1"]] : [],
+      expect(holderQueryMock).toHaveBeenCalledWith("device_ref", "SN1");
+      expect(unregisterPrinterMock.mock.calls).toEqual(unregistered);
+      expect(deleteRowMock).toHaveBeenCalledWith(
+        "printer-1",
+        "vendor-1",
+        "device_ref",
+        null,
       );
     },
   );
+
+  it("keeps an existing row after a failed save", async () => {
+    getPrinterByLocationMock.mockResolvedValue(feiePrinter);
+    registerPrinterMock.mockResolvedValue({ ok: true, deviceRef: "SN1" });
+    updateError = { message: "boom" };
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    await register();
+
+    expect(deleteRowMock).not.toHaveBeenCalled();
+  });
 });
 
 describe("createBridgePairingCode", () => {

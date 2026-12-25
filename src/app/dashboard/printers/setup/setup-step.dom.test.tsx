@@ -43,16 +43,6 @@ describe("WaitingForPrinter", () => {
     );
   });
 
-  it("hides the design link for printers without custom designs", async () => {
-    readPrinterStateMock.mockResolvedValue("online");
-    render(<WaitingForPrinter locationId="loc-1" canDesign={false} />);
-    await act(async () => vi.advanceTimersByTimeAsync(4100));
-    expect(
-      await screen.findByRole("link", { name: "Back to printers" }),
-    ).toBeVisible();
-    expect(screen.queryByRole("link", { name: "Design label" })).toBeNull();
-  });
-
   it("keeps polling while the printer is offline", async () => {
     readPrinterStateMock.mockResolvedValue("offline");
     render(<WaitingForPrinter locationId="loc-1" />);
@@ -67,7 +57,6 @@ describe("WaitingForPrinter", () => {
   it.each([
     ["cloud_poll", /same Wi-Fi/],
     ["bridge", /press Connect\s+printer/],
-    ["vendor_cloud", /Feie printers do not report here yet/],
   ] as const)(
     "adds %s advice after two minutes and keeps polling",
     async (connector, advice) => {
@@ -124,5 +113,12 @@ describe("WaitingForPrinter", () => {
     readPrinterStateMock.mockResolvedValue("offline");
     await advance(4000);
     expect(status()).toHaveTextContent(/Waiting for your printer/);
+  });
+
+  it("gives no advice while nothing could connect yet", async () => {
+    readPrinterStateMock.mockResolvedValue("offline");
+    render(<WaitingForPrinter locationId="loc-1" timed={false} />);
+    await advance(200_000);
+    expect(screen.queryByText("Still not connected")).toBeNull();
   });
 });

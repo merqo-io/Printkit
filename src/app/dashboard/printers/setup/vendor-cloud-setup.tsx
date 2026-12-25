@@ -9,7 +9,7 @@ import { Label } from "@merqo/ui/primitives";
 import type { CatalogEntry } from "@/lib/printer-catalog";
 import { registerBrandCloudPrinter } from "./actions";
 import { SETUP_FAILED } from "./messages";
-import { Step, Steps, WaitingForPrinter } from "./setup-step";
+import { Step, Steps } from "./setup-step";
 
 export function VendorCloudSetup({
   entry,
@@ -23,7 +23,6 @@ export function VendorCloudSetup({
   const { pending: busy, run } = useAsyncAction((fn: () => Promise<void>) =>
     fn(),
   );
-  const [registered, setRegistered] = useState(false);
   const [error, setError] = useState("");
 
   const onSubmit = async (event: React.FormEvent) => {
@@ -42,13 +41,8 @@ export function VendorCloudSetup({
           setError(result.error);
           return;
         }
-        setRegistered(true);
         setKey("");
-        toast.success(
-          result.state === "online"
-            ? "Printer added and online"
-            : "Printer added. It will show as online once it is switched on.",
-        );
+        toast.success("Printer added.");
       } catch {
         setError(SETUP_FAILED);
       }
@@ -101,17 +95,10 @@ export function VendorCloudSetup({
       </Step>
 
       <Step number={3} title="Check it is connected">
-        {registered ? (
-          <WaitingForPrinter
-            locationId={locationId}
-            connector="vendor_cloud"
-            canDesign={false}
-          />
-        ) : (
-          <p className="text-muted-foreground text-sm">
-            Add the printer above first.
-          </p>
-        )}
+        <p className="text-muted-foreground text-sm">
+          Feie printers do not report here yet. Print a test label from Printers
+          to check.
+        </p>
       </Step>
     </Steps>
   );
