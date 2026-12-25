@@ -4,6 +4,7 @@ import { listActiveLocations } from "@/lib/print-locations";
 import Link from "next/link";
 import { EmptyState, PageContainer, PageHeader } from "@merqo/ui";
 import { Button } from "@merqo/ui/primitives";
+import { LabelsPlanNotice } from "@/components/labels-plan-notice";
 import { safeQkitUrl } from "@/components/setup-steps-empty";
 import { TextLink } from "@/components/text-link";
 import { PrintersBackLink } from "@/components/printers-back-link";
@@ -19,9 +20,10 @@ export default async function NewPrinterPage({
   searchParams: Promise<{ location?: string }>;
 }) {
   const { user } = await getVendorSession();
-  const [locations, { location }] = await Promise.all([
+  const [locations, { location }, planNotice] = await Promise.all([
     listActiveLocations(user.id),
     searchParams,
+    LabelsPlanNotice({ vendorId: user.id }),
   ]);
 
   // A link that names a booth opens that booth or nothing: falling back to
@@ -50,6 +52,8 @@ export default async function NewPrinterPage({
           )
         }
       />
+
+      {planNotice && <div className="mb-4">{planNotice}</div>}
 
       {booth ? (
         <PrinterPicker

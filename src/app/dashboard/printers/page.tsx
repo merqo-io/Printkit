@@ -5,6 +5,7 @@ import { listLocationPrinterSummaries } from "@/lib/location-printer-summaries";
 import { getCatalogEntry } from "@/lib/printer-catalog";
 import { locationRowId } from "@/lib/manage-url";
 import { PageContainer, PageHeader } from "@merqo/ui";
+import { LabelsPlanNotice } from "@/components/labels-plan-notice";
 import { Panel } from "@/components/panel";
 import {
   SetupStepsEmpty,
@@ -44,7 +45,10 @@ function isSettledModel(catalogId: string): boolean {
 export default async function PrintersPage() {
   const { user } = await getVendorSession();
   const qkitUrl = process.env.NEXT_PUBLIC_QKIT_URL || null;
-  const rows = await listLocationPrinterSummaries(user.id);
+  const [rows, planNotice] = await Promise.all([
+    listLocationPrinterSummaries(user.id),
+    LabelsPlanNotice({ vendorId: user.id }),
+  ]);
   const qkitHref = safeQkitUrl(process.env.NEXT_PUBLIC_QKIT_URL);
 
   return (
@@ -55,6 +59,8 @@ export default async function PrintersPage() {
         title="Printers"
         description="One printer per booth. New orders print by themselves once a booth has a printer that is online."
       />
+
+      {planNotice && <div className="mb-4">{planNotice}</div>}
 
       {rows.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">

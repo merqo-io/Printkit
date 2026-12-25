@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
@@ -18,12 +18,62 @@ vi.mock("@/lib/vendor-session", () => ({
 vi.mock("@/lib/location-printer-summaries", () => ({
   listLocationPrinterSummaries: summaries,
 }));
+const labelAccess = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/vendor-entitlement", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/vendor-entitlement")>()),
+  vendorHasLabelAccess: labelAccess,
+}));
 vi.mock("../bridge/bridge-connect", () => ({
   BridgeConnect: ({ locationId }: { locationId: string }) => (
     <button>Connect printer for {locationId}</button>
   ),
 }));
 import PrintersPage from "./page";
+
+beforeEach(() => {
+  labelAccess.mockReset().mockResolvedValue(true);
+});
+
+it("warns a vendor without label access and keeps setup open", async () => {
+  labelAccess.mockResolvedValue(false);
+  summaries.mockResolvedValue([
+    {
+      location: { id: "a", label: "A", source_ref: "booth-a" },
+      printer: null,
+      state: "not_set_up",
+    },
+  ]);
+  render(await PrintersPage());
+  expect(labelAccess).toHaveBeenCalledWith("vendor-a");
+  expect(
+    screen.getByText(/needs a paid plan or an active event pass/),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("link", { name: "Choose a printer" }),
+  ).toBeInTheDocument();
+});
+
+it("warns in the empty state too", async () => {
+  labelAccess.mockResolvedValue(false);
+  summaries.mockResolvedValue([]);
+  render(await PrintersPage());
+  expect(
+    screen.getByText(/needs a paid plan or an active event pass/),
+  ).toBeVisible();
+});
+
+it.each([true, null])(
+  "shows no plan notice when access is %s",
+  async (value) => {
+    labelAccess.mockResolvedValue(value);
+    summaries.mockResolvedValue([]);
+    render(await PrintersPage());
+    expect(
+      screen.queryByText(/needs a paid plan or an active event pass/),
+    ).not.toBeInTheDocument();
+  },
+);
+
 it("shows setup links and live status from the scoped summaries", async () => {
   summaries.mockResolvedValue([
     {

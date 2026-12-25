@@ -17,6 +17,11 @@ const m = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/printers", () => ({ getPrinterByLocation: m.printer }));
 vi.mock("@/lib/device-credentials", () => ({ hasDeviceCredential: m.has }));
+const labelAccess = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/vendor-entitlement", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/vendor-entitlement")>()),
+  vendorHasLabelAccess: labelAccess,
+}));
 vi.mock("next/navigation", () => ({
   notFound: () => {
     throw new Error("not found");
@@ -28,7 +33,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("./setup-wizard", () => ({
   CloudPollSetup: (props: unknown) => {
     m.cloudProps(props);
-    return null;
+    return <div data-testid="cloud-setup" />;
   },
   VendorCloudSetup: () => null,
   BridgeSetup: () => null,
@@ -39,6 +44,7 @@ import PrinterSetupPage from "./page";
 beforeEach(() => {
   m.printer.mockResolvedValue(null);
   m.has.mockResolvedValue(false);
+  labelAccess.mockResolvedValue(true);
 });
 afterEach(() => vi.clearAllMocks());
 
@@ -119,3 +125,24 @@ it("ignores a printer of a different model", async () => {
   await open({ location: "loc-1", model: "star-mc-label2" });
   expect(m.has).not.toHaveBeenCalled();
 });
+
+it("warns a vendor without label access and keeps the setup steps", async () => {
+  labelAccess.mockResolvedValue(false);
+  await open({ location: "loc-1", model: "star-mc-label2" });
+  expect(labelAccess).toHaveBeenCalledWith("vendor-1");
+  expect(
+    screen.getByText(/needs a paid plan or an active event pass/),
+  ).toBeVisible();
+  expect(screen.getByTestId("cloud-setup")).toBeInTheDocument();
+});
+
+it.each([true, null])(
+  "shows no plan notice when access is %s",
+  async (value) => {
+    labelAccess.mockResolvedValue(value);
+    await open({ location: "loc-1", model: "star-mc-label2" });
+    expect(
+      screen.queryByText(/needs a paid plan or an active event pass/),
+    ).not.toBeInTheDocument();
+  },
+);
