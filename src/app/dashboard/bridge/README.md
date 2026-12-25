@@ -79,3 +79,10 @@ The empty state reads "No booths are ready to print yet." and, under step 1, "Si
 `/dashboard/bridge?dryrun=1` is a non-production check, not part of the vendor UI, and `page.tsx` ignores it when `VERCEL_ENV` is `production` because it marks real orders printed and notifies the kit. "Start dry run" asks for confirmation, then claims jobs and fetches their label exactly as normal but never calls Bluetooth, shows the rendered labels on the page (latest 5, `bridge-panel.tsx` `DryRunPanel`) and reports each job `printed` so the batch completes and the kit callback fires. It needs no printer or Bluetooth support. `bridge-dryrun.dom.test.tsx` and `page.dom.test.tsx` (production gate) cover it.
 
 The page and its `loading.tsx` wrap in `PageContainer` at width `form` from `@merqo/ui`; do not add a `max-w-*` class here (`../page-width.test.ts` guards it).
+
+## Replacing a printer
+
+`connect`, `connectDryRun` and `BridgeConnect` (`replacing`) carry the id of
+the printer the vendor confirmed replacing. `ensureBridgePrinter` replaces it
+only then, after the device is connected, and never on a reconnect, a retry or
+a refusal recheck (`createIfMissing: false`).

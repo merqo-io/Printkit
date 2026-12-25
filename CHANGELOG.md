@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Change printer no longer removes the booth's printer first. It opens the picker, and the current printer keeps working until you confirm Replace printer while setting up the new one.
 - The staff portal's actions, audit writes and Activity page now use the shared admin standard from `@merqo/ui`. Each staff action writes a "started" row before it changes anything, stops if that fails, then writes "completed" or "failed". The Activity page filters by action from a list, names who acted by email ("System" for device events) and shows only known details.
 
 ### Added

@@ -9,6 +9,7 @@ import { safeQkitUrl } from "@/components/setup-steps-empty";
 import { TextLink } from "@/components/text-link";
 import { PrintersBackLink } from "@/components/printers-back-link";
 import { PrinterPicker } from "./printer-picker";
+import { getPrinterByLocation } from "@/lib/printers";
 
 export const metadata: Metadata = {
   title: "Choose a printer",
@@ -31,6 +32,7 @@ export default async function NewPrinterPage({
   const booth = location
     ? locations.find((item) => item.id === location)
     : locations[0];
+  const current = booth ? await getPrinterByLocation(booth.id) : null;
 
   return (
     <PageContainer width="form">
@@ -58,6 +60,7 @@ export default async function NewPrinterPage({
       {booth ? (
         <PrinterPicker
           locationId={booth.id}
+          currentCatalogId={current?.catalog_id}
           verifiedOnly={process.env.VERCEL_ENV === "production"}
         />
       ) : (

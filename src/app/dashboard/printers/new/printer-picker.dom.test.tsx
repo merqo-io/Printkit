@@ -262,3 +262,23 @@ describe("PrinterPicker", () => {
     },
   );
 });
+
+it("marks the booth's current model and says it keeps working", () => {
+  const { container } = render(
+    <PrinterPicker locationId="loc-1" currentCatalogId="niimbot-b1" />,
+  );
+  expect(
+    screen.getByText(
+      "Your current printer keeps working until you finish setting up a new one.",
+    ),
+  ).toBeInTheDocument();
+  const card = container.querySelector('[data-printer="niimbot-b1"]');
+  expect(card?.textContent).toContain("Current");
+  expect(screen.getAllByText("Current")).toHaveLength(1);
+});
+
+it("says nothing about a current printer on a booth without one", () => {
+  render(<PrinterPicker locationId="loc-1" />);
+  expect(screen.queryByText("Current")).toBeNull();
+  expect(screen.queryByText(/current printer keeps working/)).toBeNull();
+});

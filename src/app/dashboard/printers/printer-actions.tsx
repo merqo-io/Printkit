@@ -27,8 +27,6 @@ export type PrinterActionsProps = {
   offlineHint?: ReactNode;
 };
 
-type Pending = "remove" | "change" | null;
-
 // A receipt printer prints receipts, not stickers. The virtual printer is a
 // label printer that previews receipts at 80mm, so it takes both. An unknown
 // catalog id keeps the label test the page always offered.
@@ -70,10 +68,8 @@ const PRIMARY: Record<string, string> = {
 export function PrinterActions(props: PrinterActionsProps) {
   const router = useRouter();
   const { forget } = useBridge();
-  const [pending, setPending] = useState<Pending>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [asking, setAsking] = useState(false);
   const removeRef = useRef<HTMLButtonElement>(null);
-  const opener = useRef<Exclude<Pending, null>>("remove");
   const offlineNoteId = useId();
   const testHeadingId = useId();
   const location = encodeURIComponent(props.locationId);
@@ -85,30 +81,17 @@ export function PrinterActions(props: PrinterActionsProps) {
   const tests = testsFor(props.catalogId);
   const { showDesign, oddActions } = layoutFor(props.connector, !!primaryLabel);
 
-  const ask = (kind: Exclude<Pending, null>) => {
-    opener.current = kind;
-    setPending(kind);
-  };
-
-  const cancel = () => setPending(null);
-
-  // Focus returns to the control that opened the dialog once it has closed;
-  // doing it earlier is undone by the dialog's focus trap. "Use a different
-  // printer" opens from the Change printer button, "Remove printer" from the
-  // header icon.
-  const wasPending = useRef(false);
+  // Focus returns to the header icon once the dialog has closed; doing it
+  // earlier is undone by the dialog's focus trap.
+  const wasAsking = useRef(false);
   useEffect(() => {
-    if (wasPending.current && pending === null) {
-      (opener.current === "remove" ? removeRef : triggerRef).current?.focus();
-    }
-    wasPending.current = pending !== null;
-  }, [pending]);
+    if (wasAsking.current && !asking) removeRef.current?.focus();
+    wasAsking.current = asking;
+  }, [asking]);
 
   // Throwing keeps the shared dialog open with the message, so a failed
   // removal can be retried without reopening it.
   const confirm = async () => {
-    if (!pending) return;
-    const next = pending;
     let result;
     try {
       result = await removePrinter(props.locationId);
@@ -116,17 +99,10 @@ export function PrinterActions(props: PrinterActionsProps) {
       throw new Error("Could not remove the printer. Please try again.");
     }
     if (!result.ok) throw new Error(result.error);
-    forget(props.locationId);
-    if (next === "change") {
-      router.push(`/dashboard/printers/new?location=${location}`);
-    } else {
-      toast.success("Printer removed");
-      router.refresh();
-    }
+    if (props.connector === "bridge") forget(props.locationId);
+    toast.success("Printer removed");
+    router.refresh();
   };
-
-  const confirmLabel =
-    pending === "change" ? "Remove and choose another" : "Remove printer";
 
   return (
     <div className="space-y-4">
@@ -139,7 +115,7 @@ export function PrinterActions(props: PrinterActionsProps) {
           className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive -mt-1 -mr-1 ml-auto size-11 shrink-0 md:size-8"
           aria-label="Remove printer"
           title="Remove printer"
-          onClick={() => ask("remove")}
+          onClick={() => setAsking(true)}
         >
           <Trash2 aria-hidden className="size-4" />
         </Button>
@@ -190,13 +166,14 @@ export function PrinterActions(props: PrinterActionsProps) {
               </Button>
             )}
             <Button
-              ref={triggerRef}
+              asChild
               variant="outline"
               size="sm"
               className={cn("min-h-11 md:min-h-0", BTN, oddActions && SPAN)}
-              onClick={() => ask("change")}
             >
-              Change printer
+              <Link href={`/dashboard/printers/new?location=${location}`}>
+                Change printer
+              </Link>
             </Button>
           </div>
         </div>
@@ -247,17 +224,11 @@ export function PrinterActions(props: PrinterActionsProps) {
       </div>
 
       <ConfirmDialog
-        open={pending !== null}
-        onOpenChange={(open) => {
-          if (!open) cancel();
-        }}
-        title={
-          pending === "change"
-            ? `Use a different printer for ${props.boothLabel}?`
-            : `Remove the printer from ${props.boothLabel}?`
-        }
+        open={asking}
+        onOpenChange={setAsking}
+        title={`Remove the printer from ${props.boothLabel}?`}
         description="This printer will stop receiving orders. Orders still queued wait up to 30 minutes for a new printer."
-        confirmLabel={confirmLabel}
+        confirmLabel="Remove printer"
         pendingLabel="Removing…"
         variant="destructive"
         onConfirm={confirm}

@@ -31,8 +31,20 @@ export type BridgeContextValue = {
   /** True while this tab claims and renders labels without a printer. */
   dryRun: boolean;
   dryRunLabels: DryRunLabel[];
-  connectDryRun: (locationId: string, label?: string | null) => Promise<void>;
-  connect: (locationId: string, label?: string | null) => Promise<void>;
+  connectDryRun: (
+    locationId: string,
+    label?: string | null,
+    replacePrinterId?: string,
+  ) => Promise<void>;
+  /**
+   * `replacePrinterId` is the other printer the vendor confirmed replacing; it
+   * is taken off the booth only once a device is connected.
+   */
+  connect: (
+    locationId: string,
+    label?: string | null,
+    replacePrinterId?: string,
+  ) => Promise<void>;
   disconnect: () => void;
   testPrint: (sample?: "b1-40x60") => void;
   /** Reconnects the current or last booth; only a first pairing may register. */

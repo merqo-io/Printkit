@@ -1,5 +1,6 @@
 "use server";
 import { z } from "zod";
+import { uuidSchema } from "@/lib/schemas";
 import { printAttemptSchema } from "@/lib/print-attempt";
 import { getSignedInSession } from "@/lib/vendor-session";
 import { rateLimit, RATE_WINDOW_SECONDS } from "@/lib/rate-limit";
@@ -16,6 +17,16 @@ import {
   NO_PRINTER_ERROR,
   OTHER_PRINTER_ERROR,
 } from "./bridge-messages";
+import {
+  catalogAllowed,
+  readBoothPrinter,
+  unpairPrinter,
+} from "@/lib/replace-printer";
+import {
+  NOT_SAVED_ERROR,
+  PRINTER_CHANGED_ERROR,
+  REPLACE_FAILED_ERROR,
+} from "@/lib/printer-replace-copy";
 // eslint-disable-next-line no-restricted-imports -- RLS has no client policy for this write; the caller is verified first
 import { createServiceClient } from "@/lib/supabase/server";
 import type { ActionResult } from "@merqo/ui/kit-api";
@@ -140,6 +151,10 @@ async function ownedLocation(
   return data !== null;
 }
 
+function isBridgeB1(row: { connector: string; catalog_id: string }): boolean {
+  return row.connector === "bridge" && row.catalog_id === "niimbot-b1";
+}
+
 /**
  * The booth's printer as the bridge sees it: its row when it is a Bluetooth
  * B1, "other" or "missing" when it is not, and null when that cannot be read.
@@ -147,8 +162,6 @@ async function ownedLocation(
 async function bridgePrinter(
   locationId: string,
 ): Promise<PrinterRow | "other" | "missing" | null> {
-  const isBridgeB1 = (row: { connector: string; catalog_id: string }) =>
-    row.connector === "bridge" && row.catalog_id === "niimbot-b1";
   const printer = await getPrinterByLocation(locationId);
   if (printer) return isBridgeB1(printer) ? printer : "other";
 
@@ -231,25 +244,33 @@ export async function bridgeHeartbeat(
 
 const ensureOptionsSchema = z.object({
   createIfMissing: z.boolean().default(true),
+  replacePrinterId: uuidSchema.optional(),
 });
 
 /**
  * Gives a Bluetooth booth its printer row the first time a vendor pairs,
  * so it carries the same connector, driver and health signal as every other
  * printer instead of being a special case. A reconnect passes
- * `createIfMissing: false`, so it cannot bring back a removed printer.
+ * `createIfMissing: false`, so it cannot bring back a removed printer, and it
+ * never replaces one. `replacePrinterId` is the other printer the vendor saw
+ * and confirmed replacing.
  */
 export async function ensureBridgePrinter(
   locationId: string,
-  options?: { createIfMissing?: boolean },
-): Promise<ActionResult> {
-  const { createIfMissing } = ensureOptionsSchema.parse(options ?? {});
+  options?: { createIfMissing?: boolean; replacePrinterId?: string },
+): Promise<ActionResult & { removed?: true }> {
+  const { createIfMissing, replacePrinterId } = ensureOptionsSchema.parse(
+    options ?? {},
+  );
   const session = await getSignedInSession();
   if (session.status !== "ok")
     return { success: false, error: CHECK_FAILED_ERROR };
   const { user } = session;
   const owned = await ownedLocation(locationId, user.id);
   if (owned === false) return { success: false, error: "Booth not found." };
+  if (owned && createIfMissing && replacePrinterId) {
+    return replaceWithBridge(user.id, locationId, replacePrinterId);
+  }
   const printer = owned ? await bridgePrinter(locationId) : null;
   if (printer === null) return { success: false, error: CHECK_FAILED_ERROR };
   if (printer === "other")
@@ -268,4 +289,41 @@ export async function ensureBridgePrinter(
         success: false,
         error: "Could not register this printer. Please try again.",
       };
+}
+
+async function replaceWithBridge(
+  vendorId: string,
+  locationId: string,
+  replacePrinterId: string,
+): Promise<ActionResult & { removed?: true }> {
+  if (!catalogAllowed("niimbot-b1")) {
+    return { success: false, error: OTHER_PRINTER_ERROR };
+  }
+  const current = await readBoothPrinter(vendorId, locationId);
+  if (!current) return { success: false, error: CHECK_FAILED_ERROR };
+  const old = current.printer;
+  if (old?.id !== replacePrinterId) {
+    return { success: false, error: PRINTER_CHANGED_ERROR };
+  }
+  if (isBridgeB1(old)) return { success: true };
+  const outcome = await unpairPrinter({
+    vendorId,
+    locationId,
+    printer: old,
+    replacement: { deviceRef: null },
+  });
+  if (outcome !== "removed") {
+    return {
+      success: false,
+      error: outcome === "gone" ? PRINTER_CHANGED_ERROR : REPLACE_FAILED_ERROR,
+    };
+  }
+  const created = await createPrinter({
+    vendorId,
+    locationId,
+    catalogId: "niimbot-b1",
+  });
+  return created
+    ? { success: true }
+    : { success: false, error: NOT_SAVED_ERROR, removed: true };
 }

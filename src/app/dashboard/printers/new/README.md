@@ -8,7 +8,7 @@ The printer picker: choose a model for a booth from the catalog.
 
 - `page.tsx` â€” loads the booth and the catalog (never dev-only entries). With `?location=` it opens that booth or, when the vendor
   has no such active location, no picker at all; without it, the vendor's
-  first booth.
+  first booth. When the booth has a printer, its card carries a "Current" badge and the picker says it keeps working until a new one is set up.
 - `page.tsx` shows `LabelsPlanNotice` under the header when the vendor has no paid plan or event pass; the picker stays usable.
 - `page.tsx` renders a `PageHeader` with a way back to Printers, and sets the tab title "Choose a printer".
 - `page.dom.test.tsx` â€” the named booth, the no-parameter default, and that

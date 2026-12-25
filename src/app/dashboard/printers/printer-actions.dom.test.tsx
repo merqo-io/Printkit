@@ -19,7 +19,11 @@ const m = vi.hoisted(() => ({
   forget: vi.fn(),
 }));
 vi.mock("../bridge/bridge-provider", () => ({
-  useBridge: () => ({ forget: m.forget }),
+  useBridge: () => ({
+    support: null,
+    forget: m.forget,
+    recheckRefusal: async () => {},
+  }),
 }));
 vi.mock("./actions", () => ({
   removePrinter: m.remove,
@@ -40,14 +44,6 @@ const props = {
   connector: "cloud_poll",
 };
 
-async function pick(user: ReturnType<typeof userEvent.setup>, name: string) {
-  if (name === "Remove printer") {
-    await user.click(screen.getByRole("button", { name }));
-    return;
-  }
-  await user.click(screen.getByRole("button", { name: "Change printer" }));
-}
-
 beforeEach(() => vi.resetAllMocks());
 afterEach(cleanup);
 
@@ -55,7 +51,7 @@ it("opens a modal dialog that says what happens, then cancels", async () => {
   const user = userEvent.setup();
   render(<PrinterActions {...props} />);
   expect(screen.queryByRole("alertdialog")).toBeNull();
-  await pick(user, "Remove printer");
+  await user.click(screen.getByRole("button", { name: "Remove printer" }));
   const dialog = await screen.findByRole("alertdialog");
   expect(dialog).toHaveTextContent("This printer will stop receiving orders.");
   expect(dialog).toHaveTextContent(/30 minutes/);
@@ -72,7 +68,7 @@ it("removes the printer and refreshes the list", async () => {
   const user = userEvent.setup();
   m.remove.mockResolvedValue({ ok: true });
   render(<PrinterActions {...props} />);
-  await pick(user, "Remove printer");
+  await user.click(screen.getByRole("button", { name: "Remove printer" }));
   await user.click(
     within(await screen.findByRole("alertdialog")).getByRole("button", {
       name: "Remove printer",
@@ -80,28 +76,42 @@ it("removes the printer and refreshes the list", async () => {
   );
   await waitFor(() => expect(m.refresh).toHaveBeenCalled());
   expect(m.remove).toHaveBeenCalledWith("loc-1");
-  expect(m.forget).toHaveBeenCalledWith("loc-1");
+  expect(m.forget).not.toHaveBeenCalled();
 });
 
-it("sends the vendor to the picker after changing printer", async () => {
+it("lets this browser go of a booth whose Bluetooth printer was removed", async () => {
   const user = userEvent.setup();
   m.remove.mockResolvedValue({ ok: true });
-  render(<PrinterActions {...props} />);
-  await pick(user, "Use a different printer");
+  render(
+    <PrinterActions {...props} catalogId="niimbot-b1" connector="bridge" />,
+  );
+  await user.click(screen.getByRole("button", { name: "Remove printer" }));
   await user.click(
-    screen.getByRole("button", { name: "Remove and choose another" }),
+    within(await screen.findByRole("alertdialog")).getByRole("button", {
+      name: "Remove printer",
+    }),
   );
-  await waitFor(() =>
-    expect(m.push).toHaveBeenCalledWith(
-      "/dashboard/printers/new?location=loc-1",
-    ),
+  await waitFor(() => expect(m.forget).toHaveBeenCalledWith("loc-1"));
+});
+
+it("changes printer by going to the picker, removing nothing", async () => {
+  const user = userEvent.setup();
+  render(<PrinterActions {...props} />);
+  const link = screen.getByRole("link", { name: "Change printer" });
+  expect(link).toHaveAttribute(
+    "href",
+    "/dashboard/printers/new?location=loc-1",
   );
+  await user.click(link);
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(m.remove).not.toHaveBeenCalled();
+  expect(m.forget).not.toHaveBeenCalled();
 });
 
 it("moves focus into the dialog and closes the menu", async () => {
   const user = userEvent.setup();
   render(<PrinterActions {...props} />);
-  await pick(user, "Remove printer");
+  await user.click(screen.getByRole("button", { name: "Remove printer" }));
   const dialog = await screen.findByRole("alertdialog");
   expect(screen.queryByRole("menu")).toBeNull();
   expect(dialog).toContainElement(document.activeElement as HTMLElement);
@@ -111,7 +121,7 @@ it("moves focus into the dialog and closes the menu", async () => {
 it("cancels on Escape and returns focus to the Remove button", async () => {
   const user = userEvent.setup();
   render(<PrinterActions {...props} />);
-  await pick(user, "Remove printer");
+  await user.click(screen.getByRole("button", { name: "Remove printer" }));
   await screen.findByRole("alertdialog");
   await user.keyboard("{Escape}");
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
@@ -127,7 +137,7 @@ it("shows Removing… while the removal is pending", async () => {
   const user = userEvent.setup();
   m.remove.mockReturnValue(new Promise(() => {}));
   render(<PrinterActions {...props} />);
-  await pick(user, "Remove printer");
+  await user.click(screen.getByRole("button", { name: "Remove printer" }));
   await user.click(
     within(await screen.findByRole("alertdialog")).getByRole("button", {
       name: "Remove printer",
@@ -144,7 +154,7 @@ it("keeps the printer and shows the error when removal fails", async () => {
   const user = userEvent.setup();
   m.remove.mockResolvedValue({ ok: false, error: "Nope" });
   render(<PrinterActions {...props} />);
-  await pick(user, "Remove printer");
+  await user.click(screen.getByRole("button", { name: "Remove printer" }));
   await user.click(
     within(await screen.findByRole("alertdialog")).getByRole("button", {
       name: "Remove printer",
@@ -233,27 +243,13 @@ it("shows no offline tooltip or note for an online printer", () => {
   expect(screen.queryByText(/back online/i)).toBeNull();
 });
 
-it("opens the change dialog by keyboard, closes on Escape and returns focus", async () => {
-  const user = userEvent.setup();
-  render(<PrinterActions {...props} />);
-  const trigger = screen.getByRole("button", { name: "Change printer" });
-
-  trigger.focus();
-  await user.keyboard("{Enter}");
-  expect(await screen.findByRole("alertdialog")).toBeVisible();
-
-  await user.keyboard("{Escape}");
-  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-  await waitFor(() => expect(trigger).toHaveFocus());
-});
-
 it("shows Design label as a visible row link", () => {
   render(<PrinterActions {...props} />);
   expect(screen.getByRole("link", { name: "Design label" })).toHaveAttribute(
     "href",
     "/dashboard/printers/designer?location=loc-1",
   );
-  expect(screen.getByRole("button", { name: "Change printer" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "Change printer" })).toBeVisible();
   expect(screen.queryByRole("menu")).toBeNull();
 });
 
@@ -265,7 +261,7 @@ it("hides Design label for a vendor_cloud receipt printer", () => {
 it("keeps Remove printer as a visible row button, separate from Change printer", () => {
   render(<PrinterActions {...props} />);
   expect(screen.getByRole("button", { name: "Remove printer" })).toBeVisible();
-  expect(screen.getByRole("button", { name: "Change printer" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "Change printer" })).toBeVisible();
   expect(screen.queryByRole("menuitem")).toBeNull();
 });
 
@@ -280,22 +276,6 @@ it("opens the dialog from the visible Remove button and returns focus to it", as
   await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   await waitFor(() => expect(remove).toHaveFocus());
-});
-
-it("returns focus to Change printer after cancelling Use a different printer", async () => {
-  const user = userEvent.setup();
-  render(<PrinterActions {...props} />);
-  await pick(user, "Use a different printer");
-  await user.click(
-    within(await screen.findByRole("alertdialog")).getByRole("button", {
-      name: "Cancel",
-    }),
-  );
-  await waitFor(() =>
-    expect(
-      screen.getByRole("button", { name: "Change printer" }),
-    ).toHaveFocus(),
-  );
 });
 
 it("offers only the label test on a label printer, described in a tooltip", () => {
@@ -349,9 +329,9 @@ it("offers no address button for a dev-only printer", () => {
     <PrinterActions {...props} catalogId="virtual" connector="cloud_poll" />,
   );
   expect(screen.queryByRole("link", { name: "Printer address" })).toBeNull();
-  expect(
-    screen.getByRole("button", { name: "Change printer" }),
-  ).not.toHaveClass("max-md:col-span-2");
+  expect(screen.getByRole("link", { name: "Change printer" })).not.toHaveClass(
+    "max-md:col-span-2",
+  );
 });
 
 it("explains the disabled tests once when the printer is offline", () => {
@@ -382,7 +362,7 @@ it("lays the actions out as an even two-column grid below md", () => {
   for (const el of [
     screen.getByRole("link", { name: "Printer address" }),
     screen.getByRole("link", { name: "Design label" }),
-    screen.getByRole("button", { name: "Change printer" }),
+    screen.getByRole("link", { name: "Change printer" }),
   ]) {
     expect(el).toHaveClass("max-md:w-full");
   }
@@ -390,7 +370,7 @@ it("lays the actions out as an even two-column grid below md", () => {
 
 it("spans the last action across both columns when the count is odd", () => {
   const { unmount } = render(<PrinterActions {...props} />);
-  expect(screen.getByRole("button", { name: "Change printer" })).toHaveClass(
+  expect(screen.getByRole("link", { name: "Change printer" })).toHaveClass(
     "max-md:col-span-2",
   );
   unmount();
@@ -401,9 +381,9 @@ it("spans the last action across both columns when the count is odd", () => {
       connector="vendor_cloud"
     />,
   );
-  expect(
-    screen.getByRole("button", { name: "Change printer" }),
-  ).not.toHaveClass("max-md:col-span-2");
+  expect(screen.getByRole("link", { name: "Change printer" })).not.toHaveClass(
+    "max-md:col-span-2",
+  );
 });
 
 it("stacks the tests one per row below md with the info button beside each", () => {

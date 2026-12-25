@@ -159,7 +159,10 @@ it.each(["feie-fp-n20w", "feie-fp-n20h"])(
     await user.type(screen.getByLabelText("Serial number"), " SN ");
     await user.type(screen.getByLabelText("Key"), " KEY ");
     await user.click(screen.getByRole("button", { name: "Add this printer" }));
-    expect(m.register).toHaveBeenCalledWith("location", id, "SN", "KEY");
+    expect(m.register).toHaveBeenCalledWith("location", id, {
+      sn: "SN",
+      key: "KEY",
+    });
     await waitFor(() => expect(screen.getByLabelText("Key")).toHaveValue(""));
     expect(m.success).toHaveBeenCalledWith("Printer added.");
     expect(screen.getByText(advice)).toBeVisible();

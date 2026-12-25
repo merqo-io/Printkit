@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { getPrinterByLocation } from "@/lib/printers";
+import { getPrinterByLocation, type PrinterRow } from "@/lib/printers";
 import { hasDeviceCredential } from "@/lib/device-credentials";
 import { getVendorSession } from "@/lib/vendor-session";
 import { listActiveLocations } from "@/lib/print-locations";
@@ -9,10 +9,27 @@ import { PageContainer, PageHeader } from "@merqo/ui";
 import { LabelsPlanNotice } from "@/components/labels-plan-notice";
 import { PrintersBackLink } from "@/components/printers-back-link";
 import { CloudPollSetup, VendorCloudSetup, BridgeSetup } from "./setup-wizard";
+import type { Replacing } from "./replace-confirm";
 
 export const metadata: Metadata = {
   title: "Set up a printer",
 };
+
+/** Null unless the booth has a printer of another model than the one chosen. */
+function replacementFor(
+  printer: PrinterRow | null,
+  catalogId: string,
+  boothLabel: string,
+): Replacing | null {
+  if (!printer || printer.catalog_id === catalogId) return null;
+  const current = getCatalogEntry(printer.catalog_id);
+  return {
+    id: printer.id,
+    name: current ? catalogName(current) : printer.display_name,
+    connector: printer.connector,
+    boothLabel,
+  };
+}
 
 export default async function PrinterSetupPage({
   searchParams,
@@ -35,8 +52,9 @@ export default async function PrinterSetupPage({
 
   let cloudState: "none" | "address_made" | "seen" = "none";
   let lastSeenAt: string | null = null;
+  const printer = await getPrinterByLocation(booth.id);
+  const replacing = replacementFor(printer, entry.id, booth.label);
   if (entry.connector === "cloud_poll") {
-    const printer = await getPrinterByLocation(booth.id);
     if (
       printer?.catalog_id === entry.id &&
       (await hasDeviceCredential(printer.id))
@@ -65,13 +83,22 @@ export default async function PrinterSetupPage({
             locationId={booth.id}
             cloudState={cloudState}
             lastSeenAt={lastSeenAt}
+            replacing={replacing}
           />
         )}
         {entry.connector === "vendor_cloud" && (
-          <VendorCloudSetup entry={entry} locationId={booth.id} />
+          <VendorCloudSetup
+            entry={entry}
+            locationId={booth.id}
+            replacing={replacing}
+          />
         )}
         {entry.connector === "bridge" && (
-          <BridgeSetup locationId={booth.id} boothRef={booth.source_ref} />
+          <BridgeSetup
+            locationId={booth.id}
+            boothRef={booth.source_ref}
+            replacing={replacing}
+          />
         )}
       </div>
     </PageContainer>
