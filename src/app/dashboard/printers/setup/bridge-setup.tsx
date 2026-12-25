@@ -12,13 +12,22 @@ import { BLUETOOTH_WARNING } from "@/lib/printer-info-copy";
 import { createBridgePairingCode } from "./actions";
 import { SETUP_FAILED } from "./messages";
 import { Step, Steps, WaitingForPrinter } from "./setup-step";
+import {
+  AfterReplacing,
+  CommitButton,
+  useReplacement,
+  type Replacing,
+} from "./replace-confirm";
+import { BridgeConnect } from "../../bridge/bridge-connect";
 
 export function BridgeSetup({
   locationId,
   boothRef,
+  replacing = null,
 }: {
   locationId: string;
   boothRef: string;
+  replacing?: Replacing | null;
 }) {
   const [helper, setHelper] = useState<"android" | "pi" | null>(null);
   const [code, setCode] = useState<string | null>(null);
@@ -26,10 +35,19 @@ export function BridgeSetup({
     fn(),
   );
 
+  const replacement = useReplacement(replacing, locationId);
+  // The link to the Bluetooth page cannot carry the confirmation, so this page
+  // connects itself and keeps the control once the booth has the new printer.
+  const [connectHere] = useState(replacing);
+
   const onPairingCode = async () => {
     return run(async () => {
       try {
-        const result = await createBridgePairingCode(locationId);
+        const result = await createBridgePairingCode(
+          locationId,
+          ...replacement.args,
+        );
+        replacement.settle(result);
 
         if (!result.ok) {
           toast.error(result.error);
@@ -95,13 +113,22 @@ export function BridgeSetup({
               here too. An iPad does not: Apple does not let websites use
               Bluetooth.
             </p>
-            <Button asChild size="sm">
-              <Link
-                href={`/dashboard/bridge?booth=${encodeURIComponent(boothRef)}`}
-              >
-                Connect a Bluetooth printer
-              </Link>
-            </Button>
+            {connectHere ? (
+              <BridgeConnect
+                locationId={locationId}
+                label={connectHere.boothLabel}
+                size="sm"
+                replacing={replacement.current}
+              />
+            ) : (
+              <Button asChild size="sm">
+                <Link
+                  href={`/dashboard/bridge?booth=${encodeURIComponent(boothRef)}`}
+                >
+                  Connect a Bluetooth printer
+                </Link>
+              </Button>
+            )}
           </Step>
         )}
 
@@ -131,9 +158,14 @@ export function BridgeSetup({
                 </Button>
               </div>
             ) : (
-              <Button onClick={onPairingCode} disabled={busy} size="sm">
-                {busy ? "Working…" : "Show a pairing code"}
-              </Button>
+              <CommitButton
+                replacing={replacement.current}
+                busy={busy}
+                onCommit={onPairingCode}
+                size="sm"
+              >
+                Show a pairing code
+              </CommitButton>
             )}
             <p className="text-muted-foreground text-sm">
               The{" "}
@@ -146,7 +178,11 @@ export function BridgeSetup({
         )}
 
         <Step number={3} title="Check it is connected">
-          <WaitingForPrinter locationId={locationId} connector="bridge" />
+          {replacement.current ? (
+            <AfterReplacing />
+          ) : (
+            <WaitingForPrinter locationId={locationId} connector="bridge" />
+          )}
         </Step>
       </Steps>
     </div>

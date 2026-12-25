@@ -77,8 +77,11 @@ function Chip({
 export function PrinterPicker({
   locationId,
   verifiedOnly = false,
+  currentCatalogId,
 }: {
   locationId: string;
+  /** The model of the booth's printer, when it has one. */
+  currentCatalogId?: string;
   verifiedOnly?: boolean;
 }) {
   const [ipadOnly, setIpadOnly] = useState(false);
@@ -135,6 +138,12 @@ export function PrinterPicker({
 
   return (
     <div className="space-y-6">
+      {currentCatalogId && (
+        <p className="text-sm font-medium">
+          Your current printer keeps working until you finish setting up a new
+          one.
+        </p>
+      )}
       <p className="text-muted-foreground text-sm">
         {someWorkAlone ? PRINTER_CHOICE_ADVICE : BLUETOOTH_ONLY_ADVICE}{" "}
         <TextLink href="/guides/bluetooth-printers#why">Read why</TextLink>
@@ -219,7 +228,12 @@ export function PrinterPicker({
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2">
           {shown.map((entry) => (
-            <PrinterCard key={entry.id} entry={entry} locationId={locationId} />
+            <PrinterCard
+              key={entry.id}
+              entry={entry}
+              locationId={locationId}
+              current={entry.id === currentCatalogId}
+            />
           ))}
         </ul>
       )}
@@ -230,9 +244,11 @@ export function PrinterPicker({
 function PrinterCard({
   entry,
   locationId,
+  current,
 }: {
   entry: CatalogEntry;
   locationId: string;
+  current: boolean;
 }) {
   const needsHelper = !worksWithIpadAlone(entry);
   const recommended = isRecommended(entry);
@@ -258,6 +274,7 @@ function PrinterCard({
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
+        {current && <Badge variant="secondary">Current</Badge>}
         {recommended && <Badge>Recommended</Badge>}
         <Badge variant="outline">
           {isReceiptPrinter(entry) ? "Receipt" : "Label"}

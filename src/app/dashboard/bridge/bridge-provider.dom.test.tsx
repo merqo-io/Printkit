@@ -183,7 +183,7 @@ describe("BridgeProvider with BridgePanel", () => {
     vi.mocked(ensureBridgePrinter).mockResolvedValueOnce({
       success: false,
       error:
-        "This booth has another printer configured. Change its printer before pairing a B1.",
+        "That booth already has a different printer. Open Printers and press Change printer.",
     });
     renderPanel();
     fireEvent.click(

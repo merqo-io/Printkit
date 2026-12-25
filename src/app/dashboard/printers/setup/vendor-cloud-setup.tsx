@@ -10,13 +10,20 @@ import type { CatalogEntry } from "@/lib/printer-catalog";
 import { registerBrandCloudPrinter } from "./actions";
 import { SETUP_FAILED } from "./messages";
 import { Step, Steps } from "./setup-step";
+import {
+  ReplaceConfirm,
+  useReplacement,
+  type Replacing,
+} from "./replace-confirm";
 
 export function VendorCloudSetup({
   entry,
   locationId,
+  replacing = null,
 }: {
   entry: CatalogEntry;
   locationId: string;
+  replacing?: Replacing | null;
 }) {
   const [sn, setSn] = useState("");
   const [key, setKey] = useState("");
@@ -25,17 +32,20 @@ export function VendorCloudSetup({
   );
   const [error, setError] = useState("");
 
-  const onSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
+  const replacement = useReplacement(replacing, locationId);
+  const [confirming, setConfirming] = useState(false);
+
+  const add = async () => {
     return run(async () => {
       setError("");
       try {
         const result = await registerBrandCloudPrinter(
           locationId,
           entry.id,
-          sn.trim(),
-          key.trim(),
+          { sn: sn.trim(), key: key.trim() },
+          ...replacement.args,
         );
+        replacement.settle(result);
 
         if (!result.ok) {
           setError(result.error);
@@ -47,6 +57,12 @@ export function VendorCloudSetup({
         setError(SETUP_FAILED);
       }
     });
+  };
+
+  const onSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (replacement.current) setConfirming(true);
+    else void add();
   };
 
   return (
@@ -92,6 +108,14 @@ export function VendorCloudSetup({
             {busy ? "Adding…" : "Add this printer"}
           </Button>
         </form>
+        {replacement.current && (
+          <ReplaceConfirm
+            replacing={replacement.current}
+            open={confirming}
+            onOpenChange={setConfirming}
+            onConfirm={add}
+          />
+        )}
       </Step>
 
       <Step number={3} title="Check it is connected">

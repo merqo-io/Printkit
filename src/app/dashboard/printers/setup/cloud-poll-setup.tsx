@@ -13,6 +13,12 @@ import { WarningNotice } from "@/components/warning-notice";
 import { catalogName, type CatalogEntry } from "@/lib/printer-catalog";
 import { createPrinterUrl } from "./actions";
 import { SETUP_FAILED } from "./messages";
+import {
+  AfterReplacing,
+  CommitButton,
+  useReplacement,
+  type Replacing,
+} from "./replace-confirm";
 import { Step, Steps, WaitingForPrinter } from "./setup-step";
 
 export function CloudPollSetup({
@@ -20,12 +26,14 @@ export function CloudPollSetup({
   locationId,
   cloudState = "none",
   lastSeenAt = null,
+  replacing = null,
 }: {
   entry: CatalogEntry;
   locationId: string;
   /** An address is stored hashed, so one already made cannot be shown again. */
   cloudState?: "none" | "address_made" | "seen";
   lastSeenAt?: string | null;
+  replacing?: Replacing | null;
 }) {
   const [url, setUrl] = useState<string | null>(null);
   // `cloudState` is what the server saw at load; the wait below can learn more.
@@ -35,14 +43,21 @@ export function CloudPollSetup({
     fn(),
   );
 
+  const replacement = useReplacement(replacing, locationId);
+
   // Throws so the confirm dialog can keep itself open with the reason.
   const mint = async () => {
     let result;
     try {
-      result = await createPrinterUrl(locationId, entry.id);
+      result = await createPrinterUrl(
+        locationId,
+        entry.id,
+        ...replacement.args,
+      );
     } catch {
       throw new Error(SETUP_FAILED);
     }
+    replacement.settle(result);
     if (!result.ok) throw new Error(result.error);
     setUrl(result.url);
     setConnected(false);
@@ -125,9 +140,13 @@ export function CloudPollSetup({
       />
     </div>
   ) : (
-    <Button onClick={onCreate} disabled={busy}>
-      {busy ? "Working…" : "Create the address"}
-    </Button>
+    <CommitButton
+      replacing={replacement.current}
+      busy={busy}
+      onCommit={onCreate}
+    >
+      Create the address
+    </CommitButton>
   );
 
   return (
@@ -162,13 +181,19 @@ export function CloudPollSetup({
       </Step>
 
       <Step number={4} title="Wait for it to connect">
-        {/* A new address restarts the wait: one already online has stopped polling. */}
-        <WaitingForPrinter
-          key={url}
-          locationId={locationId}
-          timed={url !== null || cloudState !== "none"}
-          onOnline={() => setConnected(true)}
-        />
+        {replacement.current ? (
+          // The current printer is online and would read as the new one.
+          <AfterReplacing />
+        ) : (
+          // A new address restarts the wait: one already online has stopped
+          // polling.
+          <WaitingForPrinter
+            key={url}
+            locationId={locationId}
+            timed={url !== null || cloudState !== "none"}
+            onOnline={() => setConnected(true)}
+          />
+        )}
       </Step>
     </Steps>
   );

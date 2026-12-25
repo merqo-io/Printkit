@@ -158,7 +158,7 @@ it.each([
     );
   }
   expect(screen.getByRole("button", { name: "Remove printer" })).toBeVisible();
-  expect(screen.getByRole("button", { name: "Change printer" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Change printer" })).toBeTruthy();
   expect(screen.queryByRole("menuitem")).toBeNull();
 });
 it("explains booths come from QKit and links to add one", async () => {
