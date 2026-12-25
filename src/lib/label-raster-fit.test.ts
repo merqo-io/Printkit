@@ -303,8 +303,9 @@ describe("layoutLabelBlocks", () => {
     (widthMm, heightMm) => {
       const blocks = blocksFor(PAYLOADS["a short order"], widthMm, heightMm);
 
+      // 20 mm is too narrow for the queue beside the unit position.
       expect(blocks.map((placed) => placed.block)).toEqual([
-        "queue",
+        ...(widthMm > 20 ? ["queue"] : []),
         "index",
         "item",
         "options",

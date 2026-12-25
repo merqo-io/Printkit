@@ -12,6 +12,7 @@ is online or it is not.
 
 ## Contents
 
+- `page.tsx` also shows `LabelsPlanNotice` under the header when the vendor has no paid plan or event pass; it warns only, above the booth list or the empty state.
 - `page.tsx` — one row per booth: the printer, whether it is online (from
   the shared `last_seen_at` signal), loaded through one vendor-scoped printer summary query, what kind it is in plain words, and the
   one action that makes sense next. A booth with no printer offers only

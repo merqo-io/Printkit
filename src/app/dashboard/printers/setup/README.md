@@ -24,6 +24,7 @@ The setup wizard for the chosen printer, one flow per kind of printer.
   redirects to `/dashboard/printers/new`.
 - `WaitingForPrinter` shows "Back to printers" and "Design label" once connected;
   Feie setup shows neither.
+- `page.tsx` shows `LabelsPlanNotice` under the header when the vendor has no paid plan or event pass; setup stays usable.
 - A `devOnly` catalog entry has no setup page (`page.tsx` returns 404).
 - `actions.ts` refusals for a booth that already has a different printer now
   point to Change printer on the Printers page.

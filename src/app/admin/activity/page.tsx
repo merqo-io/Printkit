@@ -18,6 +18,7 @@ export default async function AdminActivityLogPage({
   await requireAdmin();
   const state = parseAdminActivityParams(await searchParams, admin, {
     legacyActions: LEGACY_ACTIONS,
+    vendorFilter: true,
   });
   const result = await listActivity(state);
 
@@ -27,6 +28,7 @@ export default async function AdminActivityLogPage({
       legacyActions={LEGACY_ACTIONS}
       state={state}
       result={result}
+      vendorName={result?.vendorName}
       description="Dates are Singapore days."
       targetLabel="Target"
       LinkComponent={Link}

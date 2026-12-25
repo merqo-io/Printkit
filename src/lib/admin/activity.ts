@@ -6,6 +6,8 @@ import {
   type AuditLogEntry,
 } from "@merqo/ui/admin";
 import { admin } from "@/lib/admin/manifest";
+import { readVendorEmail, readVendorRecord } from "@/lib/admin/vendor-rule";
+import { uuidSchema } from "@/lib/schemas";
 import { createServiceClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/types";
 
@@ -20,6 +22,16 @@ type Row = {
 };
 
 const COLUMNS = "id, admin_id, action, target_id, detail, created_at";
+
+// What vendors and their printers write about themselves: admin_id is the vendor.
+const VENDOR_ACTIONS = [
+  "printer_paired",
+  "bridge_disconnected",
+  "manual_reprint_triggered",
+  "printer_removed",
+  "test_print_sent",
+  "cloudprnt_mac_mismatch",
+];
 
 // Written by a printer's own request, so admin_id is only the booth's owner.
 const DEVICE_ACTIONS = new Set(["cloudprnt_mac_mismatch"]);
@@ -146,16 +158,77 @@ async function toEntries(
   });
 }
 
-/** One page of the audit log, or null when it cannot be read. */
-export async function listActivity(
-  state: AdminActivityState,
-): Promise<{ rows: AuditLogEntry[]; total: number } | null> {
+// Quoted, because a dot in an action name is filter syntax.
+const quoted = (names: Iterable<string>) =>
+  [...names].map((name) => `"${name}"`).join(",");
+
+/**
+ * Audit rows about one vendor: what they did, and what staff did to them. Only
+ * a staff action's `detail.vendorId` counts, since a vendor can write anything
+ * in the detail of their own rows. `vendor` goes into the filter string: pass
+ * only a checked UUID.
+ */
+function vendorAuditRows(
+  service: Service,
+  vendor: string,
+  options?: { count: "exact"; head?: boolean },
+) {
+  return service
+    .from("admin_audit")
+    .select(COLUMNS, options)
+    .or(
+      [
+        `and(admin_id.eq.${vendor},action.in.(${quoted(VENDOR_ACTIONS)}))`,
+        `and(detail->>vendorId.eq.${vendor},action.in.(${quoted(STAFF_ACTIONS)}))`,
+      ].join(","),
+    );
+}
+
+/** The newest rows about one vendor, for their own page. Throws on failure. */
+export async function latestVendorActivity(
+  service: Service,
+  vendor: string,
+  limit: number,
+): Promise<AuditLogEntry[]> {
+  const { data, error } = await vendorAuditRows(service, vendor)
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(limit);
+  if (error) throw new Error(error.message);
+  return toEntries(service, data);
+}
+
+/**
+ * One page of the audit log, everyone's or one vendor's, or null when it cannot
+ * be read. A vendor filter that matches no vendor gives no rows.
+ */
+export async function listActivity(state: AdminActivityState): Promise<{
+  rows: AuditLogEntry[];
+  total: number;
+  vendorName?: string | null;
+} | null> {
   try {
+    const asked = state.vendor ?? null;
+    const unmatched = { rows: [], total: 0, vendorName: null };
+    // `?vendor=` is untrusted, so anything but a UUID stops before any query.
+    if (asked !== null && !uuidSchema.safeParse(asked).success) {
+      return unmatched;
+    }
+    const vendor = asked?.toLowerCase();
     const service = await createServiceClient();
+    let named: { vendorName?: string | null } = {};
+    if (vendor) {
+      if (!(await readVendorRecord(service, vendor, new Date()))) {
+        return unmatched;
+      }
+      named = { vendorName: await readVendorEmail(service, vendor) };
+    }
     const { fromInclusive, toExclusive } = adminActivityRange(state);
     // The page and the past-the-end count must apply the same filters.
     const matching = (options: { count: "exact"; head?: boolean }) => {
-      let query = service.from("admin_audit").select(COLUMNS, options);
+      let query = vendor
+        ? vendorAuditRows(service, vendor, options)
+        : service.from("admin_audit").select(COLUMNS, options);
       if (state.action) query = query.eq("action", state.action);
       if (fromInclusive) query = query.gte("created_at", fromInclusive);
       if (toExclusive) query = query.lt("created_at", toExclusive);
@@ -171,10 +244,11 @@ export async function listActivity(
     if (error?.code === "PGRST103") {
       const past = await matching({ count: "exact", head: true });
       if (past.error) throw new Error(past.error.message);
-      return { rows: [], total: past.count ?? 0 };
+      return { rows: [], total: past.count ?? 0, ...named };
     }
     if (error) throw new Error(error.message);
-    return { rows: await toEntries(service, data), total: count ?? 0 };
+    const rows = await toEntries(service, data);
+    return { rows, total: count ?? 0, ...named };
   } catch (err) {
     console.error("admin activity read failed", err);
     return null;

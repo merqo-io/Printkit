@@ -49,6 +49,9 @@ Callbacks and printer dispatch run after the response (`src/lib/after-response.t
 callbacks are retried, and a repeated `POST /api/v1/print-jobs` replays a finished
 outcome.
 
+A kit reprints an order's failed labels with `POST /api/v1/print-jobs/requeue`;
+repeating the create call never requeues them.
+
 Use Node 24 and pnpm 11.10.0 (the `packageManager` pin) for reproducible installs.
 The build allowlist grants only the locked shared-UI commit, esbuild and
 unrs-resolver; Sharp uses optional prebuilt packages without an install script.
@@ -225,6 +228,8 @@ The printers "More" menu uses `@merqo/ui/primitives`' `DropdownMenu`, and the la
 The in-browser virtual printer is a staff tool at `/admin/virtual-printer`, for booths on the admin's own account; vendor pages, the printer picker and the setup steps leave it out. It keeps polling in a background tab by running its timer in a Web Worker, resumes after a reload, and counts as online for 5 minutes after its last poll.
 
 Staff actions in `/admin` (bench booth create, rename and delete, and starting the virtual printer) run through `@merqo/ui`'s `createAdminAction`, declared in `src/lib/admin/manifest.ts`. Each writes a `started` row to `admin_audit` before changing anything, stops if that write fails, then writes a `completed` or `failed` row.
+
+Staff can also look up vendors there, read-only: `/admin/vendors` lists accounts with a booth of their own, a job that needs attention or label access, and each has a page with booths, printers, recent jobs and activity.
 
 AGENTS.md and DESIGN.md follow the same convention: kit names in PascalCase (QKit, PayKit, PrintKit), merqo in lowercase; code, paths and identifiers keep their literal form.
 
