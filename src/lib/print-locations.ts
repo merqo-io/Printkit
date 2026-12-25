@@ -38,9 +38,13 @@ export async function createOrUpdatePrintLocation(
   return { ok: true, id: data.id };
 }
 
+/** For a caller that must not mistake a failed lookup for "no such booth". */
+export type LookupOptions = { throwOnError?: boolean };
+
 export async function resolveActiveLocation(
   sourceKit: string,
   sourceRef: string,
+  { throwOnError = false }: LookupOptions = {},
 ): Promise<{ id: string; vendorId: string } | null> {
   const service = await createServiceClient();
   const { data, error } = await service
@@ -53,6 +57,7 @@ export async function resolveActiveLocation(
 
   if (error) {
     console.error("resolveActiveLocation failed", error.message);
+    if (throwOnError) throw new Error(error.message);
   }
   if (!data) return null;
   return { id: data.id, vendorId: data.vendor_id };
@@ -68,6 +73,7 @@ export async function resolveLocationAlias(
   vendorId: string,
   sourceKit: string,
   externalRef: string,
+  { throwOnError = false }: LookupOptions = {},
 ): Promise<string | null> {
   const service = await createServiceClient();
   const { data: alias, error } = await service
@@ -77,16 +83,20 @@ export async function resolveLocationAlias(
     .eq("source_kit", sourceKit)
     .eq("external_ref", externalRef)
     .maybeSingle();
-  if (error) console.error("resolveLocationAlias failed", error.message);
+  if (error) {
+    console.error("resolveLocationAlias failed", error.message);
+    if (throwOnError) throw new Error(error.message);
+  }
   if (!alias) return null;
 
-  const { data: location } = await service
+  const { data: location, error: locationError } = await service
     .from("print_locations")
     .select("id")
     .eq("id", alias.location_id)
     .eq("vendor_id", vendorId)
     .eq("active", true)
     .maybeSingle();
+  if (locationError && throwOnError) throw new Error(locationError.message);
   return location?.id ?? null;
 }
 

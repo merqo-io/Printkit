@@ -19,6 +19,7 @@ for this project.
   body, 201 with the new row's `id` on success, or the `createPrintJob`
   error's own status (e.g. 409 on a duplicate `source_kit`+`source_ref`) —
   see its own README.
+  Its `requeue/` route puts an order's failed labels back in the queue.
 - `api/v1/print-locations/` — inbound `POST` route calling kits use to
   register/update a print location (e.g. one of QKit's booths) that a
   vendor can pair a bridge device to — see its own README.
