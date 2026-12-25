@@ -12,6 +12,7 @@ import { catalogName, getCatalogEntry } from "@/lib/printer-catalog";
 import {
   catalogAllowed,
   readBoothPrinter,
+  serialHeld,
   unpairPrinter,
   type BoothPrinter,
 } from "@/lib/replace-printer";
@@ -114,7 +115,8 @@ async function fillSlot(
   },
 ): Promise<
   | { ok: true; printer: PrinterRow; created: boolean; replaced: boolean }
-  | { ok: false; error: string; removed?: true }
+  /** `lostRace`: another request took the old printer off first. */
+  | { ok: false; error: string; removed?: true; lostRace?: true }
 > {
   if (slot.keep) {
     return { ok: true, printer: slot.keep, created: false, replaced: false };
@@ -127,12 +129,11 @@ async function fillSlot(
       printer: old,
       replacement: { deviceRef: newDeviceRef },
     });
-    if (outcome !== "removed") {
-      return {
-        ok: false,
-        error:
-          outcome === "gone" ? PRINTER_CHANGED_ERROR : REPLACE_FAILED_ERROR,
-      };
+    if (outcome === "gone") {
+      return { ok: false, error: PRINTER_CHANGED_ERROR, lostRace: true };
+    }
+    if (outcome === "failed") {
+      return { ok: false, error: REPLACE_FAILED_ERROR };
     }
   }
   const printer = await createPrinter({ vendorId, locationId, catalogId });
@@ -158,24 +159,6 @@ async function discardPrinter(
     // Another tab may have finished setting this row up in the meantime.
     .is("device_ref", null);
   if (error) console.error("discardPrinter failed", error.message);
-}
-
-/**
- * Whether any vendor's printer row carries this serial. A failed lookup counts
- * as held: unregistering a serial in use would cut off a working printer.
- */
-async function serialHeld(deviceRef: string): Promise<boolean> {
-  const service = await createServiceClient();
-  const { data, error } = await service
-    .from("printers")
-    .select("id")
-    .eq("device_ref", deviceRef)
-    .limit(1);
-  if (error) {
-    console.error("serialHeld failed", error.message);
-    return true;
-  }
-  return data.length > 0;
 }
 
 /**
@@ -282,6 +265,19 @@ async function releaseSerial(
 }
 
 /**
+ * Rolls back a serial claimed before the old printer could not be replaced.
+ * The winner of a race may be about to save that same serial, so the loser
+ * leaves it: a leftover registration is harmless.
+ */
+async function releaseClaim(
+  driver: MakerDriver,
+  claim: { deviceRef: string } | null,
+  lostRace: boolean | undefined,
+): Promise<void> {
+  if (claim && !lostRace) await releaseSerial(driver, claim.deviceRef);
+}
+
+/**
  * After another unit of the same model is saved, frees the serial that left
  * the booth. Best effort, as the new printer is already set up.
  */
@@ -333,7 +329,7 @@ async function addMakerPrinter(
     newDeviceRef: early?.deviceRef,
   });
   if (!filled.ok) {
-    if (early) await releaseSerial(driver, early.deviceRef);
+    await releaseClaim(driver, early, filled.lostRace);
     return filled;
   }
   const { printer, created, replaced } = filled;

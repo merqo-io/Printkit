@@ -282,7 +282,7 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   metadata. See its own README.
 - `replace-printer.ts` — `unpairPrinter` (unregister, delete, `printer_removed`
   audit; used by removal and every replacement), the vendor-scoped
-  `readBoothPrinter` and `catalogAllowed`. Server only and not a "use server"
+  `readBoothPrinter`, `serialHeld` and `catalogAllowed`. Server only and not a "use server"
   module, so it is not a callable endpoint. `printer-replace-copy.ts` holds the
   refusal text, apart so client code can import it.
 - `printers.ts` — `getPrinterByLocation`/`getPrinterByTokenHash`/

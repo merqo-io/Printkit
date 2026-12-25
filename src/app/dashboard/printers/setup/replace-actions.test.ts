@@ -24,12 +24,14 @@ const db: {
   readError: boolean;
   deleteError: boolean;
   updateError: boolean;
+  holderError: boolean;
 } = {
   printers: [],
   audit: [],
   readError: false,
   deleteError: false,
   updateError: false,
+  holderError: false,
 };
 
 // Filters are applied for real, so a query that forgot the vendor would find
@@ -66,7 +68,8 @@ function printersQuery() {
     update: (next: Row) => ((op = "update"), (values = next), q),
     eq: (k: string, v: unknown) => (filters.push([k, v]), q),
     is: (k: string, v: unknown) => (filters.push([k, v]), q),
-    limit: async () => run(),
+    limit: async () =>
+      db.holderError ? { data: null, error: { message: "boom" } } : run(),
     maybeSingle: async () =>
       db.readError
         ? { data: null, error: { message: "boom" } }
@@ -192,7 +195,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   m.log.length = 0;
   db.audit = [];
-  db.readError = db.deleteError = db.updateError = false;
+  db.readError = db.deleteError = db.updateError = db.holderError = false;
   hold(old());
   m.create.mockImplementation(async ({ catalogId }) => {
     m.log.push("create");
@@ -428,10 +431,11 @@ describe.each([PATHS[0], PATHS[1], PATHS[3]])(
       expect(m.log.filter((step) => step === "unregister OLDSN")).toHaveLength(
         1,
       );
-      // The loser of a Feie race frees the serial it had just claimed.
+      // The loser leaves its claim with the maker: it cannot tell whether the
+      // winner is about to save that serial.
       if (name === "Feie") {
-        expect(m.log).toContain("unregister OTHERSN");
         expect(m.log).not.toContain("unregister NEWSN");
+        expect(m.log).not.toContain("unregister OTHERSN");
       }
     });
   },
@@ -467,5 +471,35 @@ describe("swapping in another unit of the same Feie model", () => {
   it("still succeeds when the maker cannot free it", async () => {
     m.unregister.mockRejectedValue(new Error("down"));
     expect(await add("NEWSN")).toMatchObject({ ok: true });
+  });
+});
+
+it("keeps the winner's serial when both Feie requests claim the same one", async () => {
+  const add = () =>
+    registerBrandCloudPrinter(
+      BOOTH,
+      "feie-fp-n80wc",
+      { sn: "NEWSN", key: "KEY" },
+      OLD_ID,
+    );
+  const results = await Promise.all([add(), add()]);
+
+  expect(results.filter((result) => result.ok)).toHaveLength(1);
+  expect(m.unregister).not.toHaveBeenCalledWith("NEWSN");
+});
+
+describe("the old serial on a replacement", () => {
+  const replace = () => createPrinterUrl(BOOTH, "star-mc-label2", OLD_ID);
+
+  it("stays registered while another booth's printer holds it", async () => {
+    db.printers.push(old({ id: OTHER_ID, location_id: "elsewhere" }));
+    expect(await replace()).toMatchObject({ ok: true });
+    expect(m.unregister).not.toHaveBeenCalled();
+  });
+
+  it("stays registered when that cannot be checked", async () => {
+    db.holderError = true;
+    expect(await replace()).toMatchObject({ ok: true });
+    expect(m.unregister).not.toHaveBeenCalled();
   });
 });

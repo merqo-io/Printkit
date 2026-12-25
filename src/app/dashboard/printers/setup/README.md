@@ -37,7 +37,9 @@ The setup wizard for the chosen printer, one flow per kind of printer.
   unconfirmed the connection wait is hidden, as it would report the old
   printer.
   When two requests replace at once, the one that deletes no row is told the
-  printer changed and saves nothing.
+  printer changed and saves nothing, and leaves its Feie claim in place
+  because the other request may be saving that serial. A replacement frees the
+  old serial only when no other row holds it.
 - Adding another unit of the same Feie model frees the old serial after the
   new one is saved, unless a printer row still holds it.
 - Cancelling a replace dialog returns focus to the button that opened it.

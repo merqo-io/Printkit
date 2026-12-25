@@ -47,6 +47,24 @@ function revalidatePrinters(): void {
   revalidatePath("/dashboard");
 }
 
+/**
+ * Whether any vendor's printer row carries this serial. A failed lookup counts
+ * as held: unregistering a serial in use would cut off a working printer.
+ */
+export async function serialHeld(deviceRef: string): Promise<boolean> {
+  const service = await createServiceClient();
+  const { data, error } = await service
+    .from("printers")
+    .select("id")
+    .eq("device_ref", deviceRef)
+    .limit(1);
+  if (error) {
+    console.error("serialHeld failed", error.message);
+    return true;
+  }
+  return data.length > 0;
+}
+
 // Best effort: a maker outage must not leave the vendor stuck with a printer
 // they asked to be rid of.
 async function unregister(printer: BoothPrinter): Promise<void> {
@@ -60,6 +78,15 @@ async function unregister(printer: BoothPrinter): Promise<void> {
   }
 }
 
+// Run after the delete, so any row still holding the serial is another one.
+async function serialFreed(
+  old: BoothPrinter,
+  newRef: string | null,
+): Promise<boolean> {
+  if (!old.device_ref || old.device_ref === newRef) return false;
+  return !(await serialHeld(old.device_ref));
+}
+
 /**
  * Takes a printer off a booth: frees its serial in the maker's account, deletes
  * the row and records it. Device credentials and pairing codes go with the row
@@ -69,7 +96,7 @@ async function unregister(printer: BoothPrinter): Promise<void> {
  *
  * With `replacement`, the maker is only told after the delete succeeds, so a
  * failed replacement leaves the old printer working, and a serial the new
- * printer also uses stays registered.
+ * printer or another booth's row also uses stays registered.
  */
 export async function unpairPrinter({
   vendorId,
@@ -101,7 +128,7 @@ export async function unpairPrinter({
     return "gone";
   }
 
-  if (replacement && replacement.deviceRef !== printer.device_ref) {
+  if (replacement && (await serialFreed(printer, replacement.deviceRef))) {
     await unregister(printer);
   }
 
