@@ -80,7 +80,8 @@ vi.mock("@/lib/supabase/server", () => {
 });
 
 const notifyMock = vi.fn().mockResolvedValue(undefined);
-vi.mock("@/lib/kit-callback", () => ({
+vi.mock("@/lib/kit-callback", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/kit-callback")>()),
   notifyKitPrintStatus: (...args: unknown[]) => notifyMock(...args),
 }));
 

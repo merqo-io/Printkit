@@ -1,6 +1,6 @@
 # docs
 
-- `DEPLOY.md` - also covers the merqo entitlement rollout order (migration 0017, `MERQO_PROVISION_SECRET`, resync). Supabase/Vercel deployment runbook: migrations by script on staging and SQL Editor on production (never `supabase db push`), the env vars that break things when unset, and Raspberry Pi bridge updates (on the shared merqo
+- `DEPLOY.md` - also covers the merqo entitlement rollout order (migration 0017, `MERQO_PROVISION_SECRET`, resync). Supabase/Vercel deployment runbook: migrations by script on staging and SQL Editor on production (never `supabase db push`), the env vars that break things when unset (`MERQO_CUSTOMER_SECRET` also signs the print-failure alert), and Raspberry Pi bridge updates (on the shared merqo
   project), with a Staging section for PrintKit's `Preview` values on the
   shared staging project and the staging-first migration gate, including the
   per-calling-kit callback config migration note (env vars → `kit_api_keys`

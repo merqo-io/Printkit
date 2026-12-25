@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- When a vendor's print job fails, the founder gets a Telegram alert through merqo, at most one per vendor every 15 minutes. It carries only the vendor id, a failed-job count and the reason.
 - Calling kits can ask for the print status of up to 20 orders at once (`POST /api/v1/print-jobs/status`), so an order whose status callback was lost can still be updated.
 - A read-only Vendors section in the staff portal: a list at `/admin/vendors`, most urgent first, with search and a status filter, and a page per vendor with plan, booths, printers, recent jobs and activity. The Activity log can be narrowed to one vendor, and the portal header links to the hub and shows who is signed in.
 - Kits can reprint only the failed labels of an order (`POST /api/v1/print-jobs/requeue`); labels that printed or are still waiting are left alone.

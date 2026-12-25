@@ -321,6 +321,15 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   `unrouted`, kit callback fired through the normal status path); it never
   throws and runs from job creation, the Overview's unrouted count and the
   History page. `sweepVendorJobs` adds `sweepLocation` for each active booth.
+- `operator-alert.ts` — `alertOperatorOfPrintFailure(vendorId, reason)`:
+  sends the founder a Telegram alert through merqo's
+  `POST /api/merqo/notify-founder` (bearer `MERQO_CUSTOMER_SECRET`, 3 s
+  timeout) with only the kit, vendor id, failed-job count of the last 15
+  minutes and reason. `updatePrintJobStatus` runs it after the response for
+  failures other than cancelled, test and bench jobs. At most 1 per vendor per
+  15 minutes and 10 overall per 10 minutes (`rateLimitStrict`, so a limiter
+  error sends nothing); unset secret logs and skips. The first message of a
+  burst often says 1.
 - `after-response.ts` — `runAfterResponse(label, task)`: runs work through
   Next's `after()` so a serverless host does not freeze it once the response
   is sent; outside a request scope the task starts straight away. Every
