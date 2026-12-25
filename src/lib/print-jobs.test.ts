@@ -229,7 +229,11 @@ describe("createPrintJob", () => {
     });
 
     expect(result).toEqual({ ok: true, id: "job-1" });
-    expect(resolveActiveLocationMock).toHaveBeenCalledWith("qkit", "booth-1");
+    expect(resolveActiveLocationMock).toHaveBeenCalledWith(
+      "qkit",
+      "booth-1",
+      undefined,
+    );
     expect(insertMock).toHaveBeenCalledWith({
       vendor_id: "vendor-1",
       job_type: "label",
@@ -349,6 +353,7 @@ describe("learned booth aliases", () => {
       "vendor-1",
       "qkit",
       "booth-9",
+      undefined,
     );
     expect(insertMock).toHaveBeenCalledWith(
       expect.objectContaining({
