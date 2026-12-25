@@ -1,13 +1,15 @@
 import {
-  JOB_EXPIRY_MS,
-  VENDOR_CLOUD_CONFIRM_TIMEOUT_MS,
-} from "@/lib/job-expiry";
+  DAY_MS,
+  failedJobs,
+  realJobs,
+  stuckJobs,
+  unroutedJobs,
+} from "@/lib/admin/job-filters";
 import { PRINTER_CATALOG } from "@/lib/printer-catalog";
 import { printerState } from "@/lib/printers";
 import { createServiceClient } from "@/lib/supabase/server";
-import { BENCH_SOURCE_KIT, TEST_PRINT_SOURCE_KIT } from "@/lib/test-print";
+import { BENCH_SOURCE_KIT } from "@/lib/test-print";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const PAGE_SIZE = 1000;
 
 // Vendor-cloud printers never write last_seen_at, so they would always read as
@@ -38,11 +40,9 @@ async function safely<T>(label: string, read: () => Promise<T>) {
 }
 
 function jobs(service: Service) {
-  return service
-    .from("print_jobs")
-    .select("id", { count: "exact", head: true })
-    .neq("source_kit", TEST_PRINT_SOURCE_KIT)
-    .neq("source_kit", BENCH_SOURCE_KIT);
+  return realJobs(
+    service.from("print_jobs").select("id", { count: "exact", head: true }),
+  );
 }
 
 async function countOf(
@@ -89,36 +89,13 @@ export async function getOverview(now: Date = new Date()): Promise<Overview> {
     };
   }
 
-  const ago = (ms: number) => new Date(now.getTime() - ms).toISOString();
-  const dayAgo = ago(DAY_MS);
-  const sentBefore = ago(VENDOR_CLOUD_CONFIRM_TIMEOUT_MS);
-  const queuedBefore = ago(JOB_EXPIRY_MS);
+  const dayAgo = new Date(now.getTime() - DAY_MS).toISOString();
 
   const [failed, stuck, unrouted, received, printed, printers] =
     await Promise.all([
-      safely("failed jobs", () =>
-        countOf(
-          jobs(service)
-            .eq("status", "failed")
-            // A cancelled job is someone's choice, not a fault.
-            .or("failure_reason.is.null,failure_reason.neq.cancelled")
-            .gte("created_at", dayAgo),
-        ),
-      ),
-      safely("stuck jobs", () =>
-        countOf(
-          jobs(service).or(
-            [
-              `and(status.eq.sent,sent_at.lt.${sentBefore})`,
-              `and(status.eq.queued,location_id.not.is.null,requeued_at.is.null,created_at.lt.${queuedBefore})`,
-              `and(status.eq.queued,location_id.not.is.null,requeued_at.lt.${queuedBefore})`,
-            ].join(","),
-          ),
-        ),
-      ),
-      safely("unrouted jobs", () =>
-        countOf(jobs(service).eq("status", "queued").is("location_id", null)),
-      ),
+      safely("failed jobs", () => countOf(failedJobs(jobs(service), now))),
+      safely("stuck jobs", () => countOf(stuckJobs(jobs(service), now))),
+      safely("unrouted jobs", () => countOf(unroutedJobs(jobs(service)))),
       safely("received jobs", () =>
         countOf(jobs(service).gte("created_at", dayAgo)),
       ),
