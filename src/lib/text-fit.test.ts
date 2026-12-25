@@ -23,6 +23,29 @@ describe("ellipsize", () => {
   });
 });
 
+describe("ellipsize on long text", () => {
+  it("cuts where dropping one grapheme at a time would, with little work", () => {
+    const text = "ab 😀 cd ".repeat(100);
+    for (const width of [0, 1, 4, 9, 40, 5000]) {
+      let measured = 0;
+      const counting = (value: string) => {
+        measured += value.length;
+        return measure(value);
+      };
+      const all = Array.from(
+        new Intl.Segmenter().segment(text),
+        (p) => p.segment,
+      );
+      while (all.length && measure(`${all.join("")}…`) > width) all.pop();
+      const kept = all.join("").trimEnd();
+      const expected = width === 0 ? "" : `${kept}…`;
+
+      expect(ellipsize(text, width, counting)).toBe(expected);
+      if (width < 100) expect(measured).toBeLessThan(1000);
+    }
+  });
+});
+
 describe("fitText", () => {
   it("returns null when not even one line fits", () => {
     const fitted = fitText(

@@ -25,7 +25,8 @@ stall, which is what suits an outdoor cart.
   `failed`, so a network blip cannot invent a print failure.
 - `feie-markup.ts` — `toFeieMarkup(layout)`. Feie prints text itself, so a
   label is sent as tags rather than a PNG: its `<IMG>` tag only accepts a
-  square image of at most 224 px, far too small for a whole label.
+  square image of at most 224 px, far too small for a whole label. Name, item
+  and options are cut at 22 characters (`FEIE_MAX_LABEL_CHARS`).
   Coordinates are dots at 8 per millimetre; label size stays in
   millimetres. Text uses font `12`, Feie's Simplified Chinese 24x24 font,
   which also covers Latin; a Chinese character counts as two Latin widths

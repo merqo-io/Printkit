@@ -3,29 +3,28 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AdminShell } from "@merqo/ui";
+import { AdminShell, adminTabs } from "@merqo/ui";
 import { Wordmark } from "@/components/wordmark";
+import { admin } from "@/lib/admin/manifest";
 
-const TABS = [
-  { href: "/admin", label: "Overview" },
-  { href: "/admin/bench", label: "Bench booths" },
-  { href: "/admin/virtual-printer", label: "Virtual printer" },
-  { href: "/admin/activity", label: "Activity" },
-];
+export const ADMIN_TABS = adminTabs(admin);
 
 export function AdminFrame({
-  actions,
+  hubHref,
+  account,
   children,
 }: {
-  actions: ReactNode;
+  hubHref: string;
+  account: ReactNode;
   children: ReactNode;
 }) {
   return (
     <AdminShell
       wordmark={<Wordmark />}
-      tabs={TABS}
+      tabs={ADMIN_TABS}
       pathname={usePathname()}
-      actions={actions}
+      hubHref={hubHref}
+      account={account}
       LinkComponent={Link}
     >
       {children}

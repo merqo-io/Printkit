@@ -55,6 +55,25 @@ function escapeMarkup(text: string): string {
     .replace(/"/g, "&quot;");
 }
 
+/** Longest name, item or options line, in UTF-16 units, that a ticket carries. */
+export const FEIE_MAX_LABEL_CHARS = 22;
+
+const CUT_BLOCKS = new Set(["name", "item", "options"]);
+
+// The limit counts UTF-16 units, but the cut falls between graphemes so an
+// emoji or combined character is never printed in half.
+function truncate(text: string): string {
+  if (text.length <= FEIE_MAX_LABEL_CHARS) return text;
+  let kept = "";
+  for (const { segment } of new Intl.Segmenter(undefined, {
+    granularity: "grapheme",
+  }).segment(text)) {
+    if (kept.length + segment.length > FEIE_MAX_LABEL_CHARS - 1) break;
+    kept += segment;
+  }
+  return `${kept}…`;
+}
+
 function alignedX(element: Extract<LabelElement, { kind: "text" }>): number {
   const widthDots =
     cellCount(element.text) * CHAR_WIDTH_DOTS * MAGNIFICATION[element.size];
@@ -74,10 +93,13 @@ function renderElement(element: LabelElement): string {
   }
 
   const magnification = MAGNIFICATION[element.size];
-  return `<TEXT x="${Math.round(alignedX(element))}" y="${dots(
+  const text = CUT_BLOCKS.has(element.block ?? "")
+    ? truncate(element.text)
+    : element.text;
+  return `<TEXT x="${Math.round(alignedX({ ...element, text }))}" y="${dots(
     element.yMm,
   )}" font="${FONT}" w="${magnification}" h="${magnification}" r="0">${escapeMarkup(
-    element.text,
+    text,
   )}</TEXT>`;
 }
 

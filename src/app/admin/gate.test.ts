@@ -37,6 +37,14 @@ vi.mock("@/lib/admin/bench", () => ({
   updateBenchBooth: reads,
   removeBenchBooth: reads,
 }));
+vi.mock("@/lib/admin/vendors", () => ({
+  listVendors: reads,
+  // Null is the page's "could not load" state.
+  loadVendor: async () => {
+    await reads();
+    return null;
+  },
+}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({
   notFound: () => {
@@ -62,6 +70,10 @@ import VirtualPrinterPage, {
   generateMetadata as virtualPrinterTitle,
 } from "./virtual-printer/page";
 import { startVirtualPrinter } from "./virtual-printer/actions";
+import VendorsPage, { generateMetadata as vendorsTitle } from "./vendors/page";
+import VendorPage, {
+  generateMetadata as vendorTitle,
+} from "./vendors/[id]/page";
 import MfaLayout from "../mfa/layout";
 import MfaPage, { generateMetadata as mfaTitle } from "../mfa/page";
 
@@ -74,6 +86,11 @@ const ADMIN_ENTRIES: [string, () => Promise<unknown>][] = [
   [
     "/admin/activity",
     () => ActivityPage({ searchParams: Promise.resolve({}) }),
+  ],
+  ["/admin/vendors", () => VendorsPage({ searchParams: Promise.resolve({}) })],
+  [
+    "/admin/vendors/[id]",
+    () => VendorPage({ params: Promise.resolve({ id: BOOTH }) }),
   ],
   ["/admin/bench", () => BenchPage()],
   ["create bench booth", () => createBoothAction("Desk")],
@@ -90,6 +107,8 @@ const MFA_ENTRIES: [string, () => Promise<unknown>][] = [
 const TITLES: [string, () => Promise<{ title?: unknown }>][] = [
   ["Admin overview", overviewTitle],
   ["Admin activity", activityTitle],
+  ["Admin vendors", vendorsTitle],
+  ["Admin vendor", vendorTitle],
   ["Admin bench booths", benchTitle],
   ["Admin virtual printer", virtualPrinterTitle],
   ["Two-step sign-in", mfaTitle],
