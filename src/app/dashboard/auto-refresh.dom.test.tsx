@@ -117,7 +117,7 @@ describe("AutoRefresh with a connected bridge", () => {
   it("refreshes when the session is confirmed", async () => {
     render(<InBridge state="connected" />);
     await tick();
-    expect(checkSession).toHaveBeenCalledTimes(1);
+    expect(checkSession).toHaveBeenCalledWith({ gate: true });
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 

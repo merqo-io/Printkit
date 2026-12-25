@@ -155,6 +155,11 @@ vi.mock("@/lib/vendor-session", () => ({
     supabase: fakeClient,
     user: { id: VENDOR },
   }),
+  getSignedInSession: async () => ({
+    status: "ok",
+    supabase: fakeClient,
+    user: { id: VENDOR },
+  }),
 }));
 vi.mock("@merqo/ui/kit-api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@merqo/ui/kit-api")>()),

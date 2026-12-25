@@ -26,9 +26,11 @@ import { usePrintDrain } from "./use-print-drain";
 import { useWakeLock } from "./use-wake-lock";
 import { logBridgeEvent, ensureBridgePrinter } from "./actions";
 import {
+  CHECK_FAILED_ERROR,
   NO_PRINTER_ERROR,
   OTHER_PRINTER_ERROR,
   REFUSAL_MESSAGE,
+  SIGNED_OUT_MESSAGE,
 } from "./bridge-messages";
 import {
   BridgeContext,
@@ -51,6 +53,24 @@ export type {
 } from "./bridge-context";
 
 const DRY_RUN_KEEP = 5;
+
+// The proxy redirects a signed-out action request, which would take the whole
+// layout with it, so registration and logging ask about the session first.
+async function registerBooth(
+  ...args: Parameters<typeof ensureBridgePrinter>
+): Promise<Awaited<ReturnType<typeof ensureBridgePrinter>> | "signed-out"> {
+  const session = await checkSession();
+  if (session === "signed-out") return "signed-out";
+  if (session !== "ok") return { success: false, error: CHECK_FAILED_ERROR };
+  return ensureBridgePrinter(...args);
+}
+
+// Not awaited by callers: the audit row must not delay connect or disconnect.
+function logIfSignedIn(action: "printer_paired" | "bridge_disconnected"): void {
+  void checkSession()
+    .then((session) => (session === "ok" ? logBridgeEvent(action) : undefined))
+    .catch(() => {});
+}
 
 /**
  * Owns the Web Bluetooth connection above every dashboard page so App Router
@@ -200,6 +220,15 @@ export function BridgeProvider({
     [],
   );
 
+  // Nothing can be registered signed out, so the chosen printer is let go and
+  // the vendor is told why.
+  const failSignedOut = useCallback(() => {
+    drop();
+    setProblem("signed-out");
+    setError(SIGNED_OUT_MESSAGE);
+    setState("error");
+  }, [drop]);
+
   const printJob = usePrintDrain({
     clientRef,
     locationRef,
@@ -212,25 +241,30 @@ export function BridgeProvider({
     setProblem,
   });
 
-  const resume = useCallback(() => {
-    pausedRef.current = false;
-    setPauseCause(null);
-    printJob();
-  }, [printJob]);
-
   const locationId = booth?.locationId ?? null;
 
+  // A paused booth prints nothing, so it must not count as online.
   const isPaired = useCallback(
-    () => clientRef.current !== null && clientRef.current !== DRY_RUN,
+    () =>
+      clientRef.current !== null &&
+      clientRef.current !== DRY_RUN &&
+      !pausedRef.current,
     [],
   );
-  useBridgeHeartbeat({
+  const beatNow = useBridgeHeartbeat({
     locationId: connected ? locationId : null,
     isPaired,
     onBeat: printJob,
     onRefused: refuse,
     setProblem,
   });
+
+  const resume = useCallback(() => {
+    pausedRef.current = false;
+    setPauseCause(null);
+    printJob();
+    beatNow();
+  }, [printJob, beatNow]);
 
   useJobDelivery(vendorId, connected ? locationId : null, printJob);
 
@@ -241,6 +275,7 @@ export function BridgeProvider({
       connectingRef.current = true;
       reconnectRef.current = reconnect;
       setRefusal(null);
+      setProblem(null);
       const generation = generationRef.current;
       const isCurrent = () =>
         mountedRef.current && generationRef.current === generation;
@@ -267,10 +302,14 @@ export function BridgeProvider({
           setState("lost");
           toast.error("Printer disconnected.");
         });
-        const registration = await ensureBridgePrinter(targetId, {
+        const registration = await registerBooth(targetId, {
           createIfMissing: !reconnect,
         });
         if (!isCurrent()) return;
+        if (registration === "signed-out") {
+          failSignedOut();
+          return;
+        }
         if (!registration.success) {
           const gone =
             registration.error === NO_PRINTER_ERROR ||
@@ -295,7 +334,7 @@ export function BridgeProvider({
         setState("connected");
         writeLastBooth(target);
         setLastBooth(target);
-        logBridgeEvent("printer_paired").catch(() => {});
+        logIfSignedIn("printer_paired");
         printJob();
       } catch (err) {
         if (!isCurrent()) return;
@@ -307,7 +346,7 @@ export function BridgeProvider({
         if (generationRef.current === generation) connectingRef.current = false;
       }
     },
-    [state, drop, printJob, refuse],
+    [state, drop, printJob, refuse, failSignedOut],
   );
 
   const connect = useCallback(
@@ -357,10 +396,15 @@ export function BridgeProvider({
       setBooth({ locationId: targetId, label });
       setError(null);
       setRefusal(null);
+      setProblem(null);
       setState("connecting");
       try {
-        const registration = await ensureBridgePrinter(targetId);
+        const registration = await registerBooth(targetId);
         if (!isCurrent()) return;
+        if (registration === "signed-out") {
+          failSignedOut();
+          return;
+        }
         if (!registration.success) {
           drop();
           toast.error(registration.error);
@@ -383,7 +427,7 @@ export function BridgeProvider({
         if (generationRef.current === generation) connectingRef.current = false;
       }
     },
-    [state, drop, printJob],
+    [state, drop, printJob, failSignedOut],
   );
 
   const disconnect = useCallback(() => {
@@ -396,7 +440,7 @@ export function BridgeProvider({
     setState("unpaired");
     writeLastBooth(null);
     setLastBooth(null);
-    logBridgeEvent("bridge_disconnected").catch(() => {});
+    logIfSignedIn("bridge_disconnected");
   }, [drop]);
 
   const forget = useCallback(

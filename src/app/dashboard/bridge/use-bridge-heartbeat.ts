@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { bridgeHeartbeat, type BridgeBeat } from "./actions";
 import { checkSession } from "./bridge-helpers";
 import type { BridgeProblem } from "./bridge-context";
@@ -12,13 +12,14 @@ const UNREACHABLE_AFTER = 3;
 // can be redirected to /login and take the Bluetooth connection with it.
 async function sendBeat(
   locationId: string,
-  paired: boolean,
+  isPaired: () => boolean,
 ): Promise<BridgeBeat | "signed-out"> {
   const session = await checkSession();
   if (session === "signed-out") return "signed-out";
   if (session !== "ok") return "unavailable";
   try {
-    return await bridgeHeartbeat(locationId, paired);
+    // Read after the probe: printing may have paused while it was slow.
+    return await bridgeHeartbeat(locationId, isPaired());
   } catch (err) {
     console.error("Heartbeat failed", err);
     return "unavailable";
@@ -28,7 +29,7 @@ async function sendBeat(
 /**
  * Reports a connected booth as alive every minute, and turns the answers into
  * what the vendor is shown. `locationId` is null while there is nothing to
- * report.
+ * report. Returns a trigger for a beat ahead of the next one.
  */
 export function useBridgeHeartbeat({
   locationId,
@@ -42,13 +43,15 @@ export function useBridgeHeartbeat({
   onBeat: () => void;
   onRefused: (reason: "refused" | "not-yours") => void;
   setProblem: (problem: BridgeProblem | null) => void;
-}): void {
+}): () => void {
+  const beatRef = useRef<(() => Promise<void>) | null>(null);
+
   useEffect(() => {
     if (!locationId) return;
     let stopped = false;
     let failures = 0;
     const beat = async () => {
-      const outcome = await sendBeat(locationId, isPaired());
+      const outcome = await sendBeat(locationId, isPaired);
       if (stopped) return;
       if (outcome === "signed-out") {
         setProblem("signed-out");
@@ -65,13 +68,17 @@ export function useBridgeHeartbeat({
         onBeat();
       }
     };
+    beatRef.current = beat;
     void beat();
     // Not usePolling: a bridge tablet left with its screen off must keep
     // reporting online and printing, which a hidden-tab pause would stop.
     const timer = setInterval(() => void beat(), HEARTBEAT_MS);
     return () => {
       stopped = true;
+      beatRef.current = null;
       clearInterval(timer);
     };
   }, [locationId, isPaired, onBeat, onRefused, setProblem]);
+
+  return useCallback(() => void beatRef.current?.(), []);
 }

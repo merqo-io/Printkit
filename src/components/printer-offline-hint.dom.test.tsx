@@ -34,7 +34,9 @@ it("does not point a Bluetooth vendor at a control this page may lack", () => {
     />,
   );
   expect(
-    screen.getByText(/Connect it in Chrome, or check the Raspberry Pi is on/),
+    screen.getByText(
+      /Offline or paused\? Connect it in Chrome, or check the Raspberry Pi is on\. If paused, press Resume/,
+    ),
   ).toBeVisible();
   expect(screen.queryByText(/from this page/)).toBeNull();
 });

@@ -205,6 +205,10 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   vendor's terms/privacy acceptance is stale). This is PrintKit's single
   vendor-gate entry point (`dashboard/layout.tsx` calls it), so the legal
   check lives here once rather than duplicated per call site.
+  `getSignedInSession()` is the sign-in-only check for the bridge's server
+  actions: it returns `ok`, `signed-out` or `unavailable`, never redirects and
+  skips the terms gate. `isAuthUnavailable(error)` is shared with
+  `api/bridge/session`.
 - `merqo-rpc.ts` — shared `.schema("merqo").rpc(...)` caller for every cross-kit `merqo.*` RPC below.
 - `merqo-vendor-profile.ts` — `getOrCreateVendorProfile`/`upsertVendorProfile`, the shared vendor display-name source used by `dashboard-nav.tsx`.
 - `merqo-vendor-feedback.ts` — `submitVendorFeedback`, backs `AccountMenu`'s required `onFeedbackSubmit`.
