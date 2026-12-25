@@ -66,6 +66,7 @@ export function fakeDb(
 ) {
   const log: string[] = [];
   const selects: string[] = [];
+  const ors: string[] = [];
 
   function from(table: string) {
     const filters: ((row: Row) => boolean)[] = [];
@@ -142,7 +143,10 @@ export function fakeDb(
       gt: (c: string, v: string) => where((row) => (read(row, c) ?? "") > v),
       lt: (c: string, v: string) => where((row) => (read(row, c) ?? "~") < v),
       not: () => query,
-      or: (list: string) => where(matcher(`or(${list})`)),
+      or: (list: string) => {
+        ors.push(list);
+        return where(matcher(`or(${list})`));
+      },
       order: (c: string, options?: { ascending?: boolean }) => {
         sorts.push([c, options?.ascending === false ? -1 : 1]);
         return query;
@@ -161,5 +165,5 @@ export function fakeDb(
     return query;
   }
 
-  return { client: { from }, tables, log, selects };
+  return { client: { from }, tables, log, selects, ors };
 }

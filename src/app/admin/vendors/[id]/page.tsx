@@ -69,23 +69,23 @@ function keyFacts(vendor: VendorDetail): AdminKeyFact[] {
 }
 
 function attentionItems(attention: Attention): AdminAttentionItem[] {
-  const labels = (n: number) => `${n} ${n === 1 ? "label" : "labels"}`;
+  const jobs = (n: number) => `${n} print ${n === 1 ? "job" : "jobs"}`;
   const { failed, stuck, unrouted } = attention;
   return [
     {
       id: "failed",
       count: failed,
-      title: `${labels(failed)} failed in the last 24 hours`,
+      title: `${jobs(failed)} failed in the last 24 hours`,
     },
     {
       id: "stuck",
       count: stuck,
-      title: `${labels(stuck)} stuck waiting to print`,
+      title: `${jobs(stuck)} stuck waiting to print`,
     },
     {
       id: "unrouted",
       count: unrouted,
-      title: `${labels(unrouted)} waiting with no matching booth`,
+      title: `${jobs(unrouted)} waiting with no matching booth`,
     },
   ]
     .filter((item) => item.count > 0)

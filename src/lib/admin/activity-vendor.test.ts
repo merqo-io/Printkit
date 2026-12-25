@@ -85,6 +85,19 @@ describe("the vendor filter", () => {
     );
   });
 
+  // A dot is filter syntax to PostgREST, and the stand-in reads bare names too,
+  // so the string itself is checked.
+  it("quotes every action name in the filter it sends", async () => {
+    const db = use([]);
+    await latestVendorActivity(await createServiceClient(), VENDOR, 10);
+    const lists = [...db.ors.at(-1)!.matchAll(/in\.\(([^)]*)\)/g)].map((m) =>
+      m[1].split(","),
+    );
+    expect(lists).toHaveLength(2);
+    expect(lists.flat()).toContain('"printkit.bench_booth.create"');
+    for (const name of lists.flat()) expect(name).toMatch(/^"[a-z_.]+"$/);
+  });
+
   it("leaves out other vendors, staff bench rows and forged details", async () => {
     use([
       row("printer_removed", OTHER),

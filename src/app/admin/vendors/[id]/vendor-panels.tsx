@@ -17,11 +17,11 @@ const STATUS_NAMES: Record<string, string> = {
 // The dashboard's wording for these reasons tells the vendor what to press, so
 // staff get only what happened.
 const FAILURE_WORDS: Record<string, string> = {
-  expired: "The printer did not pick this label up within 30 minutes.",
+  expired: "The printer did not pick this print job up within 30 minutes.",
   printer_offline: "The printer was offline.",
-  driver_error: "The printer could not take this label.",
+  driver_error: "The printer could not take this print job.",
   device_reported_error:
-    "The printer did not confirm this label. It may have printed.",
+    "The printer did not confirm this print job. It may have printed.",
   cancelled: "Cancelled.",
   unrouted: "No booth matched this order.",
 };
@@ -115,7 +115,7 @@ export function JobsPanel({ jobs }: { jobs: Job[] }) {
           {job.status === "failed" && (
             <p className="text-muted-foreground">
               {FAILURE_WORDS[job.failure_reason ?? ""] ??
-                "This label did not print."}
+                "This print job did not print."}
             </p>
           )}
         </li>
