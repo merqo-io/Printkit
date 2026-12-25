@@ -1,21 +1,22 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import type { AdminActivityState } from "@merqo/ui/admin";
 
-const { calls, result, createServiceClient } = vi.hoisted(() => {
-  const calls: unknown[][] = [];
-  const result = { value: {} as unknown };
-  const createServiceClient = vi.fn();
-  return { calls, result, createServiceClient };
-});
+const { calls, results, createServiceClient, getUserById } = vi.hoisted(() => ({
+  calls: [] as unknown[][],
+  results: [] as unknown[],
+  createServiceClient: vi.fn(),
+  getUserById: vi.fn(),
+}));
 vi.mock("@/lib/supabase/server", () => ({ createServiceClient }));
 
-import { listActivity, parseActivityParams } from "./activity";
+import { listActivity } from "./activity";
 
 const builder: object = new Proxy(
   {},
   {
     get: (_target, method: string) =>
       method === "then"
-        ? (resolve: (v: unknown) => void) => resolve(result.value)
+        ? (resolve: (v: unknown) => void) => resolve(results.shift())
         : (...args: unknown[]) => {
             calls.push([method, ...args]);
             return builder;
@@ -23,56 +24,55 @@ const builder: object = new Proxy(
   },
 );
 
-const NONE = { action: "", from: "", to: "" };
-const row = (detail: unknown) => ({
+const NONE: AdminActivityState = {
+  action: null,
+  from: null,
+  to: null,
+  page: 1,
+};
+const row = (action: string, detail: unknown, over: object = {}) => ({
   id: "a1",
-  admin_id: "gone-admin",
-  action: "printer_reset",
-  target_id: null,
+  admin_id: "staff-1",
+  action,
+  target_id: "target-1",
   detail,
   created_at: "2026-12-01T02:00:00Z",
+  ...over,
 });
+const read = (...rows: unknown[]) =>
+  results.push({ data: rows, count: rows.length, error: null });
 
 beforeEach(() => {
   calls.length = 0;
-  createServiceClient.mockResolvedValue({ from: () => builder });
-  result.value = { data: [], count: 0, error: null };
-});
-
-describe("parseActivityParams", () => {
-  it("keeps good values", () => {
-    expect(
-      parseActivityParams({
-        action: " reset ",
-        from: "2026-12-01",
-        to: "2026-12-02",
-        page: "3",
-      }),
-    ).toEqual({
-      filters: { action: "reset", from: "2026-12-01", to: "2026-12-02" },
-      page: 3,
-    });
-  });
-
-  it("drops bad dates, pages and repeated values", () => {
-    expect(
-      parseActivityParams({
-        action: ["a", "b"],
-        from: "2026-02-31",
-        to: "2026-13-01",
-        page: "-4",
-      }),
-    ).toEqual({ filters: NONE, page: 1 });
+  results.length = 0;
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  getUserById.mockImplementation(async (id: string) => ({
+    data: {
+      user: id === "erased" ? null : { email: `${id}@example.test` },
+    },
+    error: null,
+  }));
+  createServiceClient.mockResolvedValue({
+    from: () => builder,
+    auth: { admin: { getUserById } },
   });
 });
+
+async function entry(...args: Parameters<typeof row>) {
+  read(row(...args));
+  return (await listActivity(NONE))!.rows[0];
+}
 
 describe("listActivity", () => {
-  it("filters by action and by whole Singapore days, newest first", async () => {
-    await listActivity(
-      { action: "set_%", from: "2026-12-01", to: "2026-12-02" },
-      2,
-    );
-    expect(calls).toContainEqual(["ilike", "action", "%set\\_\\%%"]);
+  it("filters by action and whole Singapore days, newest first", async () => {
+    read();
+    await listActivity({
+      action: "bench_booth_created",
+      from: "2026-12-01",
+      to: "2026-12-02",
+      page: 2,
+    });
+    expect(calls).toContainEqual(["eq", "action", "bench_booth_created"]);
     expect(calls).toContainEqual([
       "gte",
       "created_at",
@@ -87,53 +87,155 @@ describe("listActivity", () => {
     expect(calls).toContainEqual(["range", 25, 49]);
   });
 
-  it("matches an action typed the way the table shows it", async () => {
-    await listActivity({ ...NONE, action: "Manual  reprint triggered" }, 1);
+  it("counts again with the same filters for a page past the end", async () => {
+    results.push(
+      { data: null, count: null, error: { code: "PGRST103" } },
+      { data: null, count: 30, error: null },
+    );
+    const state = { ...NONE, action: "test_print_sent", page: 9 };
+    expect(await listActivity(state)).toEqual({ rows: [], total: 30 });
+    expect(calls.filter(([method]) => method === "eq")).toHaveLength(2);
     expect(calls).toContainEqual([
-      "ilike",
-      "action",
-      "%Manual\\_reprint\\_triggered%",
+      "select",
+      expect.any(String),
+      { count: "exact", head: true },
     ]);
   });
 
-  it.each([
-    [null, null],
-    [{}, null],
-    ["free text", "free text"],
-    [[1], "[1]"],
-    [
-      { kit: "qkit", reason: "jammed", n: 2 },
-      "Reason: jammed, kit: qkit, n: 2",
-    ],
-  ])("describes detail %j", async (detail, text) => {
-    result.value = { data: [row(detail)], count: 1, error: null };
-    expect(await listActivity(NONE, 1)).toEqual({
-      status: "ok",
-      total: 1,
-      entries: [
-        {
-          id: "a1",
-          actor: "gone-admin",
-          action: "printer_reset",
-          target: null,
-          detail: text,
-          createdAt: "2026-12-01T02:00:00Z",
-        },
-      ],
-    });
-  });
-
-  it("reports a failed read as failed", async () => {
-    result.value = { data: null, count: null, error: { message: "boom" } };
-    expect(await listActivity(NONE, 1)).toEqual({ status: "failed" });
+  it("is null when a read fails", async () => {
+    results.push({ data: null, count: null, error: { message: "boom" } });
+    expect(await listActivity(NONE)).toBeNull();
+    results.push(
+      { data: null, count: null, error: { code: "PGRST103" } },
+      { data: null, count: null, error: { message: "boom" } },
+    );
+    expect(await listActivity(NONE)).toBeNull();
     createServiceClient.mockRejectedValue(new Error("no key"));
-    expect(await listActivity(NONE, 1)).toEqual({ status: "failed" });
+    expect(await listActivity(NONE)).toBeNull();
   });
 
-  it("reports a page past the end", async () => {
-    result.value = { data: null, count: null, error: { code: "PGRST103" } };
-    expect(await listActivity(NONE, 9)).toEqual({ status: "past-end" });
-    result.value = { data: [], count: 25, error: null };
-    expect(await listActivity(NONE, 2)).toEqual({ status: "past-end" });
+  it("names the staff member, and keeps an erased user's id", async () => {
+    expect((await entry("bench_booth_created", {})).actor).toBe(
+      "staff-1@example.test",
+    );
+    expect(
+      (await entry("bench_booth_created", {}, { admin_id: "erased" })).actor,
+    ).toBe("erased");
+    getUserById.mockRejectedValue(new Error("down"));
+    expect((await entry("bench_booth_created", {})).actor).toBe("staff-1");
+  });
+
+  it("says System for a device event", async () => {
+    const got = await entry("cloudprnt_mac_mismatch", {
+      bound: "aa:bb",
+      presented: "cc:dd",
+    });
+    expect(got.actor).toBe("System");
+    expect(got.target).toBeNull();
+    expect(got.detail).toBe(
+      "Bound to aa:bb, presented cc:dd, printer target-1",
+    );
+  });
+
+  it.each([
+    [
+      "printkit.bench_booth.rename",
+      { from: "Old", to: "New", outcome: "started", correlationId: "c" },
+      "New",
+      'Renamed from "Old" to "New", booth target-1',
+    ],
+    ["bench_booth_deleted", { label: "Desk" }, "Desk", "Booth target-1"],
+    [
+      "virtual_printer_started",
+      { printerId: "p1", vendorId: "v1", showcase: true },
+      "v1@example.test",
+      "Printer p1, showcase booth, booth target-1",
+    ],
+    [
+      "printkit.virtual_printer.start",
+      { printerId: null, vendorId: "erased", showcase: false },
+      null,
+      "Vendor erased, booth target-1",
+    ],
+    [
+      "printer_removed",
+      { location_id: "l1", connector: "bridge", catalog_id: "niimbot-b1" },
+      null,
+      "Booth l1, connector bridge, model niimbot-b1, printer target-1",
+    ],
+    ["test_print_sent", { location_id: "l1" }, null, "Booth l1, job target-1"],
+    ["manual_reprint_triggered", null, null, "Job target-1"],
+  ])("describes %s", async (action, detail, target, summary) => {
+    const got = await entry(action, detail);
+    expect(got.target).toBe(target);
+    expect(got.detail).toBe(summary);
+  });
+
+  it("never shows a detail key it does not know", async () => {
+    const got = await entry(
+      "printer_paired",
+      { token: "s3cret", secret: "s3cret" },
+      { target_id: null },
+    );
+    expect(JSON.stringify(got)).not.toContain("s3cret");
+    expect(got.detail).toBeUndefined();
+  });
+
+  it("carries the outcome of a two-row action", async () => {
+    expect(
+      (await entry("printkit.bench_booth.create", { outcome: "failed" }))
+        .outcome,
+    ).toBe("failed");
+  });
+});
+
+describe("a row a vendor or device wrote", () => {
+  const forged = {
+    label: "Fake booth",
+    from: "a",
+    to: "Fake target",
+    vendorId: "someone-else",
+    showcase: true,
+    printerId: "p9",
+    reason: "Approved by staff",
+    outcome: "completed",
+  };
+
+  it.each([
+    "printer_paired",
+    "bridge_disconnected",
+    "printer_removed",
+    "test_print_sent",
+    "manual_reprint_triggered",
+    "cloudprnt_mac_mismatch",
+  ])("takes no forged detail from %s", async (action) => {
+    const got = await entry(action, forged, { target_id: null });
+    expect(got.target).toBeNull();
+    expect(got.detail).toBeUndefined();
+    expect(got.reason).toBeNull();
+    expect(got.outcome).toBeNull();
+    expect(getUserById).not.toHaveBeenCalledWith("someone-else");
+  });
+
+  it("shows no server-set key from a bridge event", async () => {
+    const got = await entry(
+      "printer_paired",
+      { location_id: "l9", connector: "c9", catalog_id: "m9", bound: "b9" },
+      { target_id: null },
+    );
+    expect(got.detail).toBeUndefined();
+  });
+
+  it("still shows a staff row's reason, outcome and account", async () => {
+    const got = await entry("printkit.virtual_printer.start", {
+      vendorId: "v1",
+      reason: "Testing",
+      outcome: "started",
+    });
+    expect(got).toMatchObject({
+      target: "v1@example.test",
+      reason: "Testing",
+      outcome: "started",
+    });
   });
 });

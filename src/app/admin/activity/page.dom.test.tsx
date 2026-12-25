@@ -1,101 +1,102 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 
-const { listActivity, push } = vi.hoisted(() => ({
-  listActivity: vi.fn(),
-  push: vi.fn(),
-}));
+const { listActivity } = vi.hoisted(() => ({ listActivity: vi.fn() }));
 vi.mock("@/lib/admin/access", () => ({ requireAdmin: vi.fn() }));
-vi.mock("@/lib/admin/activity", async (actual) => ({
-  ...(await actual<typeof import("@/lib/admin/activity")>()),
-  listActivity,
-}));
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push }),
-  redirect: (to: string) => {
-    throw new Error(`redirect ${to}`);
-  },
-}));
+vi.mock("@/lib/admin/activity", () => ({ listActivity }));
 
-import AdminActivityPage from "./page";
+import AdminActivityLogPage from "./page";
 import ActivityLoading from "./loading";
 
-const show = async (params: Record<string, string> = {}) =>
-  render(await AdminActivityPage({ searchParams: Promise.resolve(params) }));
+const show = async (params: Record<string, string | string[]> = {}) =>
+  render(await AdminActivityLogPage({ searchParams: Promise.resolve(params) }));
 
 const ENTRY = {
   id: "a1",
-  actor: "11111111-2222-3333-4444-555555555555",
-  action: "printer_reset",
-  target: "printer-9",
-  detail: "Reason: jammed",
+  actor: "staff@example.test",
+  action: "bench_booth_created",
+  target: "Desk",
+  detail: "Booth b1",
   createdAt: "2026-12-01T02:00:00Z",
 };
 
-beforeEach(() => vi.clearAllMocks());
+const hrefs = () =>
+  screen.getAllByRole("link").map((link) => link.getAttribute("href"));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  listActivity.mockResolvedValue({ rows: [ENTRY], total: 1 });
+});
 
 describe("admin activity", () => {
-  it("lists who, what, target, why and when, with a deleted admin's id", async () => {
-    listActivity.mockResolvedValue({
-      status: "ok",
-      total: 1,
-      entries: [ENTRY],
-    });
+  it("lists who, what, target, summary and when", async () => {
     await show();
     expect(screen.getByText(ENTRY.actor)).toBeInTheDocument();
-    expect(screen.getByText("Printer reset")).toBeInTheDocument();
-    expect(screen.getByText("printer-9")).toBeInTheDocument();
-    expect(screen.getByText("Reason: jammed")).toBeInTheDocument();
+    expect(screen.getAllByText("Bench booth created").length).toBeGreaterThan(
+      0,
+    );
+    expect(screen.getByText("Desk")).toBeInTheDocument();
+    expect(screen.getByText("Booth b1")).toBeInTheDocument();
     expect(screen.getByText(/1 Dec 2026/)).toBeInTheDocument();
   });
 
-  it("separates nothing yet, no results and failed to load", async () => {
-    listActivity.mockResolvedValue({ status: "ok", total: 0, entries: [] });
+  it("filters by a name only old rows use", async () => {
+    await show({ action: "bench_booth_created" });
+    expect(listActivity).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "bench_booth_created" }),
+    );
+  });
+
+  it("keeps good values and drops bad dates, pages and actions", async () => {
+    await show({
+      action: "printkit.bench_booth.delete",
+      from: "2026-12-01",
+      to: "2026-12-02",
+      page: "3",
+    });
+    expect(listActivity).toHaveBeenLastCalledWith({
+      action: "printkit.bench_booth.delete",
+      from: "2026-12-01",
+      to: "2026-12-02",
+      page: 3,
+    });
+    await show({ action: "nope", from: "2026-02-31", page: "-4" });
+    expect(listActivity).toHaveBeenLastCalledWith({
+      action: null,
+      from: null,
+      to: null,
+      page: 1,
+    });
+  });
+
+  it("keeps the filters when paging", async () => {
+    listActivity.mockResolvedValue({ rows: [ENTRY], total: 60 });
+    await show({ from: "2026-12-01" });
+    expect(hrefs()).toContain("/admin/activity?from=2026-12-01&page=2");
+  });
+
+  it("offers a way back from a page past the end", async () => {
+    listActivity.mockResolvedValue({ rows: [], total: 30 });
+    await show({ page: "99", to: "2026-12-01" });
+    expect(hrefs()).toContain("/admin/activity?to=2026-12-01&page=2");
+  });
+
+  it("separates nothing yet from a failed load", async () => {
+    listActivity.mockResolvedValue({ rows: [], total: 0 });
     const empty = await show();
-    expect(screen.getByText("No admin activity yet.")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     empty.unmount();
 
-    const filtered = await show({ action: "reset" });
-    expect(
-      screen.getByText("No results for these filters."),
-    ).toBeInTheDocument();
-    expect(screen.getByLabelText("Action contains")).toHaveValue("reset");
-    expect(screen.getByRole("link", { name: "Clear" })).toBeInTheDocument();
-    filtered.unmount();
-
-    listActivity.mockResolvedValue({ status: "failed" });
-    await show({ action: "reset" });
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Could not load activity.",
-    );
-    expect(screen.getByRole("link", { name: "Try again" })).toHaveAttribute(
-      "href",
-      "/admin/activity?action=reset",
-    );
-  });
-
-  it("pages while keeping the filters", async () => {
-    listActivity.mockResolvedValue({
-      status: "ok",
-      total: 60,
-      entries: [ENTRY],
-    });
+    listActivity.mockResolvedValue(null);
     await show({ from: "2026-12-01" });
-    await userEvent.click(screen.getByRole("button", { name: /next/i }));
-    expect(push).toHaveBeenCalledWith("/admin/activity?from=2026-12-01&page=2");
-  });
-
-  it("goes back to the first page when the page number is past the end", async () => {
-    listActivity.mockResolvedValue({ status: "past-end" });
-    await expect(show({ page: "99", to: "2026-12-01" })).rejects.toThrow(
-      "redirect /admin/activity?to=2026-12-01",
-    );
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(hrefs()).toContain("/admin/activity?from=2026-12-01");
   });
 
   it("has a loading state", () => {
     render(<ActivityLoading />);
-    expect(screen.getByRole("status")).toHaveTextContent("Loading activity");
+    expect(screen.getByRole("heading", { name: "Activity" })).toBeVisible();
+    expect(screen.getAllByRole("status").length).toBeGreaterThan(0);
   });
 });

@@ -58,7 +58,7 @@ function mockFetchSequence(jobReady: boolean) {
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   startVirtualPrinterMock.mockReset().mockResolvedValue({
-    ok: true,
+    success: true,
     token: "tok",
     printerId: "printer-1",
   });
@@ -106,7 +106,7 @@ describe("VirtualPrinterPanel", () => {
 
   it("reports an error instead of starting", async () => {
     startVirtualPrinterMock.mockResolvedValue({
-      ok: false,
+      success: false,
       error: "That booth already has a real printer set up.",
     });
     mockFetchSequence(false);
