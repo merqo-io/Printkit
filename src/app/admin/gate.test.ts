@@ -27,16 +27,15 @@ vi.mock("@/lib/printers", () => ({
 vi.mock("@/lib/print-locations", () => ({ listActiveLocations: reads }));
 vi.mock("@/app/actions/auth", () => ({ signOutAction: vi.fn() }));
 vi.mock("@/lib/admin/overview", () => ({ getOverview: reads }));
-vi.mock("@/lib/admin/activity", async (actual) => ({
-  ...(await actual<typeof import("@/lib/admin/activity")>()),
-  listActivity: reads,
-}));
+vi.mock("@/lib/admin/activity", () => ({ listActivity: reads }));
 vi.mock("@/lib/admin/bench", () => ({
   BENCH_LABEL_MAX: 128,
+  BOOTH_NOT_FOUND: "Booth not found.",
   listBenchBooths: reads,
-  createBenchBooth: reads,
-  renameBenchBooth: reads,
-  deleteBenchBooth: reads,
+  findBenchBooth: reads,
+  insertBenchBooth: reads,
+  updateBenchBooth: reads,
+  removeBenchBooth: reads,
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({

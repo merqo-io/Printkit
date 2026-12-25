@@ -42,9 +42,9 @@ Before the migration has been run, there are simply no showcase accounts.
 - `actions.ts` — `startVirtualPrinter(locationId)`. Checks the admin, parses the
   id, requires an active booth of the admin or of a showcase account (a failed
   read is reported as a failure; every refusal reads the same), refuses a booth
-  with a real printer, records
-  `virtual_printer_started` with the booth's vendor in the activity log (no
-  record, no write), creates or reuses the `virtual` printer as "Label printer" (renaming an existing
+  with a real printer, runs as
+  `printkit.virtual_printer.start` with the booth's vendor in the activity log
+  (no record, no write; the token is never logged), creates or reuses the `virtual` printer as "Label printer" (renaming an existing
   "Virtual printer" row), and returns a freshly minted device token.
 - `virtual-printer-panel.tsx` — the printer itself: polls every 3 seconds,
   downloads the PNG when a job is ready, renders it on screen (large, pixelated,
@@ -76,7 +76,7 @@ as online for up to 5 minutes.
 ## Connectivity
 
 Calls `/api/cloudprnt/[token]` exactly as a physical printer would. Depends on
-`@/lib/admin` (gate and audit), `@/lib/printers` and `@/lib/device-credentials`.
+`@/lib/admin` (gate and action runner), `@/lib/printers` and `@/lib/device-credentials`.
 
 ## Parent
 

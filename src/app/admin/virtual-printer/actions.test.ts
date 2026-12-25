@@ -3,14 +3,12 @@ import { fakeDb, type Row } from "@/lib/admin/fake-db.test-support";
 
 const {
   requireAdmin,
-  writeAudit,
   getPrinterByLocation,
   createPrinter,
   mintDeviceCredential,
   db,
 } = vi.hoisted(() => ({
   requireAdmin: vi.fn(),
-  writeAudit: vi.fn(),
   getPrinterByLocation: vi.fn(),
   createPrinter: vi.fn(),
   mintDeviceCredential: vi.fn(),
@@ -18,7 +16,6 @@ const {
 }));
 
 vi.mock("@/lib/admin/access", () => ({ requireAdmin }));
-vi.mock("@/lib/admin/audit", () => ({ writeAudit }));
 vi.mock("@/lib/printers", () => ({ createPrinter, getPrinterByLocation }));
 vi.mock("@/lib/device-credentials", () => ({ mintDeviceCredential }));
 vi.mock("@/lib/supabase/server", () => ({
@@ -29,7 +26,7 @@ import { startVirtualPrinter } from "./actions";
 
 const LOCATION = "11111111-1111-4111-8111-111111111111";
 const NOT_AVAILABLE = {
-  ok: false,
+  success: false,
   error: "That booth is not available. Reload the page.",
 };
 
@@ -57,17 +54,22 @@ function seed({
       ],
       showcase_vendors: listed.map((vendor_id) => ({ vendor_id })),
       printers: [{ id: "p", display_name: "Virtual printer" }],
+      admin_audit: [],
     },
     failures,
   );
   db.current = fake.client;
   log = fake.log;
+  audit = fake.tables.admin_audit;
   return fake;
 }
+
+let audit: Row[] = [];
 
 const nothingWritten = () => {
   expect(createPrinter).not.toHaveBeenCalled();
   expect(log.filter((entry) => !entry.endsWith(".select"))).toEqual([]);
+  expect(audit).toEqual([]);
   expect(mintDeviceCredential).not.toHaveBeenCalled();
 };
 
@@ -77,7 +79,6 @@ describe("startVirtualPrinter", () => {
     requireAdmin.mockResolvedValue({ user: { id: "admin-1" } });
     getPrinterByLocation.mockResolvedValue(null);
     createPrinter.mockResolvedValue({ id: "printer-1" });
-    writeAudit.mockResolvedValue(true);
     mintDeviceCredential.mockResolvedValue("tok");
     seed();
   });
@@ -90,13 +91,13 @@ describe("startVirtualPrinter", () => {
   });
 
   it("refuses an id that is not a UUID", async () => {
-    expect((await startVirtualPrinter("nope")).ok).toBe(false);
+    expect((await startVirtualPrinter("nope")).success).toBe(false);
     expect(log).toEqual([]);
   });
 
   it("starts for the admin's own active booth with a neutral name", async () => {
     await expect(startVirtualPrinter(LOCATION)).resolves.toEqual({
-      ok: true,
+      success: true,
       token: "tok",
       printerId: "printer-1",
     });
@@ -106,15 +107,52 @@ describe("startVirtualPrinter", () => {
       catalogId: "virtual",
       displayName: "Label printer",
     });
-    expect(writeAudit).toHaveBeenCalledWith({
-      adminId: "admin-1",
-      action: "virtual_printer_started",
-      targetId: LOCATION,
-      detail: { printerId: null, vendorId: "admin-1", showcase: false },
+    const started = {
+      admin_id: "admin-1",
+      action: "printkit.virtual_printer.start",
+      target_id: LOCATION,
+      detail: {
+        printerId: null,
+        vendorId: "admin-1",
+        showcase: false,
+        outcome: "started",
+      },
+    };
+    expect(audit).toMatchObject([
+      started,
+      { detail: { outcome: "completed" } },
+    ]);
+    expect(JSON.stringify(audit)).not.toContain("tok");
+  });
+
+  it("logs the started row before creating the printer", async () => {
+    let rowsAtCreate = 0;
+    createPrinter.mockImplementation(async () => {
+      rowsAtCreate = audit.length;
+      return { id: "printer-1" };
     });
-    expect(writeAudit.mock.invocationCallOrder[0]).toBeLessThan(
-      createPrinter.mock.invocationCallOrder[0],
-    );
+    await startVirtualPrinter(LOCATION);
+    expect(rowsAtCreate).toBe(1);
+  });
+
+  it.each([
+    [
+      "the printer cannot be created",
+      () => createPrinter.mockResolvedValue(null),
+    ],
+    ["no token is minted", () => mintDeviceCredential.mockResolvedValue(null)],
+    [
+      "minting throws",
+      () => mintDeviceCredential.mockRejectedValue(new Error("boom")),
+    ],
+  ])("records a failed outcome when %s", async (_name, arrange) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    arrange();
+    expect((await startVirtualPrinter(LOCATION)).success).toBe(false);
+    expect(audit).toMatchObject([
+      { detail: { outcome: "started" } },
+      { detail: { outcome: "failed" } },
+    ]);
   });
 
   it.each([
@@ -122,26 +160,24 @@ describe("startVirtualPrinter", () => {
     ["when the showcase read fails", { code: "XX000", message: "boom" }],
   ])("starts for the admin's own booth %s", async (_name, error) => {
     seed({ failures: { "showcase_vendors.select": error } });
-    expect((await startVirtualPrinter(LOCATION)).ok).toBe(true);
+    expect((await startVirtualPrinter(LOCATION)).success).toBe(true);
   });
 
   it("starts for the admin's own bench booth", async () => {
     seed({ booth: { source_kit: "printkit-bench" } });
-    expect((await startVirtualPrinter(LOCATION)).ok).toBe(true);
+    expect((await startVirtualPrinter(LOCATION)).success).toBe(true);
   });
 
   it("starts for a showcase account's booth under that vendor", async () => {
     seed({ booth: { vendor_id: "vendor-2" }, listed: ["vendor-2"] });
-    expect((await startVirtualPrinter(LOCATION)).ok).toBe(true);
+    expect((await startVirtualPrinter(LOCATION)).success).toBe(true);
     expect(createPrinter).toHaveBeenCalledWith(
       expect.objectContaining({ vendorId: "vendor-2" }),
     );
-    expect(writeAudit).toHaveBeenCalledWith(
-      expect.objectContaining({
-        adminId: "admin-1",
-        detail: { printerId: null, vendorId: "vendor-2", showcase: true },
-      }),
-    );
+    expect(audit[0]).toMatchObject({
+      admin_id: "admin-1",
+      detail: { printerId: null, vendorId: "vendor-2", showcase: true },
+    });
   });
 
   const theirs = { vendor_id: "vendor-2" };
@@ -183,7 +219,6 @@ describe("startVirtualPrinter", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     seed(setup);
     await expect(startVirtualPrinter(LOCATION)).resolves.toEqual(NOT_AVAILABLE);
-    expect(writeAudit).not.toHaveBeenCalled();
     nothingWritten();
   });
 
@@ -191,7 +226,7 @@ describe("startVirtualPrinter", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     seed({ failures: { "print_locations.select": { message: "boom" } } });
     await expect(startVirtualPrinter(LOCATION)).resolves.toEqual({
-      ok: false,
+      success: false,
       error: "Could not check that booth. Try again.",
     });
     nothingWritten();
@@ -200,44 +235,39 @@ describe("startVirtualPrinter", () => {
   it("refuses a showcase booth with a real printer", async () => {
     seed({ booth: theirs, listed: ["vendor-2"] });
     getPrinterByLocation.mockResolvedValue({ id: "p", catalog_id: "star" });
-    expect((await startVirtualPrinter(LOCATION)).ok).toBe(false);
-    expect(writeAudit).not.toHaveBeenCalled();
-    nothingWritten();
-  });
-
-  it("writes nothing for a showcase booth when the audit write fails", async () => {
-    seed({ booth: theirs, listed: ["vendor-2"] });
-    writeAudit.mockResolvedValue(false);
-    expect((await startVirtualPrinter(LOCATION)).ok).toBe(false);
+    expect((await startVirtualPrinter(LOCATION)).success).toBe(false);
     nothingWritten();
   });
 
   it("refuses a booth with a real printer", async () => {
     getPrinterByLocation.mockResolvedValue({ id: "p", catalog_id: "star" });
-    expect((await startVirtualPrinter(LOCATION)).ok).toBe(false);
-    expect(writeAudit).not.toHaveBeenCalled();
+    expect((await startVirtualPrinter(LOCATION)).success).toBe(false);
     nothingWritten();
   });
 
-  it("writes and mints nothing when the audit write fails", async () => {
-    writeAudit.mockResolvedValue(false);
-    await expect(startVirtualPrinter(LOCATION)).resolves.toEqual({
-      ok: false,
-      error: "Could not record this in the activity log. Try again.",
-    });
-    nothingWritten();
-  });
-
-  it("leaves an old row untouched when the audit write fails", async () => {
-    getPrinterByLocation.mockResolvedValue({
-      id: "p",
-      catalog_id: "virtual",
-      display_name: "Virtual printer",
-    });
-    writeAudit.mockResolvedValue(false);
-    expect((await startVirtualPrinter(LOCATION)).ok).toBe(false);
-    nothingWritten();
-  });
+  it.each([
+    ["an own booth", {}],
+    ["a showcase booth", { booth: theirs, listed: ["vendor-2"] }],
+    ["a row with the old name", {}],
+  ])(
+    "writes and mints nothing when the audit write fails: %s",
+    async (_n, setup) => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      seed({
+        ...setup,
+        failures: { "admin_audit.insert": { message: "boom" } },
+      });
+      getPrinterByLocation.mockResolvedValue({
+        id: "p",
+        catalog_id: "virtual",
+        display_name: "Virtual printer",
+      });
+      expect((await startVirtualPrinter(LOCATION)).success).toBe(false);
+      expect(createPrinter).not.toHaveBeenCalled();
+      expect(mintDeviceCredential).not.toHaveBeenCalled();
+      expect(log).not.toContain("printers.update");
+    },
+  );
 
   it.each([
     ["renames a row that still has the old name", "Virtual printer", 1],
@@ -249,7 +279,7 @@ describe("startVirtualPrinter", () => {
       catalog_id: "virtual",
       display_name,
     });
-    expect((await startVirtualPrinter(LOCATION)).ok).toBe(true);
+    expect((await startVirtualPrinter(LOCATION)).success).toBe(true);
     expect(createPrinter).not.toHaveBeenCalled();
     expect(log.filter((entry) => entry === "printers.update")).toHaveLength(
       renames,
@@ -266,6 +296,6 @@ describe("startVirtualPrinter", () => {
       catalog_id: "virtual",
       display_name: "Virtual printer",
     });
-    expect((await startVirtualPrinter(LOCATION)).ok).toBe(true);
+    expect((await startVirtualPrinter(LOCATION)).success).toBe(true);
   });
 });
