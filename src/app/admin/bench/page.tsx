@@ -9,6 +9,7 @@ import {
 import { AdminMain } from "../admin-main";
 import { BoothRow, CreateBoothForm } from "./bench-booths";
 
+// eslint-disable-next-line merqo-admin/access-check -- a title needs membership only; the page body calls requireAdmin, which gate.test.ts proves
 export function generateMetadata() {
   return adminMetadata("Admin bench booths");
 }

@@ -24,7 +24,9 @@ the service client, so callers must pass the gate first.
   that fails, then a `completed` or `failed` row follows.
 - `activity.ts` — `listActivity()`: one page of `admin_audit` for the shared
   Activity page. Shows staff emails ("System" for device events), booth names,
-  and only allowlisted detail keys.
+  and only allowlisted detail keys. A vendor or device row's detail is read only
+  for the keys the server sets on that action, so it cannot fake a target, an
+  account, a reason or an outcome.
 - `bench.ts` — list, find, insert, rename and remove the admin's bench booths
   (`print_locations` with `source_kit` `printkit-bench`). Every query filters by
   id, owner and `source_kit`. Remove takes the booth's jobs before the booth, so

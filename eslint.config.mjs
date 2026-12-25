@@ -76,8 +76,9 @@ const eslintConfig = [
     ],
   }),
   // Every /admin page, layout and server action checks access before anything
-  // else. adminMetadata checks membership itself.
-  ...merqoAdminAccess({ runners: ["runAdminAction", "adminMetadata"] }),
+  // else. adminMetadata checks membership but not aal2, so it is not a runner:
+  // each generateMetadata that relies on it disables the rule with that reason.
+  ...merqoAdminAccess({ runners: ["runAdminAction"] }),
   {
     // The service client bypasses RLS: keep it in lib helpers and bearer-gated
     // route handlers. A Server Action that needs it states why on the import.

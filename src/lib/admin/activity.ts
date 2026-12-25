@@ -5,6 +5,7 @@ import {
   type AdminActivityState,
   type AuditLogEntry,
 } from "@merqo/ui/admin";
+import { admin } from "@/lib/admin/manifest";
 import { createServiceClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/types";
 
@@ -22,6 +23,24 @@ const COLUMNS = "id, admin_id, action, target_id, detail, created_at";
 
 // Written by a printer's own request, so admin_id is only the booth's owner.
 const DEVICE_ACTIONS = new Set(["cloudprnt_mac_mismatch"]);
+
+// Rows only staff actions write, so their whole detail can be believed. Matched
+// by exact name: a vendor's row must never pass as one of these.
+const STAFF_ACTIONS = new Set([
+  ...Object.keys(admin.capabilities),
+  "bench_booth_created",
+  "bench_booth_renamed",
+  "bench_booth_deleted",
+  "virtual_printer_started",
+]);
+
+// A vendor or a device can put anything in the detail of any other row, so only
+// the keys the server itself sets are read. An action not listed has none.
+const SERVER_KEYS = new Map([
+  ["printer_removed", ["location_id", "connector", "catalog_id"]],
+  ["test_print_sent", ["location_id"]],
+  ["cloudprnt_mac_mismatch", ["bound", "presented"]],
+]);
 
 // What target_id points at, by the start of the action name.
 const TARGET_NOUNS: [prefix: string, noun: string][] = [
@@ -45,10 +64,18 @@ const SHOWN_KEYS: [key: string, words: string][] = [
   ["presented", "presented"],
 ];
 
-function textsOf(detail: Json | null): Partial<Record<string, string>> {
+type Detail = Partial<Record<string, Json>>;
+
+function trustedDetail({ action, detail }: Row): Detail {
   if (typeof detail !== "object" || detail === null || Array.isArray(detail)) {
     return {};
   }
+  if (STAFF_ACTIONS.has(action)) return detail;
+  const keys = SERVER_KEYS.get(action) ?? [];
+  return Object.fromEntries(keys.map((key) => [key, detail[key]]));
+}
+
+function textsOf(detail: Detail): Partial<Record<string, string>> {
   return Object.fromEntries(
     Object.entries(detail).flatMap(([key, value]) =>
       typeof value === "string" && value ? [[key, value]] : [],
@@ -57,7 +84,8 @@ function textsOf(detail: Json | null): Partial<Record<string, string>> {
 }
 
 function summarise(row: Row, vendorName: string | undefined): string {
-  const detail = textsOf(row.detail);
+  const trusted = trustedDetail(row);
+  const detail = textsOf(trusted);
   const parts: string[] = [];
   if (detail.from && detail.to) {
     parts.push(`renamed from "${detail.from}" to "${detail.to}"`);
@@ -65,21 +93,12 @@ function summarise(row: Row, vendorName: string | undefined): string {
   for (const [key, words] of SHOWN_KEYS) {
     if (detail[key]) parts.push(`${words} ${detail[key]}`);
   }
-  if (isShowcase(row.detail)) parts.push("showcase booth");
+  if (trusted.showcase === true) parts.push("showcase booth");
   if (detail.vendorId && !vendorName) parts.push(`vendor ${detail.vendorId}`);
   const noun = TARGET_NOUNS.find(([prefix]) => row.action.startsWith(prefix));
   if (noun && row.target_id) parts.push(`${noun[1]} ${row.target_id}`);
   const line = parts.join(", ");
   return line.charAt(0).toUpperCase() + line.slice(1);
-}
-
-function isShowcase(detail: Json | null): boolean {
-  return (
-    typeof detail === "object" &&
-    detail !== null &&
-    !Array.isArray(detail) &&
-    detail.showcase === true
-  );
 }
 
 // An id with no readable email is left out, and the entry shows the id.
@@ -107,14 +126,17 @@ async function toEntries(
     service,
     rows.flatMap((row) => [
       DEVICE_ACTIONS.has(row.action) ? undefined : row.admin_id,
-      textsOf(row.detail).vendorId,
+      textsOf(trustedDetail(row)).vendorId,
     ]),
   );
   return rows.map((row) => {
-    const detail = textsOf(row.detail);
+    const trusted = trustedDetail(row);
+    const detail = textsOf(trusted);
     const vendorName = emails.get(detail.vendorId ?? "");
     return adminAuditEntry({
       ...row,
+      // The package reads the reason and outcome straight from this.
+      detail: trusted,
       actor: DEVICE_ACTIONS.has(row.action)
         ? "System"
         : emails.get(row.admin_id),

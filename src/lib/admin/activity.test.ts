@@ -188,3 +188,54 @@ describe("listActivity", () => {
     ).toBe("failed");
   });
 });
+
+describe("a row a vendor or device wrote", () => {
+  const forged = {
+    label: "Fake booth",
+    from: "a",
+    to: "Fake target",
+    vendorId: "someone-else",
+    showcase: true,
+    printerId: "p9",
+    reason: "Approved by staff",
+    outcome: "completed",
+  };
+
+  it.each([
+    "printer_paired",
+    "bridge_disconnected",
+    "printer_removed",
+    "test_print_sent",
+    "manual_reprint_triggered",
+    "cloudprnt_mac_mismatch",
+  ])("takes no forged detail from %s", async (action) => {
+    const got = await entry(action, forged, { target_id: null });
+    expect(got.target).toBeNull();
+    expect(got.detail).toBeUndefined();
+    expect(got.reason).toBeNull();
+    expect(got.outcome).toBeNull();
+    expect(getUserById).not.toHaveBeenCalledWith("someone-else");
+  });
+
+  it("shows no server-set key from a bridge event", async () => {
+    const got = await entry(
+      "printer_paired",
+      { location_id: "l9", connector: "c9", catalog_id: "m9", bound: "b9" },
+      { target_id: null },
+    );
+    expect(got.detail).toBeUndefined();
+  });
+
+  it("still shows a staff row's reason, outcome and account", async () => {
+    const got = await entry("printkit.virtual_printer.start", {
+      vendorId: "v1",
+      reason: "Testing",
+      outcome: "started",
+    });
+    expect(got).toMatchObject({
+      target: "v1@example.test",
+      reason: "Testing",
+      outcome: "started",
+    });
+  });
+});

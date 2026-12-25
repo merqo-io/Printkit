@@ -5,6 +5,7 @@ import { adminMetadata, requireAdmin } from "@/lib/admin/access";
 import { listActivity } from "@/lib/admin/activity";
 import { admin, LEGACY_ACTIONS } from "@/lib/admin/manifest";
 
+// eslint-disable-next-line merqo-admin/access-check -- a title needs membership only; the page body calls requireAdmin, which gate.test.ts proves
 export function generateMetadata() {
   return adminMetadata("Admin activity");
 }
