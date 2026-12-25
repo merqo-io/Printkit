@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - Calling kits can ask for the print status of up to 20 orders at once (`POST /api/v1/print-jobs/status`), so an order whose status callback was lost can still be updated.
+- A read-only Vendors section in the staff portal: a list at `/admin/vendors`, most urgent first, with search and a status filter, and a page per vendor with plan, booths, printers, recent jobs and activity. The Activity log can be narrowed to one vendor, and the portal header links to the hub and shows who is signed in.
 - Kits can reprint only the failed labels of an order (`POST /api/v1/print-jobs/requeue`); labels that printed or are still waiting are left alone.
 - Overview, Printers, Choose a printer and Set up a printer now say up front when your account has no paid plan or active event pass, so labels will not print, with a link to upgrade. Printer setup stays open.
 - Festive decorations on the vendor dashboard and the sign-in page during the Chinese New Year, Hari Raya Puasa, National Day, Deepavali and Christmas runs (Singapore dates): a strip under the nav, an ornament beside the wordmark and a pattern in the empty space below the content. The account menu has a per-device Subtle, Colour or Off choice while a run is on. Nothing shows outside a run, on the label designer, on admin pages or in print.
@@ -25,6 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Waiting for a printer to connect in setup no longer drops this tab's Bluetooth printer when the session has ended or the terms need accepting.
 - Printer setup no longer claims a printer is set up or connected when it is not: an address that was never used says "Not connected yet", a new address waits for its own first check-in, a long wait or a lost connection says what to check, and 4G printer setup no longer waits for a connection it cannot report, shows why Feie failed and does not leave the printer on the booth.
+- The default label (no saved design, or a design that cannot print) no longer clips text: the order number, names, items and options now wrap and shrink to fit the label, small text stays readable, and options are no longer cut at 22 characters when there is room.
 - Tamil, Thai, Arabic, Korean and emoji now print on labels and receipts instead of empty boxes. A character no bundled font has prints as `?`, in the designer preview too.
 - Setup, History, Bluetooth and guide wording now matches the buttons vendors actually have: failed labels say to press Reprint (test prints say to send another test), an unconfirmed label is no longer blamed on the paper, and the printer picker shows only filters that apply to the printers listed.
 - Bluetooth printing from the browser now prints the queue oldest first and no longer stops after 10 labels.

@@ -229,6 +229,8 @@ The in-browser virtual printer is a staff tool at `/admin/virtual-printer`, for 
 
 Staff actions in `/admin` (bench booth create, rename and delete, and starting the virtual printer) run through `@merqo/ui`'s `createAdminAction`, declared in `src/lib/admin/manifest.ts`. Each writes a `started` row to `admin_audit` before changing anything, stops if that write fails, then writes a `completed` or `failed` row.
 
+Staff can also look up vendors there, read-only: `/admin/vendors` lists accounts with a booth of their own, a job that needs attention or label access, and each has a page with booths, printers, recent jobs and activity.
+
 AGENTS.md and DESIGN.md follow the same convention: kit names in PascalCase (QKit, PayKit, PrintKit), merqo in lowercase; code, paths and identifiers keep their literal form.
 
 The printer picker at `/dashboard/printers/new` starts with every printer shown, because the "Works with iPad alone" filter begins off, and a printer that needs a second device points to the guide's "why" section. QKit is a link on the login page, in the no-booth message of the picker and in the first setup step, all through `safeQkitUrl`.

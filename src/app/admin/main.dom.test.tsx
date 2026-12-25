@@ -30,13 +30,24 @@ vi.mock("@/lib/admin/showcase", () => ({
 vi.mock("@/lib/print-locations", () => ({
   listActiveLocations: async () => [],
 }));
-vi.mock("next/navigation", () => ({ usePathname: () => "/admin" }));
+vi.mock("@/lib/admin/vendors", () => ({
+  listVendors: async () => ({ rows: [], total: 0 }),
+  loadVendor: async () => null,
+}));
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  usePathname: () => "/admin",
+}));
 
 import { AdminFrame } from "./admin-frame";
 import AdminLoading from "./loading";
 import OverviewPage from "./page";
 import ActivityLoading from "./activity/loading";
 import ActivityPage from "./activity/page";
+import VendorsLoading from "./vendors/loading";
+import VendorsPage from "./vendors/page";
+import VendorLoading from "./vendors/[id]/loading";
+import VendorPage from "./vendors/[id]/page";
 import BenchLoading from "./bench/loading";
 import BenchPage from "./bench/page";
 import VirtualPrinterLoading from "./virtual-printer/loading";
@@ -47,6 +58,10 @@ const PAGES: [string, () => ReactNode | Promise<ReactNode>][] = [
   ["overview loading", AdminLoading],
   ["activity", () => ActivityPage({ searchParams: Promise.resolve({}) })],
   ["activity loading", ActivityLoading],
+  ["vendors", () => VendorsPage({ searchParams: Promise.resolve({}) })],
+  ["vendors loading", VendorsLoading],
+  ["vendor", () => VendorPage({ params: Promise.resolve({ id: "v1" }) })],
+  ["vendor loading", VendorLoading],
   ["bench", BenchPage],
   ["bench loading", BenchLoading],
   ["virtual printer", VirtualPrinterPage],
@@ -56,7 +71,9 @@ const PAGES: [string, () => ReactNode | Promise<ReactNode>][] = [
 describe.each(PAGES)("%s", (_name, page) => {
   it("has exactly one main landmark inside the frame", async () => {
     const { container } = render(
-      <AdminFrame actions={null}>{await page()}</AdminFrame>,
+      <AdminFrame hubHref="https://hub.test/admin" account={null}>
+        {await page()}
+      </AdminFrame>,
     );
     expect(container.querySelectorAll("main")).toHaveLength(1);
   });

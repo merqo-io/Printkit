@@ -68,12 +68,32 @@ export function ellipsize(
   maxWidth: number,
   measure: (text: string) => number,
 ): string {
-  const graphemes = [
-    ...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text),
-  ].map((part) => part.segment);
-  while (graphemes.length && measure(`${graphemes.join("")}…`) > maxWidth)
-    graphemes.pop();
-  const kept = graphemes.join("").trimEnd();
+  const ends = Array.from(
+    new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text),
+    (part) => part.index + part.segment.length,
+  );
+  const prefix = (count: number) => text.slice(0, ends[count - 1] ?? 0);
+  const fits = (count: number) => measure(`${prefix(count)}…`) <= maxWidth;
+  // Gallop, then bisect: the strings measured stay about as long as the line,
+  // however long the text is.
+  let low = 0;
+  let high = ends.length;
+  let step = 1;
+  while (low < high) {
+    const probe = Math.min(high, low + step);
+    if (!fits(probe)) {
+      high = probe - 1;
+      break;
+    }
+    low = probe;
+    step *= 2;
+  }
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    if (fits(middle)) low = middle;
+    else high = middle - 1;
+  }
+  const kept = prefix(low).trimEnd();
   return measure(`${kept}…`) <= maxWidth ? `${kept}…` : "";
 }
 
