@@ -2,7 +2,9 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 
-vi.mock("@/lib/admin/access", () => ({ requireAdmin: vi.fn() }));
+vi.mock("@/lib/admin/access", () => ({
+  requireAdmin: async () => ({ user: { email: "staff@example.test" } }),
+}));
 vi.mock("@/app/actions/auth", () => ({ signOutAction: vi.fn() }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/admin/activity" }));
 
@@ -20,6 +22,11 @@ describe("AdminLayout", () => {
       "href",
       "/admin/bench",
     );
+    expect(screen.getByRole("link", { name: "Vendors" })).toHaveAttribute(
+      "href",
+      "/admin/vendors",
+    );
+    expect(screen.getByText("staff@example.test")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Activity" })).toHaveAttribute(
       "aria-current",
       "page",

@@ -16,6 +16,18 @@ the service client, so callers must pass the gate first.
 - `overview.ts` — `getOverview()`: failed, stuck, unrouted, received and printed
   job counts (test prints and bench jobs left out) and offline printers (only those that report status: Feie, virtual and bench booths left out).
   `null` means the read failed.
+- `job-filters.ts` — what counts as a real, failed, stuck or unrouted job,
+  shared by Overview and the vendor reads.
+- `vendor-rule.ts` — who is a vendor: a booth of their own, a job that needs
+  attention, or label access by the same rule as
+  `printkit.vendor_has_label_access`. Sign-in is shared by every kit, so an
+  account alone does not count.
+- `vendor-status.ts` — one status per vendor, first match wins.
+- `vendors.ts` — `listVendors()` and `loadVendor()` for the vendor pages. Any
+  failed read throws, so no page shows part of the data. Job payloads are never
+  selected.
+- `read-all.ts` — keyset paging past PostgREST's row cap.
+- `load-failed.ts` — a page's catch for a failed load.
 - `manifest.ts` — what PrintKit adds to the staff portal: its sections, the four
   staff capabilities (all `strictAudit`) and the legacy action names the
   Activity filter still offers.
@@ -26,7 +38,9 @@ the service client, so callers must pass the gate first.
   Activity page. Shows staff emails ("System" for device events), booth names,
   and only allowlisted detail keys. A vendor or device row's detail is read only
   for the keys the server sets on that action, so it cannot fake a target, an
-  account, a reason or an outcome.
+  account, a reason or an outcome. One vendor's rows are their own vendor and
+  device actions plus staff actions whose `detail.vendorId` names them; the
+  Activity filter and the vendor page share that query.
 - `bench.ts` — list, find, insert, rename and remove the admin's bench booths
   (`print_locations` with `source_kit` `printkit-bench`). Every query filters by
   id, owner and `source_kit`. Remove takes the booth's jobs before the booth, so
@@ -35,9 +49,12 @@ the service client, so callers must pass the gate first.
   `printkit.showcase_vendors`, whose booths the virtual printer may also use. A
   missing table means no accounts; the check fails closed on any error.
 - `fake-db.test-support.ts` — in-memory service client for tests that applies
-  query filters to rows.
+  query filters to rows; `vendor-fixtures.test-support.ts` adds made-up vendor
+  rows.
 - `bench.test.ts` covers the bench reads and writes; `bench-exclusions.test.ts`
   checks that bench rows change no vendor, Overview or merqo read.
 - `showcase.test.ts` covers the showcase reads and their failures.
+- `vendors.test.ts`, `vendor-status.test.ts` and `activity-vendor.test.ts`
+  cover the vendor reads, statuses and filter.
 - `access.ts` is tested through `src/app/admin/gate.test.ts`; `overview.test.ts`
   and `activity.test.ts` cover the reads.

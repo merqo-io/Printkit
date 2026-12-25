@@ -11,18 +11,22 @@ goes to `/mfa`. There is no signing in as a vendor.
 
 ## Contents
 
-- `layout.tsx` — gates the subtree and renders `AdminFrame` with sign out.
-- `admin-frame.tsx` — the shared `AdminShell` with the PrintKit wordmark and the
-  Overview, Bench booths, Virtual printer and Activity tabs. Each page renders
-  its own `<main>`, so the frame adds none.
+- `layout.tsx` — gates the subtree and renders `AdminFrame` with the hub link,
+  the signed-in email and sign out.
+- `admin-frame.tsx` — the shared `AdminShell` with the PrintKit wordmark and
+  `ADMIN_TABS`, built from the manifest: Overview, Vendors, Bench booths,
+  Virtual printer and Activity. Each page renders its own `<main>`, so the
+  frame adds none.
 - `admin-main.tsx` — the `<main>` for the pages and loading states that no
   shared template wraps.
 - `page.tsx` — Overview: what needs attention, then key numbers with their time
   period (`@/lib/admin/overview`). A failed read shows "Not loaded", never 0.
 - `loading.tsx` — Overview's loading skeleton.
+- `vendors/` — the read-only vendor list and vendor page; see its own README.
 - `bench/` — the admin's test booths; see its own README.
 - `virtual-printer/` — a browser printer for testing on the admin's own and showcase booths; see its own README.
 - `activity/` — the read-only audit list; see its own README.
+- `contract.test.ts` — checks the portal against the shared admin standard.
 - `gate.test.ts` — calls every layout, page and server action (this folder and
   `../mfa`) on its own against each denied, below-`aal2` and lookup-error case, and checks that
   page titles are gated (which is why they are not in `page-titles.test.ts`).
