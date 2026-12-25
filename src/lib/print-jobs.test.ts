@@ -822,6 +822,30 @@ describe("updatePrintJobStatus", () => {
     expect(recordOpsEventMock).not.toHaveBeenCalled();
   });
 
+  it("records no ops event for a bench job", async () => {
+    recordOpsEventMock.mockClear();
+    updateMock.mockReturnValue({
+      eq: () => ({
+        select: () => ({
+          single: () =>
+            Promise.resolve({
+              data: {
+                vendor_id: "admin-1",
+                source_kit: "printkit-bench",
+                source_ref: "bench-1",
+                created_at: "2026-10-08T01:00:00.123456+00:00",
+              },
+              error: null,
+            }),
+        }),
+      }),
+    });
+
+    await updatePrintJobStatus("job-1", "failed", "printer_offline");
+
+    expect(recordOpsEventMock).not.toHaveBeenCalled();
+  });
+
   it("records no ops event for a non-failed status", async () => {
     recordOpsEventMock.mockClear();
     updateMock.mockReturnValue({

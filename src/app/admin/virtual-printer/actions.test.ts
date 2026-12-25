@@ -7,7 +7,11 @@ const {
   createPrinter,
   mintDeviceCredential,
   db,
+  dispatchJob,
+  dispatchJobs,
 } = vi.hoisted(() => ({
+  dispatchJob: vi.fn(),
+  dispatchJobs: vi.fn(),
   requireAdmin: vi.fn(),
   getPrinterByLocation: vi.fn(),
   createPrinter: vi.fn(),
@@ -16,13 +20,21 @@ const {
 }));
 
 vi.mock("@/lib/admin/access", () => ({ requireAdmin }));
-vi.mock("@/lib/printers", () => ({ createPrinter, getPrinterByLocation }));
+vi.mock("@/lib/printers", () => ({
+  createPrinter,
+  getPrinterByLocation,
+  printerState: () => "online",
+}));
+vi.mock("@/lib/job-dispatch", () => ({ dispatchJob, dispatchJobs }));
+vi.mock("@/lib/test-print-payload", () => ({
+  buildTestPrintPayload: async () => ({ payload: {}, designIgnored: false }),
+}));
 vi.mock("@/lib/device-credentials", () => ({ mintDeviceCredential }));
 vi.mock("@/lib/supabase/server", () => ({
   createServiceClient: async () => db.current,
 }));
 
-import { startVirtualPrinter } from "./actions";
+import { sendBenchTestPrint, startVirtualPrinter } from "./actions";
 
 const LOCATION = "11111111-1111-4111-8111-111111111111";
 const NOT_AVAILABLE = {
@@ -298,4 +310,161 @@ describe("startVirtualPrinter", () => {
     });
     expect((await startVirtualPrinter(LOCATION)).success).toBe(true);
   });
+});
+
+describe("sendBenchTestPrint", () => {
+  const bench = {
+    id: LOCATION,
+    vendor_id: "admin-1",
+    source_kit: "printkit-bench",
+    active: true,
+  };
+
+  function seedBench({
+    booth = {},
+    printers = 1,
+    jobs = [],
+    failures = {},
+  }: {
+    booth?: Row;
+    printers?: number;
+    jobs?: Row[];
+    failures?: Record<string, { message: string }>;
+  } = {}) {
+    const fake = fakeDb(
+      {
+        print_locations: [{ ...bench, ...booth }],
+        printers: Array.from({ length: printers }, () => ({
+          id: "p",
+          vendor_id: "admin-1",
+          location_id: LOCATION,
+          display_name: "Label printer",
+          last_seen_at: null,
+          catalog_id: "virtual",
+        })),
+        print_jobs: jobs,
+        admin_audit: [],
+      },
+      failures,
+    );
+    db.current = fake.client;
+    return fake.tables;
+  }
+
+  const recent = (source_kit: string): Row => ({
+    id: "old",
+    vendor_id: "admin-1",
+    location_id: LOCATION,
+    source_kit,
+    created_at: new Date().toISOString(),
+  });
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    requireAdmin.mockResolvedValue({ user: { id: "admin-1" } });
+  });
+
+  it("refuses a non-admin before reading anything", async () => {
+    requireAdmin.mockRejectedValue(new Error("404"));
+    const tables = seedBench();
+    await expect(sendBenchTestPrint(LOCATION, "label")).rejects.toThrow("404");
+    expect([tables.print_jobs, tables.admin_audit]).toEqual([[], []]);
+  });
+
+  it("refuses a bad id or kind", async () => {
+    const tables = seedBench();
+    expect((await sendBenchTestPrint("nope", "label")).success).toBe(false);
+    expect(
+      (await sendBenchTestPrint(LOCATION, "poster" as "label")).success,
+    ).toBe(false);
+    expect([tables.print_jobs, tables.admin_audit]).toEqual([[], []]);
+  });
+
+  it("queues a label on the bench booth and audits it", async () => {
+    const tables = seedBench();
+    await expect(sendBenchTestPrint(LOCATION, "label")).resolves.toEqual({
+      success: true,
+    });
+    expect(tables.print_jobs).toMatchObject([
+      {
+        job_type: "label",
+        source_kit: "printkit-bench",
+        vendor_id: "admin-1",
+        location_id: LOCATION,
+      },
+    ]);
+    expect(dispatchJob).toHaveBeenCalledWith(tables.print_jobs[0].id);
+    expect(tables.admin_audit[0]).toMatchObject({
+      action: "printkit.test_print.send",
+      target_id: LOCATION,
+      detail: { kind: "label", printerId: "p", outcome: "started" },
+    });
+  });
+
+  it("queues both receipt copies", async () => {
+    const tables = seedBench();
+    await expect(sendBenchTestPrint(LOCATION, "receipt")).resolves.toEqual({
+      success: true,
+    });
+    expect(tables.print_jobs).toMatchObject([
+      { job_type: "receipt", source_kit: "printkit-bench" },
+      { job_type: "receipt", source_kit: "printkit-bench" },
+    ]);
+    expect(dispatchJobs).toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a vendor's booth", { vendor_id: "vendor-2", source_kit: "qkit" }],
+    ["a showcase booth", { vendor_id: "showcase-1", source_kit: "qkit" }],
+    ["the admin's own QKit booth", { source_kit: "qkit" }],
+    ["another admin's bench booth", { vendor_id: "admin-2" }],
+    ["an inactive bench booth", { active: false }],
+  ])("refuses %s with no job and no audit row", async (_name, booth) => {
+    const tables = seedBench({ booth });
+    await expect(sendBenchTestPrint(LOCATION, "label")).resolves.toEqual(
+      NOT_AVAILABLE,
+    );
+    expect([tables.print_jobs, tables.admin_audit]).toEqual([[], []]);
+  });
+
+  it("refuses a booth with no printer", async () => {
+    const tables = seedBench({ printers: 0 });
+    await expect(sendBenchTestPrint(LOCATION, "label")).resolves.toEqual({
+      success: false,
+      error: "That booth has no printer to test.",
+    });
+    expect([tables.print_jobs, tables.admin_audit]).toEqual([[], []]);
+  });
+
+  it("refuses a second send inside the cooldown with no audit row", async () => {
+    const tables = seedBench({ jobs: [recent("printkit-bench")] });
+    const result = await sendBenchTestPrint(LOCATION, "receipt");
+    expect(result).toEqual({
+      success: false,
+      error: expect.stringMatching(
+        /^A test receipt was just sent\. Try again in \d+s\.$/,
+      ),
+    });
+    expect(tables.print_jobs).toHaveLength(1);
+    expect(tables.admin_audit).toEqual([]);
+  });
+
+  it("ignores another source kit's jobs in the cooldown", async () => {
+    seedBench({ jobs: [recent("printkit-test")] });
+    expect((await sendBenchTestPrint(LOCATION, "label")).success).toBe(true);
+  });
+
+  it.each(["label", "receipt"] as const)(
+    "inserts no %s job when the audit write fails",
+    async (kind) => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const tables = seedBench({
+        failures: { "admin_audit.insert": { message: "boom" } },
+      });
+      expect((await sendBenchTestPrint(LOCATION, kind)).success).toBe(false);
+      expect(tables.print_jobs).toEqual([]);
+      expect(dispatchJob).not.toHaveBeenCalled();
+      expect(dispatchJobs).not.toHaveBeenCalled();
+    },
+  );
 });

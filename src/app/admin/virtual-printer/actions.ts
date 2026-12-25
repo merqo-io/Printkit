@@ -1,5 +1,6 @@
 "use server";
 import type { ActionResult } from "@merqo/ui/kit-api";
+import { z } from "zod";
 import { requireAdmin } from "@/lib/admin/access";
 import { runAdminAction } from "@/lib/admin/runner";
 import { isShowcaseVendor } from "@/lib/admin/showcase";
@@ -9,6 +10,12 @@ import { mintDeviceCredential } from "@/lib/device-credentials";
 import { createServiceClient } from "@/lib/supabase/server";
 import { uuidSchema } from "@/lib/schemas";
 import { BENCH_SOURCE_KIT } from "@/lib/test-print";
+import {
+  readTestPrinter,
+  sendTestLabelJob,
+  sendTestReceiptJobs,
+  testCooldownRefusal,
+} from "@/lib/test-print-send";
 
 type Started = { token: string; printerId: string };
 
@@ -117,6 +124,67 @@ export async function startVirtualPrinter(
         };
       }
       return { success: true, token, printerId: printer.id };
+    },
+  );
+}
+
+const kindSchema = z.enum(["label", "receipt"]);
+
+/** A sample print on the admin's own bench booth, never anyone else's booth. */
+export async function sendBenchTestPrint(
+  locationInput: string,
+  kindInput: "label" | "receipt",
+): Promise<ActionResult> {
+  const { user } = await requireAdmin();
+  const parsedLocation = uuidSchema.safeParse(locationInput);
+  const parsedKind = kindSchema.safeParse(kindInput);
+  if (!parsedLocation.success || !parsedKind.success)
+    return { success: false, error: "Check the details and try again." };
+  const locationId = parsedLocation.data;
+  const kind = parsedKind.data;
+
+  const service = await createServiceClient();
+  const { data: booth, error } = await service
+    .from("print_locations")
+    .select("id")
+    .eq("id", locationId)
+    .eq("vendor_id", user.id)
+    .eq("source_kit", BENCH_SOURCE_KIT)
+    .eq("active", true)
+    .maybeSingle();
+  if (error) {
+    console.error("bench test print booth read failed", error.message);
+    return { success: false, error: "Could not check that booth. Try again." };
+  }
+  if (!booth) return { success: false, error: NOT_AVAILABLE };
+
+  const found = await readTestPrinter(service, user.id, locationId, kind);
+  if (!found.ok) return { success: false, error: found.error };
+  const refused = await testCooldownRefusal(
+    service,
+    { vendorId: user.id, locationId, sourceKit: BENCH_SOURCE_KIT },
+    kind,
+  );
+  if (refused) return { success: false, error: refused.error };
+
+  const send = {
+    service,
+    vendorId: user.id,
+    locationId,
+    sourceKit: BENCH_SOURCE_KIT,
+    printer: found.printer,
+  };
+  return runAdminAction(
+    "printkit.test_print.send",
+    { targetId: locationId, detail: { kind, printerId: found.printer.id } },
+    async () => {
+      const sent =
+        kind === "label"
+          ? await sendTestLabelJob(send)
+          : await sendTestReceiptJobs(send);
+      return sent.ok
+        ? { success: true }
+        : { success: false, error: sent.error };
     },
   );
 }

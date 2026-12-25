@@ -31,6 +31,11 @@ export const admin = defineAdmin({
       risk: "low",
       strictAudit: true,
     },
+    "printkit.test_print.send": {
+      label: "Send test print",
+      risk: "low",
+      strictAudit: true,
+    },
   },
 });
 

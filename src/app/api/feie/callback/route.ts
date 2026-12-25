@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { readBoundedForm, RequestBodyError } from "@/lib/bounded-json";
 import { createVerify } from "node:crypto";
 import { recordOpsEvent } from "@/lib/ops-events";
+import { BENCH_SOURCE_KIT } from "@/lib/test-print";
 import { updatePrintJobStatus } from "@/lib/print-jobs";
 import { throttleAuthFailure } from "@/lib/rate-limit";
 import { createServiceClient } from "@/lib/supabase/server";
@@ -63,10 +64,10 @@ async function recordRejectedCallback(
     const supabase = await createServiceClient();
     const { data } = await supabase
       .from("print_jobs")
-      .select("id, vendor_id")
+      .select("id, vendor_id, source_kit")
       .eq("driver_ref", driverRef)
       .maybeSingle();
-    if (!data) return;
+    if (!data || data.source_kit === BENCH_SOURCE_KIT) return;
     await recordOpsEvent(supabase, {
       vendorId: data.vendor_id,
       kind: "webhook_rejected",

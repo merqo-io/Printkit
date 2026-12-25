@@ -86,8 +86,13 @@ export function fakeDb(
       if (error) return { data: null, count: null, error };
       const rows = (tables[table] ??= []);
       if (op === "insert") {
-        rows.push(values);
-        return { data: null, count: null, error: null };
+        // Hands back the new rows, with an id where the database would add one.
+        const added = [values].flat().map((row) => {
+          rows.push(row);
+          row.id ??= `${table}-${rows.length}`;
+          return row;
+        });
+        return { data: one ? added[0] : added, count: null, error: null };
       }
       const hits = rows.filter((row) => filters.every((keep) => keep(row)));
       if (op === "update") hits.forEach((row) => Object.assign(row, values));
@@ -159,6 +164,7 @@ export function fakeDb(
         return query;
       },
       maybeSingle: () => ((one = true), query),
+      single: () => ((one = true), query),
       then: (ok: (value: ReturnType<typeof run>) => unknown) =>
         Promise.resolve(run()).then(ok),
     };

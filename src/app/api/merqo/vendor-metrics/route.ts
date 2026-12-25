@@ -9,6 +9,7 @@ import {
   type VendorMetricCounts,
 } from "@/lib/merqo-vendor-metrics";
 import type { ServiceClient } from "@/lib/ops-events";
+import { BENCH_SOURCE_KIT } from "@/lib/test-print";
 
 export const revalidate = 0;
 
@@ -28,24 +29,32 @@ async function readCounts(
   const [printers, anyJob, printed, failed] = await Promise.all([
     supabase
       .from("printers")
-      .select("id", { count: "exact", head: true })
-      .eq("vendor_id", vendorId),
+      // printers has two foreign keys to print_locations, so name one.
+      .select(
+        "id, print_locations!printers_location_id_fkey!inner(source_kit)",
+        { count: "exact", head: true },
+      )
+      .eq("vendor_id", vendorId)
+      .neq("print_locations.source_kit", BENCH_SOURCE_KIT),
     supabase
       .from("print_jobs")
       .select("id")
       .eq("vendor_id", vendorId)
+      .neq("source_kit", BENCH_SOURCE_KIT)
       .limit(1)
       .maybeSingle(),
     supabase
       .from("print_jobs")
       .select("id", { count: "exact", head: true })
       .eq("vendor_id", vendorId)
+      .neq("source_kit", BENCH_SOURCE_KIT)
       .eq("status", "printed")
       .gte("printed_at", since),
     supabase
       .from("print_jobs")
       .select("id", { count: "exact", head: true })
       .eq("vendor_id", vendorId)
+      .neq("source_kit", BENCH_SOURCE_KIT)
       .eq("status", "failed")
       .gte("created_at", since),
   ]);

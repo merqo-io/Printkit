@@ -208,6 +208,27 @@ describe("POST /api/feie/callback", () => {
     );
   });
 
+  it("logs nothing for a bad signature on a bench job", async () => {
+    selectMock.mockReturnValue({
+      eq: () => ({
+        maybeSingle: () =>
+          Promise.resolve({
+            data: {
+              id: "job-1",
+              vendor_id: "admin-1",
+              source_kit: "printkit-bench",
+            },
+            error: null,
+          }),
+      }),
+    });
+
+    const res = await POST(callback(fields, "not-a-signature"));
+
+    expect(res.status).toBe(401);
+    expect(recordOpsEventMock).not.toHaveBeenCalled();
+  });
+
   it("logs nothing for a bad signature on an order that is not ours", async () => {
     jobFound(null);
 

@@ -42,18 +42,21 @@ describe("notifyKitPrintStatus", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("never looks up or calls a kit for a dashboard test print", async () => {
-    maybeSingleMock.mockResolvedValue({
-      data: { callback_url: "https://qkit.test/cb", callback_secret: "s" },
-      error: null,
-    });
-    const fetchMock = vi.fn();
-    global.fetch = fetchMock as unknown as typeof fetch;
+  it.each(["printkit-test", "printkit-bench"])(
+    "never looks up or calls a kit for a %s print",
+    async (slug) => {
+      maybeSingleMock.mockResolvedValue({
+        data: { callback_url: "https://qkit.test/cb", callback_secret: "s" },
+        error: null,
+      });
+      const fetchMock = vi.fn();
+      global.fetch = fetchMock as unknown as typeof fetch;
 
-    await notifyKitPrintStatus("printkit-test", "ref", "printed", ATTEMPT_AT);
-    expect(selectMock).not.toHaveBeenCalled();
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
+      await notifyKitPrintStatus(slug, "ref", "printed", ATTEMPT_AT);
+      expect(selectMock).not.toHaveBeenCalled();
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
 
   it("does nothing (no throw) when the kit has no row at all", async () => {
     maybeSingleMock.mockResolvedValue({ data: null, error: null });

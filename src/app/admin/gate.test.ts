@@ -16,7 +16,13 @@ vi.mock("@/lib/supabase/server", () => ({
     },
   }),
   createServiceClient: async () => {
-    const query = { eq: () => query, maybeSingle: membership };
+    const query = {
+      eq: () => query,
+      gte: () => query,
+      order: () => query,
+      limit: () => query,
+      maybeSingle: membership,
+    };
     return { from: () => ({ select: () => query }) };
   },
 }));
@@ -69,7 +75,10 @@ import {
 import VirtualPrinterPage, {
   generateMetadata as virtualPrinterTitle,
 } from "./virtual-printer/page";
-import { startVirtualPrinter } from "./virtual-printer/actions";
+import {
+  sendBenchTestPrint,
+  startVirtualPrinter,
+} from "./virtual-printer/actions";
 import VendorsPage, { generateMetadata as vendorsTitle } from "./vendors/page";
 import VendorPage, {
   generateMetadata as vendorTitle,
@@ -98,6 +107,7 @@ const ADMIN_ENTRIES: [string, () => Promise<unknown>][] = [
   ["delete bench booth", () => deleteBoothAction(BOOTH)],
   ["/admin/virtual-printer", () => VirtualPrinterPage()],
   ["start virtual printer", () => startVirtualPrinter(BOOTH)],
+  ["send bench test print", () => sendBenchTestPrint(BOOTH, "label")],
 ];
 const MFA_ENTRIES: [string, () => Promise<unknown>][] = [
   ["mfa layout", () => MfaLayout({ children: null })],
@@ -125,7 +135,12 @@ beforeEach(() => {
   membership.mockResolvedValue({ data: { user_id: "u1" }, error: null });
   getAal.mockResolvedValue(aal("aal2"));
   listFactors.mockResolvedValue({ data: { totp: [], all: [] }, error: null });
-  reads.mockResolvedValue({ status: "ok", total: 0, entries: [] });
+  reads.mockResolvedValue({
+    status: "ok",
+    total: 0,
+    entries: [],
+    booths: [],
+  });
 });
 
 const DENIED: [string, () => void][] = [
