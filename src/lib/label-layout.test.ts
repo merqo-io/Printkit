@@ -85,14 +85,16 @@ describe("buildLabelLayout", () => {
     }
   });
 
-  it("scales element positions with the label size", () => {
+  it("anchors the bottom group to the label height", () => {
     const small = buildLabelLayout({ order_number: "1" }, size);
     const large = buildLabelLayout(
       { order_number: "1" },
       { widthMm: 60, heightMm: 40 },
     );
-    expect(large.elements[0].xMm).toBeGreaterThan(small.elements[0].xMm);
-    expect(large.elements[0].yMm).toBeGreaterThan(small.elements[0].yMm);
+    for (const [i, element] of large.elements.entries()) {
+      expect(element.xMm).toBe(small.elements[i].xMm);
+      expect(element.yMm).toBeGreaterThan(small.elements[i].yMm);
+    }
   });
 });
 
@@ -113,7 +115,7 @@ it("includes the drink, modifiers and unit position on each label", () => {
     layout.elements
       .filter((element) => element.kind === "text")
       .map((element) => element.text),
-  ).toEqual(["#007", "Ann", "Kopi", "Sugar: Less", "2/3"]);
+  ).toEqual(["2/3", "Kopi", "Sugar: Less", "#007", "Ann"]);
 });
 
 it("preserves the legacy layout even if another integration supplied item fields", () => {
@@ -141,4 +143,16 @@ it("renders the full B1 calibration details at 40 by 60 mm", () => {
     "Normal sugar",
     "SAMPLE ONLY",
   ]);
+});
+
+it("leaves out the unit position when the batch does not give one", () => {
+  const layout = buildLabelLayout(
+    { _printkit_label_batch: "v1", item_name: "Kopi", order_number: "1" },
+    size,
+  );
+  expect(
+    layout.elements.some(
+      (element) => element.kind === "text" && element.block === "index",
+    ),
+  ).toBe(false);
 });
