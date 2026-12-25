@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Tamil, Thai, Arabic, Korean and emoji now print on labels and receipts instead of empty boxes. A character no bundled font has prints as `?`, in the designer preview too.
 - Setup, History, Bluetooth and guide wording now matches the buttons vendors actually have: failed labels say to press Reprint (test prints say to send another test), an unconfirmed label is no longer blamed on the paper, and the printer picker shows only filters that apply to the printers listed.
 - Bluetooth printing from the browser now prints the queue oldest first and no longer stops after 10 labels.
 - A brief network drop while downloading a label is retried instead of failing the label, and the pause message no longer blames the printer for a download or drawing problem.

@@ -1,41 +1,12 @@
-import path from "node:path";
-import { createCanvas, GlobalFonts, type SKRSContext2D } from "@napi-rs/canvas";
+import { createCanvas, type SKRSContext2D } from "@napi-rs/canvas";
 import type { LabelLayout } from "@/lib/label-layout";
 import { mmToPx } from "@/lib/mm";
-
-const FONT_DIR = path.join(process.cwd(), "src/assets/fonts");
-const FONT_FAMILY = "PrintkitLabel";
-const FONT_FAMILY_BOLD = "PrintkitLabelBold";
-const FONT_FAMILY_CJK = "PrintkitLabelCJK";
-
-let fontsRegistered = false;
-
-/**
- * Vercel's runtime has no usable system fonts, so the label fonts are
- * bundled and registered explicitly. The CJK face is listed after the Latin
- * one in every font string, so a Chinese name still prints.
- */
-export function registerFonts(): void {
-  if (fontsRegistered) return;
-  GlobalFonts.registerFromPath(
-    path.join(FONT_DIR, "NotoSans-Regular.ttf"),
-    FONT_FAMILY,
-  );
-  GlobalFonts.registerFromPath(
-    path.join(FONT_DIR, "NotoSans-Bold.ttf"),
-    FONT_FAMILY_BOLD,
-  );
-  GlobalFonts.registerFromPath(
-    path.join(FONT_DIR, "NotoSansSC-Regular.otf"),
-    FONT_FAMILY_CJK,
-  );
-  fontsRegistered = true;
-}
-
-export function fontStack(px: number, bold: boolean): string {
-  const family = bold ? FONT_FAMILY_BOLD : FONT_FAMILY;
-  return `${px}px "${family}", "${FONT_FAMILY_CJK}"`;
-}
+import {
+  printable,
+  printFont,
+  registerPrintFonts,
+  warnUnprintable,
+} from "@/lib/print-fonts";
 
 const SIZE_SCALE: Record<"sm" | "md" | "lg" | "xl", number> = {
   sm: 0.08,
@@ -76,7 +47,7 @@ export async function rasterizeLayout(
   layout: LabelLayout,
   dpi: number,
 ): Promise<Buffer> {
-  registerFonts();
+  registerPrintFonts();
 
   const width = mmToPx(layout.widthMm, dpi);
   const height = mmToPx(layout.heightMm, dpi);
@@ -88,18 +59,17 @@ export async function rasterizeLayout(
   ctx.fillStyle = "black";
   ctx.textBaseline = "middle";
 
+  const replaced: number[][] = [];
   for (const element of layout.elements) {
     if (element.kind !== "text") continue;
     const fontPx = Math.round(height * SIZE_SCALE[element.size]);
-    ctx.font = fontStack(fontPx, element.bold);
+    ctx.font = printFont(fontPx, element.bold);
+    const text = printable(element.text, replaced);
     ctx.textAlign = element.align;
-    ctx.fillText(
-      element.text,
-      mmToPx(element.xMm, dpi),
-      mmToPx(element.yMm, dpi),
-    );
+    ctx.fillText(text, mmToPx(element.xMm, dpi), mmToPx(element.yMm, dpi));
   }
 
+  warnUnprintable(replaced);
   binarize(ctx, width, height);
 
   return canvas.toBuffer("image/png");
