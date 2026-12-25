@@ -260,7 +260,9 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   (bold under `MIN_REGULAR_PRINT_PX`), the order number last. If the blocks are
   still too tall it cuts options lines, then item and name to one line, then
   drops the queue line and then the options; the order number and index always
-  stay. Unmarked texts (the calibration label) print where the layout puts them.
+  stay. A block whose drawn ink reaches past Latin's (Thai, Tamil) gets taller
+  lines, and each block is capped at 500 graphemes before fitting.
+  Unmarked texts (the calibration label) print where the layout puts them.
   Feie markup cuts name, item and options at 22 characters instead.
 - `print-fonts.ts` — the one font setup for labels, sticker designs and
   receipts. Registers the bundled fonts in `src/assets/fonts/` explicitly

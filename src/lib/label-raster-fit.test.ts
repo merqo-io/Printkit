@@ -1,5 +1,5 @@
 import { createCanvas, loadImage } from "@napi-rs/canvas";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   buildB1CalibrationLabel,
   buildLabelLayout,
@@ -13,6 +13,9 @@ import {
 } from "./label-raster";
 import { printFont } from "./print-fonts";
 import { MIN_REGULAR_PRINT_PX } from "./print-legibility";
+
+/** Characters handed to measureText for one label. */
+const MEASURED_LIMIT = 3_000_000;
 
 const SIZES = [
   [20, 30],
@@ -163,6 +166,121 @@ describe.each(SIZES)("default label %i x %i mm", (widthMm, heightMm) => {
       expect(inked(order.topPx, bottom(order)), name).toBe(true);
       expect(inked(index.topPx, bottom(index)), name).toBe(true);
     }
+  });
+});
+
+// The first and last rows a line inks when drawn on its own.
+function inkRows(placed: PlacedBlock, line: string, i: number, width: number) {
+  const height = bottom(placed) + placed.fontPx * 2;
+  const canvas = createCanvas(width, height);
+  const ctx = canvas.getContext("2d");
+  ctx.font = printFont(placed.fontPx, placed.bold);
+  ctx.textBaseline = "middle";
+  ctx.textAlign = placed.align;
+  ctx.fillText(
+    line,
+    placed.xPx,
+    placed.topPx + placed.lineHeightPx * (i + 0.5),
+  );
+  const { data } = ctx.getImageData(0, 0, width, height);
+  const rows: number[] = [];
+  for (let at = 3; at < data.length; at += 4)
+    if (data[at] > 127) rows.push(Math.floor(at / 4 / width));
+  return { first: rows[0], last: rows[rows.length - 1] };
+}
+
+describe("tall scripts", () => {
+  const thai = "ปู่ ที่ กุ้ง ญี่ปุ่น ฟ้า น้ำ ผู้ ปิ๋ ป๊ ฟื้ ปั่ ".repeat(2);
+  const tamil = "திருமதி லட்சுமி சுப்பிரமணியம் ".repeat(2);
+
+  it.each([
+    [40, 60, 203],
+    [50, 80, 300],
+    [40, 30, 203],
+  ])(
+    "keeps the ink of adjacent lines apart on %i x %i at %i dpi",
+    (widthMm, heightMm, dpi) => {
+      const blocks = blocksFor(
+        batch({ customer_name: thai, item_name: tamil, item_options: thai }),
+        widthMm,
+        heightMm,
+        dpi,
+      );
+      expectSound(blocks, widthMm, heightMm, dpi);
+
+      let above = 0;
+      for (const placed of blocks) {
+        placed.lines.forEach((line, i) => {
+          const ink = inkRows(placed, line, i, mmToPx(widthMm, dpi));
+          expect(ink.first, line).toBeGreaterThan(above);
+          above = ink.last;
+        });
+      }
+    },
+  );
+
+  it("gives only those blocks a taller line", () => {
+    const blocks = blocksFor(batch({ item_name: tamil }), 50, 80);
+    const pitch = (block: LabelBlock) => {
+      const placed = find(blocks, block)!;
+      return [placed.lineHeightPx, Math.ceil(placed.fontPx * 1.2)];
+    };
+
+    expect(pitch("item")[0]).toBeGreaterThan(pitch("item")[1]);
+    for (const block of ["order", "name", "options", "index"] as const)
+      expect(pitch(block)[0]).toBe(pitch(block)[1]);
+  });
+});
+
+describe("very long text", () => {
+  const units = {
+    "spaced Latin": "Less sugar ",
+    "unbroken Latin": "abcdefghij",
+    "unbroken Chinese": "黑糖珍珠鲜奶茶",
+    "spaced Chinese": "黑糖 珍珠 ",
+  };
+
+  it.each(Object.entries(units))(
+    "does bounded work on %s",
+    (_name, unit) => {
+      const long = unit.repeat(3800).slice(0, 3800);
+      const measureText = vi.spyOn(
+        Object.getPrototypeOf(createCanvas(1, 1).getContext("2d")),
+        "measureText",
+      );
+      const layout = buildLabelLayout(
+        batch({
+          order_number: long,
+          customer_name: long,
+          item_name: long,
+          item_options: long,
+        }),
+        { widthMm: 50, heightMm: 80 },
+      );
+      const blocks = layoutLabelBlocks(layout, 300);
+      const measured = measureText.mock.calls.reduce(
+        (sum, [text]) => sum + String(text).length,
+        0,
+      );
+      measureText.mockRestore();
+
+      // Several times what fitting needs, far below measuring every prefix.
+      expect(measured).toBeLessThan(MEASURED_LIMIT);
+      for (const block of ["order", "name", "item", "options"] as const)
+        expect(find(blocks, block)!.lines.at(-1)).toMatch(/…$/);
+    },
+    60_000,
+  );
+
+  it("ends a capped text in an ellipsis even where it would all fit", () => {
+    const text = `${"i ".repeat(600)}end`;
+    const options = find(
+      blocksFor(batch({ item_options: text }), 100, 150),
+      "options",
+    )!;
+
+    expect(options.lines.at(-1)).toMatch(/i…$/);
+    expect(options.lines.join(" ")).not.toContain("end");
   });
 });
 
