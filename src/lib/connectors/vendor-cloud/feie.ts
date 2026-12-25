@@ -141,7 +141,11 @@ export const feieDriver: VendorCloudDriver = {
   ): Promise<RegisterResult> {
     const parsed = registrationSchema.safeParse(input);
     if (!parsed.success) {
-      return { ok: false, error: "Enter the printer's SN and KEY." };
+      return {
+        ok: false,
+        error: "Enter the printer's SN and KEY.",
+        rejected: true,
+      };
     }
 
     const { sn, key } = parsed.data;
@@ -154,7 +158,7 @@ export const feieDriver: VendorCloudDriver = {
     const rejection = addRejection(result.data);
     return rejection === null
       ? { ok: true, deviceRef: sn }
-      : { ok: false, error: rejection };
+      : { ok: false, error: rejection, rejected: true };
   },
 
   async unregisterPrinter(deviceRef: string): Promise<void> {

@@ -1,9 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { CopyButton, useAsyncAction } from "@merqo/ui";
+import { useState } from "react";
+import {
+  ConfirmDialog,
+  CopyButton,
+  Timestamp,
+  useAsyncAction,
+} from "@merqo/ui";
 import { toast } from "sonner";
-import { Button } from "@merqo/ui/primitives";
+import { AlertDescription, AlertTitle, Button } from "@merqo/ui/primitives";
+import { WarningNotice } from "@/components/warning-notice";
 import { catalogName, type CatalogEntry } from "@/lib/printer-catalog";
 import { createPrinterUrl } from "./actions";
 import { SETUP_FAILED } from "./messages";
@@ -12,117 +18,50 @@ import { Step, Steps, WaitingForPrinter } from "./setup-step";
 export function CloudPollSetup({
   entry,
   locationId,
-  addressMade = false,
+  cloudState = "none",
+  lastSeenAt = null,
 }: {
   entry: CatalogEntry;
   locationId: string;
-  /** The booth already has an address. It is stored hashed, so it cannot be shown again. */
-  addressMade?: boolean;
+  /** An address is stored hashed, so one already made cannot be shown again. */
+  cloudState?: "none" | "address_made" | "seen";
+  lastSeenAt?: string | null;
 }) {
   const [url, setUrl] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState(false);
+  // `cloudState` is what the server saw at load; the wait below can learn more.
+  const [connected, setConnected] = useState(false);
+  const shownState = connected && cloudState !== "none" ? "seen" : cloudState;
   const { pending: busy, run } = useAsyncAction((fn: () => Promise<void>) =>
     fn(),
   );
-  const titleRef = useRef<HTMLParagraphElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const restoreFocus = useRef(false);
 
-  // The trigger is unmounted while the panel is open, so focus can only go
-  // back to it after the re-render that brings it back.
-  useEffect(() => {
-    if (confirming) {
-      titleRef.current?.focus();
-    } else if (restoreFocus.current) {
-      restoreFocus.current = false;
-      triggerRef.current?.focus();
+  // Throws so the confirm dialog can keep itself open with the reason.
+  const mint = async () => {
+    let result;
+    try {
+      result = await createPrinterUrl(locationId, entry.id);
+    } catch {
+      throw new Error(SETUP_FAILED);
     }
-  }, [confirming]);
-
-  const cancelConfirm = () => {
-    restoreFocus.current = true;
-    setConfirming(false);
+    if (!result.ok) throw new Error(result.error);
+    setUrl(result.url);
+    setConnected(false);
   };
 
   const onCreate = async () => {
     return run(async () => {
       try {
-        const result = await createPrinterUrl(locationId, entry.id);
-
-        if (!result.ok) {
-          toast.error(result.error);
-          return;
-        }
-        setUrl(result.url);
-        restoreFocus.current = true;
-        setConfirming(false);
-      } catch {
-        toast.error(SETUP_FAILED);
+        await mint();
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : SETUP_FAILED);
       }
     });
   };
 
-  const renewControls = confirming ? (
-    <div
-      role="alertdialog"
-      aria-labelledby="new-address-title"
-      aria-describedby="new-address-details"
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && !busy) cancelConfirm();
-      }}
-      className="bg-muted/50 space-y-3 rounded-md border p-4"
-    >
-      <p
-        id="new-address-title"
-        ref={titleRef}
-        tabIndex={-1}
-        className="font-medium outline-none"
-      >
-        Make a new address?
-      </p>
-      <p id="new-address-details" className="text-muted-foreground text-sm">
-        The old address stops working at once. The printer will not print again
-        until you paste the new address into its settings.
-      </p>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant="destructive"
-          size="sm"
-          onClick={onCreate}
-          disabled={busy}
-        >
-          {busy ? "Working…" : "Make a new address"}
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={cancelConfirm}
-          disabled={busy}
-        >
-          Keep the old one
-        </Button>
-      </div>
-    </div>
-  ) : (
-    <Button
-      ref={triggerRef}
-      variant="outline"
-      size="sm"
-      className="border-warning/45 text-warning-text"
-      onClick={() => setConfirming(true)}
-    >
-      Make a new address
-    </Button>
-  );
-
-  let addressStep = (
-    <Button onClick={onCreate} disabled={busy}>
-      {busy ? "Working…" : "Create the address"}
-    </Button>
-  );
+  let current = null;
   if (url) {
-    addressStep = (
-      <div className="space-y-2">
+    current = (
+      <>
         <code className="bg-muted block rounded-md px-3 py-2 font-mono text-xs break-all">
           {url}
         </code>
@@ -136,24 +75,60 @@ export function CloudPollSetup({
           Keep this private. Anyone with it can print to this booth. Make a new
           one if it leaks. The old one stops working.
         </p>
-        {renewControls}
-      </div>
+      </>
     );
-  } else if (addressMade) {
-    addressStep = (
-      <div className="space-y-2">
-        <p role="status" className="text-success-text text-sm font-medium">
-          Your printer is set up
+  } else if (shownState === "seen") {
+    current = (
+      <>
+        <p className="text-sm font-medium">
+          This printer has connected before.
         </p>
-        <p className="text-muted-foreground text-xs">
-          Its address is already saved in the printer and cannot be shown again.
-          Only make a new one if the address leaked or you are setting up a
-          different printer. The old one stops working.
-        </p>
-        {renewControls}
-      </div>
+        {lastSeenAt && (
+          <p className="text-muted-foreground text-xs">
+            Last seen <Timestamp value={lastSeenAt} variant="datetime" />
+          </p>
+        )}
+      </>
+    );
+  } else if (shownState === "address_made") {
+    current = (
+      <WarningNotice>
+        <AlertTitle className="text-warning-text">Not connected yet</AlertTitle>
+        <AlertDescription>
+          An address was made but this printer has never used it. If you no
+          longer have it, make a new address.
+        </AlertDescription>
+      </WarningNotice>
     );
   }
+
+  const addressStep = current ? (
+    <div className="space-y-2">
+      {current}
+      <ConfirmDialog
+        trigger={
+          <Button
+            variant="outline"
+            size="sm"
+            className="border-warning/45 text-warning-text"
+          >
+            Make a new address
+          </Button>
+        }
+        title="Make a new address?"
+        description="The old address stops working at once. The printer will not print again until you paste the new address into its settings."
+        confirmLabel="Make a new address"
+        cancelLabel="Keep the old one"
+        pendingLabel="Working…"
+        variant="destructive"
+        onConfirm={mint}
+      />
+    </div>
+  ) : (
+    <Button onClick={onCreate} disabled={busy}>
+      {busy ? "Working…" : "Create the address"}
+    </Button>
+  );
 
   return (
     <Steps>
@@ -187,7 +162,13 @@ export function CloudPollSetup({
       </Step>
 
       <Step number={4} title="Wait for it to connect">
-        <WaitingForPrinter locationId={locationId} />
+        {/* A new address restarts the wait: one already online has stopped polling. */}
+        <WaitingForPrinter
+          key={url}
+          locationId={locationId}
+          timed={url !== null || cloudState !== "none"}
+          onOnline={() => setConnected(true)}
+        />
       </Step>
     </Steps>
   );

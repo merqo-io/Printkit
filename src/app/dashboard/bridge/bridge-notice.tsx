@@ -4,13 +4,14 @@ import type { RefObject } from "react";
 import { Button } from "@merqo/ui/primitives";
 import { useBridge } from "./bridge-provider";
 import type { PauseCause } from "./bridge-context";
+import { SIGNED_OUT_MESSAGE } from "./bridge-messages";
 
 const PAUSE_MESSAGE: Record<PauseCause, string> = {
   printer:
-    "Printing paused after a label failed. Check the printer, then press Resume. Waiting labels are kept.",
+    "Printing paused after a label failed. Check the printer, then press Resume. Waiting labels are kept for 30 minutes.",
   download:
-    "Printing paused because a label could not be downloaded. Check the internet connection, then press Resume. Waiting labels are kept.",
-  draw: "Printing paused because a label could not be drawn. Press Resume to carry on. Waiting labels are kept.",
+    "Printing paused because a label could not be downloaded. Check the internet connection, then press Resume. Waiting labels are kept for 30 minutes.",
+  draw: "Printing paused because a label could not be drawn. Press Resume to carry on. Waiting labels are kept for 30 minutes.",
 };
 
 /**
@@ -36,7 +37,7 @@ export function BridgeNotice({
     >
       {problem === "signed-out" && (
         <p className="text-destructive text-sm font-medium">
-          You are signed out, so nothing is printing.{" "}
+          {SIGNED_OUT_MESSAGE}{" "}
           {/* A new tab, so this one keeps its Bluetooth connection. */}
           <a className="underline" href="/login" target="_blank">
             Sign in again

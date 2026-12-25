@@ -6,8 +6,10 @@ import {
   listBenchBooths,
   type BenchListResult,
 } from "@/lib/admin/bench";
+import { AdminMain } from "../admin-main";
 import { BoothRow, CreateBoothForm } from "./bench-booths";
 
+// eslint-disable-next-line merqo-admin/access-check -- a title needs membership only; the page body calls requireAdmin, which gate.test.ts proves
 export function generateMetadata() {
   return adminMetadata("Admin bench booths");
 }
@@ -43,10 +45,10 @@ export default async function AdminBenchPage() {
   const result = await listBenchBooths(user.id);
 
   return (
-    <div className="space-y-6">
+    <AdminMain className="space-y-6">
       <PageHeader title="Bench booths" />
       <CreateBoothForm maxLength={BENCH_LABEL_MAX} />
       <Booths result={result} />
-    </div>
+    </AdminMain>
   );
 }

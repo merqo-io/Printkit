@@ -2,8 +2,10 @@ import { PageHeader } from "@merqo/ui";
 import { adminMetadata, requireAdmin } from "@/lib/admin/access";
 import { listShowcaseVendors } from "@/lib/admin/showcase";
 import { listActiveLocations } from "@/lib/print-locations";
+import { AdminMain } from "../admin-main";
 import { VirtualPrinterPanel } from "./virtual-printer-panel";
 
+// eslint-disable-next-line merqo-admin/access-check -- a title needs membership only; the page body calls requireAdmin, which gate.test.ts proves
 export function generateMetadata() {
   return adminMetadata("Admin virtual printer");
 }
@@ -31,7 +33,7 @@ export default async function AdminVirtualPrinterPage() {
   ].filter((group) => group.locations.length > 0);
 
   return (
-    <div className="space-y-6">
+    <AdminMain className="space-y-6">
       <PageHeader
         responsive
         title="Virtual printer"
@@ -52,6 +54,6 @@ export default async function AdminVirtualPrinterPage() {
       ) : (
         <VirtualPrinterPanel groups={groups} />
       )}
-    </div>
+    </AdminMain>
   );
 }

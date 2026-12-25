@@ -1,7 +1,7 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { buildReceipt, type PaperWidthMm } from "./receipt-layout";
 import { createCanvas } from "@napi-rs/canvas";
-import { registerFonts } from "./label-raster";
+import { registerPrintFonts } from "./print-fonts";
 import { fitFont, rasterizeReceipt, receiptWidthPx } from "./receipt-raster";
 import type { ReceiptPayload } from "./receipt-payload";
 
@@ -52,11 +52,31 @@ describe("rasterizeReceipt", () => {
     const png = await rasterizeReceipt(receipt);
     expect(png.subarray(0, 8)).toEqual(PNG_MAGIC);
   });
+
+  const named = (name: string) =>
+    rasterizeReceipt(
+      buildReceipt(
+        { ...payloadWith(1, name), customer_name: name },
+        { variant: "customer", paperWidthMm: 58 },
+      ),
+    );
+
+  it("draws Tamil text", async () => {
+    expect((await named("தமிழ்")).equals(await named("?"))).toBe(false);
+  });
+
+  it("prints missing characters as ? and warns once per receipt", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const missing = await named("\u{20BB7}");
+    expect(warn).toHaveBeenCalledOnce();
+    expect(missing.equals(await named("?"))).toBe(true);
+    warn.mockRestore();
+  });
 });
 
 describe("fitFont", () => {
   it("shrinks a full-width line to fit the printable width", () => {
-    registerFonts();
+    registerPrintFonts();
     const ctx = createCanvas(10, 10).getContext("2d");
     const width = receiptWidthPx(58);
     const text = "W".repeat(32);
@@ -65,7 +85,7 @@ describe("fitFont", () => {
   });
 
   it("keeps the base size when the text already fits", () => {
-    registerFonts();
+    registerPrintFonts();
     const ctx = createCanvas(10, 10).getContext("2d");
     expect(fitFont(ctx, "Tea", { scale: 1, bold: false }, 384)).toContain(
       "24px",

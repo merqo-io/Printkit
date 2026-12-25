@@ -28,7 +28,7 @@ export function AdminFrame({
       actions={actions}
       LinkComponent={Link}
     >
-      <main className="mx-auto w-full max-w-5xl px-5 py-7">{children}</main>
+      {children}
     </AdminShell>
   );
 }

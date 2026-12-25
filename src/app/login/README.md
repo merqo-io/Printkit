@@ -25,6 +25,8 @@ OAuth, plus password reset. There is no sign-up: the tagline says "New to PrintK
     recovery exchange, opens a 15-minute recovery window and forwards to
     `/reset-password`.
   - `Wordmark` (`@/components/wordmark`) is the `AuthShell` wordmark slot; the tagline, subtitle and footer line are `AuthShell` props.
+  - During a festival run the shell takes `FestiveLoginDecoration` as `decoration`, a corner `FestiveMotif` as `signature` and a second motif beside the wordmark. None is given `now`, so the server HTML is plain and the browser clock decides after hydration.
+  - The line under the card sits on a `bg-background` box the width of its text, so the festive pattern does not run behind it. The box is invisible on an ordinary date and takes no extra height.
   - The return path. `returnPath()` reads `?next=` through
     `safeRedirectPath` (`@merqo/ui`), so an absolute URL, a
     `//host` or a backslash path falls back to `/dashboard`. Password

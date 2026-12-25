@@ -357,7 +357,9 @@ describe("BridgeProvider with BridgePanel", () => {
         createIfMissing: true,
       });
     });
-    expect(logBridgeEvent).toHaveBeenCalledWith("printer_paired");
+    await waitFor(() =>
+      expect(logBridgeEvent).toHaveBeenCalledWith("printer_paired"),
+    );
   });
 
   it("claims any job already waiting when pairing finishes", async () => {
@@ -373,6 +375,60 @@ describe("BridgeProvider with BridgePanel", () => {
     await waitFor(() => {
       expect(bridgeHeartbeat).toHaveBeenLastCalledWith("loc-1", true);
     });
+  });
+
+  it("reports a paused booth as not paired until Resume", async () => {
+    vi.mocked(claimBridgeJob).mockResolvedValueOnce({
+      ok: true,
+      jobId: "job-1",
+      sentAt: "2026-10-08T00:00:00Z",
+    });
+    vi.mocked(fetchLabelCanvas).mockRejectedValueOnce(new Error("boom"));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(<Tree />);
+    fireEvent.click(screen.getByRole("button", { name: "Connect printer" }));
+    await screen.findAllByRole("button", { name: "Resume" });
+    await waitFor(() => expect(bridgeHeartbeat).toHaveBeenCalled());
+    vi.mocked(bridgeHeartbeat).mockClear();
+
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(bridgeHeartbeat).toHaveBeenCalledTimes(1);
+    expect(bridgeHeartbeat).toHaveBeenLastCalledWith("loc-1", false);
+    expect(disconnectPrinter).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Resume" })[0]);
+    await waitFor(() => expect(bridgeHeartbeat).toHaveBeenCalledTimes(2));
+    expect(bridgeHeartbeat).toHaveBeenLastCalledWith("loc-1", true);
+  });
+
+  it.each([
+    [401, /You are signed out, so nothing is printing/],
+    [503, /Could not check this booth/],
+  ])(
+    "registers nothing and says why when the probe answers %i",
+    async (status, message) => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ status }));
+      renderPanel();
+      fireEvent.click(screen.getByRole("button", { name: "Connect printer" }));
+      // Asked for inside the click, before any await, to keep the gesture.
+      expect(connectPrinter).toHaveBeenCalled();
+      expect((await screen.findAllByText(message)).length).toBeGreaterThan(0);
+      expect(ensureBridgePrinter).not.toHaveBeenCalled();
+      expect(logBridgeEvent).not.toHaveBeenCalled();
+      expect(disconnectPrinter).toHaveBeenCalled();
+    },
+  );
+
+  it("disconnects without logging when the session is gone", async () => {
+    await connectPrinterUi();
+    vi.mocked(logBridgeEvent).mockClear();
+    const probe = vi.fn().mockResolvedValue({ status: 401 });
+    vi.stubGlobal("fetch", probe);
+    fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
+    expect(disconnectPrinter).toHaveBeenCalled();
+    await waitFor(() => expect(probe).toHaveBeenCalled());
+    await act(async () => {});
+    expect(logBridgeEvent).not.toHaveBeenCalled();
   });
 
   it("beats every 60 seconds, inside the 150 second online window", async () => {
@@ -438,7 +494,9 @@ describe("BridgeProvider with BridgePanel", () => {
     expect(
       screen.getByRole("button", { name: /^connect printer$/i }),
     ).toBeInTheDocument();
-    expect(logBridgeEvent).toHaveBeenCalledWith("bridge_disconnected");
+    await waitFor(() =>
+      expect(logBridgeEvent).toHaveBeenCalledWith("bridge_disconnected"),
+    );
   });
 
   it("previews without printing and prints the selected calibration sample once", async () => {
@@ -1602,7 +1660,9 @@ describe("BridgeProvider with BridgePanel", () => {
         screen.getByText("Bluetooth printing does not work on iPhone or iPad"),
       ).toBeInTheDocument();
       expect(
-        screen.getByText(/Apple blocks Web Bluetooth in every iOS browser/),
+        screen.getByText(
+          /Apple blocks Bluetooth for websites on iPhone and iPad/,
+        ),
       ).toBeInTheDocument();
       expect(screen.queryByRole("button")).not.toBeInTheDocument();
       expect(connectPrinter).not.toHaveBeenCalled();

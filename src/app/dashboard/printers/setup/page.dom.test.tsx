@@ -82,22 +82,36 @@ it("redirects a booth the vendor does not own to the add-printer page", async ()
   ).rejects.toThrow("redirect:/dashboard/printers/new");
 });
 
-it("tells the cloud setup when the booth already has an address", async () => {
-  m.printer.mockResolvedValue({ id: "p1", catalog_id: "star-mc-label2" });
-  m.has.mockResolvedValue(true);
+async function cloudStateFor(lastSeen: string | null, hasCredential: boolean) {
+  m.printer.mockResolvedValue({
+    id: "p1",
+    catalog_id: "star-mc-label2",
+    last_seen_at: lastSeen,
+  });
+  m.has.mockResolvedValue(hasCredential);
   await open({ location: "loc-1", model: "star-mc-label2" });
-  expect(m.cloudProps).toHaveBeenLastCalledWith(
-    expect.objectContaining({ addressMade: true }),
-  );
+  return m.cloudProps.mock.lastCall?.[0];
+}
+
+it("tells the cloud setup when an address was made but never used", async () => {
+  expect(await cloudStateFor(null, true)).toMatchObject({
+    cloudState: "address_made",
+    lastSeenAt: null,
+  });
+});
+
+it("tells the cloud setup when the printer has connected before", async () => {
+  const seen = "2026-09-22T00:00:00.000Z";
+  expect(await cloudStateFor(seen, true)).toMatchObject({
+    cloudState: "seen",
+    lastSeenAt: seen,
+  });
 });
 
 it("treats a printer without a saved address as not set up", async () => {
-  m.printer.mockResolvedValue({ id: "p1", catalog_id: "star-mc-label2" });
-  m.has.mockResolvedValue(false);
-  await open({ location: "loc-1", model: "star-mc-label2" });
-  expect(m.cloudProps).toHaveBeenLastCalledWith(
-    expect.objectContaining({ addressMade: false }),
-  );
+  expect(await cloudStateFor("2026-09-22T00:00:00.000Z", false)).toMatchObject({
+    cloudState: "none",
+  });
 });
 
 it("ignores a printer of a different model", async () => {

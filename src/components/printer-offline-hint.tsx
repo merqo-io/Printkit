@@ -4,7 +4,8 @@ import { getCatalogEntry } from "@/lib/printer-catalog";
 const OFFLINE_HINT: Record<string, string> = {
   cloud_poll: "Check it is on and connected to WiFi.",
   vendor_cloud: "Check it is on and has signal.",
-  bridge: "Connect it on a phone or computer with Chrome.",
+  bridge:
+    "Offline or paused? Connect it in Chrome, or check the Raspberry Pi is on. If paused, press Resume.",
 };
 
 const GENERIC_HINT = "Check the printer is on.";

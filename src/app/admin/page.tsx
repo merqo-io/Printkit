@@ -1,7 +1,9 @@
 import { EmptyState, PageHeader, StatTile } from "@merqo/ui";
 import { adminMetadata, requireAdmin } from "@/lib/admin/access";
 import { getOverview } from "@/lib/admin/overview";
+import { AdminMain } from "./admin-main";
 
+// eslint-disable-next-line merqo-admin/access-check -- a title needs membership only; the page body calls requireAdmin, which gate.test.ts proves
 export function generateMetadata() {
   return adminMetadata("Admin overview");
 }
@@ -51,7 +53,7 @@ export default async function AdminOverviewPage() {
   ].filter((item) => item.count !== 0);
 
   return (
-    <>
+    <AdminMain>
       <PageHeader title="Overview" />
       <section aria-labelledby="attention" className="mt-6">
         <h2 id="attention" className="text-lg font-semibold">
@@ -89,6 +91,6 @@ export default async function AdminOverviewPage() {
           />
         </div>
       </section>
-    </>
+    </AdminMain>
   );
 }

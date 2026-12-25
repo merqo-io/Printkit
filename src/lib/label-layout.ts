@@ -21,10 +21,18 @@ export type LabelLayout = {
   elements: LabelElement[];
 };
 
+// The limit counts UTF-16 units, but the cut falls between graphemes so an
+// emoji or combined character is never printed in half.
 function truncate(text: string): string {
-  return text.length > MAX_LABEL_CHARS
-    ? `${text.slice(0, MAX_LABEL_CHARS - 1)}…`
-    : text;
+  if (text.length <= MAX_LABEL_CHARS) return text;
+  let kept = "";
+  for (const { segment } of new Intl.Segmenter(undefined, {
+    granularity: "grapheme",
+  }).segment(text)) {
+    if (kept.length + segment.length > MAX_LABEL_CHARS - 1) break;
+    kept += segment;
+  }
+  return `${kept}…`;
 }
 
 /**
