@@ -24,7 +24,7 @@ goes to `/mfa`. There is no signing in as a vendor.
   The problem figures link to their Support view.
 - `loading.tsx` — Overview's loading skeleton.
 - `vendors/` — the read-only vendor list and vendor page; see its own README.
-- `support/` — every vendor's failed, stuck and unrouted labels and offline
+- `support/` — every vendor's failed, stuck and unrouted print jobs and offline
   printers, read only; see its own README.
 - `bench/` — the admin's test booths; see its own README.
 - `virtual-printer/` — a browser printer and test sends on the admin's bench, own and showcase booths; see its own README.

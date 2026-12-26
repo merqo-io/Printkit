@@ -12,30 +12,38 @@ import {
 } from "@/lib/admin/support-views";
 import { catalogName, getCatalogEntry } from "@/lib/printer-catalog";
 
-const VIEWS: Record<
-  SupportView,
-  { name: string; note: string; one: string; many: string; empty: string }
-> = {
+type View = {
+  name: string;
+  note: string;
+  one: string;
+  many: string;
+  empty: string;
+  failedRead: string;
+};
+
+const JOBS = { one: "print job", many: "print jobs" };
+
+const VIEWS: Record<SupportView, View> = {
   failed: {
+    ...JOBS,
     name: "Failed",
-    note: "Created in the last 24 hours. Cancelled labels are not listed. Newest first.",
-    one: "label",
-    many: "labels",
-    empty: "No failed labels.",
+    note: "Created in the last 24 hours. Cancelled print jobs are not listed. Newest first.",
+    empty: "No failed print jobs.",
+    failedRead: "Could not load failed print jobs.",
   },
   stuck: {
+    ...JOBS,
     name: "Stuck",
     note: "Waiting past their time limit. Newest first.",
-    one: "label",
-    many: "labels",
-    empty: "No stuck labels.",
+    empty: "No stuck print jobs.",
+    failedRead: "Could not load stuck print jobs.",
   },
   unrouted: {
+    ...JOBS,
     name: "No booth",
     note: "Waiting for a booth. Newest first.",
-    one: "label",
-    many: "labels",
-    empty: "No labels are waiting for a booth.",
+    empty: "No print jobs are waiting for a booth.",
+    failedRead: "Could not load print jobs with no booth.",
   },
   offline: {
     name: "Offline printers",
@@ -43,6 +51,7 @@ const VIEWS: Record<
     one: "printer",
     many: "printers",
     empty: "No printers are offline.",
+    failedRead: "Could not load offline printers.",
   },
 };
 
@@ -181,7 +190,7 @@ function Results<T>({
   href,
   renderRows,
 }: {
-  words: (typeof VIEWS)[SupportView];
+  words: View;
   page: number;
   result: { rows: T[]; total: number };
   href: (target: number) => string;
@@ -273,7 +282,7 @@ export function SupportList<T>({
       ) : (
         <div role="alert">
           <EmptyState
-            title={`Could not load ${words.name.toLowerCase()}.`}
+            title={words.failedRead}
             actions={
               // A plain anchor, so trying again always reloads from the server.
               <Button asChild variant="outline" className="h-11 px-4">

@@ -39,7 +39,7 @@ beforeEach(() => {
 });
 
 describe("admin support", () => {
-  it("opens on failed labels, for an unknown view too", async () => {
+  it("opens on failed print jobs, for an unknown view too", async () => {
     listSupportLabels.mockResolvedValue({
       total: 1,
       rows: [
@@ -132,8 +132,8 @@ describe("admin support", () => {
     listSupportLabels.mockRejectedValue(new Error("boom"));
     await open();
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Could not load failed.",
+      "Could not load failed print jobs.",
     );
-    expect(screen.queryByText("No failed labels.")).not.toBeInTheDocument();
+    expect(screen.queryByText("No failed print jobs.")).not.toBeInTheDocument();
   });
 });
