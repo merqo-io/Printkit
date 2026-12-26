@@ -147,7 +147,8 @@ export function fakeDb(
       gte: (c: string, v: string) => where((row) => (read(row, c) ?? "") >= v),
       gt: (c: string, v: string) => where((row) => (read(row, c) ?? "") > v),
       lt: (c: string, v: string) => where((row) => (read(row, c) ?? "~") < v),
-      not: () => query,
+      not: (c: string, op: string, raw: unknown) =>
+        where(matcher(`${c}.not.${op}.${raw}`)),
       or: (list: string) => {
         ors.push(list);
         return where(matcher(`or(${list})`));

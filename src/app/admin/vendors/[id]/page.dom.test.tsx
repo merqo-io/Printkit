@@ -111,6 +111,10 @@ describe("/admin/vendors/[id]", () => {
     loadVendor.mockResolvedValue({ ...vendor, attention });
     const { container } = await open();
     for (const line of lines) expect(container.textContent).toContain(line);
+    expect(screen.getByRole("link", { name: lines[1] })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^\/admin\/support\?view=unrouted&vendor=/),
+    );
   });
 
   // A receipt is a print job too, so no reason may call it a label.
