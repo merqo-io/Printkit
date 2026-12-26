@@ -3,6 +3,7 @@ import {
   buildReceipt,
   cellCount,
   columnsFor,
+  wrapReceiptToCells,
   wrapText,
   type ReceiptBlock,
 } from "./receipt-layout";
@@ -47,6 +48,80 @@ describe("wrapText", () => {
   it("counts CJK characters as two cells", () => {
     expect(cellCount("鸡饭ab")).toBe(6);
     expect(wrapText("鸡饭鸡饭鸡", 4)).toEqual(["鸡饭", "鸡饭", "鸡"]);
+  });
+});
+
+const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+const clusters = (text: string) =>
+  Array.from(segmenter.segment(text), (s) => s.segment).filter(
+    (s) => s !== " ",
+  );
+
+describe("wrapText with combining scripts and emoji", () => {
+  it.each([
+    ["Tamil", "\u0BA4\u0BAE\u0BBF\u0BB4\u0BCD".repeat(8)],
+    ["Thai", "\u0E17\u0E35\u0E48\u0E19\u0E35\u0E48".repeat(8)],
+    [
+      "Arabic",
+      "\u0645\u064E\u0631\u0652\u062D\u064E\u0628\u064B\u0627".repeat(8),
+    ],
+    ["ZWJ emoji", "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}".repeat(8)],
+  ])("never splits a %s cluster", (_, text) => {
+    const lines = wrapText(text, 5);
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.flatMap(clusters)).toEqual(clusters(text));
+    for (const line of lines) expect(cellCount(line)).toBeLessThanOrEqual(5);
+  });
+
+  it("counts marks and joiners as nothing and an emoji as two", () => {
+    expect(cellCount("\u0BA4\u0BBF")).toBe(1);
+    expect(cellCount("e\u0301")).toBe(1);
+    expect(cellCount("\u{1F468}\u200D\u{1F469}\u200D\u{1F467}")).toBe(2);
+    expect(cellCount("\u2764\uFE0F")).toBe(2);
+    expect(cellCount("1\uFE0F\u20E3")).toBe(2);
+    expect(cellCount("\u00A9")).toBe(1);
+  });
+
+  it("keeps a blank text as one empty line", () => {
+    expect(wrapText("", 8)).toEqual([""]);
+    expect(wrapText("   ", 8)).toEqual([""]);
+  });
+});
+
+describe("wrapReceiptToCells", () => {
+  const long = buildReceipt(
+    {
+      ...payload,
+      items: [
+        {
+          name: "Extra long roasted chicken rice set",
+          qty: 1,
+          price: 9,
+          options: "No cucumber, more chilli, sauce on the side please",
+        },
+      ],
+    },
+    { variant: "customer", paperWidthMm: 58 },
+  );
+
+  it("keeps buildReceipt blocks unwrapped", () => {
+    expect(long.blocks).toContainEqual(
+      expect.objectContaining({
+        kind: "row",
+        left: "1 x Extra long roasted chicken rice set",
+      }),
+    );
+  });
+
+  it("wraps rows beside the price and indents the rest", () => {
+    const { blocks } = wrapReceiptToCells(long);
+    const at = blocks.findIndex((b) => b.kind === "row");
+    expect(blocks.slice(at, at + 4)).toMatchObject([
+      { left: "1 x Extra long roasted", right: "9.00" },
+      { text: "chicken rice set", indent: 2, align: "left" },
+      { text: "No cucumber, more chilli,", indent: 4 },
+      { text: "sauce on the side please", indent: 4 },
+    ]);
   });
 });
 
@@ -100,24 +175,6 @@ describe("buildReceipt customer copy", () => {
     const lines = texts(receipt.blocks);
     expect(lines).toContain("Unpaid");
     expect(lines).not.toContain("Total");
-  });
-
-  it("wraps a long item name into an indented continuation", () => {
-    const receipt = buildReceipt(
-      {
-        ...payload,
-        items: [
-          { name: "Extra long roasted chicken rice set", qty: 1, price: 9 },
-        ],
-      },
-      { variant: "customer", paperWidthMm: 58 },
-    );
-    const row = receipt.blocks.find((b) => b.kind === "row");
-    expect(row).toMatchObject({ right: "9.00" });
-    const continuation = receipt.blocks.find(
-      (b) => b.kind === "text" && b.indent === 2,
-    );
-    expect(continuation).toBeDefined();
   });
 });
 

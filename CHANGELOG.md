@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Receipts with long names or with Tamil, Thai, Arabic or emoji text now wrap onto more lines at full size, without splitting characters or shrinking to unreadable print.
+- Resizing a label design to some sizes no longer leaves a box just past the margin, which could silently replace a booth's starting layout with the default.
+
 ### Changed
 
 - The default label (no saved design) now uses a left-aligned cup-sticker layout: the queue number and unit position on the first row, then the drink and its options, with the order number and customer name at the bottom. A new design in the label designer, including on 50 x 30 mm printers, starts from the same arrangement with a queue number field. Saved designs are unchanged.
