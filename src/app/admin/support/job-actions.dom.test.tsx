@@ -39,15 +39,23 @@ describe("support job actions", () => {
     await waitFor(() => expect(action).toHaveBeenCalledWith("j1", "Paper jam"));
   });
 
-  it("warns of a duplicate only when it may have printed", () => {
-    const { unmount } = show("failed", "printer_offline");
-    fireEvent.click(button("Reprint print job"));
-    expect(screen.queryByText(DUPLICATE)).not.toBeInTheDocument();
-    unmount();
-    show("failed", "device_reported_error");
-    fireEvent.click(button("Reprint print job"));
-    expect(screen.getByText(DUPLICATE)).toBeInTheDocument();
-  });
+  it.each(["device_reported_error", "driver_error"])(
+    "warns of a duplicate after %s",
+    (reason) => {
+      show("failed", reason);
+      fireEvent.click(button("Reprint print job"));
+      expect(screen.getByText(DUPLICATE)).toBeInTheDocument();
+    },
+  );
+
+  it.each(["expired", "printer_offline"])(
+    "does not warn of a duplicate after %s",
+    (reason) => {
+      show("failed", reason);
+      fireEvent.click(button("Reprint print job"));
+      expect(screen.queryByText(DUPLICATE)).not.toBeInTheDocument();
+    },
+  );
 
   it("gives a sent job no button and says why", () => {
     show("sent");

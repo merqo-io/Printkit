@@ -102,7 +102,7 @@ export async function cancelJob(
   // batch_unread comes after the write, so the job is cancelled.
   if (!result.ok && result.code === "not_updated") {
     return refused(
-      "Not cancelled. The printer got this print job first, or it is no longer waiting.",
+      "Not cancelled. Refresh to see where this print job is now.",
     );
   }
   return { success: true };

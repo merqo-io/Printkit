@@ -9,6 +9,8 @@ import { cancelJobAction, reprintJobAction } from "./actions";
 
 const TRIGGER = "h-11 px-4";
 const RECORDED = "Your reason is saved with this action in the activity log.";
+// A timed-out send also fails as driver_error, with the maker maybe still holding the job.
+const MAY_HAVE_PRINTED = ["device_reported_error", "driver_error"];
 
 export function JobActions({
   jobId,
@@ -41,8 +43,8 @@ export function JobActions({
         title="Reprint this print job?"
         description={`It goes back in the queue for the same booth. ${RECORDED}`}
         consequence={
-          failureReason === "device_reported_error"
-            ? "It may already have printed, so reprinting can make a duplicate."
+          MAY_HAVE_PRINTED.includes(failureReason ?? "")
+            ? "It may already have printed, or may still print, so reprinting can make a duplicate."
             : undefined
         }
         pendingLabel="Reprinting…"

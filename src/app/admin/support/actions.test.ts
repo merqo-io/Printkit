@@ -91,7 +91,7 @@ const ACTIONS = [
     action: "printkit.job.cancel",
     from: "queued",
     to: "failed",
-    lost: "Not cancelled. The printer got this print job first, or it is no longer waiting.",
+    lost: "Not cancelled. Refresh to see where this print job is now.",
   },
 ];
 

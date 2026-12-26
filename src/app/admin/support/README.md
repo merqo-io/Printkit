@@ -17,7 +17,8 @@ and test jobs never appear.
   before any audit row; the write runs through `runAdminAction()`. Both are
   `high` risk, so a reason is required.
 - `job-actions.tsx` — the row's button and dialog: reprint on `failed`, cancel
-  on `queued`, and on `sent` only the reason there is no button.
+  on `queued`, and on `sent` only the reason there is no button. The reprint
+  dialog warns of a duplicate after `device_reported_error` or `driver_error`.
 - `actions.test.ts`, `job-actions.dom.test.tsx` — refusals, lost races and
   dialogs.
 - `loading.tsx` — the loading skeleton.
