@@ -60,6 +60,7 @@ const TARGET_NOUNS: [prefix: string, noun: string][] = [
   ["bench_booth_", "booth"],
   ["printkit.virtual_printer.", "booth"],
   ["virtual_printer_", "booth"],
+  ["printkit.job.", "job"],
   ["printer_removed", "printer"],
   ["cloudprnt_", "printer"],
   ["test_print_", "job"],

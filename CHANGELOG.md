@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- "Cancel all queued" on the history page no longer cancels the staff bench prints of a vendor who is also staff.
 - Receipts with long names or with Tamil, Thai, Arabic or emoji text now wrap onto more lines at full size, without splitting characters or shrinking to unreadable print.
 - Resizing a label design to some sizes no longer leaves a box just past the margin, which could silently replace a booth's starting layout with the default.
 
@@ -19,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Staff can reprint a failed print job or cancel a waiting one for a vendor from the Support page, one at a time, with a reason recorded in the activity log.
 - A read-only Support page in the staff portal (`/admin/support`): every vendor's failed, stuck and unrouted print jobs and offline printers, narrowable to one vendor. The Overview figures and the vendor page's attention items link to it.
 - Staff can send a test label or test receipt to their own bench booths on the admin Virtual printer page, with no paid plan. Bench prints never appear in vendor history, hub figures, failure logs or kit callbacks.
 - When a vendor's print job fails, the founder gets a Telegram alert through merqo, at most one per vendor every 15 minutes. It carries only the vendor id, a failed-job count and the reason.

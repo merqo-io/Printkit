@@ -117,7 +117,8 @@ everything else sits flat here.
   finds a kit's order (batch, single label or receipt pair), gives unrouted
   jobs a booth and requeues only the failed ones. `requeueFailedJobs(vendorId,
 jobIds)` is its single-statement write, which reads each batch's status once
-  and never re-sends a "failed" callback; the caller leaves out purged jobs.
+  and never re-sends a "failed" callback; the caller leaves out purged jobs
+  (`isPurged`). Staff reprint on `/admin/support` uses both.
 - `print-jobs-list.ts` — `listPrintJobs(supabase, vendorId)`: the vendor's
   own job history, newest first, narrowed to the `PrintJob` type (`status`/
   `job_type` as real literal unions instead of the generated `string`),

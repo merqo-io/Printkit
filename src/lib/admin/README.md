@@ -20,6 +20,10 @@ the service client, so callers must pass the gate first.
 - `support.ts` — `listSupportLabels()` and `listOfflinePrinters()` for the
   Support page, 25 a page. Any failed read throws except an email lookup, which
   shows the id. Job payloads are never selected.
+- `support-actions.ts` — the checks and writes behind the Support page's reprint
+  and cancel. The vendor id comes from the job row. Reprint needs a `failed` job
+  with its payload, label access (receipts too) and an active booth of that
+  vendor; cancel needs a `queued` one.
 - `support-views.ts` — the Support page's four views and their addresses.
 - `job-words.ts` — staff wording for job statuses and failure reasons.
 - `job-filters.ts` — what counts as a real, failed, stuck or unrouted job,
@@ -34,7 +38,7 @@ the service client, so callers must pass the gate first.
   selected.
 - `read-all.ts` — keyset paging past PostgREST's row cap.
 - `load-failed.ts` — a page's catch for a failed load.
-- `manifest.ts` — what PrintKit adds to the staff portal: its sections, the five
+- `manifest.ts` — what PrintKit adds to the staff portal: its sections, the seven
   staff capabilities (all `strictAudit`) and the legacy action names the
   Activity filter still offers.
 - `runner.ts` — `runAdminAction()`: the shared `createAdminAction` wired to

@@ -25,7 +25,7 @@ goes to `/mfa`. There is no signing in as a vendor.
 - `loading.tsx` — Overview's loading skeleton.
 - `vendors/` — the read-only vendor list and vendor page; see its own README.
 - `support/` — every vendor's failed, stuck and unrouted print jobs and offline
-  printers, read only; see its own README.
+  printers, with staff reprint and cancel; see its own README.
 - `bench/` — the admin's test booths; see its own README.
 - `virtual-printer/` — a browser printer and test sends on the admin's bench, own and showcase booths; see its own README.
 - `activity/` — the read-only audit list; see its own README.

@@ -11,6 +11,7 @@ import {
   type SupportView,
 } from "@/lib/admin/support-views";
 import { catalogName, getCatalogEntry } from "@/lib/printer-catalog";
+import { JobActions } from "./job-actions";
 
 type View = {
   name: string;
@@ -116,6 +117,11 @@ export function LabelRows({ labels }: { labels: SupportLabel[] }) {
               {failureWords(label.failure_reason)}
             </p>
           )}
+          <JobActions
+            jobId={label.id}
+            status={label.status}
+            failureReason={label.failure_reason}
+          />
         </li>
       ))}
     </ul>
