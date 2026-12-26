@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/types";
 import type { PrintJob } from "@/lib/print-jobs-list";
+import { BENCH_SOURCE_KIT } from "@/lib/test-print";
 
 const cursorSchema = z.object({
   createdAt: z.string().datetime({ offset: true }),
@@ -49,7 +50,8 @@ export async function listPrintHistoryPage(
     let query = supabase
       .from("print_jobs")
       .select("*, print_locations(label)")
-      .eq("vendor_id", vendorId);
+      .eq("vendor_id", vendorId)
+      .neq("source_kit", BENCH_SOURCE_KIT);
     if (options.unrouted)
       query = query.is("location_id", null).eq("status", "queued");
     if (cursor)

@@ -13,7 +13,7 @@ import {
   SelectValue,
 } from "@merqo/ui/primitives";
 import { formatTime } from "@merqo/ui";
-import { startVirtualPrinter } from "./actions";
+import { sendBenchTestPrint, startVirtualPrinter } from "./actions";
 import { clearSession, loadSession, saveSession } from "./stored-session";
 import { createBrowserTickWorker, startTicker } from "./ticker";
 
@@ -26,6 +26,7 @@ export type BoothGroup = {
   key: string;
   label: string;
   showcase: boolean;
+  bench: boolean;
   locations: { id: string; label: string }[];
 };
 
@@ -50,7 +51,8 @@ function BoothSelect({
   onValueChange: (value: string) => void;
   disabled: boolean;
 }) {
-  const grouped = groups.length > 1 || groups.some((group) => group.showcase);
+  const grouped =
+    groups.length > 1 || groups.some((group) => group.showcase || group.bench);
   return (
     <div className="w-full space-y-1 sm:w-auto">
       <label
@@ -99,6 +101,73 @@ function ShowcaseNotice({
   );
 }
 
+function BenchSendButtons({
+  disabled,
+  onSend,
+}: {
+  disabled: boolean;
+  onSend: (kind: "label" | "receipt") => void;
+}) {
+  return (
+    <>
+      {(["label", "receipt"] as const).map((kind) => (
+        <Button
+          key={kind}
+          variant="outline"
+          className="min-h-11 md:min-h-0"
+          onClick={() => onSend(kind)}
+          disabled={disabled}
+        >
+          Send test {kind}
+        </Button>
+      ))}
+    </>
+  );
+}
+
+function WaitingHint({ onBench }: { onBench: boolean }) {
+  return (
+    <p className="text-muted-foreground text-sm">
+      {onBench
+        ? "Waiting for a job. Send a test label or a test receipt."
+        : "Waiting for a job. Place an order in QKit for this booth, or press Print test label on the Printers page or in the label designer."}
+    </p>
+  );
+}
+
+function PrinterStatus({
+  link,
+  lastPollAt,
+  printedCount,
+}: {
+  link: Link;
+  lastPollAt: string | null;
+  printedCount: number;
+}) {
+  let statusText = "Connecting…";
+  if (link === "online") statusText = "Online, polling";
+  else if (link === "trouble") statusText = "Connection problem, retrying";
+
+  return (
+    <div role="status" aria-live="polite" className="space-y-0.5">
+      <p
+        className={
+          link === "online"
+            ? "text-success-text font-medium"
+            : "text-muted-foreground font-medium"
+        }
+      >
+        {statusText}
+      </p>
+      <p className="text-muted-foreground text-sm">
+        {lastPollAt ? `Last poll ${lastPollAt}` : "No poll yet"}
+        {" · "}
+        {printedCount === 1 ? "1 label" : `${printedCount} labels`}
+      </p>
+    </div>
+  );
+}
+
 /**
  * A printer made of HTML. It speaks the same CloudPRNT exchange a real Star
  * printer does, against the same endpoint, so the whole path can be proven
@@ -110,6 +179,7 @@ export function VirtualPrinterPanel({ groups }: { groups: BoothGroup[] }) {
   );
   const [token, setToken] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
+  const [sending, setSending] = useState(false);
   const [printed, setPrinted] = useState<Printed[]>([]);
   const [printedCount, setPrintedCount] = useState(0);
   const [link, setLink] = useState<Link>("connecting");
@@ -241,9 +311,24 @@ export function VirtualPrinterPanel({ groups }: { groups: BoothGroup[] }) {
     }
   };
 
-  let statusText = "Connecting…";
-  if (link === "online") statusText = "Online, polling";
-  else if (link === "trouble") statusText = "Connection problem, retrying";
+  const onSend = async (kind: "label" | "receipt") => {
+    setSending(true);
+    try {
+      const result = await sendBenchTestPrint(locationId, kind);
+      if (!mountedRef.current) return;
+      if (!result.success) toast.error(result.error);
+      else toast.success(`Test ${kind} sent`);
+    } catch {
+      if (mountedRef.current)
+        toast.error(`Could not send the test ${kind}. Please try again.`);
+    } finally {
+      if (mountedRef.current) setSending(false);
+    }
+  };
+
+  const onBench = groups.some(
+    (group) => group.bench && hasBooth(group, locationId),
+  );
 
   return (
     <div className="space-y-6">
@@ -262,45 +347,39 @@ export function VirtualPrinterPanel({ groups }: { groups: BoothGroup[] }) {
           >
             {starting ? "Starting…" : "Start virtual printer"}
           </Button>
+          {onBench && <BenchSendButtons disabled onSend={onSend} />}
         </div>
       )}
 
       {token && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
-          <div role="status" aria-live="polite" className="space-y-0.5">
-            <p
-              className={
-                link === "online"
-                  ? "text-success-text font-medium"
-                  : "text-muted-foreground font-medium"
-              }
+          <PrinterStatus
+            link={link}
+            lastPollAt={lastPollAt}
+            printedCount={printedCount}
+          />
+          <div className="flex flex-wrap gap-3">
+            {onBench && <BenchSendButtons disabled={sending} onSend={onSend} />}
+            <Button
+              variant="outline"
+              className="min-h-11 md:min-h-0"
+              onClick={stop}
             >
-              {statusText}
-            </p>
-            <p className="text-muted-foreground text-sm">
-              {lastPollAt ? `Last poll ${lastPollAt}` : "No poll yet"}
-              {" · "}
-              {printedCount === 1 ? "1 label" : `${printedCount} labels`}
-            </p>
+              Stop
+            </Button>
           </div>
-          <Button
-            variant="outline"
-            className="min-h-11 md:min-h-0"
-            onClick={stop}
-          >
-            Stop
-          </Button>
         </div>
+      )}
+
+      {!token && onBench && (
+        <p className="text-muted-foreground text-sm">
+          Start the virtual printer to send a test print.
+        </p>
       )}
 
       <ShowcaseNotice groups={groups} locationId={locationId} />
 
-      {token && printed.length === 0 && (
-        <p className="text-muted-foreground text-sm">
-          Waiting for a job. Place an order in QKit for this booth, or press
-          Print test label on the Printers page or in the label designer.
-        </p>
-      )}
+      {token && printed.length === 0 && <WaitingHint onBench={onBench} />}
 
       <div className="space-y-4">
         {printed.map((label) => (

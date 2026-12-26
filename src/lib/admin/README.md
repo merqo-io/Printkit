@@ -28,7 +28,7 @@ the service client, so callers must pass the gate first.
   selected.
 - `read-all.ts` — keyset paging past PostgREST's row cap.
 - `load-failed.ts` — a page's catch for a failed load.
-- `manifest.ts` — what PrintKit adds to the staff portal: its sections, the four
+- `manifest.ts` — what PrintKit adds to the staff portal: its sections, the five
   staff capabilities (all `strictAudit`) and the legacy action names the
   Activity filter still offers.
 - `runner.ts` — `runAdminAction()`: the shared `createAdminAction` wired to
@@ -52,7 +52,8 @@ the service client, so callers must pass the gate first.
   query filters to rows; `vendor-fixtures.test-support.ts` adds made-up vendor
   rows.
 - `bench.test.ts` covers the bench reads and writes; `bench-exclusions.test.ts`
-  checks that bench rows change no vendor, Overview or merqo read.
+  checks that bench rows change no vendor, Overview or merqo read (job lists,
+  first-print check and hub metrics included).
 - `showcase.test.ts` covers the showcase reads and their failures.
 - `vendors.test.ts`, `vendor-status.test.ts` and `activity-vendor.test.ts`
   cover the vendor reads, statuses and filter.

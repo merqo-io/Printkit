@@ -564,7 +564,11 @@ export async function updatePrintJobStatus(
     };
   }
 
-  if (status === "failed" && failureReason !== "cancelled") {
+  if (
+    status === "failed" &&
+    failureReason !== "cancelled" &&
+    data.source_kit !== BENCH_SOURCE_KIT
+  ) {
     await recordOpsEvent(supabase, {
       vendorId: data.vendor_id,
       kind: "print_failed",

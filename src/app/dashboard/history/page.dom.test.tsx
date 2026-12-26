@@ -2,12 +2,15 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 
+const { excluded } = vi.hoisted(() => ({
+  excluded: vi.fn(() => Promise.resolve({ count: 2 })),
+}));
 vi.mock("@/lib/vendor-session", () => ({
   getVendorSession: vi.fn().mockResolvedValue({
     supabase: {
       from: () => ({
         select: () => ({
-          eq: () => ({ eq: () => Promise.resolve({ count: 2 }) }),
+          eq: () => ({ eq: () => ({ neq: excluded }) }),
         }),
       }),
     },
@@ -91,6 +94,7 @@ describe("HistoryPage", () => {
     expect(
       screen.getByRole("button", { name: "Cancel all queued" }),
     ).toBeInTheDocument();
+    expect(excluded).toHaveBeenCalledWith("source_kit", "printkit-bench");
   });
 
   it("renders every row when the unrouted filter isn't applied", async () => {

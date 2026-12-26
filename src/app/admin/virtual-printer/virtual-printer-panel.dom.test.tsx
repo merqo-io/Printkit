@@ -5,26 +5,38 @@ import userEvent from "@testing-library/user-event";
 import { VirtualPrinterPanel } from "./virtual-printer-panel";
 
 const startVirtualPrinterMock = vi.hoisted(() => vi.fn());
+const sendMock = vi.hoisted(() => vi.fn());
 vi.mock("./actions", () => ({
+  sendBenchTestPrint: (...args: unknown[]) => sendMock(...args),
   startVirtualPrinter: (...args: unknown[]) => startVirtualPrinterMock(...args),
 }));
 
 const toastErrorMock = vi.hoisted(() => vi.fn());
+const toastSuccessMock = vi.hoisted(() => vi.fn());
 vi.mock("sonner", () => ({
-  toast: { error: toastErrorMock, success: vi.fn() },
+  toast: { error: toastErrorMock, success: toastSuccessMock },
 }));
 
 const own = {
   key: "admin-1",
   label: "Your booths",
   showcase: false,
+  bench: false,
   locations: [{ id: "loc-1", label: "Kopitiam Cart" }],
 };
 const demo = {
   key: "vendor-2",
   label: "Demo cart",
   showcase: true,
+  bench: false,
   locations: [{ id: "loc-2", label: "Demo booth" }],
+};
+const bench = {
+  key: "bench",
+  label: "Bench booths",
+  showcase: false,
+  bench: true,
+  locations: [{ id: "loc-3", label: "Desk" }],
 };
 const GROUPS = [own];
 const WARNING = /real orders will print here/i;
@@ -63,6 +75,8 @@ beforeEach(() => {
     printerId: "printer-1",
   });
   toastErrorMock.mockReset();
+  toastSuccessMock.mockReset();
+  sendMock.mockReset().mockResolvedValue({ success: true });
   let previewId = 0;
   vi.stubGlobal("URL", {
     ...URL,
@@ -336,5 +350,70 @@ describe("booth groups", () => {
     expect(screen.getByRole("combobox")).toBeEnabled();
     await user.click(screen.getByRole("button", { name: /start virtual/i }));
     expect(screen.getByRole("combobox")).toBeDisabled();
+  });
+});
+
+describe("bench booth test sends", () => {
+  const button = (name: string) => screen.getByRole("button", { name });
+  const setup = () => {
+    mockFetchSequence(false);
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    render(<VirtualPrinterPanel groups={[bench, own]} />);
+    return user;
+  };
+  const start = () => screen.getByRole("button", { name: /start virtual/i });
+
+  it("shows no test buttons for any other booth", () => {
+    render(<VirtualPrinterPanel groups={GROUPS} />);
+    expect(screen.queryByRole("button", { name: /send test/i })).toBeNull();
+  });
+
+  it("keeps them off until the printer runs", () => {
+    setup();
+    expect(button("Send test label")).toBeDisabled();
+    expect(button("Send test receipt")).toBeDisabled();
+    expect(screen.getByText(/start the virtual printer/i)).toBeInTheDocument();
+  });
+
+  it.each(["label", "receipt"])("sends a test %s", async (kind) => {
+    const user = setup();
+    await user.click(start());
+    await screen.findByRole("button", { name: "Stop" });
+    await user.click(button(`Send test ${kind}`));
+    expect(sendMock).toHaveBeenCalledWith("loc-3", kind);
+    await waitFor(() =>
+      expect(toastSuccessMock).toHaveBeenCalledWith(`Test ${kind} sent`),
+    );
+  });
+
+  it("disables both while a send is in flight", async () => {
+    sendMock.mockReturnValue(new Promise(() => {}));
+    const user = setup();
+    await user.click(start());
+    await screen.findByRole("button", { name: "Stop" });
+    await user.click(button("Send test label"));
+    expect(button("Send test label")).toBeDisabled();
+    expect(button("Send test receipt")).toBeDisabled();
+  });
+
+  it.each([
+    [
+      "a refusal",
+      () => sendMock.mockResolvedValue({ success: false, error: "Wait 9s." }),
+      "Wait 9s.",
+    ],
+    [
+      "a thrown send",
+      () => sendMock.mockRejectedValue(new Error("boom")),
+      "Could not send the test label. Please try again.",
+    ],
+  ])("reports %s", async (_name, arrange, message) => {
+    arrange();
+    const user = setup();
+    await user.click(start());
+    await screen.findByRole("button", { name: "Stop" });
+    await user.click(button("Send test label"));
+    await waitFor(() => expect(toastErrorMock).toHaveBeenCalledWith(message));
+    expect(button("Send test label")).toBeEnabled();
   });
 });

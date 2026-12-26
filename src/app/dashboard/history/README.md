@@ -6,6 +6,7 @@ Vendor-facing print job history — full list, newest first.
 
 ## Contents
 
+- `page.tsx` leaves admin bench jobs out of the list and the queued count.
 - `page.tsx` loads 50 jobs and an older-page cursor using `listPrintHistoryPage`. The validated created_at/id cursor preserves stable ordering; unrouted filtering happens in the database before the limit. Queries continue across lower server caps and errors propagate to the dashboard error boundary. A malformed, stale or edited `?cursor=` fails `isHistoryCursor` and shows the newest page, keeping `?unrouted=1`.
 - `page.tsx` renders `../auto-refresh.tsx` on the newest page only: every 15 s while a listed job is `queued` or `sent`, otherwise every 60 s. Older pages (`?cursor=`) do not refresh, so rows stay put.
 - `history-filter.tsx` — client component wrapping the shared `SegmentedControl` in link mode ("All labels" / "Needs a booth"; the latter is the `?unrouted=1` deep link). It must stay client-side: `page.tsx` is a Server Component, and passing `next/link` as `LinkComponent` from there throws a function-prop error (React #441 in production). `page-boundary.dom.test.tsx` guards this.

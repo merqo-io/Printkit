@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { postKitCallback } from "@merqo/ui/kit-api";
 import { createServiceClient } from "@/lib/supabase/server";
-import { isTestPrint } from "@/lib/test-print";
+import { BENCH_SOURCE_KIT, isTestPrint } from "@/lib/test-print";
 
 // Outbound, per-kit callback on a print job's status change -- looks the
 // target kit's callback_url/callback_secret up from kit_api_keys instead of
@@ -78,8 +78,8 @@ export async function notifyKitPrintStatus(
   attemptAt: string,
 ): Promise<void> {
   const { ref: sourceRef, variant } = orderParts(order);
-  // A dashboard test label belongs to no order, so there is nobody to tell.
-  if (isTestPrint(kitSlug)) return;
+  // Test and bench prints belong to no order, so there is nobody to tell.
+  if (isTestPrint(kitSlug) || kitSlug === BENCH_SOURCE_KIT) return;
   try {
     const attempt = formatAttemptAt(attemptAt);
     if (!attempt) return;

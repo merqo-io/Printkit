@@ -17,7 +17,8 @@ describe("listPrintJobs", () => {
     const rows = [{ id: "job-2" }, { id: "job-1" }];
     const limitMock = vi.fn().mockResolvedValue({ data: rows, error: null });
     const orderMock = vi.fn().mockReturnValue({ limit: limitMock });
-    const eqMock = vi.fn().mockReturnValue({ order: orderMock });
+    const neqMock = vi.fn().mockReturnValue({ order: orderMock });
+    const eqMock = vi.fn().mockReturnValue({ neq: neqMock });
     const selectMock = vi.fn().mockReturnValue({ eq: eqMock });
     const supabase = { from: () => ({ select: selectMock }) } as never;
 
@@ -36,7 +37,11 @@ describe("listPrintJobs", () => {
       .mockResolvedValue({ data: null, error: { message: "boom" } });
     const supabase = {
       from: () => ({
-        select: () => ({ eq: () => ({ order: () => ({ limit: limitMock }) }) }),
+        select: () => ({
+          eq: () => ({
+            neq: () => ({ order: () => ({ limit: limitMock }) }),
+          }),
+        }),
       }),
     } as never;
 
@@ -89,7 +94,8 @@ describe("countUnroutedJobs", () => {
 describe("hasPrintedJob", () => {
   function mockQuery(result: { data: unknown; error: unknown }) {
     const limitMock = vi.fn().mockResolvedValue(result);
-    const eqStatusMock = vi.fn().mockReturnValue({ limit: limitMock });
+    const neqMock = vi.fn().mockReturnValue({ limit: limitMock });
+    const eqStatusMock = vi.fn().mockReturnValue({ neq: neqMock });
     const eqVendorMock = vi.fn().mockReturnValue({ eq: eqStatusMock });
     const selectMock = vi.fn().mockReturnValue({ eq: eqVendorMock });
     createServerClientMock.mockResolvedValue({

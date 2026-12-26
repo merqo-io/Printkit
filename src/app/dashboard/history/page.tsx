@@ -9,6 +9,7 @@ import { Button } from "@merqo/ui/primitives";
 import { AutoRefresh } from "../auto-refresh";
 import { HistoryFilter } from "./history-filter";
 import { JobHistoryTable } from "./job-history-table";
+import { BENCH_SOURCE_KIT } from "@/lib/test-print";
 
 export const metadata: Metadata = {
   title: "History",
@@ -38,7 +39,8 @@ export default async function HistoryPage({
       .from("print_jobs")
       .select("id", { count: "exact", head: true })
       .eq("vendor_id", user.id)
-      .eq("status", "queued"),
+      .eq("status", "queued")
+      .neq("source_kit", BENCH_SOURCE_KIT),
   ]);
   const next = new URLSearchParams();
   if (unrouted) next.set("unrouted", "1");

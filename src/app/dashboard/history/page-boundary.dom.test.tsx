@@ -8,7 +8,9 @@ vi.mock("@/lib/vendor-session", () => ({
     supabase: {
       from: () => ({
         select: () => ({
-          eq: () => ({ eq: () => Promise.resolve({ count: 2 }) }),
+          eq: () => ({
+            eq: () => ({ neq: () => Promise.resolve({ count: 2 }) }),
+          }),
         }),
       }),
     },

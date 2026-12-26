@@ -13,12 +13,13 @@ function client(pages: unknown[]) {
   const chain = {
     select: vi.fn(),
     eq: vi.fn(),
+    neq: vi.fn(),
     is: vi.fn(),
     or: vi.fn(),
     order: vi.fn(),
     limit: vi.fn(),
   };
-  for (const name of ["select", "eq", "is", "or", "order"] as const)
+  for (const name of ["select", "eq", "neq", "is", "or", "order"] as const)
     chain[name].mockReturnValue(chain);
   for (const data of pages)
     chain.limit.mockResolvedValueOnce({ data, error: null });

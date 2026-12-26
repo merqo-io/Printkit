@@ -51,6 +51,12 @@ function fakeTable(name: string) {
       rows = rows.filter((r) => r[column] === value);
       return q;
     },
+    // A dotted column filters the inner-joined booth, which this stand-in keeps flat.
+    neq: (column: string, value: string) => {
+      const key = column.split(".").pop()!;
+      rows = rows.filter((r) => r[key] !== value);
+      return q;
+    },
     gte: (column: string, value: string) => {
       rows = rows.filter(
         (r) =>

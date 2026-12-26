@@ -3,6 +3,7 @@ import type { Database } from "@/lib/types";
 import type { PrintJobStatus } from "@/lib/print-jobs";
 import { createServerClient } from "@/lib/supabase/server";
 import { sweepUnroutedJobs } from "@/lib/job-dispatch";
+import { BENCH_SOURCE_KIT } from "@/lib/test-print";
 
 /**
  * `print_jobs.status`/`job_type` come back as plain `string` from the
@@ -36,6 +37,7 @@ export async function listPrintJobs(
     .from("print_jobs")
     .select("*, print_locations(label)")
     .eq("vendor_id", vendorId)
+    .neq("source_kit", BENCH_SOURCE_KIT)
     .order("created_at", { ascending: false })
     .limit(limit);
 
@@ -77,6 +79,7 @@ export async function hasPrintedJob(vendorId: string): Promise<boolean> {
     .select("id")
     .eq("vendor_id", vendorId)
     .eq("status", "printed")
+    .neq("source_kit", BENCH_SOURCE_KIT)
     .limit(1);
 
   if (error) {
