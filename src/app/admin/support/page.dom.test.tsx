@@ -10,6 +10,10 @@ const { listSupportLabels, listOfflinePrinters, vendorNames } = vi.hoisted(
   }),
 );
 vi.mock("@/lib/admin/access", () => ({ requireAdmin: vi.fn() }));
+vi.mock("./actions", () => ({
+  reprintJobAction: vi.fn(),
+  cancelJobAction: vi.fn(),
+}));
 vi.mock("@/lib/admin/support", () => ({
   listSupportLabels,
   listOfflinePrinters,
