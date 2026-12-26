@@ -216,9 +216,15 @@ const receiptPayload = {
   paid: true,
 };
 
+function onlyPart(receipt: Receipt): string {
+  const parts = toFeieReceiptMarkup(receipt);
+  expect(parts).toHaveLength(1);
+  return parts?.[0] ?? "";
+}
+
 describe("toFeieReceiptMarkup", () => {
   it("renders the customer copy with tags and a right-aligned price", () => {
-    const markup = toFeieReceiptMarkup(
+    const markup = onlyPart(
       buildReceipt(receiptPayload, { variant: "customer", paperWidthMm: 58 }),
     );
     expect(markup).toContain("<CB>Ah Seng</CB><BR>");
@@ -231,7 +237,7 @@ describe("toFeieReceiptMarkup", () => {
   });
 
   it("uses the wider column count on 80mm paper", () => {
-    const markup = toFeieReceiptMarkup(
+    const markup = onlyPart(
       buildReceipt(receiptPayload, { variant: "customer", paperWidthMm: 80 }),
     );
     expect(markup).toContain("-".repeat(48));
@@ -239,7 +245,7 @@ describe("toFeieReceiptMarkup", () => {
   });
 
   it("renders the kitchen copy in double size without prices", () => {
-    const markup = toFeieReceiptMarkup(
+    const markup = onlyPart(
       buildReceipt(receiptPayload, { variant: "kitchen", paperWidthMm: 58 }),
     );
     expect(markup).toContain("<CB>KITCHEN</CB><BR>");
@@ -265,7 +271,7 @@ describe("toFeieReceiptMarkup", () => {
         { kind: "cut" },
       ],
     };
-    expect(toFeieReceiptMarkup(receipt)).toBe(
+    expect(onlyPart(receipt)).toBe(
       `<BOLD>${" ".repeat(30)}ab</BOLD><BR><QR>https://x.test</QR><BR><CUT>`,
     );
   });
@@ -286,27 +292,63 @@ describe("toFeieReceiptMarkup", () => {
         { kind: "cut" },
       ],
     };
-    expect(toFeieReceiptMarkup(receipt)).toBe(
-      `<B>${" ".repeat(14)}ab</B><BR><CUT>`,
-    );
+    expect(onlyPart(receipt)).toBe(`<B>${" ".repeat(14)}ab</B><BR><CUT>`);
   });
 
-  it("drops whole lines over the content limit but keeps the cut", () => {
-    const many = {
-      ...receiptPayload,
-      items: Array.from({ length: 100 }, () => ({
-        name: "Roasted chicken rice with extra everything",
-        qty: 1,
-        price: 5,
-      })),
-    };
-    const markup = toFeieReceiptMarkup(
-      buildReceipt(many, { variant: "customer", paperWidthMm: 80 }),
+  const longOrder = (count: number) => ({
+    ...receiptPayload,
+    items: Array.from({ length: count }, (_, i) => ({
+      name: `Item${i} 招牌烧鸡饭套餐加卤蛋和青菜豆腐汤`,
+      qty: 1,
+      price: 5,
+    })),
+    total: 500,
+    notes: "Leave at the counter",
+  });
+  const split = (count: number) =>
+    toFeieReceiptMarkup(
+      buildReceipt(longOrder(count), {
+        variant: "customer",
+        paperWidthMm: 58,
+      }),
     );
-    expect(Buffer.byteLength(markup, "utf8")).toBeLessThanOrEqual(
-      FEIE_CONTENT_LIMIT,
-    );
-    expect(markup.endsWith("<CUT>")).toBe(true);
+  const bytes = (text: string) => Buffer.byteLength(text, "utf8");
+
+  it("splits a long receipt into numbered parts without losing a line", () => {
+    const parts = split(100) ?? [];
+
+    expect(parts.length).toBeGreaterThan(1);
+    expect(parts.length).toBeLessThanOrEqual(5);
+    parts.forEach((part, i) => {
+      expect(bytes(part)).toBeLessThanOrEqual(4800);
+      expect(part.startsWith(`(${i + 1}/${parts.length})<BR>`)).toBe(true);
+      expect(part.endsWith("<BR>")).toBe(i < parts.length - 1);
+    });
+    const ticket = parts.join("");
+    for (let i = 0; i < 100; i++) expect(ticket).toContain(`x Item${i} `);
+    expect(ticket).toContain("Total");
+    expect(ticket).toContain("500.00");
+    expect(ticket).toContain("Note: Leave at the counter");
+    expect(ticket.split("<CUT>")).toHaveLength(2);
+    expect(ticket.endsWith("<CUT>")).toBe(true);
+  });
+
+  it("refuses a receipt that needs more than 5 parts", () => {
+    expect(split(400)).toBeNull();
+  });
+
+  it("refuses a single line that no part can hold", () => {
+    expect(
+      toFeieReceiptMarkup({
+        paperWidthMm: 58,
+        variant: "customer",
+        blocks: [
+          { kind: "qr", value: "x".repeat(5000) },
+          { kind: "feed", lines: 3 },
+          { kind: "cut" },
+        ],
+      }),
+    ).toBeNull();
   });
 });
 
@@ -330,7 +372,7 @@ describe("toFeieReceiptMarkup wrapping", () => {
   };
 
   it("wraps Latin and CJK to the character grid", () => {
-    const markup = toFeieReceiptMarkup(
+    const markup = onlyPart(
       buildReceipt(payload, { variant: "customer", paperWidthMm: 58 }),
     );
     expect(markup).toContain(

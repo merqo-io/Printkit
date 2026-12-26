@@ -166,6 +166,16 @@ describe("POST /api/feie/callback", () => {
     expect(updatePrintJobStatusMock).not.toHaveBeenCalled();
   });
 
+  // A long receipt is several Feie orders, and only the last one is stored.
+  it("acknowledges an earlier receipt part without changing the job", async () => {
+    jobFound(null);
+
+    const res = await POST(callback({ ...fields, status: "0" }));
+
+    expect(await res.text()).toBe("SUCCESS");
+    expect(updatePrintJobStatusMock).not.toHaveBeenCalled();
+  });
+
   it("logs a webhook_rejected event against the job's vendor on a bad signature", async () => {
     selectMock.mockReturnValue({
       eq: () => ({
