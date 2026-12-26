@@ -74,8 +74,8 @@ export async function countUnroutedJobs(vendorId: string): Promise<number> {
 
 /**
  * Count of the vendor's labels that did not print in the last 24 hours, for the
- * Overview notice. There is no failure time column, so a label counts when it
- * was queued or requeued inside the window.
+ * Overview notice. There is no failure time column, so the window applies to
+ * when a label entered the queue: its creation or latest requeue.
  */
 export async function countFailedJobs(vendorId: string): Promise<number> {
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
