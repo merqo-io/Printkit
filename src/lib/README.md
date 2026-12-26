@@ -262,7 +262,8 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   `text-fit.ts` at full size, so long names take more lines. A row keeps its
   price on the first line and indents the rest by two cells. The font shrinks
   (to no less than 20 px) only for a single character or a price too wide for
-  its line, which is then cut with an ellipsis. Lines are 32 px per size step,
+  its line, which is then replaced or cut with an ellipsis. A character keeps at
+  most four stacked marks. Lines are 32 px per size step,
   taller where Thai, Tamil, Arabic or emoji ink would reach into a neighbour.
 - `label-raster.ts` — `rasterizeLayout(layout, dpi)`/`mmToPx(mm, dpi)`:
   draws a layout to a monochrome PNG with `@napi-rs/canvas`, thresholding

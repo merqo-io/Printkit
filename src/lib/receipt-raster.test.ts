@@ -160,6 +160,24 @@ const clusters = (text: string) =>
     (s) => s !== " ",
   );
 
+/** First and last canvas rows the line inks when drawn by itself. */
+function inkRows(draw: TextDraw): { first: number; last: number } {
+  const margin = 400;
+  const canvas = createCanvas(receiptWidthPx(58), margin * 2);
+  const ctx = canvas.getContext("2d");
+  ctx.font = draw.font;
+  ctx.textAlign = draw.align;
+  ctx.textBaseline = "middle";
+  ctx.fillText(draw.text, draw.x, margin);
+  const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const rows: number[] = [];
+  for (let at = 3; at < data.length; at += 4) {
+    if (data[at] > 127) rows.push(Math.floor(at / 4 / canvas.width));
+  }
+  const offset = draw.y - margin;
+  return { first: rows[0] + offset, last: rows[rows.length - 1] + offset };
+}
+
 function measured(draw: TextDraw): number {
   const ctx = createCanvas(1, 1).getContext("2d");
   ctx.font = draw.font;
@@ -204,16 +222,39 @@ describe("layoutReceipt wrapping", () => {
     expect(layoutReceipt(receiptOf(textBlock("Tea"))).height).toBe(48);
   });
 
-  it("keeps the ink of stacked marks inside its own line and the canvas", async () => {
-    const stacked = "\u0E01\u0E35\u0E49\u0E38".repeat(30);
-    const receipt = receiptOf(textBlock(stacked), textBlock(stacked));
-    const { width, height, draws } = layoutReceipt(receipt);
-    const lines = draws.filter((d): d is TextDraw => d.kind === "text");
-    const pitch = lines[1].y - lines[0].y;
-    expect(pitch).toBeGreaterThanOrEqual(32);
+  it.each([
+    ["Thai", "\u0E1B\u0E35\u0E49\u0E48\u0E4B "],
+    ["Arabic", `\u0628${"\u0651".repeat(4)} `],
+    ["40-mark", `\u0628${"\u0651".repeat(40)} `],
+    ["split 40-mark", `\u0628${"\u0651\u0651\u200B".repeat(20)} `],
+  ])("gives %s stacks a taller line that holds their ink", (_, unit) => {
+    const lines = textDraws(receiptOf(textBlock(unit.repeat(40))));
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines[1].y - lines[0].y).toBeGreaterThan(32);
+    for (const line of lines) {
+      const ink = inkRows(line);
+      expect(ink.first).toBeGreaterThanOrEqual(line.top);
+      expect(ink.last).toBeLessThan(line.top + line.height);
+    }
+  });
 
+  // The last word joins two graphemes into one shape that reaches lower.
+  it("holds Tamil ink, joined shapes included, inside its band", () => {
+    const name = "\u0BA4\u0BBF\u0BC2\u0B82 \u0BB8\u0BCD\u0BB0\u0BC0 ".repeat(
+      20,
+    );
+    for (const line of textDraws(receiptOf(textBlock(name)))) {
+      const ink = inkRows(line);
+      expect(ink.first).toBeGreaterThanOrEqual(line.top);
+      expect(ink.last).toBeLessThan(line.top + line.height);
+    }
+  });
+
+  it("keeps the canvas edges clear of stacked marks", async () => {
+    const stacked = `\u0628${"\u0651".repeat(40)}`;
+    const receipt = receiptOf(textBlock(stacked));
+    const { width, height } = layoutReceipt(receipt);
     const image = await loadImage(await rasterizeReceipt(receipt));
-    expect(image.height).toBe(height);
     const ctx = createCanvas(width, height).getContext("2d");
     ctx.drawImage(image, 0, 0);
     const { data } = ctx.getImageData(0, 0, width, height);
@@ -251,17 +292,37 @@ describe("layoutReceipt wrapping", () => {
     registerPrintFonts();
     const ctx = createCanvas(1, 1).getContext("2d");
     ctx.font = printFont(24, false);
-    // Spacing marks widen one grapheme without ever allowing a break.
-    const cluster = (marks: number) => `\u0BA4${"\u0BBE".repeat(marks)}`;
-    let marks = 1;
-    while (ctx.measureText(cluster(marks)).width <= 384) marks++;
-    const shrunk = textDraws(receiptOf(textBlock(cluster(marks))));
+    // Leading jamo join into one grapheme of any width.
+    const cluster = (length: number) => "\u1100".repeat(length);
+    let length = 1;
+    while (ctx.measureText(cluster(length)).width <= 384) length++;
+    const shrunk = textDraws(receiptOf(textBlock(cluster(length))));
     expect(shrunk).toHaveLength(1);
     expect(shrunk[0].font).not.toContain("24px");
-    expect(shrunk[0].text).toBe(cluster(marks));
+    expect(shrunk[0].text).toBe(cluster(length));
 
-    const cut = textDraws(receiptOf(textBlock(`Tea\n${cluster(marks * 3)}`)));
-    expect(cut.map((d) => d.text)).toEqual(["Tea", "\u2026"]);
+    const cut = textDraws(
+      receiptOf(textBlock(`Less sugar ${cluster(length * 3)} NO PEANUTS`)),
+    );
+    expect(cut.map((d) => d.text).join(" ")).toBe(
+      "Less sugar \u2026 NO PEANUTS",
+    );
+  });
+
+  it("caps runaway marks without losing the text after them", () => {
+    const name = `Less sugar \u0BA4${"\u0BBE".repeat(40)} NO PEANUTS`;
+    const draws = textDraws(receiptOf(textBlock(name)));
+    expect(draws.map((d) => d.text).join(" ")).toBe(
+      `Less sugar \u0BA4${"\u0BBE".repeat(4)} NO PEANUTS`,
+    );
+  });
+
+  it("leaves emoji sequences made of several invisible parts whole", () => {
+    const flag =
+      "\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}";
+    const keycap = "1\uFE0F\u20E3";
+    const [draw] = textDraws(receiptOf(textBlock(`${flag} ${keycap}`)));
+    expect(draw.text).toBe(`${flag} ${keycap}`);
   });
 
   it("prints an unprintable cluster as a single ?", () => {

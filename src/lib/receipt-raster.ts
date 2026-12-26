@@ -34,6 +34,23 @@ const ROW_INDENT = 2;
 /** Cells the left side of a row keeps however long the right side is. */
 const ROW_MIN_LEFT = 8;
 const ASCII = /^[\x00-\x7F]*$/;
+const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+/** Real scripts stack no more marks than this; more outgrows any line. */
+const MAX_MARKS = 4;
+// Invisible characters between marks do not stop them stacking, so are skipped
+// over. Excluding marks from them keeps the match from backtracking.
+const UNSEEN = String.raw`(?:(?!\p{Mark})[\p{Grapheme_Extend}\p{Default_Ignorable_Code_Point}])*`;
+const EXCESS_MARKS = new RegExp(
+  String.raw`((?:\p{Mark}${UNSEEN}){${MAX_MARKS - 1}}\p{Mark})(?:${UNSEEN}\p{Mark})+`,
+  "gu",
+);
+/** Single characters that sit inside the em box, so never need a taller line. */
+const EM_BOX =
+  /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]$/u;
+// Letters here change shape with their neighbours, across grapheme boundaries,
+// so these words are probed whole.
+const JOINING = /[\p{Script=Arabic}\p{Script=Tamil}]/u;
+const PROBE_HEIGHT_EM = 8;
 
 /** For text that cannot wrap: shrinks it towards the smallest readable size. */
 export function fitFont(
@@ -65,6 +82,9 @@ export type ReceiptDraw =
       x: number;
       /** The middle baseline. */
       y: number;
+      /** The band the line owns; no ink of a neighbour enters it. */
+      top: number;
+      height: number;
     }
   | { kind: "rule"; y: number };
 
@@ -76,12 +96,15 @@ export type ReceiptRaster = {
   replaced: number[][];
 };
 
+const clean = (text: string, replaced: number[][]) =>
+  printable(text.replace(EXCESS_MARKS, "$1"), replaced);
+
 type Style = { scale: number; bold: boolean };
 type Line = { text: string; font: string; align: ReceiptAlign; x: number };
 
 /**
  * Wraps at the full size. Only a grapheme wider than the line makes the font
- * shrink, and a paragraph that still cannot wrap is cut with an ellipsis.
+ * shrink, and one still too wide becomes an ellipsis so the rest prints.
  */
 function wrapToFit(
   ctx: SKRSContext2D,
@@ -96,44 +119,87 @@ function wrapToFit(
     if (lines) return { font: ctx.font, lines };
   }
   ctx.font = printFont(MIN_FONT_PX, bold);
-  const lines = text
-    .split(/\r?\n/)
-    .flatMap(
-      (paragraph) =>
-        wrapText(paragraph, maxWidth, measure) ?? [
-          ellipsize(paragraph, maxWidth, measure),
-        ],
-    );
-  return { font: ctx.font, lines };
+  const cut = Array.from(segmenter.segment(text), ({ segment }) =>
+    measure(segment) > maxWidth ? "\u2026" : segment,
+  ).join("");
+  // Every grapheme now fits, so wrapping cannot fail.
+  return { font: ctx.font, lines: wrapText(cut, maxWidth, measure)! };
 }
 
-/**
- * How far the drawn ink reaches above and below the middle baseline. Read from
- * pixels: measureText leaves out how shaping stacks Thai marks.
- */
-function inkExtent({ text, font }: Line): { above: number; below: number } {
-  const px = Number.parseFloat(font);
-  const height = Math.ceil(px * 6);
-  const canvas = createCanvas(1, height);
-  const probe = canvas.getContext("2d");
-  probe.font = font;
-  canvas.width = Math.ceil(probe.measureText(text).width + px * 2);
-  // Resizing a canvas resets its drawing state.
-  probe.font = font;
-  probe.textBaseline = "middle";
-  const mid = height / 2;
-  probe.fillText(text, px, mid);
-  const { data } = probe.getImageData(0, 0, canvas.width, height);
+type Extent = { above: number; below: number };
 
-  let above = 0;
-  let below = 0;
-  for (let at = 3; at < data.length; at += 4) {
-    if (data[at] <= 127) continue;
-    const row = Math.floor(at / 4 / canvas.width);
-    above = Math.max(above, mid - row);
-    below = Math.max(below, row + 1 - mid);
-  }
-  return { above, below };
+/**
+ * Measures how far a line's ink reaches above and below the middle baseline.
+ * Read from pixels: measureText leaves out how shaping stacks Thai marks.
+ * Each distinct grapheme or joining word is drawn once, on one shared canvas.
+ * Those draws sit on the alphabetic baseline, because where "middle" falls
+ * depends on every font in the string; the whole line's offset is then applied.
+ */
+function inkProbe(): (line: Line) => Extent {
+  const canvas = createCanvas(1, 1);
+  const probe = canvas.getContext("2d");
+  const cache = new Map<string, Extent>();
+
+  const scan = (text: string, font: string): Extent => {
+    const px = Number.parseFloat(font);
+    const height = Math.ceil(px * PROBE_HEIGHT_EM);
+    probe.font = font;
+    const width = Math.ceil(probe.measureText(text).width + px * 2);
+    if (width > canvas.width || height > canvas.height) {
+      canvas.width = Math.max(width, canvas.width);
+      canvas.height = Math.max(height, canvas.height);
+      // Resizing a canvas resets its drawing state.
+      probe.font = font;
+    }
+    probe.textBaseline = "alphabetic";
+    probe.clearRect(0, 0, canvas.width, canvas.height);
+    const baseline = Math.ceil(height / 2);
+    probe.fillText(text, px, baseline);
+    const { data } = probe.getImageData(0, 0, width, height);
+
+    let above = -Infinity;
+    let below = -Infinity;
+    for (let at = 3; at < data.length; at += 4) {
+      if (data[at] <= 127) continue;
+      const row = Math.floor(at / 4 / width);
+      above = Math.max(above, baseline - row);
+      below = Math.max(below, row + 1 - baseline);
+    }
+    return { above, below };
+  };
+
+  /** How far the alphabetic baseline lies under the middle one. */
+  const baselineDrop = (text: string, font: string): number => {
+    probe.font = font;
+    probe.textBaseline = "middle";
+    const fromMiddle = probe.measureText(text).actualBoundingBoxAscent;
+    probe.textBaseline = "alphabetic";
+    return probe.measureText(text).actualBoundingBoxAscent - fromMiddle;
+  };
+
+  return ({ text, font }) => {
+    // Latin ink fits the usual pitch, so only other text is worth probing.
+    if (ASCII.test(text)) return { above: 0, below: 0 };
+    let above = -Infinity;
+    let below = -Infinity;
+    const units = text
+      .split(" ")
+      .flatMap((word) =>
+        JOINING.test(word)
+          ? [word]
+          : Array.from(segmenter.segment(word), ({ segment }) => segment),
+      );
+    for (const unit of units) {
+      if (EM_BOX.test(unit)) continue;
+      const key = `${font}\n${unit}`;
+      const ink = cache.get(key) ?? scan(unit, font);
+      cache.set(key, ink);
+      above = Math.max(above, ink.above);
+      below = Math.max(below, ink.below);
+    }
+    const drop = baselineDrop(text, font);
+    return { above: above - drop, below: below + drop };
+  };
 }
 
 function textLines(
@@ -146,7 +212,7 @@ function textLines(
   const indentPx = block.indent * paper.cellPx * scale;
   const { font, lines } = wrapToFit(
     ctx,
-    printable(block.text, replaced),
+    clean(block.text, replaced),
     { scale, bold: block.bold },
     paper.width - indentPx,
   );
@@ -169,7 +235,7 @@ function rowLines(
   const scale = SIZE_MULTIPLIER[block.size];
   const style = { scale, bold: block.bold };
   const cellPx = paper.cellPx * scale;
-  const rightText = printable(block.right, replaced);
+  const rightText = clean(block.right, replaced);
   const rightMax = paper.width - ROW_MIN_LEFT * cellPx - ROW_GAP_PX;
   const rightFont = fitFont(ctx, rightText, style, rightMax);
   const measure = (text: string) => ctx.measureText(text).width;
@@ -190,7 +256,7 @@ function rowLines(
   );
   const { font, lines } = wrapToFit(
     ctx,
-    printable(block.left, replaced),
+    clean(block.left, replaced),
     style,
     leftMax,
   );
@@ -218,6 +284,7 @@ export function layoutReceipt(receipt: Receipt): ReceiptRaster {
   const ctx = createCanvas(1, 1).getContext("2d");
   const draws: ReceiptDraw[] = [];
   const replaced: number[][] = [];
+  const inkExtent = inkProbe();
   let y = PADDING_PX;
 
   // One pitch for the whole block, so its wrapped lines stay evenly spaced.
@@ -225,17 +292,16 @@ export function layoutReceipt(receipt: Receipt): ReceiptRaster {
     let above = (BASE_LINE_PX * scale) / 2;
     let below = above;
     for (const line of right ? [...lines, right] : lines) {
-      // Latin ink fits the usual pitch, so only other text is worth probing.
-      if (ASCII.test(line.text)) continue;
       const ink = inkExtent(line);
       above = Math.max(above, Math.ceil(ink.above) + 1);
       below = Math.max(below, Math.ceil(ink.below) + 1);
     }
+    const height = above + below;
     lines.forEach((line, i) => {
-      draws.push({ kind: "text", ...line, y: y + above });
-      if (right && i === 0)
-        draws.push({ kind: "text", ...right, y: y + above });
-      y += above + below;
+      const band = { y: y + above, top: y, height };
+      draws.push({ kind: "text", ...line, ...band });
+      if (right && i === 0) draws.push({ kind: "text", ...right, ...band });
+      y += height;
     });
   };
 
