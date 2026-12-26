@@ -1,30 +1,12 @@
 import { Timestamp } from "@merqo/ui";
 import { Badge } from "@merqo/ui/primitives";
+import { failureWords, STATUS_NAMES } from "@/lib/admin/job-words";
 import type { VendorDetail } from "@/lib/admin/vendors";
 import { catalogName, getCatalogEntry } from "@/lib/printer-catalog";
 import { printerState } from "@/lib/printers";
 
 type Booth = VendorDetail["booths"][number];
 type Job = VendorDetail["jobs"][number];
-
-const STATUS_NAMES: Record<string, string> = {
-  queued: "Waiting",
-  sent: "Sent to printer",
-  printed: "Printed",
-  failed: "Failed",
-};
-
-// The dashboard's wording for these reasons tells the vendor what to press, so
-// staff get only what happened.
-const FAILURE_WORDS: Record<string, string> = {
-  expired: "The printer did not pick this print job up within 30 minutes.",
-  printer_offline: "The printer was offline.",
-  driver_error: "The printer could not take this print job.",
-  device_reported_error:
-    "The printer did not confirm this print job. It may have printed.",
-  cancelled: "Cancelled.",
-  unrouted: "No booth matched this order.",
-};
 
 type Printer = Booth["printers"][number];
 
@@ -114,8 +96,7 @@ export function JobsPanel({ jobs }: { jobs: Job[] }) {
           </p>
           {job.status === "failed" && (
             <p className="text-muted-foreground">
-              {FAILURE_WORDS[job.failure_reason ?? ""] ??
-                "This print job did not print."}
+              {failureWords(job.failure_reason)}
             </p>
           )}
         </li>

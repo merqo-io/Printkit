@@ -14,15 +14,18 @@ goes to `/mfa`. There is no signing in as a vendor.
 - `layout.tsx` — gates the subtree and renders `AdminFrame` with the hub link,
   the signed-in email and sign out.
 - `admin-frame.tsx` — the shared `AdminShell` with the PrintKit wordmark and
-  `ADMIN_TABS`, built from the manifest: Overview, Vendors, Bench booths,
-  Virtual printer and Activity. Each page renders its own `<main>`, so the
+  `ADMIN_TABS`, built from the manifest: Overview, Vendors, Support,
+  Bench booths, Virtual printer and Activity. Each page renders its own `<main>`, so the
   frame adds none.
 - `admin-main.tsx` — the `<main>` for the pages and loading states that no
   shared template wraps.
 - `page.tsx` — Overview: what needs attention, then key numbers with their time
   period (`@/lib/admin/overview`). A failed read shows "Not loaded", never 0.
+  The problem figures link to their Support view.
 - `loading.tsx` — Overview's loading skeleton.
 - `vendors/` — the read-only vendor list and vendor page; see its own README.
+- `support/` — every vendor's failed, stuck and unrouted labels and offline
+  printers, read only; see its own README.
 - `bench/` — the admin's test booths; see its own README.
 - `virtual-printer/` — a browser printer and test sends on the admin's bench, own and showcase booths; see its own README.
 - `activity/` — the read-only audit list; see its own README.

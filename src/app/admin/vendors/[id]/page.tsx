@@ -11,6 +11,7 @@ import { merqoBaseUrl } from "@merqo/ui/kit-api";
 import { adminMetadata, requireAdmin } from "@/lib/admin/access";
 import { loadFailed } from "@/lib/admin/load-failed";
 import { admin, LEGACY_ACTIONS } from "@/lib/admin/manifest";
+import { supportHref } from "@/lib/admin/support-views";
 import type { Attention } from "@/lib/admin/vendor-rule";
 import { loadVendor, type VendorDetail } from "@/lib/admin/vendors";
 import { PLAN_NAMES } from "../plan-names";
@@ -68,28 +69,31 @@ function keyFacts(vendor: VendorDetail): AdminKeyFact[] {
   ];
 }
 
-function attentionItems(attention: Attention): AdminAttentionItem[] {
+function attentionItems(
+  vendor: string,
+  attention: Attention,
+): AdminAttentionItem[] {
   const jobs = (n: number) => `${n} print ${n === 1 ? "job" : "jobs"}`;
   const { failed, stuck, unrouted } = attention;
   return [
     {
-      id: "failed",
+      id: "failed" as const,
       count: failed,
       title: `${jobs(failed)} failed in the last 24 hours`,
     },
     {
-      id: "stuck",
+      id: "stuck" as const,
       count: stuck,
       title: `${jobs(stuck)} stuck waiting to print`,
     },
     {
-      id: "unrouted",
+      id: "unrouted" as const,
       count: unrouted,
       title: `${jobs(unrouted)} waiting with no matching booth`,
     },
   ]
     .filter((item) => item.count > 0)
-    .map(({ id, title }) => ({ id, title }));
+    .map(({ id, title }) => ({ id, title, href: supportHref(id, { vendor }) }));
 }
 
 export default async function AdminVendorDetailPage({
@@ -112,7 +116,7 @@ export default async function AdminVendorDetailPage({
           name: vendor.name,
           status: vendor.status,
           facts: keyFacts(vendor),
-          attention: attentionItems(vendor.attention),
+          attention: attentionItems(vendor.id, vendor.attention),
           activity: vendor.activity,
         }
       }

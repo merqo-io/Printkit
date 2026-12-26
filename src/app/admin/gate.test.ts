@@ -34,6 +34,11 @@ vi.mock("@/lib/print-locations", () => ({ listActiveLocations: reads }));
 vi.mock("@/app/actions/auth", () => ({ signOutAction: vi.fn() }));
 vi.mock("@/lib/admin/overview", () => ({ getOverview: reads }));
 vi.mock("@/lib/admin/activity", () => ({ listActivity: reads }));
+vi.mock("@/lib/admin/support", () => ({
+  listSupportLabels: reads,
+  listOfflinePrinters: reads,
+  vendorNames: reads,
+}));
 vi.mock("@/lib/admin/bench", () => ({
   BENCH_LABEL_MAX: 128,
   BOOTH_NOT_FOUND: "Booth not found.",
@@ -66,6 +71,7 @@ import OverviewPage, { generateMetadata as overviewTitle } from "./page";
 import ActivityPage, {
   generateMetadata as activityTitle,
 } from "./activity/page";
+import SupportPage, { generateMetadata as supportTitle } from "./support/page";
 import BenchPage, { generateMetadata as benchTitle } from "./bench/page";
 import {
   createBoothAction,
@@ -101,6 +107,7 @@ const ADMIN_ENTRIES: [string, () => Promise<unknown>][] = [
     "/admin/vendors/[id]",
     () => VendorPage({ params: Promise.resolve({ id: BOOTH }) }),
   ],
+  ["/admin/support", () => SupportPage({ searchParams: Promise.resolve({}) })],
   ["/admin/bench", () => BenchPage()],
   ["create bench booth", () => createBoothAction("Desk")],
   ["rename bench booth", () => renameBoothAction(BOOTH, "Desk")],
@@ -119,6 +126,7 @@ const TITLES: [string, () => Promise<{ title?: unknown }>][] = [
   ["Admin activity", activityTitle],
   ["Admin vendors", vendorsTitle],
   ["Admin vendor", vendorTitle],
+  ["Admin support", supportTitle],
   ["Admin bench booths", benchTitle],
   ["Admin virtual printer", virtualPrinterTitle],
   ["Two-step sign-in", mfaTitle],

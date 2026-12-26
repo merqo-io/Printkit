@@ -16,6 +16,12 @@ the service client, so callers must pass the gate first.
 - `overview.ts` — `getOverview()`: failed, stuck, unrouted, received and printed
   job counts (test prints and bench jobs left out) and offline printers (only those that report status: Feie, virtual and bench booths left out).
   `null` means the read failed.
+  `readTrackedPrinters()` is the offline rule, shared with Support.
+- `support.ts` — `listSupportLabels()` and `listOfflinePrinters()` for the
+  Support page, 25 a page. Any failed read throws except an email lookup, which
+  shows the id. Job payloads are never selected.
+- `support-views.ts` — the Support page's four views and their addresses.
+- `job-words.ts` — staff wording for job statuses and failure reasons.
 - `job-filters.ts` — what counts as a real, failed, stuck or unrouted job,
   shared by Overview and the vendor reads.
 - `vendor-rule.ts` — who is a vendor: a booth of their own, a job that needs
@@ -55,6 +61,8 @@ the service client, so callers must pass the gate first.
   checks that bench rows change no vendor, Overview or merqo read (job lists,
   first-print check and hub metrics included).
 - `showcase.test.ts` covers the showcase reads and their failures.
+- `support.test.ts` covers the Support reads, paging, failures and that list
+  totals match the Overview counts.
 - `vendors.test.ts`, `vendor-status.test.ts` and `activity-vendor.test.ts`
   cover the vendor reads, statuses and filter.
 - `access.ts` is tested through `src/app/admin/gate.test.ts`; `overview.test.ts`

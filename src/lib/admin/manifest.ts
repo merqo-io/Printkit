@@ -3,6 +3,7 @@ import { defineAdmin, type AdminLegacyAction } from "@merqo/ui";
 export const admin = defineAdmin({
   kit: "printkit",
   sections: [
+    { id: "support", label: "Support", href: "/admin/support" },
     { id: "bench", label: "Bench booths", href: "/admin/bench" },
     {
       id: "virtual-printer",

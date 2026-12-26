@@ -31,6 +31,27 @@ describe("admin overview", () => {
     ).toBeInTheDocument();
   });
 
+  it("links each problem figure to its Support view", async () => {
+    getOverview.mockResolvedValue({
+      ...QUIET,
+      failed: 3,
+      stuck: 1,
+      unrouted: 2,
+    });
+    render(await AdminOverviewPage());
+    for (const [name, view] of [
+      [/Failed jobs/, "failed"],
+      [/Stuck jobs/, "stuck"],
+      [/Jobs with no booth/, "unrouted"],
+      [/Printers offline/, "offline"],
+    ] as const) {
+      expect(screen.getByRole("link", { name })).toHaveAttribute(
+        "href",
+        `/admin/support?view=${view}`,
+      );
+    }
+  });
+
   it("lists only the checks with something in them", async () => {
     getOverview.mockResolvedValue({ ...QUIET, failed: 3 });
     render(await AdminOverviewPage());

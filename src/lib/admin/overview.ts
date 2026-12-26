@@ -53,25 +53,39 @@ async function countOf(
   return count;
 }
 
-async function readPrinters(service: Service, now: Date) {
-  let offline = 0;
-  let total = 0;
-  for (let from = 0; ; from += PAGE_SIZE) {
-    const { data, error } = await service
+/** The printers that report their status, and which of them are offline now. */
+export async function readTrackedPrinters(
+  service: Service,
+  now: Date,
+  vendor?: string,
+) {
+  const page = async (from: number) => {
+    let query = service
       .from("printers")
       // printers has two foreign keys to print_locations, so name one.
       .select(
-        "id, last_seen_at, catalog_id, print_locations!printers_location_id_fkey!inner(source_kit)",
+        "id, vendor_id, display_name, last_seen_at, catalog_id, print_locations!printers_location_id_fkey!inner(source_kit, label)",
       )
       .neq("print_locations.source_kit", BENCH_SOURCE_KIT)
-      .not("catalog_id", "in", `(${UNTRACKED_MODELS.join(",")})`)
+      .not("catalog_id", "in", `(${UNTRACKED_MODELS.join(",")})`);
+    if (vendor) query = query.eq("vendor_id", vendor);
+    const { data, error } = await query
       .order("id")
       .range(from, from + PAGE_SIZE - 1);
     if (error) throw error;
+    return data;
+  };
+
+  const offline: Awaited<ReturnType<typeof page>> = [];
+  let total = 0;
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const data = await page(from);
     total += data.length;
-    offline += data.filter(
-      (p) => printerState(p.last_seen_at, now, p.catalog_id) === "offline",
-    ).length;
+    offline.push(
+      ...data.filter(
+        (p) => printerState(p.last_seen_at, now, p.catalog_id) === "offline",
+      ),
+    );
     if (data.length < PAGE_SIZE) return { offline, total };
   }
 }
@@ -104,7 +118,10 @@ export async function getOverview(now: Date = new Date()): Promise<Overview> {
           jobs(service).eq("status", "printed").gte("printed_at", dayAgo),
         ),
       ),
-      safely("printers", () => readPrinters(service, now)),
+      safely("printers", async () => {
+        const { offline, total } = await readTrackedPrinters(service, now);
+        return { offline: offline.length, total };
+      }),
     ]);
 
   return { failed, stuck, unrouted, received, printed, printers };
