@@ -2,6 +2,7 @@ import type { LabelElement, LabelLayout } from "@/lib/label-layout";
 import {
   cellCount as receiptCells,
   columnsFor,
+  wrapReceiptToCells,
   type PaperWidthMm,
   type Receipt,
   type ReceiptBlock,
@@ -162,7 +163,8 @@ function receiptLine(block: ReceiptBlock, paper: PaperWidthMm): string {
  * Receipt ticket in Feie's text tags, one line per block. Blocks are dropped
  * whole at the content limit, but the trailing feed and cut always survive.
  */
-export function toFeieReceiptMarkup(receipt: Receipt): string {
+export function toFeieReceiptMarkup(unwrapped: Receipt): string {
+  const receipt = wrapReceiptToCells(unwrapped);
   const tail = receipt.blocks.slice(-2);
   const reserved = tail
     .map((b) => receiptLine(b, receipt.paperWidthMm))

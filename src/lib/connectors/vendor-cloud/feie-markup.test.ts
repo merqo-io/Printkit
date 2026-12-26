@@ -309,3 +309,39 @@ describe("toFeieReceiptMarkup", () => {
     expect(markup.endsWith("<CUT>")).toBe(true);
   });
 });
+
+describe("toFeieReceiptMarkup wrapping", () => {
+  const payload = {
+    _printkit_receipt: "v1" as const,
+    order_number: "42",
+    items: [
+      {
+        name: "Extra long roasted chicken rice set with egg",
+        qty: 1,
+        price: 9,
+        options: "No cucumber, more chilli, sauce on the side please",
+      },
+      {
+        name: "招牌烧鸡饭套餐加卤蛋和青菜豆腐汤大份不要辣椒",
+        qty: 2,
+        price: 12,
+      },
+    ],
+  };
+
+  it("wraps Latin and CJK to the character grid", () => {
+    const markup = toFeieReceiptMarkup(
+      buildReceipt(payload, { variant: "customer", paperWidthMm: 58 }),
+    );
+    expect(markup).toContain(
+      [
+        `1 x Extra long roasted${" ".repeat(6)}9.00`,
+        "  chicken rice set with egg",
+        "    No cucumber, more chilli,",
+        "    sauce on the side please",
+        "",
+      ].join("<BR>"),
+    );
+    expect(markup).toContain(`<BR>  招牌烧鸡饭套餐加卤蛋和青菜`);
+  });
+});
