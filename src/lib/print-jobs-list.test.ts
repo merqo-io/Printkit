@@ -1,6 +1,8 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { createClient } from "@supabase/supabase-js";
 import {
   listPrintJobs,
+  countFailedJobs,
   countUnroutedJobs,
   hasPrintedJob,
 } from "./print-jobs-list";
@@ -122,5 +124,61 @@ describe("hasPrintedJob", () => {
   it("is false on a query error rather than throwing", async () => {
     mockQuery({ data: null, error: { message: "boom" } });
     expect(await hasPrintedJob("vendor-1")).toBe(false);
+  });
+});
+
+describe("countFailedJobs", () => {
+  afterEach(() => vi.useRealTimers());
+
+  // The real query builder, so the assertions see what PostgREST would get.
+  function capture(response: () => Response) {
+    const requests: { method?: string; url: URL }[] = [];
+    createServerClientMock.mockResolvedValue(
+      createClient("http://supabase.test", "anon-key", {
+        db: { schema: "printkit" },
+        global: {
+          fetch: async (input, init) => {
+            requests.push({
+              method: init?.method,
+              url: new URL(String(input)),
+            });
+            return response();
+          },
+        },
+      }),
+    );
+    return requests;
+  }
+  const counted = (count: number) => () =>
+    new Response(null, { headers: { "content-range": `*/${count}` } });
+
+  it("counts the vendor's failed labels of the last 24 hours", async () => {
+    vi.useFakeTimers({ now: new Date("2026-10-10T12:00:00Z") });
+    const requests = capture(counted(4));
+
+    expect(await countFailedJobs("vendor-1")).toBe(4);
+
+    expect(requests).toHaveLength(1);
+    const [{ method, url }] = requests;
+    expect(method).toBe("HEAD");
+    expect(url.searchParams.get("vendor_id")).toBe("eq.vendor-1");
+    expect(url.searchParams.get("status")).toBe("eq.failed");
+    expect(url.searchParams.getAll("source_kit")).toEqual([
+      "neq.printkit-test",
+      "neq.printkit-bench",
+    ]);
+    // Separate `or` parameters are ANDed: keeps rows with no reason, and
+    // takes either time column inside the window.
+    expect(url.searchParams.getAll("or")).toEqual([
+      "(failure_reason.is.null,failure_reason.neq.cancelled)",
+      "(created_at.gte.2026-10-09T12:00:00.000Z,requeued_at.gte.2026-10-09T12:00:00.000Z)",
+    ]);
+  });
+
+  it("returns 0 on a query error rather than throwing", async () => {
+    capture(() => new Response(null, { status: 500 }));
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+
+    expect(await countFailedJobs("vendor-1")).toBe(0);
   });
 });

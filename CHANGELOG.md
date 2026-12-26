@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- History has a "Failed" filter for labels that did not print, and the Overview says how many did not print in the last 24 hours, with a button that opens the filtered list.
 - Staff can send a test label or test receipt to their own bench booths on the admin Virtual printer page, with no paid plan. Bench prints never appear in vendor history, hub figures, failure logs or kit callbacks.
 - When a vendor's print job fails, the founder gets a Telegram alert through merqo, at most one per vendor every 15 minutes. It carries only the vendor id, a failed-job count and the reason.
 - Calling kits can ask for the print status of up to 20 orders at once (`POST /api/v1/print-jobs/status`), so an order whose status callback was lost can still be updated.

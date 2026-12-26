@@ -128,6 +128,27 @@ it.each(["%%%", "x".repeat(513), Buffer.from("{}").toString("base64url"), ""])(
   },
 );
 
+it("asks for failed labels of any age behind the same cursor", async () => {
+  const { chain, supabase } = client([rows.slice(0, 51)]);
+  const cursor = Buffer.from(
+    JSON.stringify({ createdAt: rows[0].created_at, id: rows[0].id }),
+  ).toString("base64url");
+  const { jobs, nextCursor } = await listPrintHistoryPage(supabase, "vendor", {
+    failed: true,
+    cursor,
+  });
+  expect(jobs).toHaveLength(50);
+  expect(isHistoryCursor(nextCursor!)).toBe(true);
+  expect(chain.eq).toHaveBeenCalledWith("vendor_id", "vendor");
+  expect(chain.eq).toHaveBeenCalledWith("status", "failed");
+  expect(chain.neq).toHaveBeenCalledWith("source_kit", "printkit-test");
+  expect(chain.neq).toHaveBeenCalledWith("source_kit", "printkit-bench");
+  expect(chain.or.mock.calls.map(([filter]) => filter)).toEqual([
+    "failure_reason.is.null,failure_reason.neq.cancelled",
+    expect.stringContaining("created_at.lt." + rows[0].created_at),
+  ]);
+});
+
 it("accepts a cursor the previous page produced", async () => {
   const { supabase } = client([rows.slice(0, 51)]);
   const { nextCursor } = await listPrintHistoryPage(supabase, "vendor");
