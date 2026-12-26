@@ -38,7 +38,8 @@ stall, which is what suits an outdoor cart.
   letting the content exceed Feie's 5000 byte limit.
 - `toFeieReceiptMarkup(receipt)` (also in `feie-markup.ts`) — receipt and
   kitchen tickets as Feie text tags (`<C>`, `<CB>`, `<B>`, `<BOLD>`, `<BR>`,
-  `<QR>`, `<CUT>`), padded to the paper's column count. Whole lines are
+  `<QR>`, `<CUT>`), wrapped with `wrapReceiptToCells` and padded to the
+  paper's column count. Whole lines are
   dropped at the 5000 byte limit, but the final feed and cut are kept. A job
   carrying a `receipt` is sent through `Open_printMsg`; labels still use
   `Open_printLabelMsg`.
