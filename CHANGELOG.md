@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A label cancelled by staff no longer tells the vendor that they cancelled it.
 - "Cancel all queued" on the history page no longer cancels the staff bench prints of a vendor who is also staff.
 - Receipts with long names or with Tamil, Thai, Arabic or emoji text now wrap onto more lines at full size, without splitting characters or shrinking to unreadable print.
 - Resizing a label design to some sizes no longer leaves a box just past the margin, which could silently replace a booth's starting layout with the default.
