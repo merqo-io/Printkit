@@ -11,7 +11,8 @@ response first).
 - `page.tsx` — calls `requireAdmin()`, then renders the shared
   `AdminVendorPage`: six facts (the plan links to the hub), what needs
   attention, the panels below and recent activity. Each attention item links
-  to the matching Support view, narrowed to this vendor.
+  to the matching Support view, narrowed to this vendor, in the words Overview
+  uses (`@/lib/admin/job-words`).
 - `vendor-panels.tsx` — booths with their printers, and the latest jobs. Feie
   printers never report in, so they are not called offline. Job status and
   failure wording comes from `@/lib/admin/job-words`.

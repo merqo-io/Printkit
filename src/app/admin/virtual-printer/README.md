@@ -60,7 +60,7 @@ Before the migration has been run, there are simply no showcase accounts.
   job.
 - `virtual-printer-panel.tsx` — the printer itself: polls every 3 seconds,
   downloads the PNG when a job is ready, renders it on screen (large, pixelated,
-  newest first, with time and job reference) and confirms it with a success code.
+  newest first, two across from `lg`, with time and job reference) and confirms it with a success code.
   One poll at a time, so a slow render cannot overlap the next tick. Shows status,
   last poll time and label count, and has a Stop button. Groups the booth select
   by account when bench or showcase booths are listed and warns when a showcase
