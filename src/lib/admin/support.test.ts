@@ -27,6 +27,16 @@ const job = (id: string, fields: Row): Row => ({
   print_locations: { label: "Front" },
   ...fields,
 });
+// The order number is the only thing Support may read from a payload.
+const ORDER_PATH = "order_number:payload->order_number";
+const fromPayload = (selects: string[]) =>
+  selects.flatMap((select) =>
+    select
+      .split(/[,()]/)
+      .map((column) => column.trim())
+      .filter((column) => column.includes("payload") || column.includes("*")),
+  );
+
 const failed = (id: string, fields: Row = {}) =>
   job(id, { status: "failed", failure_reason: "expired", ...fields });
 const unrouted = (id: string, fields: Row = {}) =>
@@ -108,9 +118,38 @@ describe("listSupportLabels", () => {
       const result = await listSupportLabels(view, { page: 1 }, NOW);
       expect(ids(result)).toEqual(expected);
       expect(result.total).toBe(expected.length);
-      expect(db.selects.join()).not.toContain("payload");
+      expect(fromPayload(db.selects)).toEqual([ORDER_PATH]);
     },
   );
+
+  it.each([
+    ["a number", { order_number: "001" }, "#001"],
+    ["a number with its own #", { order_number: " #042 " }, "#042"],
+    ["a blank number", { order_number: "   " }, null],
+    ["a lone #", { order_number: "#" }, null],
+    ["no number", { customer_name: "Ada" }, null],
+    ["a purged payload", {}, null],
+    ["a number that is not text", { order_number: 7 }, null],
+    ["a boolean", { order_number: true }, null],
+    ["an array", { order_number: ["Ada"] }, null],
+    ["an object", { order_number: { customer_name: "Ada" } }, null],
+    ["only a zero-width space", { order_number: "\u200B" }, null],
+    ["a bidi override", { order_number: "\u202E001" }, "#001"],
+    ["control characters", { order_number: "\u00000\u000701" }, "#001"],
+    ["a zero-width space before #", { order_number: "\u200B#001" }, "#001"],
+    ["a long number", { order_number: "9".repeat(60) }, `#${"9".repeat(40)}`],
+  ])("reads the order from %s", async (_name, payload, order) => {
+    use({ print_jobs: [failed("f1", { payload })] });
+    const { rows } = await listSupportLabels("failed", { page: 1 }, NOW);
+    expect(rows[0].order).toBe(order);
+    expect(rows[0]).not.toHaveProperty("order_number");
+  });
+
+  it("selects nothing else from the payload past the end", async () => {
+    const db = use();
+    await listSupportLabels("failed", { page: 3 }, NOW);
+    expect(fromPayload(db.selects)).toEqual([ORDER_PATH, ORDER_PATH]);
+  });
 
   it("names the vendor and the booth of each row", async () => {
     use();

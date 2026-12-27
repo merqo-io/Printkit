@@ -105,6 +105,9 @@ export function LabelRows({ labels }: { labels: SupportLabel[] }) {
               {STATUS_NAMES[label.status] ?? label.status}
             </Badge>
           </div>
+          <p className="text-base font-semibold">
+            {label.order ? `Order ${label.order}` : "No order number"}
+          </p>
           <p>
             {label.booth ?? "No booth"}
             <span className="text-muted-foreground">, {label.source_kit}</span>
@@ -119,6 +122,7 @@ export function LabelRows({ labels }: { labels: SupportLabel[] }) {
           )}
           <JobActions
             jobId={label.id}
+            order={label.order}
             status={label.status}
             failureReason={label.failure_reason}
           />

@@ -4,7 +4,8 @@
 
 `/admin/support`: every vendor's print problems in one place. Staff can reprint
 a failed print job or cancel a waiting one, one at a time, with a reason. Bench
-and test jobs never appear.
+and test jobs never appear. Each print job row and its dialog name the order
+number the calling kit sent, or say there is none.
 
 ## Contents
 

@@ -12,9 +12,18 @@ vi.mock("next/navigation", () => ({ unstable_rethrow: () => {} }));
 import { JobActions } from "./job-actions";
 
 const DUPLICATE = /can make a duplicate/;
-const show = (status: string, failureReason: string | null = null) =>
+const show = (
+  status: string,
+  failureReason: string | null = null,
+  order: string | null = null,
+) =>
   render(
-    <JobActions jobId="j1" status={status} failureReason={failureReason} />,
+    <JobActions
+      jobId="j1"
+      order={order}
+      status={status}
+      failureReason={failureReason}
+    />,
   );
 const button = (name: string) => screen.getByRole("button", { name });
 
@@ -37,6 +46,17 @@ describe("support job actions", () => {
     });
     fireEvent.click(button(name));
     await waitFor(() => expect(action).toHaveBeenCalledWith("j1", "Paper jam"));
+  });
+
+  it.each([
+    ["failed", "Reprint print job", "#001", "Reprint order #001?"],
+    ["failed", "Reprint print job", null, "Reprint this print job?"],
+    ["queued", "Cancel print job", "#001", "Cancel printing for order #001?"],
+    ["queued", "Cancel print job", null, "Cancel this print job?"],
+  ])("titles a %s job's dialog by its order", (status, name, order, title) => {
+    show(status, null, order);
+    fireEvent.click(button(name!));
+    expect(screen.getByRole("heading", { name: title! })).toBeInTheDocument();
   });
 
   it.each(["device_reported_error", "driver_error"])(
