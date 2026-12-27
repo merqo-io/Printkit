@@ -9,6 +9,7 @@ import {
 } from "@merqo/ui";
 import { merqoBaseUrl } from "@merqo/ui/kit-api";
 import { adminMetadata, requireAdmin } from "@/lib/admin/access";
+import { ATTENTION_WORDS } from "@/lib/admin/job-words";
 import { loadFailed } from "@/lib/admin/load-failed";
 import { admin, LEGACY_ACTIONS } from "@/lib/admin/manifest";
 import { supportHref } from "@/lib/admin/support-views";
@@ -73,27 +74,13 @@ function attentionItems(
   vendor: string,
   attention: Attention,
 ): AdminAttentionItem[] {
-  const jobs = (n: number) => `${n} print ${n === 1 ? "job" : "jobs"}`;
-  const { failed, stuck, unrouted } = attention;
-  return [
-    {
-      id: "failed" as const,
-      count: failed,
-      title: `${jobs(failed)} failed in the last 24 hours`,
-    },
-    {
-      id: "stuck" as const,
-      count: stuck,
-      title: `${jobs(stuck)} stuck waiting to print`,
-    },
-    {
-      id: "unrouted" as const,
-      count: unrouted,
-      title: `${jobs(unrouted)} waiting with no matching booth`,
-    },
-  ]
-    .filter((item) => item.count > 0)
-    .map(({ id, title }) => ({ id, title, href: supportHref(id, { vendor }) }));
+  return (["failed", "stuck", "unrouted"] as const)
+    .filter((view) => attention[view] > 0)
+    .map((view) => ({
+      id: view,
+      title: ATTENTION_WORDS[view](attention[view]),
+      href: supportHref(view, { vendor }),
+    }));
 }
 
 export default async function AdminVendorDetailPage({

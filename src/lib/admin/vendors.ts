@@ -21,6 +21,7 @@ import {
   planOf,
   readVendorEmail,
   readVendorRecord,
+  type Attention,
   type Plan,
 } from "@/lib/admin/vendor-rule";
 import {
@@ -45,6 +46,8 @@ export type VendorListRow = AdminVendorRow & {
   booths: number;
   printers: number;
   recentJobs: number;
+  /** Why the vendor needs a look, or null when nothing does. */
+  reason: string | null;
 };
 
 const recentSince = (now: Date) =>
@@ -63,7 +66,8 @@ function jobOwners(service: Service) {
   return realJobs(service.from("print_jobs").select("id, vendor_id"));
 }
 
-function readJobOwners(
+/** The vendor of every real job `narrow` matches, one row per job. */
+export function readJobOwners(
   service: Service,
   narrow: (query: ReturnType<typeof jobOwners>) => ReturnType<typeof jobOwners>,
 ) {
@@ -72,61 +76,90 @@ function readJobOwners(
   );
 }
 
-/**
- * One page of vendors, most urgent first, then by name. Status is derived from
- * several tables, so matching, ordering and paging happen here.
- */
-export async function listVendors(
-  { q, status, page }: AdminVendorListState,
-  now: Date = new Date(),
-) {
-  const service = await createServiceClient();
-  const [booths, printers, failed, stuck, unrouted, recent, plans, users] =
-    await Promise.all([
-      readAll("id", (after) =>
-        service
-          .from("print_locations")
-          .select("id, vendor_id, created_at")
-          .neq("source_kit", BENCH_SOURCE_KIT)
-          .gt("id", after)
-          .order("id")
-          .limit(KEYSET_PAGE),
-      ),
-      readAll("id", (after) =>
-        service
-          .from("printers")
-          .select("id, location_id")
-          .gt("id", after)
-          .order("id")
-          .limit(KEYSET_PAGE),
-      ),
-      readJobOwners(service, (query) => failedJobs(query, now)),
-      readJobOwners(service, (query) => stuckJobs(query, now)),
-      readJobOwners(service, unroutedJobs),
-      readJobOwners(service, (query) =>
-        query.gte("created_at", recentSince(now)),
-      ),
-      readAll("vendor_id", (after) =>
-        service
-          .from("vendor_entitlements")
-          .select(ENTITLEMENT_COLUMNS)
-          .gt("vendor_id", after)
-          .order("vendor_id")
-          .limit(KEYSET_PAGE),
-      ),
-      listAllUsers(service),
-    ]);
-  if (!users.data) throw new Error(users.error?.message ?? "no users returned");
+export const readRecentJobOwners = (service: Service, now: Date) =>
+  readJobOwners(service, (query) => query.gte("created_at", recentSince(now)));
 
-  const emails = new Map(users.data.users.map((u) => [u.id, u.email]));
+export const readBooths = (service: Service) =>
+  readAll("id", (after) =>
+    service
+      .from("print_locations")
+      .select("id, vendor_id, created_at")
+      .neq("source_kit", BENCH_SOURCE_KIT)
+      .gt("id", after)
+      .order("id")
+      .limit(KEYSET_PAGE),
+  );
+
+// Bench printers belong to no vendor, so they are left out of every figure.
+export const readPrinters = (service: Service) =>
+  readAll("id", (after) =>
+    service
+      .from("printers")
+      // printers has two foreign keys to print_locations, so name one.
+      .select(
+        "id, location_id, catalog_id, last_seen_at, print_locations!printers_location_id_fkey!inner(source_kit)",
+      )
+      .neq("print_locations.source_kit", BENCH_SOURCE_KIT)
+      .gt("id", after)
+      .order("id")
+      .limit(KEYSET_PAGE),
+  );
+
+export const readPlans = (service: Service) =>
+  readAll("vendor_id", (after) =>
+    service
+      .from("vendor_entitlements")
+      .select(ENTITLEMENT_COLUMNS)
+      .gt("vendor_id", after)
+      .order("vendor_id")
+      .limit(KEYSET_PAGE),
+  );
+
+export type VendorSources = {
+  booths: Awaited<ReturnType<typeof readBooths>>;
+  printers: Awaited<ReturnType<typeof readPrinters>>;
+  failed: Awaited<ReturnType<typeof readJobOwners>>;
+  stuck: Awaited<ReturnType<typeof readJobOwners>>;
+  unrouted: Awaited<ReturnType<typeof readJobOwners>>;
+  recent: Awaited<ReturnType<typeof readJobOwners>>;
+  plans: Awaited<ReturnType<typeof readPlans>>;
+};
+
+function reasonFor(
+  status: VendorStatus,
+  troubles: Attention,
+  hasBooth: boolean,
+) {
+  if (status === "attention") {
+    const { failed, stuck, unrouted } = troubles;
+    return [
+      failed && `${failed} failed in the last 24 hours`,
+      stuck && `${stuck} stuck waiting to print`,
+      unrouted && `${unrouted} with no booth`,
+    ]
+      .filter(Boolean)
+      .join(", ");
+  }
+  if (status === "stuck") {
+    return hasBooth ? "No printer set up" : "No booth yet";
+  }
+  if (status === "quiet") {
+    return `No print jobs in the last ${RECENT_JOB_DAYS} days`;
+  }
+  return null;
+}
+
+/** Every vendor with their status, from rows already read. */
+export function tallyVendors(sources: VendorSources, now: Date) {
+  const { booths, printers, recent, plans } = sources;
   const boothOwner = new Map(booths.map((b) => [b.id, b.vendor_id]));
   const boothCounts = countBy(booths, (b) => b.vendor_id);
-  // A printer on a bench booth has no owner here, so it is not counted.
+  // A printer whose booth is not a vendor's has no owner here.
   const printerCounts = countBy(printers, (p) => boothOwner.get(p.location_id));
   const recentCounts = countBy(recent, (job) => job.vendor_id);
-  const troubled = new Set(
-    [...failed, ...stuck, ...unrouted].map((job) => job.vendor_id),
-  );
+  const failed = countBy(sources.failed, (job) => job.vendor_id);
+  const stuck = countBy(sources.stuck, (job) => job.vendor_id);
+  const unrouted = countBy(sources.unrouted, (job) => job.vendor_id);
   const planById = new Map(
     plans.map((row) => [row.vendor_id, planOf(row, now)]),
   );
@@ -140,30 +173,72 @@ export async function listVendors(
 
   const ids = new Set([
     ...boothCounts.keys(),
-    ...troubled,
+    ...failed.keys(),
+    ...stuck.keys(),
+    ...unrouted.keys(),
     ...[...planById].flatMap(([id, plan]) =>
       plan.kind === "free" ? [] : [id],
     ),
   ]);
-  const needle = q.toLowerCase();
-  const rows: VendorListRow[] = [...ids]
-    .map((id) => ({
+  return [...ids].map((id) => {
+    const troubles = {
+      failed: failed.get(id) ?? 0,
+      stuck: stuck.get(id) ?? 0,
+      unrouted: unrouted.get(id) ?? 0,
+    };
+    const status = vendorStatus(
+      {
+        needsAttention: needsAttention(troubles),
+        firstBoothAt: firstBooths.get(id) ?? null,
+        hasPrinter: printerCounts.has(id),
+        recentJobs: recentCounts.get(id) ?? 0,
+      },
+      now,
+    );
+    return {
       id,
-      name: emails.get(id) || id,
-      href: `/admin/vendors/${id}`,
       plan: planById.get(id) ?? { kind: "free" as const },
       booths: boothCounts.get(id) ?? 0,
       printers: printerCounts.get(id) ?? 0,
       recentJobs: recentCounts.get(id) ?? 0,
-      status: vendorStatus(
-        {
-          needsAttention: troubled.has(id),
-          firstBoothAt: firstBooths.get(id) ?? null,
-          hasPrinter: printerCounts.has(id),
-          recentJobs: recentCounts.get(id) ?? 0,
-        },
-        now,
-      ),
+      status,
+      reason: reasonFor(status, troubles, boothCounts.has(id)),
+    };
+  });
+}
+
+/**
+ * One page of vendors, most urgent first, then by name. Status is derived from
+ * several tables, so matching, ordering and paging happen here.
+ */
+export async function listVendors(
+  { q, status, page }: AdminVendorListState,
+  now: Date = new Date(),
+) {
+  const service = await createServiceClient();
+  const [booths, printers, failed, stuck, unrouted, recent, plans, users] =
+    await Promise.all([
+      readBooths(service),
+      readPrinters(service),
+      readJobOwners(service, (query) => failedJobs(query, now)),
+      readJobOwners(service, (query) => stuckJobs(query, now)),
+      readJobOwners(service, unroutedJobs),
+      readRecentJobOwners(service, now),
+      readPlans(service),
+      listAllUsers(service),
+    ]);
+  if (!users.data) throw new Error(users.error?.message ?? "no users returned");
+
+  const emails = new Map(users.data.users.map((u) => [u.id, u.email]));
+  const needle = q.toLowerCase();
+  const rows: VendorListRow[] = tallyVendors(
+    { booths, printers, failed, stuck, unrouted, recent, plans },
+    now,
+  )
+    .map((vendor) => ({
+      ...vendor,
+      name: emails.get(vendor.id) || vendor.id,
+      href: `/admin/vendors/${vendor.id}`,
     }))
     .filter(
       (row) =>

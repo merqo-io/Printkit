@@ -1,6 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-
-type Query = { table: string; calls: unknown[][] };
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { createServiceClient } = vi.hoisted(() => ({
   createServiceClient: vi.fn(),
@@ -9,131 +7,210 @@ vi.mock("@/lib/supabase/server", () => ({ createServiceClient }));
 
 import { PRINTER_CATALOG } from "@/lib/printer-catalog";
 import { getOverview } from "./overview";
+import {
+  ago,
+  booth,
+  entitlement,
+  job,
+  NOW,
+  printer,
+  uuid,
+  vendorDb,
+} from "./vendor-fixtures.test-support";
 
-const NOW = new Date("2026-12-23T12:00:00Z");
-let queries: Query[] = [];
+const A = uuid(1);
+const B = uuid(2);
+const C = uuid(3);
+const D = uuid(4);
+const EMAILS = {
+  [A]: "a@example.test",
+  [B]: "b@example.test",
+  [C]: "c@example.test",
+  [D]: "d@example.test",
+};
 
-function client(answer: (query: Query) => unknown) {
-  return {
-    from: (table: string) => {
-      const query: Query = { table, calls: [] };
-      queries.push(query);
-      const builder: object = new Proxy(
-        {},
-        {
-          get: (_target, method: string) =>
-            method === "then"
-              ? (ok: (v: unknown) => void, fail: (e: unknown) => void) =>
-                  Promise.resolve()
-                    .then(() => answer(query))
-                    .then(ok, fail)
-              : (...args: unknown[]) => {
-                  query.calls.push([method, ...args]);
-                  return builder;
-                },
-        },
-      );
-      return builder;
-    },
-  };
+function use(...args: Parameters<typeof vendorDb>) {
+  const db = vendorDb(...args);
+  createServiceClient.mockResolvedValue(db.client);
+  return db;
 }
 
-const printer = (last_seen_at: string | null) => ({
-  id: "p",
-  last_seen_at,
-  catalog_id: "x",
-});
+const failedJob = (vendor: string) =>
+  job(vendor, { status: "failed", created_at: ago(0.5) });
+
+const UNREAD = {
+  failed: null,
+  stuck: null,
+  unrouted: null,
+  received: null,
+  printed: null,
+  printers: null,
+  vendors: null,
+  shops: { failed: null, stuck: null, unrouted: null },
+};
 
 beforeEach(() => {
-  queries = [];
+  vi.clearAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
 describe("getOverview", () => {
-  it("counts jobs without test prints and offline printers", async () => {
-    createServiceClient.mockResolvedValue(
-      client(({ table }) =>
-        table === "printers"
-          ? {
-              data: [printer(NOW.toISOString()), printer(null)],
-              error: null,
-            }
-          : { count: 4, error: null },
-      ),
+  it("counts jobs without test prints or bench jobs, by time window", async () => {
+    use(
+      {
+        print_jobs: [
+          failedJob(A),
+          job(A, {
+            status: "failed",
+            created_at: ago(0.5),
+            source_kit: "printkit-test",
+          }),
+          job(A, {
+            status: "failed",
+            created_at: ago(0.5),
+            source_kit: "printkit-bench",
+          }),
+          job(B, { status: "queued", created_at: ago(0.1) }),
+          job(B, { printed_at: ago(0.5), created_at: ago(0.5) }),
+          job(B, { printed_at: ago(3), created_at: ago(3) }),
+        ],
+      },
+      EMAILS,
     );
-    expect(await getOverview(NOW)).toEqual({
-      failed: 4,
-      stuck: 4,
-      unrouted: 4,
-      received: 4,
-      printed: 4,
-      printers: { offline: 1, total: 2 },
+    expect(await getOverview(NOW)).toMatchObject({
+      failed: 1,
+      stuck: 0,
+      unrouted: 1,
+      received: 3,
+      printed: 1,
     });
-    const jobs = queries.filter((q) => q.table === "print_jobs");
-    expect(jobs).toHaveLength(5);
-    for (const q of jobs) {
-      expect(q.calls).toContainEqual(["neq", "source_kit", "printkit-test"]);
-    }
   });
 
-  it("counts only printers that report their status", async () => {
-    createServiceClient.mockResolvedValue(
-      client(() => ({ count: 0, data: [], error: null })),
+  it("names the vendors behind each problem, most jobs first, three at most", async () => {
+    use(
+      {
+        print_jobs: [
+          failedJob(D),
+          failedJob(B),
+          failedJob(B),
+          failedJob(C),
+          failedJob(A),
+        ],
+      },
+      EMAILS,
     );
-    await getOverview(NOW);
-    const read = queries.find((q) => q.table === "printers")!;
-    const [, column, operator, list] = read.calls.find(([m]) => m === "not")!;
-    expect([column, operator]).toEqual(["catalog_id", "in"]);
-    const excluded = String(list).slice(1, -1).split(",");
+    const { shops } = await getOverview(NOW);
+    expect(shops.failed).toEqual({
+      count: 4,
+      names: ["b@example.test", "a@example.test", "c@example.test"],
+    });
+    expect(shops.stuck).toEqual({ count: 0, names: [] });
+  });
+
+  it("falls back to the id of a vendor with no email", async () => {
+    use({ print_jobs: [failedJob(A)] }, {});
+    expect((await getOverview(NOW)).shops.failed).toEqual({
+      count: 1,
+      names: [A],
+    });
+  });
+
+  it("keeps the counts and says the names are unread when users cannot be listed", async () => {
+    const db = use({ print_jobs: [failedJob(A)] }, EMAILS);
+    db.client.auth.admin.listUsers = async () => ({
+      data: { users: [] },
+      error: { message: "boom" },
+    });
+    const overview = await getOverview(NOW);
+    expect(overview.failed).toBe(1);
+    expect(overview.shops.failed).toEqual({ count: 1, names: null });
+    expect(overview.vendors?.total).toBe(1);
+  });
+
+  it("totals the vendors by plan and by status", async () => {
+    const own = booth(B);
+    use(
+      {
+        print_locations: [booth(A), own],
+        printers: [printer(own)],
+        print_jobs: [failedJob(A), job(B)],
+        vendor_entitlements: [entitlement(C)],
+      },
+      EMAILS,
+    );
+    expect((await getOverview(NOW)).vendors).toEqual({
+      total: 3,
+      plans: { paid: 1, pass: 0, free: 2 },
+      statuses: { attention: 1, stuck: 1, quiet: 0, new: 0, healthy: 1 },
+    });
+  });
+
+  it("counts only printers that report their status, outside bench booths", async () => {
+    const own = booth(A);
+    const bench = booth(A, { source_kit: "printkit-bench" });
     const feie = PRINTER_CATALOG.filter((m) => m.connector === "vendor_cloud");
     expect(feie.length).toBeGreaterThan(0);
-    expect(excluded.sort()).toEqual(
-      [...feie.map((m) => m.id), "virtual"].sort(),
-    );
+    use({
+      print_locations: [own, bench],
+      printers: [
+        printer(own, { last_seen_at: NOW.toISOString() }),
+        printer(own),
+        printer(own, { catalog_id: "virtual" }),
+        ...feie.map((m) => printer(own, { catalog_id: m.id })),
+        printer(bench, { print_locations: { source_kit: "printkit-bench" } }),
+      ],
+    });
+    expect((await getOverview(NOW)).printers).toEqual({ offline: 1, total: 2 });
   });
 
   it("reads printers page by page", async () => {
-    createServiceClient.mockResolvedValue(
-      client(({ table, calls }) => {
-        if (table !== "printers") return { count: 0, error: null };
-        const [, from] = calls.find(([m]) => m === "range")!;
-        return {
-          data: Array(from === 0 ? 1000 : 1).fill(printer(null)),
-          error: null,
-        };
-      }),
-    );
+    const own = booth(A);
+    use({
+      print_locations: [own],
+      printers: Array.from({ length: 1001 }, () => printer(own)),
+    });
     expect((await getOverview(NOW)).printers).toEqual({
       offline: 1001,
       total: 1001,
     });
   });
 
-  it("returns null, not zero, for each read that fails", async () => {
-    createServiceClient.mockResolvedValue(
-      client(({ table }) => {
-        if (table === "printers") {
-          return { data: null, error: { message: "boom" } };
-        }
-        throw new Error("network");
-      }),
-    );
-    const failed = {
-      failed: null,
-      stuck: null,
-      unrouted: null,
-      received: null,
-      printed: null,
-      printers: null,
-    };
-    expect(await getOverview(NOW)).toEqual(failed);
+  it("reads each vendor table once", async () => {
+    const db = use({ print_locations: [booth(A)] }, EMAILS);
+    await getOverview(NOW);
+    for (const table of ["print_locations", "printers"]) {
+      expect(
+        db.log.filter((entry) => entry === `${table}.select`),
+      ).toHaveLength(1);
+    }
+  });
 
-    createServiceClient.mockResolvedValue(
-      client(() => ({ count: null, data: null, error: { message: "boom" } })),
+  it("returns null, not zero, for each figure whose read fails", async () => {
+    const failure = { message: "boom" };
+    use(
+      {},
+      {},
+      {
+        "print_jobs.select": failure,
+        "printers.select": failure,
+        "print_locations.select": failure,
+        "vendor_entitlements.select": failure,
+      },
     );
-    expect(await getOverview(NOW)).toEqual(failed);
+    expect(await getOverview(NOW)).toEqual(UNREAD);
 
     createServiceClient.mockRejectedValue(new Error("no key"));
-    expect(await getOverview(NOW)).toEqual(failed);
+    expect(await getOverview(NOW)).toEqual(UNREAD);
+  });
+
+  it("keeps the job figures when only the vendor tables fail", async () => {
+    use({ print_jobs: [failedJob(A)] }, EMAILS, {
+      "print_locations.select": { message: "boom" },
+    });
+    expect(await getOverview(NOW)).toMatchObject({
+      failed: 1,
+      vendors: null,
+      printers: { offline: 0, total: 0 },
+    });
   });
 });

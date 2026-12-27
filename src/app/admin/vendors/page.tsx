@@ -21,6 +21,12 @@ const count = (value: number) => <span className="tabular-nums">{value}</span>;
 
 const COLUMNS: DataTableColumn<VendorListRow>[] = [
   {
+    header: "Why",
+    cell: (v) => (
+      <span className="text-muted-foreground">{v.reason ?? "None"}</span>
+    ),
+  },
+  {
     header: "Plan",
     cell: (v) => (
       <Badge variant={v.plan.kind === "free" ? "outline" : "default"}>

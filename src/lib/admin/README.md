@@ -14,8 +14,9 @@ the service client, so callers must pass the gate first.
   Enrol the authenticator right after adding an admin to `printkit.admins`:
   whoever signs in first at `aal1` enrols the factor.
 - `overview.ts` — `getOverview()`: failed, stuck, unrouted, received and printed
-  job counts (test prints and bench jobs left out) and offline printers (only those that report status: Feie, virtual and bench booths left out).
-  `null` means the read failed.
+  job figures, the worst-hit vendors behind each problem, vendor totals by plan
+  and status (the same rows and rules as the vendor list, read once), and
+  offline printers. Each figure is null when its own read fails.
   `readTrackedPrinters()` is the offline rule, shared with Support.
 - `support.ts` — `listSupportLabels()` and `listOfflinePrinters()` for the
   Support page, 25 a page. Any failed read throws except an email lookup, which
@@ -44,7 +45,8 @@ the service client, so callers must pass the gate first.
 - `runner.ts` — `runAdminAction()`: the shared `createAdminAction` wired to
   `requireAdmin()`. A `started` row is written first and the action stops if
   that fails, then a `completed` or `failed` row follows.
-- `activity.ts` — `listActivity()`: one page of `admin_audit` for the shared
+- `activity.ts` — `latestActivity()`: the newest rows for Overview, linking the
+  vendor each is about. `listActivity()`: one page of `admin_audit` for the shared
   Activity page. Shows staff emails ("System" for device events), booth names,
   and only allowlisted detail keys. A vendor or device row's detail is read only
   for the keys the server sets on that action, so it cannot fake a target, an

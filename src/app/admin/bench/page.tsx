@@ -47,8 +47,10 @@ export default async function AdminBenchPage() {
   return (
     <AdminMain className="space-y-6">
       <PageHeader title="Bench booths" />
-      <CreateBoothForm maxLength={BENCH_LABEL_MAX} />
-      <Booths result={result} />
+      <div className="space-y-6 lg:grid lg:grid-cols-[minmax(0,23rem)_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
+        <CreateBoothForm maxLength={BENCH_LABEL_MAX} />
+        <Booths result={result} />
+      </div>
     </AdminMain>
   );
 }

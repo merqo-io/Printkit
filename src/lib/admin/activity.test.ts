@@ -9,7 +9,7 @@ const { calls, results, createServiceClient, getUserById } = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/supabase/server", () => ({ createServiceClient }));
 
-import { listActivity } from "./activity";
+import { latestActivity, listActivity } from "./activity";
 
 const builder: object = new Proxy(
   {},
@@ -237,5 +237,48 @@ describe("a row a vendor or device wrote", () => {
       reason: "Testing",
       outcome: "started",
     });
+  });
+});
+
+describe("latestActivity", () => {
+  it("reads the newest rows only, up to the limit", async () => {
+    read(row("bench_booth_created", {}));
+    await latestActivity(5);
+    expect(calls).toContainEqual(["limit", 5]);
+    expect(calls).toContainEqual(["order", "created_at", { ascending: false }]);
+  });
+
+  it("links the vendor a staff action was about to their page", async () => {
+    read(
+      row("virtual_printer_started", { vendorId: "v1", showcase: true }),
+      row("bench_booth_deleted", { label: "Desk" }),
+    );
+    const [about, other] = (await latestActivity(5))!;
+    expect(about).toMatchObject({
+      target: "v1@example.test",
+      targetHref: "/admin/vendors/v1",
+    });
+    expect(other.targetHref).toBeUndefined();
+  });
+
+  it("links the vendor who did something themselves, never a device", async () => {
+    read(
+      row("printer_paired", {}, { admin_id: "v2" }),
+      row("cloudprnt_mac_mismatch", {}, { admin_id: "v3" }),
+    );
+    const [own, device] = (await latestActivity(5))!;
+    expect(own).toMatchObject({
+      target: "v2@example.test",
+      targetHref: "/admin/vendors/v2",
+    });
+    expect(device.target).toBeNull();
+    expect(device.targetHref).toBeUndefined();
+  });
+
+  it("is null, never an empty list, when the read fails", async () => {
+    results.push({ data: null, count: null, error: { message: "boom" } });
+    expect(await latestActivity(5)).toBeNull();
+    createServiceClient.mockRejectedValue(new Error("no key"));
+    expect(await latestActivity(5)).toBeNull();
   });
 });

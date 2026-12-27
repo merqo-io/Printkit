@@ -199,6 +199,44 @@ export async function latestVendorActivity(
   return toEntries(service, data);
 }
 
+// Links the vendor a row is about: the one who acted, or the one staff acted
+// on. A booth's own name keeps its place, and an id with no email is left as is.
+function withVendorLink(row: Row, entry: AuditLogEntry): AuditLogEntry {
+  const own =
+    VENDOR_ACTIONS.includes(row.action) && !DEVICE_ACTIONS.has(row.action);
+  const vendor = own ? row.admin_id : textsOf(trustedDetail(row)).vendorId;
+  const email = own ? entry.actor : entry.target;
+  const readable = email?.includes("@");
+  if (!vendor || !readable || (entry.target && entry.target !== email)) {
+    return entry;
+  }
+  return { ...entry, target: email, targetHref: `/admin/vendors/${vendor}` };
+}
+
+/**
+ * The newest rows of the whole log, linking vendors to their page, or null when
+ * it cannot be read.
+ */
+export async function latestActivity(
+  limit: number,
+): Promise<AuditLogEntry[] | null> {
+  try {
+    const service = await createServiceClient();
+    const { data, error } = await service
+      .from("admin_audit")
+      .select(COLUMNS)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(limit);
+    if (error) throw new Error(error.message);
+    const entries = await toEntries(service, data);
+    return entries.map((entry, i) => withVendorLink(data[i], entry));
+  } catch (err) {
+    console.error("admin activity read failed", err);
+    return null;
+  }
+}
+
 /**
  * One page of the audit log, everyone's or one vendor's, or null when it cannot
  * be read. A vendor filter that matches no vendor gives no rows.

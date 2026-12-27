@@ -19,3 +19,12 @@ const FAILURE_WORDS: Record<string, string> = {
 
 export const failureWords = (reason: string | null) =>
   FAILURE_WORDS[reason ?? ""] ?? "This print job did not print.";
+
+const printJobs = (n: number) => `${n} print ${n === 1 ? "job" : "jobs"}`;
+
+/** Why jobs need a look, by the Support view that lists them. */
+export const ATTENTION_WORDS = {
+  failed: (n: number) => `${printJobs(n)} failed in the last 24 hours`,
+  stuck: (n: number) => `${printJobs(n)} stuck waiting to print`,
+  unrouted: (n: number) => `${printJobs(n)} waiting with no matching booth`,
+};

@@ -91,41 +91,54 @@ function VendorLink({ vendor }: { vendor: { id: string; name: string } }) {
 
 const ROWS = "divide-y rounded-lg border";
 const ROW = "space-y-1 px-5 py-3 text-sm wrap-anywhere";
+// From `xl` a row's facts sit side by side, so a wide page is not mostly blank.
+const WIDE_ROW =
+  "xl:grid xl:grid-cols-3 xl:items-start xl:gap-x-6 xl:space-y-0";
 
 export function LabelRows({ labels }: { labels: SupportLabel[] }) {
   return (
     <ul className={ROWS}>
       {labels.map((label) => (
-        <li key={label.id} className={ROW}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <VendorLink vendor={label.vendor} />
-            <Badge
-              variant={label.status === "failed" ? "destructive" : "secondary"}
-            >
-              {STATUS_NAMES[label.status] ?? label.status}
-            </Badge>
-          </div>
-          <p className="text-base font-semibold">
-            {label.order ? `Order ${label.order}` : "No order number"}
-          </p>
-          <p>
-            {label.booth ?? "No booth"}
-            <span className="text-muted-foreground">, {label.source_kit}</span>
-          </p>
-          <p className="text-muted-foreground tabular-nums">
-            Created <Timestamp value={label.created_at} variant="datetime" />
-          </p>
-          {label.status === "failed" && (
-            <p className="text-muted-foreground">
-              {failureWords(label.failure_reason)}
+        <li key={label.id} className={`${ROW} ${WIDE_ROW}`}>
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 xl:justify-start">
+              <VendorLink vendor={label.vendor} />
+              <Badge
+                variant={
+                  label.status === "failed" ? "destructive" : "secondary"
+                }
+              >
+                {STATUS_NAMES[label.status] ?? label.status}
+              </Badge>
+            </div>
+            <p className="text-base font-semibold">
+              {label.order ? `Order ${label.order}` : "No order number"}
             </p>
-          )}
-          <JobActions
-            jobId={label.id}
-            order={label.order}
-            status={label.status}
-            failureReason={label.failure_reason}
-          />
+          </div>
+          <div className="space-y-1">
+            <p>
+              {label.booth ?? "No booth"}
+              <span className="text-muted-foreground">
+                , {label.source_kit}
+              </span>
+            </p>
+            <p className="text-muted-foreground tabular-nums">
+              Created <Timestamp value={label.created_at} variant="datetime" />
+            </p>
+            {label.status === "failed" && (
+              <p className="text-muted-foreground">
+                {failureWords(label.failure_reason)}
+              </p>
+            )}
+          </div>
+          <div className="xl:justify-self-end">
+            <JobActions
+              jobId={label.id}
+              order={label.order}
+              status={label.status}
+              failureReason={label.failure_reason}
+            />
+          </div>
         </li>
       ))}
     </ul>
@@ -138,12 +151,16 @@ export function PrinterRows({ printers }: { printers: OfflinePrinter[] }) {
       {printers.map((printer) => {
         const model = getCatalogEntry(printer.catalog_id);
         return (
-          <li key={printer.id} className={ROW}>
-            <VendorLink vendor={printer.vendor} />
-            <p>{printer.booth}</p>
-            <p>
-              {`${printer.display_name} (${model ? catalogName(model) : printer.catalog_id})`}
-            </p>
+          <li key={printer.id} className={`${ROW} ${WIDE_ROW}`}>
+            <div>
+              <VendorLink vendor={printer.vendor} />
+            </div>
+            <div className="space-y-1">
+              <p>{printer.booth}</p>
+              <p>
+                {`${printer.display_name} (${model ? catalogName(model) : printer.catalog_id})`}
+              </p>
+            </div>
             <p className="text-muted-foreground tabular-nums">
               {printer.last_seen_at ? (
                 <>
