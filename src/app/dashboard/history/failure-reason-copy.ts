@@ -33,8 +33,8 @@ const FAILURE_COPY: Record<string, FailureCopy> = {
       "The printer did not confirm this label. It may have printed. Check the printer. Send another test from Printers.",
   },
   cancelled: {
-    label: "You cancelled this label. Press Reprint if you still need it.",
-    testPrint: "You cancelled this label. Send another test from Printers.",
+    label: "This label was cancelled. Press Reprint if you still need it.",
+    testPrint: "This label was cancelled. Send another test from Printers.",
   },
   unrouted: {
     label:
