@@ -19,7 +19,7 @@ the service client, so callers must pass the gate first.
   `readTrackedPrinters()` is the offline rule, shared with Support.
 - `support.ts` — `listSupportLabels()` and `listOfflinePrinters()` for the
   Support page, 25 a page. Any failed read throws except an email lookup, which
-  shows the id. Job payloads are never selected.
+  shows the id. Of a job's payload only the order number is selected.
 - `support-actions.ts` — the checks and writes behind the Support page's reprint
   and cancel. The vendor id comes from the job row. Reprint needs a `failed` job
   with its payload, label access (receipts too) and an active booth of that

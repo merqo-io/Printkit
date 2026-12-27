@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- The staff Support page shows each print job's order number on its row and in the Reprint and Cancel dialogs.
+
 ### Fixed
 
 - A label cancelled by staff no longer tells the vendor that they cancelled it.

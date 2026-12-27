@@ -9,6 +9,19 @@ const read = (row: Row, column: string) =>
     .reduce<unknown>((value, key) => (value as Row | null)?.[key], row) as
     string | null;
 
+// `alias:column->>key` in a select adds the value under the alias, as text.
+function project(rows: Row[], columns: string) {
+  for (const item of columns.split(",")) {
+    const [alias, path = ""] = item.trim().split(":");
+    const [column, key] = path.split("->>");
+    if (!key) continue;
+    for (const row of rows) {
+      const value = (row[column] as Row | null | undefined)?.[key] ?? null;
+      row[alias] = value === null ? null : String(value);
+    }
+  }
+}
+
 // The `or()` grammar of PostgREST, as far as the app uses it. Anything else
 // throws, so a mistyped filter cannot pass for a match.
 function split(list: string) {
@@ -112,6 +125,7 @@ export function fakeDb(
       }
       // PostgREST hands back at most 1000 rows, whatever is asked for.
       const page = sorted.slice(start, start + Math.min(max, 1000));
+      project(page, columns);
       const found = one ? (page[0] ?? null) : page;
       return {
         data: head ? null : found,

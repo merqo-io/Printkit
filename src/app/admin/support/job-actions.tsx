@@ -14,10 +14,12 @@ const MAY_HAVE_PRINTED = ["device_reported_error", "driver_error"];
 
 export function JobActions({
   jobId,
+  order,
   status,
   failureReason,
 }: {
   jobId: string;
+  order: string | null;
   status: string;
   failureReason: string | null;
 }) {
@@ -40,7 +42,11 @@ export function JobActions({
       <AdminActionDialog
         capability={admin.capabilities["printkit.job.reprint"]}
         className={TRIGGER}
-        title="Reprint this print job?"
+        title={
+          <span className="wrap-anywhere">
+            {order ? `Reprint order ${order}?` : "Reprint this print job?"}
+          </span>
+        }
         description={`It goes back in the queue for the same booth. ${RECORDED}`}
         consequence={
           MAY_HAVE_PRINTED.includes(failureReason ?? "")
@@ -63,7 +69,13 @@ export function JobActions({
       <AdminActionDialog
         capability={admin.capabilities["printkit.job.cancel"]}
         className={TRIGGER}
-        title="Cancel this print job?"
+        title={
+          <span className="wrap-anywhere">
+            {order
+              ? `Cancel printing for order ${order}?`
+              : "Cancel this print job?"}
+          </span>
+        }
         description={`It will not print. ${RECORDED}`}
         cancelLabel="Keep print job"
         pendingLabel="Cancelling…"

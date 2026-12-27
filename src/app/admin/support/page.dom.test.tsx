@@ -69,6 +69,32 @@ describe("admin support", () => {
     expect(link("Failed")).toHaveAttribute("aria-current", "true");
   });
 
+  it.each([
+    ["failed", "failed"],
+    ["stuck", "sent"],
+    ["unrouted", "queued"],
+  ])("tells %s rows apart by order number", async (view, status) => {
+    const row = (id: string, order: string | null) => ({
+      id,
+      order,
+      vendor,
+      booth: "Front",
+      source_kit: "qkit",
+      status,
+      failure_reason: null,
+      created_at: "2026-12-26T01:00:00Z",
+    });
+    listSupportLabels.mockResolvedValue({
+      total: 3,
+      rows: [row("j1", "#001"), row("j2", "#002"), row("j3", null)],
+    });
+    const { container } = await open({ view });
+    const [first, second, third] = container.querySelectorAll("li");
+    expect(first).toHaveTextContent("Order #001");
+    expect(second).toHaveTextContent("Order #002");
+    expect(third).toHaveTextContent("No order number");
+  });
+
   it("lists an offline printer", async () => {
     listOfflinePrinters.mockResolvedValue({
       total: 1,
