@@ -111,6 +111,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Moved @merqo/ui from 0.81.0 to v0.85.1 (3a99300): the shared legal documents are now version 2026-12-27, the Privacy Policy discloses the daily encrypted database backup stored on GitHub, and vendors re-accept on their next sign-in. From 0.84.0, a cached acceptance under 24 hours old also stands when merqo gives no definitive answer.
 - Label designer: the page loads the saved design and the booth's printer at the same time, so it opens sooner.
 - Bumped @merqo/ui from 0.76.0 to 0.81.0 (d28772f): PricingLadder billing toggle and paywall sections, DataTable header nodes and word-boundary wrapping, FoundersSpots "Limited spots", SkeletonReveal, Input/Textarea `showCount`, skeleton `delayMs`, StatTile `animateValue`, TabsList sliding indicator, popovers scale from their trigger.
 - Moved @merqo/ui to v0.76.0 (1f2df33). 0.75.0 adds an optional `onDestroyed` to the tour components and 0.76.0 adds `PageContainer` and `findPageWidthViolations`; neither changes anything this kit already used.
