@@ -1,6 +1,5 @@
 import Link from "next/link";
 import {
-  ADMIN_VENDOR_FILTER_STATUSES,
   ADMIN_VENDOR_STATUSES,
   AdminOverview,
   adminVendorListHref,
@@ -21,7 +20,6 @@ import {
   type Overview,
 } from "@/lib/admin/overview";
 import { supportHref } from "@/lib/admin/support-views";
-import type { VendorStatus } from "@/lib/admin/vendor-status";
 
 // eslint-disable-next-line merqo-admin/access-check -- a title needs membership only; the page body calls requireAdmin, which gate.test.ts proves
 export function generateMetadata() {
@@ -119,23 +117,39 @@ function keyNumbers(overview: Overview): AdminOverviewMetric[] | null {
   ];
 }
 
+const listHref = (status: "attention" | "stuck" | null) =>
+  adminVendorListHref("/admin/vendors", {
+    q: "",
+    status,
+    page: 1,
+    filters: {},
+  });
+
 function statusShortcuts({ vendors }: Overview): AdminOverviewShortcutGroup {
   return {
     title: "Vendors by status right now",
-    items: ADMIN_VENDOR_FILTER_STATUSES.map((status) => ({
-      label: ADMIN_VENDOR_STATUSES[status].label,
-      value: figure(vendors?.statuses[status as VendorStatus] ?? null),
-      href: adminVendorListHref("/admin/vendors", {
-        q: "",
-        status,
-        page: 1,
-        filters: {},
-      }),
-    })),
+    items: [
+      ...(["attention", "stuck"] as const).map((status) => ({
+        label: ADMIN_VENDOR_STATUSES[status].label,
+        value: figure(vendors?.statuses[status] ?? null),
+        href: listHref(status),
+      })),
+      {
+        label: "All vendors",
+        value: figure(vendors?.total ?? null),
+        href: listHref(null),
+      },
+    ],
   };
 }
 
-function RecentActivity({ entries }: { entries: AuditLogEntry[] | null }) {
+function RecentActivity({
+  entries,
+  namesRead,
+}: {
+  entries: AuditLogEntry[] | null;
+  namesRead: boolean;
+}) {
   if (!entries) {
     return (
       <EmptyState
@@ -146,28 +160,39 @@ function RecentActivity({ entries }: { entries: AuditLogEntry[] | null }) {
     );
   }
   return (
-    <AuditLogTable
-      entries={entries}
-      formatAction={(name) => ACTION_LABELS.get(name) ?? name}
-      emptyState={<EmptyState size="compact" title="No activity yet." />}
-      LinkComponent={Link}
-    />
+    <div className="space-y-3">
+      {!namesRead && (
+        <p role="alert" className="text-muted-foreground text-sm">
+          Names could not be loaded, so ids are shown.
+        </p>
+      )}
+      <AuditLogTable
+        entries={entries}
+        formatAction={(name) => ACTION_LABELS.get(name) ?? name}
+        emptyState={<EmptyState size="compact" title="No activity yet." />}
+        LinkComponent={Link}
+      />
+    </div>
   );
 }
 
 export default async function AdminOverviewPage() {
   await requireAdmin();
-  const [overview, activity] = await Promise.all([
-    getOverview(),
-    latestActivity(ACTIVITY_LIMIT),
-  ]);
+  const overview = await getOverview();
+  // After the overview, which has read the users the activity rows name.
+  const activity = await latestActivity(ACTIVITY_LIMIT, overview.people);
 
   return (
     <AdminOverview
       attention={attentionItems(overview)}
       metrics={keyNumbers(overview)}
       activity={{
-        content: <RecentActivity entries={activity} />,
+        content: (
+          <RecentActivity
+            entries={activity}
+            namesRead={overview.people.emails !== null}
+          />
+        ),
         action: (
           <Link
             href="/admin/activity"

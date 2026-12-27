@@ -24,9 +24,10 @@ const QUIET = {
   vendors: {
     total: 9,
     plans: { paid: 3, pass: 1, free: 5 },
-    statuses: { attention: 0, stuck: 4, quiet: 3, new: 0, healthy: 2 },
+    statuses: { attention: 0, stuck: 4 },
   },
   shops: { failed: NONE, stuck: NONE, unrouted: NONE },
+  people: { emails: new Map(), vendorIds: new Set<string>() },
 };
 const UNREAD = {
   failed: null,
@@ -37,6 +38,7 @@ const UNREAD = {
   printers: null,
   vendors: null,
   shops: { failed: null, stuck: null, unrouted: null },
+  people: { emails: null, vendorIds: new Set<string>() },
 };
 
 const show = async (over: object = {}) => {
@@ -77,8 +79,8 @@ describe("admin overview: needs attention", () => {
     const list = block("Needs attention");
     for (const [name, view] of [
       ["3 print jobs failed in the last 24 hours", "failed"],
-      ["1 print job stuck waiting to print", "stuck"],
-      ["2 print jobs waiting with no matching booth", "unrouted"],
+      ["1 print job stuck waiting to print right now", "stuck"],
+      ["2 print jobs waiting with no matching booth right now", "unrouted"],
     ] as const) {
       expect(within(list).getByRole("link", { name })).toHaveAttribute(
         "href",
@@ -160,27 +162,26 @@ describe("admin overview: key numbers", () => {
 });
 
 describe("admin overview: vendors by status", () => {
-  it("links each count to the filtered vendor list", async () => {
+  it("links each count it can make to the filtered vendor list", async () => {
     await show();
     const list = block("Vendors by status right now");
-    for (const [name, status] of [
-      ["Needs attention 0", "attention"],
-      ["Stuck 4", "stuck"],
-      ["Quiet 3", "quiet"],
-      ["New 0", "new"],
-      ["Healthy 2", "healthy"],
+    for (const [name, href] of [
+      ["Needs attention 0", "/admin/vendors?status=attention"],
+      ["Stuck 4", "/admin/vendors?status=stuck"],
+      ["All vendors 9", "/admin/vendors"],
     ] as const) {
       expect(within(list).getByRole("link", { name })).toHaveAttribute(
         "href",
-        `/admin/vendors?status=${status}`,
+        href,
       );
     }
+    expect(within(list).getAllByRole("link")).toHaveLength(3);
   });
 
   it("shows unread counts as not loaded, never 0", async () => {
     await show({ vendors: null });
     const list = block("Vendors by status right now");
-    expect(within(list).getAllByText("Not loaded")).toHaveLength(5);
+    expect(within(list).getAllByText("Not loaded")).toHaveLength(3);
     expect(within(list).queryByText("0")).not.toBeInTheDocument();
   });
 });
@@ -208,6 +209,18 @@ describe("admin overview: recent activity", () => {
     ).toHaveAttribute("href", "/admin/activity");
   });
 
+  it("reads with the users the overview already has", async () => {
+    await show();
+    expect(latestActivity).toHaveBeenLastCalledWith(8, QUIET.people);
+  });
+
+  it("says when the names could not be loaded", async () => {
+    await show({ people: { emails: null, vendorIds: new Set() } });
+    expect(block("Recent activity")).toHaveTextContent(
+      "Names could not be loaded, so ids are shown.",
+    );
+  });
+
   it("says there is none yet", async () => {
     await show();
     expect(block("Recent activity")).toHaveTextContent("No activity yet.");
@@ -228,11 +241,28 @@ describe("admin overview: states", () => {
   it("shows a failed read of everything as a failure, never all clear", async () => {
     latestActivity.mockResolvedValue(null);
     await show(UNREAD);
-    expect(screen.getAllByRole("alert").length).toBeGreaterThanOrEqual(2);
+    const alerts = screen
+      .getAllByRole("alert")
+      .map((alert) => alert.textContent);
+    for (const text of [
+      "Could not load what needs attention.",
+      "Could not load the key numbers.",
+      "Could not load recent activity. Reload to try again.",
+    ]) {
+      expect(alerts).toContainEqual(expect.stringContaining(text));
+    }
     expect(screen.queryByText("0")).not.toBeInTheDocument();
     expect(
       screen.queryByText("Nothing needs attention."),
     ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["Vendors", "vendors"],
+    ["Printers offline", "printers"],
+  ])("shows %s as not loaded when unread", async (label, key) => {
+    await show({ [key]: null });
+    expect(cell(label)).toHaveTextContent("Not loaded");
   });
 
   it("has a loading state", () => {

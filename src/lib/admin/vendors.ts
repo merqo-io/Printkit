@@ -76,7 +76,7 @@ export function readJobOwners(
   );
 }
 
-export const readRecentJobOwners = (service: Service, now: Date) =>
+const readRecentJobOwners = (service: Service, now: Date) =>
   readJobOwners(service, (query) => query.gte("created_at", recentSince(now)));
 
 export const readBooths = (service: Service) =>
@@ -132,10 +132,11 @@ function reasonFor(
 ) {
   if (status === "attention") {
     const { failed, stuck, unrouted } = troubles;
+    const jobs = (n: number) => `${n} ${n === 1 ? "job" : "jobs"}`;
     return [
-      failed && `${failed} failed in the last 24 hours`,
-      stuck && `${stuck} stuck waiting to print`,
-      unrouted && `${unrouted} with no booth`,
+      failed && `${jobs(failed)} failed in the last 24 hours`,
+      stuck && `${jobs(stuck)} stuck waiting to print right now`,
+      unrouted && `${jobs(unrouted)} waiting with no booth right now`,
     ]
       .filter(Boolean)
       .join(", ");
@@ -147,6 +148,25 @@ function reasonFor(
     return `No print jobs in the last ${RECENT_JOB_DAYS} days`;
   }
   return null;
+}
+
+/** Who is a vendor: a booth of their own, a troubled job, or label access. */
+export function vendorIdsOf(
+  {
+    booths,
+    failed,
+    stuck,
+    unrouted,
+    plans,
+  }: Pick<VendorSources, "booths" | "failed" | "stuck" | "unrouted" | "plans">,
+  now: Date,
+) {
+  return new Set([
+    ...[...booths, ...failed, ...stuck, ...unrouted].map((r) => r.vendor_id),
+    ...plans.flatMap((row) =>
+      planOf(row, now).kind === "free" ? [] : [row.vendor_id],
+    ),
+  ]);
 }
 
 /** Every vendor with their status, from rows already read. */
@@ -171,15 +191,7 @@ export function tallyVendors(sources: VendorSources, now: Date) {
     }
   }
 
-  const ids = new Set([
-    ...boothCounts.keys(),
-    ...failed.keys(),
-    ...stuck.keys(),
-    ...unrouted.keys(),
-    ...[...planById].flatMap(([id, plan]) =>
-      plan.kind === "free" ? [] : [id],
-    ),
-  ]);
+  const ids = vendorIdsOf(sources, now);
   return [...ids].map((id) => {
     const troubles = {
       failed: failed.get(id) ?? 0,

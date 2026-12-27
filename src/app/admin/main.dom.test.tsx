@@ -16,6 +16,7 @@ vi.mock("@/lib/admin/overview", () => ({
     printers: null,
     vendors: null,
     shops: { failed: null, stuck: null, unrouted: null },
+    people: { emails: null, vendorIds: new Set() },
   }),
 }));
 vi.mock("@/lib/admin/support", () => ({

@@ -366,7 +366,26 @@ describe("why a vendor needs a look", () => {
       ],
     });
     expect(await rowFor(A)).toBe(
-      "2 failed in the last 24 hours, 1 with no booth",
+      "2 jobs failed in the last 24 hours, 1 job waiting with no booth right now",
+    );
+  });
+
+  it("uses the singular and plural, and says when", async () => {
+    use({
+      print_locations: [booth(A)],
+      print_jobs: [
+        job(A, { status: "failed", created_at: ago(0.5) }),
+        job(A, {
+          status: "sent",
+          sent_at: ago(1),
+          location_id: "booth",
+        }),
+        job(A, { status: "queued" }),
+        job(A, { status: "queued" }),
+      ],
+    });
+    expect(await rowFor(A)).toBe(
+      "1 job failed in the last 24 hours, 1 job stuck waiting to print right now, 2 jobs waiting with no booth right now",
     );
   });
 

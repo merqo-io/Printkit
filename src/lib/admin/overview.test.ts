@@ -7,6 +7,7 @@ vi.mock("@/lib/supabase/server", () => ({ createServiceClient }));
 
 import { PRINTER_CATALOG } from "@/lib/printer-catalog";
 import { getOverview } from "./overview";
+import { listVendors } from "./vendors";
 import {
   ago,
   booth,
@@ -47,6 +48,7 @@ const UNREAD = {
   printers: null,
   vendors: null,
   shops: { failed: null, stuck: null, unrouted: null },
+  people: { emails: null, vendorIds: new Set() },
 };
 
 beforeEach(() => {
@@ -127,7 +129,7 @@ describe("getOverview", () => {
     expect(overview.vendors?.total).toBe(1);
   });
 
-  it("totals the vendors by plan and by status", async () => {
+  it("totals the vendors by plan and by the statuses it can count", async () => {
     const own = booth(B);
     use(
       {
@@ -141,8 +143,58 @@ describe("getOverview", () => {
     expect((await getOverview(NOW)).vendors).toEqual({
       total: 3,
       plans: { paid: 1, pass: 0, free: 2 },
-      statuses: { attention: 1, stuck: 1, quiet: 0, new: 0, healthy: 1 },
+      statuses: { attention: 1, stuck: 1 },
     });
+  });
+
+  it("counts what the filtered vendor list then shows", async () => {
+    const [ready, idle, bare] = [booth(B), booth(C), booth(D)];
+    use(
+      {
+        print_locations: [booth(A), ready, idle, bare],
+        printers: [printer(ready), printer(idle)],
+        print_jobs: [failedJob(A), job(B)],
+      },
+      EMAILS,
+    );
+    const { vendors } = await getOverview(NOW);
+    const listed = async (status: "attention" | "stuck" | null) =>
+      (await listVendors({ q: "", status, page: 1, filters: {} }, NOW)).total;
+    expect(vendors?.total).toBe(await listed(null));
+    expect(vendors?.statuses).toEqual({
+      attention: await listed("attention"),
+      stuck: await listed("stuck"),
+    });
+  });
+
+  it("does not read two weeks of jobs", async () => {
+    const db = use({ print_locations: [booth(A)] }, EMAILS);
+    await getOverview(NOW);
+    // Three problem reads and the two 24 hour head counts.
+    expect(
+      db.log.filter((entry) => entry === "print_jobs.select"),
+    ).toHaveLength(5);
+  });
+
+  it("hands on the users and who counts as a vendor", async () => {
+    use(
+      {
+        print_locations: [booth(A), booth(D, { source_kit: "printkit-bench" })],
+        print_jobs: [failedJob(B)],
+        vendor_entitlements: [entitlement(C), entitlement(D, { tier: "free" })],
+      },
+      EMAILS,
+    );
+    const { people } = await getOverview(NOW);
+    expect([...people.vendorIds].sort()).toEqual([A, B, C]);
+    expect(people.emails?.get(D)).toBe("d@example.test");
+  });
+
+  it("still knows the vendors it could read when one read fails", async () => {
+    use({ print_jobs: [failedJob(A)] }, EMAILS, {
+      "print_locations.select": { message: "boom" },
+    });
+    expect([...(await getOverview(NOW)).people.vendorIds]).toEqual([A]);
   });
 
   it("counts only printers that report their status, outside bench booths", async () => {
@@ -197,7 +249,11 @@ describe("getOverview", () => {
         "vendor_entitlements.select": failure,
       },
     );
-    expect(await getOverview(NOW)).toEqual(UNREAD);
+    // The users are still read, so only they are not null.
+    expect(await getOverview(NOW)).toEqual({
+      ...UNREAD,
+      people: { emails: new Map(), vendorIds: new Set() },
+    });
 
     createServiceClient.mockRejectedValue(new Error("no key"));
     expect(await getOverview(NOW)).toEqual(UNREAD);

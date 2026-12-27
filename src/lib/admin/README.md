@@ -14,9 +14,10 @@ the service client, so callers must pass the gate first.
   Enrol the authenticator right after adding an admin to `printkit.admins`:
   whoever signs in first at `aal1` enrols the factor.
 - `overview.ts` — `getOverview()`: failed, stuck, unrouted, received and printed
-  job figures, the worst-hit vendors behind each problem, vendor totals by plan
-  and status (the same rows and rules as the vendor list, read once), and
-  offline printers. Each figure is null when its own read fails.
+  job figures, the worst-hit vendors behind each problem, vendor totals by plan,
+  the needs attention and stuck counts (the vendor list's rules, without its two
+  weeks of jobs), offline printers, and the users and vendor ids that
+  `latestActivity()` names and links. Each figure is null when its own read fails.
   `readTrackedPrinters()` is the offline rule, shared with Support.
 - `support.ts` — `listSupportLabels()` and `listOfflinePrinters()` for the
   Support page, 25 a page. Any failed read throws except an email lookup, which

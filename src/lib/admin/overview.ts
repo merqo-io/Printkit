@@ -5,6 +5,7 @@ import {
   stuckJobs,
   unroutedJobs,
 } from "@/lib/admin/job-filters";
+import type { People } from "@/lib/admin/activity";
 import type { Plan } from "@/lib/admin/vendor-rule";
 import type { VendorStatus } from "@/lib/admin/vendor-status";
 import {
@@ -12,8 +13,8 @@ import {
   readJobOwners,
   readPlans,
   readPrinters,
-  readRecentJobOwners,
   tallyVendors,
+  vendorIdsOf,
   type VendorSources,
 } from "@/lib/admin/vendors";
 import { listAllUsers } from "@/lib/list-all-users";
@@ -35,10 +36,14 @@ const NAMED_VENDORS = 3;
 /** The vendors behind one kind of problem. `names` is null when unreadable. */
 export type AffectedVendors = { count: number; names: string[] | null };
 
+// Healthy, quiet and new rest on two weeks of jobs, which this page leaves
+// unread, so only the statuses that do not are counted.
+export type CountedStatus = Extract<VendorStatus, "attention" | "stuck">;
+
 export type VendorTotals = {
   total: number;
   plans: Record<Plan["kind"], number>;
-  statuses: Record<VendorStatus, number>;
+  statuses: Record<CountedStatus, number>;
 };
 
 // null means the read failed, which must never be shown as zero.
@@ -51,6 +56,7 @@ export type Overview = {
   printers: { offline: number; total: number } | null;
   vendors: VendorTotals | null;
   shops: Record<LabelProblem, AffectedVendors | null>;
+  people: People;
 };
 
 type LabelProblem = "failed" | "stuck" | "unrouted";
@@ -120,7 +126,7 @@ export async function readTrackedPrinters(
 // Most jobs first, so the names shown are the worst hit.
 function affected(
   jobs: { vendor_id: string }[] | null,
-  emails: Map<string, string | null> | null,
+  emails: Map<string, string> | null,
 ): AffectedVendors | null {
   if (!jobs) return null;
   const counts = new Map<string, number>();
@@ -141,11 +147,13 @@ function totalsOf(vendors: ReturnType<typeof tallyVendors>): VendorTotals {
   const totals: VendorTotals = {
     total: vendors.length,
     plans: { paid: 0, pass: 0, free: 0 },
-    statuses: { attention: 0, stuck: 0, quiet: 0, new: 0, healthy: 0 },
+    statuses: { attention: 0, stuck: 0 },
   };
   for (const vendor of vendors) {
     totals.plans[vendor.plan.kind] += 1;
-    totals.statuses[vendor.status] += 1;
+    if (vendor.status === "attention" || vendor.status === "stuck") {
+      totals.statuses[vendor.status] += 1;
+    }
   }
   return totals;
 }
@@ -161,21 +169,41 @@ function printerFigures(printers: VendorSources["printers"], now: Date) {
   return { offline: offline.length, total: tracked.length };
 }
 
+type CountedSources = Omit<VendorSources, "recent">;
+type Read<T> = { [K in keyof T]: T[K] | null };
+
 // Every total rests on all of these, so one failed read leaves them all unread.
-function vendorTotals(
-  sources: { [K in keyof VendorSources]: VendorSources[K] | null },
+function vendorTotals(sources: Read<CountedSources>, now: Date) {
+  if (Object.values(sources).some((rows) => rows === null)) return null;
+  const read = sources as CountedSources;
+  return totalsOf(tallyVendors({ ...read, recent: [] }, now));
+}
+
+// Any one read proves who it names a vendor, so a failed one only drops links.
+function knownVendors(
+  { booths, failed, stuck, unrouted, plans }: Read<CountedSources>,
   now: Date,
 ) {
-  const complete = Object.values(sources).every((rows) => rows !== null);
-  return complete
-    ? totalsOf(tallyVendors(sources as VendorSources, now))
-    : null;
+  return vendorIdsOf(
+    {
+      booths: booths ?? [],
+      failed: failed ?? [],
+      stuck: stuck ?? [],
+      unrouted: unrouted ?? [],
+      plans: plans ?? [],
+    },
+    now,
+  );
 }
 
 async function readEmails(service: Service) {
   const users = await listAllUsers(service);
   if (!users.data) throw new Error(users.error?.message ?? "no users returned");
-  return new Map(users.data.users.map((u) => [u.id, u.email]));
+  return new Map(
+    users.data.users.flatMap((u) =>
+      u.email ? [[u.id, u.email] as const] : [],
+    ),
+  );
 }
 
 export async function getOverview(now: Date = new Date()): Promise<Overview> {
@@ -190,6 +218,7 @@ export async function getOverview(now: Date = new Date()): Promise<Overview> {
       printers: null,
       vendors: null,
       shops: { failed: null, stuck: null, unrouted: null },
+      people: { emails: null, vendorIds: new Set() },
     };
   }
 
@@ -203,7 +232,6 @@ export async function getOverview(now: Date = new Date()): Promise<Overview> {
     failed,
     stuck,
     unrouted,
-    recent,
     plans,
     emails,
     received,
@@ -214,7 +242,6 @@ export async function getOverview(now: Date = new Date()): Promise<Overview> {
     owners("failed jobs", (query) => failedJobs(query, now)),
     owners("stuck jobs", (query) => stuckJobs(query, now)),
     owners("unrouted jobs", unroutedJobs),
-    safely("recent jobs", () => readRecentJobOwners(service, now)),
     safely("plans", () => readPlans(service)),
     safely("users", () => readEmails(service)),
     safely("received jobs", () =>
@@ -225,10 +252,7 @@ export async function getOverview(now: Date = new Date()): Promise<Overview> {
     ),
   ]);
 
-  const vendors = vendorTotals(
-    { booths, printers, failed, stuck, unrouted, recent, plans },
-    now,
-  );
+  const sources = { booths, printers, failed, stuck, unrouted, plans };
 
   return {
     failed: failed?.length ?? null,
@@ -237,11 +261,12 @@ export async function getOverview(now: Date = new Date()): Promise<Overview> {
     received,
     printed,
     printers: printers && printerFigures(printers, now),
-    vendors,
+    vendors: vendorTotals(sources, now),
     shops: {
       failed: affected(failed, emails),
       stuck: affected(stuck, emails),
       unrouted: affected(unrouted, emails),
     },
+    people: { emails, vendorIds: knownVendors(sources, now) },
   };
 }
