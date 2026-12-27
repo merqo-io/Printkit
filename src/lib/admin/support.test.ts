@@ -28,7 +28,7 @@ const job = (id: string, fields: Row): Row => ({
   ...fields,
 });
 // The order number is the only thing Support may read from a payload.
-const ORDER_PATH = "order_number:payload->>order_number";
+const ORDER_PATH = "order_number:payload->order_number";
 const fromPayload = (selects: string[]) =>
   selects.flatMap((select) =>
     select
@@ -129,6 +129,14 @@ describe("listSupportLabels", () => {
     ["a lone #", { order_number: "#" }, null],
     ["no number", { customer_name: "Ada" }, null],
     ["a purged payload", {}, null],
+    ["a number that is not text", { order_number: 7 }, null],
+    ["a boolean", { order_number: true }, null],
+    ["an array", { order_number: ["Ada"] }, null],
+    ["an object", { order_number: { customer_name: "Ada" } }, null],
+    ["only a zero-width space", { order_number: "\u200B" }, null],
+    ["a bidi override", { order_number: "\u202E001" }, "#001"],
+    ["control characters", { order_number: "\u00000\u000701" }, "#001"],
+    ["a zero-width space before #", { order_number: "\u200B#001" }, "#001"],
     ["a long number", { order_number: "9".repeat(60) }, `#${"9".repeat(40)}`],
   ])("reads the order from %s", async (_name, payload, order) => {
     use({ print_jobs: [failed("f1", { payload })] });

@@ -11,7 +11,9 @@ import {
 import { readTrackedPrinters } from "@/lib/admin/overview";
 import type { SupportView } from "@/lib/admin/support-views";
 import { readVendorEmail } from "@/lib/admin/vendor-rule";
+import { payloadField } from "@/lib/print-job-payload";
 import { createServiceClient } from "@/lib/supabase/server";
+import type { Json } from "@/lib/types";
 
 type Service = Awaited<ReturnType<typeof createServiceClient>>;
 
@@ -39,9 +41,14 @@ export async function vendorNames(ids: string[], service?: Service) {
   );
 }
 
-// Kit-supplied text, and gone once the payload is purged.
-function orderTag(value: string | null) {
-  const number = value?.trim().replace(/^[#\s]+/, "");
+// Unchecked kit JSON: only a string counts, as in the vendor's History, since an
+// object could carry a customer's name. Invisible characters would leave a bare
+// "#" or reorder a dialog title.
+function orderTag(value: Json) {
+  const number = payloadField({ order_number: value }, "order_number", "")
+    .replace(/[\p{Cc}\p{Cf}]/gu, "")
+    .trim()
+    .replace(/^[#\s]+/, "");
   return number ? `#${Array.from(number).slice(0, 40).join("")}` : null;
 }
 
@@ -61,7 +68,7 @@ export async function listSupportLabels(
         service
           .from("print_jobs")
           .select(
-            "id, vendor_id, source_kit, status, failure_reason, created_at, print_locations(label), order_number:payload->>order_number",
+            "id, vendor_id, source_kit, status, failure_reason, created_at, print_locations(label), order_number:payload->order_number",
             options,
           ),
       ),

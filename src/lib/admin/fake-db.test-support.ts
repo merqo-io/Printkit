@@ -9,15 +9,17 @@ const read = (row: Row, column: string) =>
     .reduce<unknown>((value, key) => (value as Row | null)?.[key], row) as
     string | null;
 
-// `alias:column->>key` in a select adds the value under the alias, as text.
+// `alias:column->key` in a select adds the value under the alias with its JSON
+// type; `->>` adds it as text.
 function project(rows: Row[], columns: string) {
   for (const item of columns.split(",")) {
     const [alias, path = ""] = item.trim().split(":");
-    const [column, key] = path.split("->>");
+    const [column, key] = path.split(/->>?/);
     if (!key) continue;
     for (const row of rows) {
       const value = (row[column] as Row | null | undefined)?.[key] ?? null;
-      row[alias] = value === null ? null : String(value);
+      const text = path.includes("->>") && value !== null;
+      row[alias] = text ? String(value) : value;
     }
   }
 }
