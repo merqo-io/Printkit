@@ -22,8 +22,11 @@ const count = (value: number) => <span className="tabular-nums">{value}</span>;
 const COLUMNS: DataTableColumn<VendorListRow>[] = [
   {
     header: "Why",
+    // The floor keeps a phone's scrolling table from stacking it word by word.
     cell: (v) => (
-      <span className="text-muted-foreground">{v.reason ?? "None"}</span>
+      <span className="text-muted-foreground block min-w-48">
+        {v.reason ?? "None"}
+      </span>
     ),
   },
   {
