@@ -10,7 +10,7 @@ export function AdminMain({
   children: ReactNode;
 }) {
   return (
-    <main className={`mx-auto w-full max-w-5xl px-5 py-7 ${className}`}>
+    <main className={`mx-auto w-full max-w-screen-2xl px-5 py-7 ${className}`}>
       {children}
     </main>
   );

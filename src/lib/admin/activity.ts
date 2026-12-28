@@ -60,6 +60,7 @@ const TARGET_NOUNS: [prefix: string, noun: string][] = [
   ["bench_booth_", "booth"],
   ["printkit.virtual_printer.", "booth"],
   ["virtual_printer_", "booth"],
+  ["printkit.job.", "job"],
   ["printer_removed", "printer"],
   ["cloudprnt_", "printer"],
   ["test_print_", "job"],
@@ -130,17 +131,21 @@ async function emailsFor(service: Service, ids: (string | undefined)[]) {
   return emails;
 }
 
+// `known` spares a lookup per person where the caller has every user already.
 async function toEntries(
   service: Service,
   rows: Row[],
+  known?: Map<string, string>,
 ): Promise<AuditLogEntry[]> {
-  const emails = await emailsFor(
-    service,
-    rows.flatMap((row) => [
-      DEVICE_ACTIONS.has(row.action) ? undefined : row.admin_id,
-      textsOf(trustedDetail(row)).vendorId,
-    ]),
-  );
+  const emails =
+    known ??
+    (await emailsFor(
+      service,
+      rows.flatMap((row) => [
+        DEVICE_ACTIONS.has(row.action) ? undefined : row.admin_id,
+        textsOf(trustedDetail(row)).vendorId,
+      ]),
+    ));
   return rows.map((row) => {
     const trusted = trustedDetail(row);
     const detail = textsOf(trusted);
@@ -196,6 +201,54 @@ export async function latestVendorActivity(
     .limit(limit);
   if (error) throw new Error(error.message);
   return toEntries(service, data);
+}
+
+/** Emails by user id, null when unreadable, and the ids that are vendors. */
+export type People = {
+  emails: Map<string, string> | null;
+  vendorIds: Set<string>;
+};
+
+// Links the vendor a row is about: the one who acted, or the one staff acted
+// on. Staff who are not vendors have no page to link, and a booth's own name
+// keeps its place.
+function withVendorLink(
+  row: Row,
+  entry: AuditLogEntry,
+  { emails, vendorIds }: People,
+): AuditLogEntry {
+  const own =
+    VENDOR_ACTIONS.includes(row.action) && !DEVICE_ACTIONS.has(row.action);
+  const vendor = own ? row.admin_id : textsOf(trustedDetail(row)).vendorId;
+  if (!vendor || !vendorIds.has(vendor)) return entry;
+  const email = emails?.get(vendor);
+  if (!email || (entry.target && entry.target !== email)) return entry;
+  return { ...entry, target: email, targetHref: `/admin/vendors/${vendor}` };
+}
+
+/**
+ * The newest rows of the whole log, linking vendors to their page, or null when
+ * it cannot be read.
+ */
+export async function latestActivity(
+  limit: number,
+  people: People,
+): Promise<AuditLogEntry[] | null> {
+  try {
+    const service = await createServiceClient();
+    const { data, error } = await service
+      .from("admin_audit")
+      .select(COLUMNS)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(limit);
+    if (error) throw new Error(error.message);
+    const entries = await toEntries(service, data, people.emails ?? new Map());
+    return entries.map((entry, i) => withVendorLink(data[i], entry, people));
+  } catch (err) {
+    console.error("admin activity read failed", err);
+    return null;
+  }
 }
 
 /**

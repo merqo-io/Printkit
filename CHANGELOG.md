@@ -6,21 +6,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- The staff Overview shows vendor totals by plan, how many need attention or are stuck, recent activity, and the vendors behind failed, stuck and unrouted print jobs. The staff vendor list says why a vendor needs a look.
+- The staff Support page shows each print job's order number on its row and in the Reprint and Cancel dialogs.
+
 ### Fixed
 
 - A long receipt on a Feie printer now prints as up to 5 numbered parts instead of silently dropping items, the total and the note. A receipt too long for 5 parts fails without printing.
 - Saving a label design no longer changes the label size of a Feie printer, which does not print designs.
+- A label cancelled by staff no longer tells the vendor that they cancelled it.
+- "Cancel all queued" on the history page no longer cancels the staff bench prints of a vendor who is also staff.
 - Receipts with long names or with Tamil, Thai, Arabic or emoji text now wrap onto more lines at full size, without splitting characters or shrinking to unreadable print.
 - Resizing a label design to some sizes no longer leaves a box just past the margin, which could silently replace a booth's starting layout with the default.
 
 ### Changed
 
+- The staff portal uses the full width of a wide screen on every tab, and Overview, the vendor list and the vendor page follow the shared admin layout from `@merqo/ui`.
+- Moved @merqo/ui from v0.85.1 to v0.86.0 (1c8240b), which carries the shared admin layout and its Overview template.
 - The default label (no saved design) now uses a left-aligned cup-sticker layout: the queue number and unit position on the first row, then the drink and its options, with the order number and customer name at the bottom. A new design in the label designer, including on 50 x 30 mm printers, starts from the same arrangement with a queue number field. Saved designs are unchanged.
 - Change printer no longer removes the booth's printer first. It opens the picker, and the current printer keeps working until you confirm Replace printer while setting up the new one.
 - The staff portal's actions, audit writes and Activity page now use the shared admin standard from `@merqo/ui`. Each staff action writes a "started" row before it changes anything, stops if that fails, then writes "completed" or "failed". The Activity page filters by action from a list, names who acted by email ("System" for device events) and shows only known details.
 
 ### Added
 
+- Staff can reprint a failed print job or cancel a waiting one for a vendor from the Support page, one at a time, with a reason recorded in the activity log.
+- A read-only Support page in the staff portal (`/admin/support`): every vendor's failed, stuck and unrouted print jobs and offline printers, narrowable to one vendor. The Overview figures and the vendor page's attention items link to it.
 - Staff can send a test label or test receipt to their own bench booths on the admin Virtual printer page, with no paid plan. Bench prints never appear in vendor history, hub figures, failure logs or kit callbacks.
 - When a vendor's print job fails, the founder gets a Telegram alert through merqo, at most one per vendor every 15 minutes. It carries only the vendor id, a failed-job count and the reason.
 - Calling kits can ask for the print status of up to 20 orders at once (`POST /api/v1/print-jobs/status`), so an order whose status callback was lost can still be updated.
@@ -105,6 +116,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Moved @merqo/ui from 0.81.0 to v0.85.1 (3a99300): the shared legal documents are now version 2026-12-27, the Privacy Policy discloses the daily encrypted database backup stored on GitHub, and vendors re-accept on their next sign-in. From 0.84.0, a cached acceptance under 24 hours old also stands when merqo gives no definitive answer.
 - Label designer: the page loads the saved design and the booth's printer at the same time, so it opens sooner.
 - Bumped @merqo/ui from 0.76.0 to 0.81.0 (d28772f): PricingLadder billing toggle and paywall sections, DataTable header nodes and word-boundary wrapping, FoundersSpots "Limited spots", SkeletonReveal, Input/Textarea `showCount`, skeleton `delayMs`, StatTile `animateValue`, TabsList sliding indicator, popovers scale from their trigger.
 - Moved @merqo/ui to v0.76.0 (1f2df33). 0.75.0 adds an optional `onDestroyed` to the tour components and 0.76.0 adds `PageContainer` and `findPageWidthViolations`; neither changes anything this kit already used.

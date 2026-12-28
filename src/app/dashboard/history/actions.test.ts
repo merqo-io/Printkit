@@ -580,7 +580,9 @@ describe("cancelAllQueuedJobs", () => {
     getVendorSessionMock.mockReset().mockResolvedValue({
       supabase: {
         from: () => ({
-          select: () => ({ eq: () => ({ eq: eqStatusMock }) }),
+          select: () => ({
+            eq: () => ({ eq: () => ({ neq: eqStatusMock }) }),
+          }),
         }),
       },
       user: { id: "vendor-1" },
@@ -608,6 +610,12 @@ describe("cancelAllQueuedJobs", () => {
       "cancelled",
       { expectedStatus: "queued", vendorId: "vendor-1" },
     );
+  });
+
+  it("leaves bench jobs out", async () => {
+    eqStatusMock.mockResolvedValue({ data: [], error: null });
+    await cancelAllQueuedJobs();
+    expect(eqStatusMock).toHaveBeenCalledWith("source_kit", "printkit-bench");
   });
 
   it("counts a cancelled row with an unreadable batch as cancelled", async () => {

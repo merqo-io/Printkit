@@ -168,7 +168,7 @@ async function findOrder(
   return first ? { id: first.id, batchId: null, jobs: pair } : null;
 }
 
-function isPurged(payload: Json): boolean {
+export function isPurged(payload: Json): boolean {
   return (
     typeof payload === "object" &&
     payload !== null &&

@@ -9,6 +9,21 @@ const read = (row: Row, column: string) =>
     .reduce<unknown>((value, key) => (value as Row | null)?.[key], row) as
     string | null;
 
+// `alias:column->key` in a select adds the value under the alias with its JSON
+// type; `->>` adds it as text.
+function project(rows: Row[], columns: string) {
+  for (const item of columns.split(",")) {
+    const [alias, path = ""] = item.trim().split(":");
+    const [column, key] = path.split(/->>?/);
+    if (!key) continue;
+    for (const row of rows) {
+      const value = (row[column] as Row | null | undefined)?.[key] ?? null;
+      const text = path.includes("->>") && value !== null;
+      row[alias] = text ? String(value) : value;
+    }
+  }
+}
+
 // The `or()` grammar of PostgREST, as far as the app uses it. Anything else
 // throws, so a mistyped filter cannot pass for a match.
 function split(list: string) {
@@ -112,6 +127,7 @@ export function fakeDb(
       }
       // PostgREST hands back at most 1000 rows, whatever is asked for.
       const page = sorted.slice(start, start + Math.min(max, 1000));
+      project(page, columns);
       const found = one ? (page[0] ?? null) : page;
       return {
         data: head ? null : found,
@@ -147,7 +163,8 @@ export function fakeDb(
       gte: (c: string, v: string) => where((row) => (read(row, c) ?? "") >= v),
       gt: (c: string, v: string) => where((row) => (read(row, c) ?? "") > v),
       lt: (c: string, v: string) => where((row) => (read(row, c) ?? "~") < v),
-      not: () => query,
+      not: (c: string, op: string, raw: unknown) =>
+        where(matcher(`${c}.not.${op}.${raw}`)),
       or: (list: string) => {
         ors.push(list);
         return where(matcher(`or(${list})`));

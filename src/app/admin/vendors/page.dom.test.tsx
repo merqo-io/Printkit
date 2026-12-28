@@ -31,6 +31,7 @@ describe("/admin/vendors", () => {
           booths: 2,
           printers: 1,
           recentJobs: 7,
+          reason: "2 failed in the last 24 hours",
         },
       ],
     });
@@ -42,9 +43,43 @@ describe("/admin/vendors", () => {
     expect(
       within(table).getByRole("link", { name: "vendor@example.test" }),
     ).toHaveAttribute("href", "/admin/vendors/v1");
-    for (const text of ["Needs attention", "Event pass", "2", "1", "7"]) {
+    for (const text of [
+      "Needs attention",
+      "Event pass",
+      "2",
+      "1",
+      "7",
+      "2 failed in the last 24 hours",
+    ]) {
       expect(within(table).getByText(text)).toBeInTheDocument();
     }
+  });
+
+  it("says why a vendor needs a look, and None otherwise", async () => {
+    const row = {
+      id: "v1",
+      name: "vendor@example.test",
+      href: "/admin/vendors/v1",
+      status: "healthy",
+      plan: { kind: "free" },
+      booths: 1,
+      printers: 1,
+      recentJobs: 1,
+    };
+    listVendors.mockResolvedValue({
+      total: 2,
+      rows: [
+        { ...row, reason: null },
+        { ...row, id: "v2", reason: "No booth yet" },
+      ],
+    });
+    await show();
+    const table = screen.getByRole("table");
+    expect(
+      within(table).getByRole("columnheader", { name: "Why" }),
+    ).toBeInTheDocument();
+    expect(within(table).getByText("None")).toBeInTheDocument();
+    expect(within(table).getByText("No booth yet")).toBeInTheDocument();
   });
 
   it("says it could not load, with no rows", async () => {

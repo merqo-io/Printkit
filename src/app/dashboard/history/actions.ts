@@ -15,6 +15,7 @@ import type { ActionResult } from "@merqo/ui/kit-api";
 import { merqoUpgradeUrl } from "@/lib/upgrade-url";
 import { z } from "zod";
 import { uuidSchema } from "@/lib/schemas";
+import { BENCH_SOURCE_KIT } from "@/lib/test-print";
 
 /**
  * The session-scoped read enforces vendor RLS. Only failed or printed jobs may
@@ -149,7 +150,9 @@ export async function cancelAllQueuedJobs(): Promise<CancelAllResult> {
     .from("print_jobs")
     .select("id")
     .eq("vendor_id", user.id)
-    .eq("status", "queued");
+    .eq("status", "queued")
+    // A staff member's bench prints are not their vendor queue.
+    .neq("source_kit", BENCH_SOURCE_KIT);
   if (error || !jobs) {
     return { success: false, error: "Could not cancel the waiting labels" };
   }

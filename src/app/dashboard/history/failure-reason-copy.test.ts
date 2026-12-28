@@ -39,3 +39,14 @@ describe("failureReasonText", () => {
     );
   });
 });
+
+describe("cancelled copy", () => {
+  it.each([false, true])(
+    "does not claim the vendor cancelled (test print: %s)",
+    (testPrint) => {
+      const text = failureReasonText("cancelled", testPrint);
+      expect(text).not.toContain("You cancelled");
+      expect(text).toMatch(/^This label was cancelled\./);
+    },
+  );
+});
