@@ -111,6 +111,24 @@ describe("ReprintAllButton", () => {
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith(message));
   });
 
+  it("is disabled and says so until the request ends", async () => {
+    let finish: (result: unknown) => void = () => {};
+    reprintAllMock.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    open();
+    confirm();
+    expect(
+      await screen.findByRole("button", { name: "Reprinting…" }),
+    ).toBeDisabled();
+    finish({ success: true, requeued: 3, needBooth: 0, remaining: 0 });
+    expect(
+      await screen.findByRole("button", { name: "Reprint all failed" }),
+    ).toBeEnabled();
+  });
+
   it("shows the upgrade link when labels are not included", async () => {
     reprintAllMock.mockResolvedValue({
       success: false,

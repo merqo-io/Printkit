@@ -69,7 +69,7 @@ export function ReprintAllButton({
       <AlertDialog>
         <AlertDialogTrigger asChild>
           <Button variant="outline" className="min-h-11" disabled={pending}>
-            Reprint all failed
+            {pending ? "Reprinting…" : "Reprint all failed"}
           </Button>
         </AlertDialogTrigger>
         <AlertDialogContent>
