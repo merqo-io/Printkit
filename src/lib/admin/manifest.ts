@@ -3,6 +3,7 @@ import { defineAdmin, type AdminLegacyAction } from "@merqo/ui";
 export const admin = defineAdmin({
   kit: "printkit",
   sections: [
+    { id: "support", label: "Support", href: "/admin/support" },
     { id: "bench", label: "Bench booths", href: "/admin/bench" },
     {
       id: "virtual-printer",
@@ -11,6 +12,16 @@ export const admin = defineAdmin({
     },
   ],
   capabilities: {
+    "printkit.job.reprint": {
+      label: "Reprint print job",
+      risk: "high",
+      strictAudit: true,
+    },
+    "printkit.job.cancel": {
+      label: "Cancel print job",
+      risk: "high",
+      strictAudit: true,
+    },
     "printkit.bench_booth.create": {
       label: "Create bench booth",
       risk: "low",

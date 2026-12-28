@@ -14,15 +14,23 @@ goes to `/mfa`. There is no signing in as a vendor.
 - `layout.tsx` — gates the subtree and renders `AdminFrame` with the hub link,
   the signed-in email and sign out.
 - `admin-frame.tsx` — the shared `AdminShell` with the PrintKit wordmark and
-  `ADMIN_TABS`, built from the manifest: Overview, Vendors, Bench booths,
-  Virtual printer and Activity. Each page renders its own `<main>`, so the
+  `ADMIN_TABS`, built from the manifest: Overview, Vendors, Support,
+  Bench booths, Virtual printer and Activity. Each page renders its own `<main>`, so the
   frame adds none.
 - `admin-main.tsx` — the `<main>` for the pages and loading states that no
-  shared template wraps.
-- `page.tsx` — Overview: what needs attention, then key numbers with their time
-  period (`@/lib/admin/overview`). A failed read shows "Not loaded", never 0.
-- `loading.tsx` — Overview's loading skeleton.
+  shared template wraps, at the width the templates use.
+- `page.tsx` — Overview, on the shared `AdminOverview` template. Needs attention
+  has a row per kind of job problem, naming up to three of the vendors behind it
+  and linking to its Support view. Then key numbers with their time period
+  (vendors with their plans, jobs received and printed, printers offline), the
+  newest audit rows, and vendor counts linking to the list: needs attention,
+  stuck and all vendors. Healthy, quiet and new are left out, as counting them
+  means reading two weeks of jobs on every load.
+  A failed read shows "Not loaded" or an alert, never 0 or an all clear.
+- `loading.tsx` — the shared Overview skeleton.
 - `vendors/` — the read-only vendor list and vendor page; see its own README.
+- `support/` — every vendor's failed, stuck and unrouted print jobs and offline
+  printers, with staff reprint and cancel; see its own README.
 - `bench/` — the admin's test booths; see its own README.
 - `virtual-printer/` — a browser printer and test sends on the admin's bench, own and showcase booths; see its own README.
 - `activity/` — the read-only audit list; see its own README.

@@ -9,7 +9,8 @@ vendors for staff. Nothing here changes data; plans change only in the hub.
 
 - `page.tsx` — calls `requireAdmin()`, then renders the shared
   `AdminVendorList`: search by email, status filter, 25 a page, most urgent
-  first, with plan, booths, printers and jobs in the last 14 days.
+  first, with why a vendor needs a look, plan, booths, printers and jobs in the
+  last 14 days.
 - `plan-names.ts` — the plan words shared by the list and the vendor page.
 - `loading.tsx` — the shared list skeleton.
 - `[id]/` — the vendor page; see its own README.

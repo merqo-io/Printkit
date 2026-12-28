@@ -14,8 +14,20 @@ the service client, so callers must pass the gate first.
   Enrol the authenticator right after adding an admin to `printkit.admins`:
   whoever signs in first at `aal1` enrols the factor.
 - `overview.ts` — `getOverview()`: failed, stuck, unrouted, received and printed
-  job counts (test prints and bench jobs left out) and offline printers (only those that report status: Feie, virtual and bench booths left out).
-  `null` means the read failed.
+  job figures, the worst-hit vendors behind each problem, vendor totals by plan,
+  the needs attention and stuck counts (the vendor list's rules, without its two
+  weeks of jobs), offline printers, and the users and vendor ids that
+  `latestActivity()` names and links. Each figure is null when its own read fails.
+  `readTrackedPrinters()` is the offline rule, shared with Support.
+- `support.ts` — `listSupportLabels()` and `listOfflinePrinters()` for the
+  Support page, 25 a page. Any failed read throws except an email lookup, which
+  shows the id. Of a job's payload only the order number is selected.
+- `support-actions.ts` — the checks and writes behind the Support page's reprint
+  and cancel. The vendor id comes from the job row. Reprint needs a `failed` job
+  with its payload, label access (receipts too) and an active booth of that
+  vendor; cancel needs a `queued` one.
+- `support-views.ts` — the Support page's four views and their addresses.
+- `job-words.ts` — staff wording for job statuses and failure reasons.
 - `job-filters.ts` — what counts as a real, failed, stuck or unrouted job,
   shared by Overview and the vendor reads.
 - `vendor-rule.ts` — who is a vendor: a booth of their own, a job that needs
@@ -28,13 +40,14 @@ the service client, so callers must pass the gate first.
   selected.
 - `read-all.ts` — keyset paging past PostgREST's row cap.
 - `load-failed.ts` — a page's catch for a failed load.
-- `manifest.ts` — what PrintKit adds to the staff portal: its sections, the five
+- `manifest.ts` — what PrintKit adds to the staff portal: its sections, the seven
   staff capabilities (all `strictAudit`) and the legacy action names the
   Activity filter still offers.
 - `runner.ts` — `runAdminAction()`: the shared `createAdminAction` wired to
   `requireAdmin()`. A `started` row is written first and the action stops if
   that fails, then a `completed` or `failed` row follows.
-- `activity.ts` — `listActivity()`: one page of `admin_audit` for the shared
+- `activity.ts` — `latestActivity()`: the newest rows for Overview, linking the
+  vendor each is about. `listActivity()`: one page of `admin_audit` for the shared
   Activity page. Shows staff emails ("System" for device events), booth names,
   and only allowlisted detail keys. A vendor or device row's detail is read only
   for the keys the server sets on that action, so it cannot fake a target, an
@@ -55,6 +68,8 @@ the service client, so callers must pass the gate first.
   checks that bench rows change no vendor, Overview or merqo read (job lists,
   first-print check and hub metrics included).
 - `showcase.test.ts` covers the showcase reads and their failures.
+- `support.test.ts` covers the Support reads, paging, failures and that list
+  totals match the Overview counts.
 - `vendors.test.ts`, `vendor-status.test.ts` and `activity-vendor.test.ts`
   cover the vendor reads, statuses and filter.
 - `access.ts` is tested through `src/app/admin/gate.test.ts`; `overview.test.ts`

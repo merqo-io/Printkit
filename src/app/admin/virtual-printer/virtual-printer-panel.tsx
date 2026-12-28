@@ -381,7 +381,7 @@ export function VirtualPrinterPanel({ groups }: { groups: BoothGroup[] }) {
 
       {token && printed.length === 0 && <WaitingHint onBench={onBench} />}
 
-      <div className="space-y-4">
+      <div className="grid gap-4 lg:grid-cols-2">
         {printed.map((label) => (
           <figure key={label.src} className="rounded-lg border p-4">
             {/* eslint-disable-next-line @next/next/no-img-element -- blob label preview, nothing for next/image to optimise */}

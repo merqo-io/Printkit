@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitTemplateToSize } from "./sticker-fit";
+import { fitElementsToSize, fitTemplateToSize } from "./sticker-fit";
 import {
   defaultStickerTemplate,
   MIN_FONT_MM,
@@ -142,5 +142,75 @@ describe("fitTemplateToSize with custom text", () => {
       text: "Thank you!",
     });
     expect(stickerTemplateSchema.safeParse(fitted).success).toBe(true);
+  });
+});
+
+describe("fitted sizes against the schema's exact comparisons", () => {
+  const tenths = (from: number, to: number, step: number) =>
+    Array.from(
+      { length: Math.floor((to - from) / step) + 1 },
+      (_, i) => (from + i * step) / 10,
+    );
+  const fine = tenths(200, 1200, 1);
+  const coarse = tenths(200, 1200, 73);
+  const sizes = [
+    ...fine.flatMap((w) => coarse.map((h) => [w, h])),
+    ...coarse.flatMap((w) => fine.map((h) => [w, h])),
+  ];
+
+  it("accepts the rescaled default at every size", () => {
+    const rejected = sizes.filter(
+      ([w, h]) => !valid(fitTemplateToSize(defaultStickerTemplate, w, h)),
+    );
+    expect(rejected).toEqual([]);
+    expect(valid(fitTemplateToSize(defaultStickerTemplate, 31.2, 60))).toBe(
+      true,
+    );
+  }, 60_000);
+
+  it("accepts the auto-fitted default at every size", () => {
+    const rejected = sizes.filter(
+      ([widthMm, heightMm]) =>
+        !valid(
+          fitElementsToSize({ ...defaultStickerTemplate, widthMm, heightMm }),
+        ),
+    );
+    expect(rejected).toEqual([]);
+  }, 60_000);
+
+  it("accepts an edge-to-edge box at every size and margin", () => {
+    const [element] = defaultStickerTemplate.elements;
+    const rejected = [0.3, 2, 3].flatMap((m) => {
+      const template: StickerTemplate = {
+        ...defaultStickerTemplate,
+        marginMm: m,
+        elements: [
+          {
+            ...element,
+            xMm: m,
+            yMm: m,
+            widthMm: 40 - 2 * m,
+            heightMm: 60 - 2 * m,
+          },
+        ],
+      };
+      return fine
+        .filter((size) => !valid(fitTemplateToSize(template, size, size)))
+        .map((size) => [m, size]);
+    });
+    expect(rejected).toEqual([]);
+  }, 60_000);
+
+  it("pulls in a box that is past the margin only by float error", () => {
+    const [element] = defaultStickerTemplate.elements;
+    const template: StickerTemplate = {
+      ...defaultStickerTemplate,
+      widthMm: 31.2,
+      elements: [{ ...element, xMm: 2, widthMm: 27.200000000000003 }],
+    };
+    expect(valid(template)).toBe(false);
+    const fitted = fitElementsToSize(template);
+    expect(valid(fitted)).toBe(true);
+    expect(fitted.elements[0].widthMm).toBeCloseTo(27.2, 5);
   });
 });

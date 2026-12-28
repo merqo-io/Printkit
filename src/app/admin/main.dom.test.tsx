@@ -14,7 +14,15 @@ vi.mock("@/lib/admin/overview", () => ({
     received: 0,
     printed: 0,
     printers: null,
+    vendors: null,
+    shops: { failed: null, stuck: null, unrouted: null },
+    people: { emails: null, vendorIds: new Set() },
   }),
+}));
+vi.mock("@/lib/admin/support", () => ({
+  listSupportLabels: async () => ({ rows: [], total: 0 }),
+  listOfflinePrinters: async () => ({ rows: [], total: 0 }),
+  vendorNames: async () => new Map(),
 }));
 vi.mock("@/lib/admin/bench", () => ({
   BENCH_LABEL_MAX: 128,
@@ -23,6 +31,7 @@ vi.mock("@/lib/admin/bench", () => ({
 }));
 vi.mock("@/lib/admin/activity", () => ({
   listActivity: async () => ({ rows: [], total: 0 }),
+  latestActivity: async () => [],
 }));
 vi.mock("@/lib/admin/showcase", () => ({
   listShowcaseVendors: async () => ({ status: "ok", accounts: [] }),
@@ -48,6 +57,8 @@ import VendorsLoading from "./vendors/loading";
 import VendorsPage from "./vendors/page";
 import VendorLoading from "./vendors/[id]/loading";
 import VendorPage from "./vendors/[id]/page";
+import SupportLoading from "./support/loading";
+import SupportPage from "./support/page";
 import BenchLoading from "./bench/loading";
 import BenchPage from "./bench/page";
 import VirtualPrinterLoading from "./virtual-printer/loading";
@@ -62,6 +73,8 @@ const PAGES: [string, () => ReactNode | Promise<ReactNode>][] = [
   ["vendors loading", VendorsLoading],
   ["vendor", () => VendorPage({ params: Promise.resolve({ id: "v1" }) })],
   ["vendor loading", VendorLoading],
+  ["support", () => SupportPage({ searchParams: Promise.resolve({}) })],
+  ["support loading", SupportLoading],
   ["bench", BenchPage],
   ["bench loading", BenchLoading],
   ["virtual printer", VirtualPrinterPage],

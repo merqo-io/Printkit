@@ -118,7 +118,8 @@ everything else sits flat here.
   finds a kit's order (batch, single label or receipt pair), gives unrouted
   jobs a booth and requeues only the failed ones. `requeueFailedJobs(vendorId,
 jobIds)` is its single-statement write, which reads each batch's status once
-  and never re-sends a "failed" callback; the caller leaves out purged jobs.
+  and never re-sends a "failed" callback; the caller leaves out purged jobs
+  (`isPurged`). Staff reprint on `/admin/support` uses both.
 - `print-jobs-list.ts` — `listPrintJobs(supabase, vendorId)`: the vendor's
   own job history, newest first, narrowed to the `PrintJob` type (`status`/
   `job_type` as real literal unions instead of the generated `string`),
@@ -253,12 +254,22 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
 - `receipt-layout.ts` — `buildReceipt(payload, { variant, paperWidthMm })`:
   renderer-neutral blocks (text, two-column row, divider, qr, feed, cut) for
   a `customer` copy or a price-free `kitchen` copy on 58 or 80 mm paper.
-  Wraps to 32 or 48 columns (fewer at larger sizes, CJK counts double) and
-  height is whatever the blocks add up to.
+  Text and row blocks are left unwrapped, since each renderer breaks lines its
+  own way. `wrapReceiptToCells(receipt)` wraps them for the Feie printer to 32
+  or 48 columns (fewer at larger sizes): it never splits a grapheme, CJK and
+  emoji count double, and combining marks, joiners and variation selectors
+  count nothing.
 - `receipt-raster.ts` — `rasterizeReceipt(receipt)`: monochrome PNG at 203 dpi
   as tall as its content, 48 mm wide for 58 mm paper and 72 mm for 80 mm.
   Uses the fonts of `print-fonts.ts` and the thresholding of `label-raster.ts`; QR
-  blocks are not drawn (no encoder bundled).
+  blocks are not drawn (no encoder bundled). `layoutReceipt` places the lines:
+  text is made `printable` whole, then wrapped by measured width with
+  `text-fit.ts` at full size, so long names take more lines. A row keeps its
+  price on the first line and indents the rest by two cells. The font shrinks
+  (to no less than 20 px) only for a single character or a price too wide for
+  its line, which is then replaced or cut with an ellipsis. A character keeps at
+  most four stacked marks. Lines are 32 px per size step,
+  taller where Thai, Tamil, Arabic or emoji ink would reach into a neighbour.
 - `label-raster.ts` — `rasterizeLayout(layout, dpi)`/`mmToPx(mm, dpi)`:
   draws a layout to a monochrome PNG with `@napi-rs/canvas`, thresholding
   every pixel to pure black or white because a thermal head has no grey.
@@ -412,7 +423,7 @@ Limits and windows that nothing outside their module reads (`KIT_LIMIT`, `STUCK_
 - `mm.ts` — `mmToPx`, pure so client code can share it (`label-raster.ts` re-exports it).
 - `print-legibility.ts` — `needsBoldFace`/`MIN_REGULAR_PRINT_PX`: the renderer and the designer canvas use the bold face for a field whose printed size (design px times contain-scale) is under the threshold, since regular strokes break up after 1-bit thresholding. The renderer falls back to the element's own face if the bold face would newly overflow in reject mode.
 - `sticker-start.ts` — `startTemplateFor(printer?)`: the layout a booth with no saved design starts from (`landscape50x30StickerTemplate` in `sticker-template.ts` for 50x30, `fitTemplateToSize` of the default otherwise). Both carry the default label's arrangement, queue line included, and pass the designer's save check as they stand.
-- `sticker-fit.ts` — `fitTemplateToSize`: rescales a sticker template to a new width and length (positions and boxes by the printable-area ratios, text by the smaller ratio, logos keep their aspect), rounded to 0.1 mm so the result still passes `stickerTemplateSchema`. `fitElementsToSize` (tested in `sticker-fit-elements.test.ts`) is the designer's auto-fit on resize: it slides any element that sticks out of the printable area back inside, shrinks only an element bigger than the area (text font capped to its box height), and leaves elements already inside untouched.
+- `sticker-fit.ts` — `fitTemplateToSize`: rescales a sticker template to a new width and length (positions and boxes by the printable-area ratios, text by the smaller ratio, logos keep their aspect), rounded to 0.1 mm and checked against the margins exactly (no float tolerance), so the result still passes `stickerTemplateSchema`. `fitElementsToSize` (tested in `sticker-fit-elements.test.ts`) is the designer's auto-fit on resize: it slides any element that sticks out of the printable area back inside, shrinks only an element bigger than the area (text font capped to its box height), and leaves elements already inside untouched.
 
 Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.
 
