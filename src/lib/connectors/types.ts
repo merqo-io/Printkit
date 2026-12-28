@@ -25,7 +25,9 @@ export type ConfirmResult = {
 };
 
 export type SendResult =
-  { ok: true; driverRef: string } | { ok: false; error: string };
+  | { ok: true; driverRef: string }
+  /** `refused`: printkit would not send it, so the maker was never asked. */
+  | { ok: false; error: string; refused?: true };
 
 export type RegisterResult =
   | { ok: true; deviceRef: string }

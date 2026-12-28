@@ -23,15 +23,14 @@ Persistence errors return HTTP 500 so Feie retries. Unknown, requeued and
 already-settled jobs are acknowledged without another write. The write checks
 both the current sent state and the signed driver reference atomically, so a
 callback cannot settle a different delivery attempt after the lookup.
+A long receipt is sent as several orders and the job stores only the last one's
+id, so an earlier part's callback names an unknown order.
 
 Callback form bodies are capped at 16 KiB of streamed bytes before RSA verification or database lookup. Both multipart and URL-encoded forms retain their signature semantics; oversized input returns 413 regardless of Content-Length.
 
 A callback that fails the signature check (or arrives with no public key
 configured) is logged as a `webhook_rejected` ops event (`signature_invalid`
 or `public_key_missing`) against the vendor of the job its `orderId` names.
-A long receipt is sent as several orders and the job stores only the last
-one's id, so an earlier part's callback is one of these: it is acknowledged and
-changes nothing.
 An `orderId` that matches no job is not logged, and neither is a bench job. The log never changes the 401.
 
 The `orderId`, `status` and `sign` form fields are parsed with `feieCallbackFieldsSchema` before the signature check.

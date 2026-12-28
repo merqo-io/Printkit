@@ -370,7 +370,7 @@ describe("feie: a long receipt", () => {
 
     const result = await feieDriver.send("SN1", receiptJob(400));
 
-    expect(result.ok).toBe(false);
+    expect(result).toMatchObject({ ok: false, refused: true });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

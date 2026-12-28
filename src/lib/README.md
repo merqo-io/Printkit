@@ -322,8 +322,8 @@ sinceHours = 72)` groups the window's events with the jobs queued or sent
   is failed only after an hour. For a `vendor_cloud` booth with queued jobs the
   sweep then drains the queue after the response: one send at a time, oldest
   first (`compareQueueOrder`), until nothing is queued. A job `sent` within the
-  last 15 s with no `driver_ref` means another drain is sending, so this one
-  leaves. Two drains that claim at once are settled by claim time (`sent_at`,
+  last 40 s (a full split receipt's requests, plus a margin) with no
+  `driver_ref` means another drain is sending, so this one leaves. Two drains that claim at once are settled by claim time (`sent_at`,
   then id): the later one gives its job back, even if that job is earlier in
   the queue. A drain that cannot read what is in flight after claiming gives
   the job back and stops. A claim error also stops the drain, as do 3

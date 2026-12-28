@@ -66,7 +66,7 @@ export async function sendVendorCloudJob(
   if (!result.ok) {
     console.error("vendor-cloud: send failed", result.error);
     await updatePrintJobStatus(job.id, "failed", "driver_error", conditions);
-    return false;
+    return result.refused === true;
   }
 
   await recordDriverRef(

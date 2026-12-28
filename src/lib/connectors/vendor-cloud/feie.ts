@@ -13,7 +13,7 @@ import type {
 } from "@/lib/connectors/types";
 
 const DEFAULT_API_BASE = "https://api.jp.feieyun.com/Api/Open/";
-const TIMEOUT_MS = 5000;
+export const TIMEOUT_MS = 5000;
 const registrationField = z
   .string()
   .trim()
@@ -174,7 +174,11 @@ export const feieDriver: VendorCloudDriver = {
       ? toFeieReceiptMarkup(job.receipt)
       : [toFeieMarkup(job.layout)];
     if (!parts) {
-      return { ok: false, error: "The receipt is too long for this printer." };
+      return {
+        ok: false,
+        error: "The receipt is too long for this printer.",
+        refused: true,
+      };
     }
 
     const params: Record<string, string> = { sn: deviceRef, times: "1" };

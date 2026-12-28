@@ -6,6 +6,8 @@ import {
   sendVendorCloudJob,
   reconcileVendorCloudJob,
 } from "@/lib/connectors/vendor-cloud/service";
+import { TIMEOUT_MS } from "@/lib/connectors/vendor-cloud/feie";
+import { MAX_PARTS } from "@/lib/connectors/vendor-cloud/feie-markup";
 import {
   JOB_EXPIRY_MS,
   CONFIRM_TIMEOUT_MS,
@@ -21,9 +23,10 @@ const RECONCILE_AFTER_MS = 60_000;
 const RECONCILE_LIMIT = 10;
 // A sent job the maker was never asked about is still failed by this age.
 const UNASKED_SENT_MAX_MS = 3_600_000;
-// The Feie request timeout (5 s) plus a margin. A claimed job without the
-// maker's id is being sent for this long; an older one lost its sender.
-const IN_FLIGHT_MS = 15_000;
+// The longest send (a split Feie receipt, one timed-out request per part) plus
+// a margin. A claimed job without the maker's id is being sent for this long;
+// an older one lost its sender.
+const IN_FLIGHT_MS = MAX_PARTS * TIMEOUT_MS + 15_000;
 // Well under the maxDuration of 300 that the entry points export, since the
 // request's own time counts too, so a drain stops between two sends.
 const DRAIN_BUDGET_MS = 120_000;

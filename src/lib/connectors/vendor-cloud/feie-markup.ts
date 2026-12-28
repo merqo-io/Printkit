@@ -162,7 +162,7 @@ function receiptLine(block: ReceiptBlock, paper: PaperWidthMm): string {
 // A split part stays under Feie's limit with some room to spare. Five parts
 // bounds the time one send takes and the paper a runaway order can use.
 const PART_LIMIT = 4800;
-const MAX_PARTS = 5;
+export const MAX_PARTS = 5;
 
 function partHeader(part: number, total: number): string {
   return `(${part}/${total})<BR>`;
