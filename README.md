@@ -129,6 +129,8 @@ The dashboard avatar menu has a "Bluetooth guide" link, and the dashboard
 
 A vendor can now reprint an already-`printed` label, not just a `failed`
 one — see `src/app/dashboard/history/README.md`'s `reprintJob` entry.
+After a printer outage, "Reprint all failed" on the Failed filter requeues the
+last 24 hours of failed labels in one press.
 Reprint first asks "Print this label again?" so a double tap cannot queue two
 labels, and a failed job in History explains its `failure_reason` in plain
 words. The printer picker cards show only the essentials, with the rest behind
