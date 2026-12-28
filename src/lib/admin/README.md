@@ -53,7 +53,8 @@ the service client, so callers must pass the gate first.
   for the keys the server sets on that action, so it cannot fake a target, an
   account, a reason or an outcome. One vendor's rows are their own vendor and
   device actions plus staff actions whose `detail.vendorId` names them; the
-  Activity filter and the vendor page share that query.
+  Activity filter and the vendor page share that query. A "Reprint all failed"
+  row (`manual_reprint_all`) covers many jobs, so it names none.
 - `bench.ts` — list, find, insert, rename and remove the admin's bench booths
   (`print_locations` with `source_kit` `printkit-bench`). Every query filters by
   id, owner and `source_kit`. Remove takes the booth's jobs before the booth, so
