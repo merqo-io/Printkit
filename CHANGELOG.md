@@ -21,7 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - The staff portal uses the full width of a wide screen on every tab, and Overview, the vendor list and the vendor page follow the shared admin layout from `@merqo/ui`.
-- Moved @merqo/ui from v0.85.1 to commit 594b2e3, ahead of the release that carries the shared admin layout.
+- Moved @merqo/ui from v0.85.1 to v0.86.0 (1c8240b), which carries the shared admin layout and its Overview template.
 - The default label (no saved design) now uses a left-aligned cup-sticker layout: the queue number and unit position on the first row, then the drink and its options, with the order number and customer name at the bottom. A new design in the label designer, including on 50 x 30 mm printers, starts from the same arrangement with a queue number field. Saved designs are unchanged.
 - Change printer no longer removes the booth's printer first. It opens the picker, and the current printer keeps working until you confirm Replace printer while setting up the new one.
 - The staff portal's actions, audit writes and Activity page now use the shared admin standard from `@merqo/ui`. Each staff action writes a "started" row before it changes anything, stops if that fails, then writes "completed" or "failed". The Activity page filters by action from a list, names who acted by email ("System" for device events) and shows only known details.
