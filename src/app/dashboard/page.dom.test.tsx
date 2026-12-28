@@ -11,6 +11,7 @@ vi.mock("@/lib/vendor-session", () => ({
 vi.mock("@/lib/print-jobs-list", () => ({
   listPrintJobs: vi.fn().mockResolvedValue([]),
   countUnroutedJobs: vi.fn().mockResolvedValue(0),
+  countFailedJobs: vi.fn().mockResolvedValue(0),
   hasPrintedJob: vi.fn().mockResolvedValue(false),
 }));
 vi.mock("@/lib/waiting-jobs", () => ({
@@ -36,6 +37,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 import { listLocationPrinterSummaries } from "@/lib/location-printer-summaries";
 import {
+  countFailedJobs,
   countUnroutedJobs,
   hasPrintedJob,
   listPrintJobs,
@@ -111,6 +113,17 @@ describe("DashboardPage", () => {
     render(await DashboardPage());
     expect(countWaitingJobs).toHaveBeenCalledWith({}, "vendor-1", []);
     expect(screen.queryByText(/labels waiting/)).not.toBeInTheDocument();
+  });
+
+  it("counts the vendor's failed labels above the waiting notice", async () => {
+    vi.mocked(countFailedJobs).mockResolvedValueOnce(2);
+    vi.mocked(countWaitingJobs).mockResolvedValueOnce(1);
+    render(await DashboardPage());
+    expect(countFailedJobs).toHaveBeenCalledWith("vendor-1");
+    const failed = screen.getByText(/2 labels did not print/);
+    expect(
+      failed.compareDocumentPosition(screen.getByText(/1 label is waiting/)),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it("shows the signed-in account while no booth exists", async () => {

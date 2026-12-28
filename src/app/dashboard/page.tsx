@@ -3,6 +3,7 @@ import { getVendorSession } from "@/lib/vendor-session";
 import {
   listPrintJobs,
   countUnroutedJobs,
+  countFailedJobs,
   hasPrintedJob,
 } from "@/lib/print-jobs-list";
 import { countWaitingJobs } from "@/lib/waiting-jobs";
@@ -18,6 +19,7 @@ import { TextLink } from "@/components/text-link";
 import { JobHistoryTable } from "./history/job-history-table";
 import { AutoRefresh } from "./auto-refresh";
 import { DesignLabelCard } from "./design-label-card";
+import { FailedJobsNotice } from "./failed-jobs-notice";
 import { FirstRunPanel } from "./first-run-panel";
 import { UnroutedJobsNotice } from "./unrouted-jobs-notice";
 import { WaitingJobsNotice } from "./waiting-jobs-notice";
@@ -34,6 +36,7 @@ export default async function DashboardPage() {
     recentJobs,
     printers,
     unroutedCount,
+    failedCount,
     hasPrinted,
     hasDesign,
     planNotice,
@@ -41,6 +44,7 @@ export default async function DashboardPage() {
     listPrintJobs(supabase, user.id, 5),
     listLocationPrinterSummaries(user.id),
     countUnroutedJobs(user.id),
+    countFailedJobs(user.id),
     hasPrintedJob(user.id),
     hasStickerDesign(supabase, user.id),
     LabelsPlanNotice({ vendorId: user.id }),
@@ -76,6 +80,7 @@ export default async function DashboardPage() {
       <div className="space-y-8">
         {planNotice}
         <UnroutedJobsNotice count={unroutedCount} />
+        <FailedJobsNotice count={failedCount} />
         <WaitingJobsNotice count={waitingCount} />
 
         <FirstRunPanel

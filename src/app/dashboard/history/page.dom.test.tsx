@@ -141,6 +141,7 @@ it("offers a return to the newest filtered page", async () => {
     "vendor-1",
     {
       unrouted: true,
+      failed: false,
       cursor: validCursor,
     },
   );
@@ -171,7 +172,7 @@ it("marks All labels current by default and deep-links the booth filter", async 
   );
 });
 
-it.each([{}, { unrouted: "1" }])(
+it.each([{}, { unrouted: "1" }, { status: "failed" }])(
   "treats a malformed cursor as the newest page %o",
   async (filter) => {
     render(
@@ -184,6 +185,7 @@ it.each([{}, { unrouted: "1" }])(
       "vendor-1",
       {
         unrouted: "unrouted" in filter,
+        failed: "status" in filter,
         cursor: undefined,
       },
     );
@@ -226,4 +228,74 @@ it("does not refresh an older page", async () => {
     }),
   );
   expect(screen.queryByTestId("auto-refresh")).not.toBeInTheDocument();
+});
+
+describe("failed filter", () => {
+  async function renderWith(params: Record<string, string>) {
+    render(await HistoryPage({ searchParams: Promise.resolve(params) }));
+  }
+  const options = () => vi.mocked(listPrintHistoryPage).mock.lastCall?.[2];
+
+  it("turns on with ?status=failed and marks Failed current", async () => {
+    await renderWith({ status: "failed" });
+    expect(options()).toMatchObject({ failed: true, unrouted: false });
+    expect(screen.getByRole("link", { name: "Failed" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(
+      screen.getByRole("link", { name: "All labels" }),
+    ).not.toHaveAttribute("aria-current");
+  });
+
+  it("ignores any other status value", async () => {
+    await renderWith({ status: "printed" });
+    expect(options()).toMatchObject({ failed: false, unrouted: false });
+    expect(screen.getByRole("link", { name: "All labels" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByRole("link", { name: "Failed" })).toHaveAttribute(
+      "href",
+      "/dashboard/history?status=failed",
+    );
+  });
+
+  it("gives way to the unrouted filter", async () => {
+    await renderWith({ status: "failed", unrouted: "1" });
+    expect(options()).toMatchObject({ failed: false, unrouted: true });
+    expect(screen.getByRole("link", { name: "Needs a booth" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
+  it("keeps the filter on both pager links", async () => {
+    vi.mocked(listPrintHistoryPage).mockResolvedValueOnce({
+      jobs: [],
+      nextCursor: "next-page",
+    });
+    await renderWith({ status: "failed", cursor: validCursor });
+    expect(options()).toMatchObject({ failed: true, cursor: validCursor });
+    expect(screen.getByRole("link", { name: "Older labels" })).toHaveAttribute(
+      "href",
+      "/dashboard/history?status=failed&cursor=next-page",
+    );
+    expect(screen.getByRole("link", { name: "Newest labels" })).toHaveAttribute(
+      "href",
+      "/dashboard/history?status=failed",
+    );
+  });
+
+  it.each([
+    [{}, "No failed labels."],
+    [{ cursor: validCursor }, "No older labels."],
+  ])("says why an empty view is empty %o", async (params, message) => {
+    vi.mocked(listPrintHistoryPage).mockResolvedValueOnce({
+      jobs: [],
+      nextCursor: null,
+    });
+    await renderWith({ status: "failed", ...params });
+    expect(screen.getAllByText(message).length).toBeGreaterThan(0);
+  });
 });

@@ -4,6 +4,7 @@ import type { PrintJobStatus } from "@/lib/print-jobs";
 import { createServerClient } from "@/lib/supabase/server";
 import { sweepUnroutedJobs } from "@/lib/job-dispatch";
 import { BENCH_SOURCE_KIT } from "@/lib/test-print";
+import { failedLabels } from "@/lib/failed-labels";
 
 /**
  * `print_jobs.status`/`job_type` come back as plain `string` from the
@@ -66,6 +67,28 @@ export async function countUnroutedJobs(vendorId: string): Promise<number> {
 
   if (error) {
     console.error("countUnroutedJobs failed", error.message);
+    return 0;
+  }
+  return count ?? 0;
+}
+
+/**
+ * Count of the vendor's labels that did not print in the last 24 hours, for the
+ * Overview notice. There is no failure time column, so the window applies to
+ * when a label entered the queue: its creation or latest requeue.
+ */
+export async function countFailedJobs(vendorId: string): Promise<number> {
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const supabase = await createServerClient();
+  const { count, error } = await failedLabels(
+    supabase
+      .from("print_jobs")
+      .select("id", { count: "exact", head: true })
+      .eq("vendor_id", vendorId),
+  ).or(`created_at.gte.${since},requeued_at.gte.${since}`);
+
+  if (error) {
+    console.error("countFailedJobs failed", error.message);
     return 0;
   }
   return count ?? 0;

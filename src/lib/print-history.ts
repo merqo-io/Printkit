@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/types";
 import type { PrintJob } from "@/lib/print-jobs-list";
 import { BENCH_SOURCE_KIT } from "@/lib/test-print";
+import { failedLabels } from "@/lib/failed-labels";
 
 const cursorSchema = z.object({
   createdAt: z.string().datetime({ offset: true }),
@@ -42,7 +43,7 @@ function encodeCursor(row: PrintJob): string {
 export async function listPrintHistoryPage(
   supabase: SupabaseClient<Database, "printkit">,
   vendorId: string,
-  options: { unrouted?: boolean; cursor?: string } = {},
+  options: { unrouted?: boolean; failed?: boolean; cursor?: string } = {},
 ): Promise<{ jobs: PrintJob[]; nextCursor: string | null }> {
   let cursor = decodeHistoryCursor(options.cursor);
   const rows: PrintJob[] = [];
@@ -54,6 +55,7 @@ export async function listPrintHistoryPage(
       .neq("source_kit", BENCH_SOURCE_KIT);
     if (options.unrouted)
       query = query.is("location_id", null).eq("status", "queued");
+    if (options.failed) query = failedLabels(query);
     if (cursor)
       query = query.or(
         "created_at.lt." +

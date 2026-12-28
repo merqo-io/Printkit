@@ -28,6 +28,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- History has a "Failed" filter for labels that did not print, and the Overview says how many did not print in the last 24 hours, with a button that opens the filtered list.
 - Staff can reprint a failed print job or cancel a waiting one for a vendor from the Support page, one at a time, with a reason recorded in the activity log.
 - A read-only Support page in the staff portal (`/admin/support`): every vendor's failed, stuck and unrouted print jobs and offline printers, narrowable to one vendor. The Overview figures and the vendor page's attention items link to it.
 - Staff can send a test label or test receipt to their own bench booths on the admin Virtual printer page, with no paid plan. Bench prints never appear in vendor history, hub figures, failure logs or kit callbacks.
