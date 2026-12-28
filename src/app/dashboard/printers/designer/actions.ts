@@ -163,6 +163,14 @@ function sampleFits(design: StickerTemplate): boolean {
   }).ok;
 }
 
+// A vendor_cloud printer ignores designs, so a design says nothing about the
+// label loaded in it.
+function followsDesignSize<P extends { connector: string }>(
+  printer: P | null,
+): printer is P {
+  return printer !== null && printer.connector !== "vendor_cloud";
+}
+
 export async function saveStickerDesign(
   locationId: string,
   input: unknown,
@@ -192,7 +200,7 @@ export async function saveStickerDesign(
     return { ok: false, error: "That booth is not available." };
   const { data: printer, error: printerError } = await supabase
     .from("printers")
-    .select("id, catalog_id")
+    .select("id, catalog_id, connector")
     .eq("location_id", location.data)
     .eq("vendor_id", user.id)
     .maybeSingle();
@@ -236,7 +244,7 @@ export async function saveStickerDesign(
       ok: false,
       error: "Could not save your design. Please try again.",
     };
-  if (printer) {
+  if (followsDesignSize(printer)) {
     const { error: sizeError } = await service
       .from("printers")
       .update({

@@ -39,8 +39,12 @@ stall, which is what suits an outdoor cart.
 - `toFeieReceiptMarkup(receipt)` (also in `feie-markup.ts`) — receipt and
   kitchen tickets as Feie text tags (`<C>`, `<CB>`, `<B>`, `<BOLD>`, `<BR>`,
   `<QR>`, `<CUT>`), wrapped with `wrapReceiptToCells` and padded to the
-  paper's column count. Whole lines are
-  dropped at the 5000 byte limit, but the final feed and cut are kept. A job
+  paper's column count. A ticket over Feie's 5000 byte limit is split
+  between lines into at most 5 numbered parts of up to 4800 bytes, cut only
+  after the last; anything longer fails without printing. `feieDriver.send`
+  posts the parts in order, stops at the first error and keeps the last
+  order id as `driver_ref`. A reprint after a partial failure repeats the
+  parts that already printed. A job
   carrying a `receipt` is sent through `Open_printMsg`; labels still use
   `Open_printLabelMsg`.
 - `service.ts` — `sendVendorCloudJob` (render a label, or a receipt for receipt jobs, send, record `driver_ref`,

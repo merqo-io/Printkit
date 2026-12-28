@@ -150,6 +150,27 @@ describe("saveStickerDesign", () => {
       label_height_mm: 60,
     });
   });
+  it("leaves a vendor_cloud printer's label size alone", async () => {
+    mocks.maybeSingle
+      .mockReset()
+      .mockResolvedValueOnce({ data: { id: location }, error: null })
+      .mockResolvedValueOnce({
+        data: {
+          id: "printer",
+          catalog_id: "feie-fp-n20w",
+          connector: "vendor_cloud",
+        },
+        error: null,
+      });
+    expect(await saveStickerDesign(location, defaultStickerTemplate)).toEqual({
+      ok: true,
+    });
+    expect(mocks.rpc).toHaveBeenCalledWith(
+      "save_sticker_template",
+      expect.anything(),
+    );
+    expect(mocks.updateValues).not.toHaveBeenCalled();
+  });
   it("skips the printer update when the booth has no printer", async () => {
     expect(await saveStickerDesign(location, defaultStickerTemplate)).toEqual({
       ok: true,

@@ -121,7 +121,20 @@ describe("sendVendorCloudJob", () => {
   it("fails the job when the maker rejects the send", async () => {
     sendMock.mockResolvedValue({ ok: false, error: "printer offline" });
 
-    await sendVendorCloudJob(job, printer);
+    await expect(sendVendorCloudJob(job, printer)).resolves.toBe(false);
+
+    expect(updatePrintJobStatusMock).toHaveBeenCalledWith(
+      "job-1",
+      "failed",
+      "driver_error",
+      { locationId: "loc-1", expectedStatus: "sent", sentAt: job.sent_at },
+    );
+  });
+
+  it("fails a job the driver refused without blaming the maker", async () => {
+    sendMock.mockResolvedValue({ ok: false, error: "too long", refused: true });
+
+    await expect(sendVendorCloudJob(job, printer)).resolves.toBe(true);
 
     expect(updatePrintJobStatusMock).toHaveBeenCalledWith(
       "job-1",

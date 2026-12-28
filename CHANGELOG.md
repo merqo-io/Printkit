@@ -13,6 +13,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A long receipt on a Feie printer now prints as up to 5 numbered parts instead of silently dropping items, the total and the note. A receipt too long for 5 parts fails without printing.
+- Saving a label design no longer changes the label size of a Feie printer, which does not print designs.
 - A label cancelled by staff no longer tells the vendor that they cancelled it.
 - "Cancel all queued" on the history page no longer cancels the staff bench prints of a vendor who is also staff.
 - Receipts with long names or with Tamil, Thai, Arabic or emoji text now wrap onto more lines at full size, without splitting characters or shrinking to unreadable print.

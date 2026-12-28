@@ -417,8 +417,8 @@ describe("vendor_cloud drain", () => {
   });
 
   it.each([
-    [5_000, []],
-    [20_000, ["waiting"]],
+    [25_000, []],
+    [45_000, ["waiting"]],
   ])("treats a send %i ms old as in flight or lost", async (age, expected) => {
     rows = [
       queued("waiting", 1_000),
