@@ -1529,9 +1529,10 @@ describe("BridgeProvider with BridgePanel", () => {
       await waitFor(() =>
         expect(screen.getAllByText("Connected").length).toBeGreaterThan(0),
       );
-      expect(unload().defaultPrevented).toBe(true);
+      // The effect that adds the listener can run after the text shows.
+      await waitFor(() => expect(unload().defaultPrevented).toBe(true));
       fireEvent.click(screen.getByRole("button", { name: /^disconnect$/i }));
-      expect(unload().defaultPrevented).toBe(false);
+      await waitFor(() => expect(unload().defaultPrevented).toBe(false));
     });
 
     it("does not intercept in-app link clicks", async () => {

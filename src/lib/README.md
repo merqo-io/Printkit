@@ -114,12 +114,18 @@ everything else sits flat here.
 - `print-history.ts` — `listPrintHistoryPage`: 50 jobs per page behind a validated `created_at`/`id` cursor; throws on query errors and on a repeated cursor (compared as strings, so microsecond-apart batch labels page correctly). The `unrouted` and `failed` options filter in the database; `failed` has no time window. `isHistoryCursor` lets the history page drop a malformed cursor instead of throwing.
 - `failed-labels.ts` — `failedLabels(query)`: narrows a `print_jobs` query to `failed` labels that were not cancelled (rows with no reason included), leaving out test and bench jobs. Shared by `countFailedJobs` and the History "Failed" filter.
 - `waiting-jobs.ts` / `waiting-jobs.test.ts` — `countWaitingJobs(supabase, vendorId, offlineLocationIds)`: queued routed jobs at booths whose printer is not online, read with the vendor session client.
+- `reprint-all.ts` — `selectReprintable(supabase, vendorId)`: what "Reprint
+  all failed" requeues, read with the vendor session client: `failedLabels` in
+  the 24-hour window, purged payloads left out, oldest first, at most
+  `REPRINT_ALL_LIMIT` (100). Labels without an active booth are only counted.
+  Returns `null` on a read error. Used by the History page and its action.
 - `requeue.ts` — `requeueOrder`, behind `POST /api/v1/print-jobs/requeue`:
   finds a kit's order (batch, single label or receipt pair), gives unrouted
   jobs a booth and requeues only the failed ones. `requeueFailedJobs(vendorId,
 jobIds)` is its single-statement write, which reads each batch's status once
   and never re-sends a "failed" callback; the caller leaves out purged jobs
-  (`isPurged`). Staff reprint on `/admin/support` uses both.
+  (`isPurged`). Staff reprint on `/admin/support` uses both; "Reprint all
+  failed" uses `requeueFailedJobs`.
 - `print-jobs-list.ts` — `listPrintJobs(supabase, vendorId)`: the vendor's
   own job history, newest first, narrowed to the `PrintJob` type (`status`/
   `job_type` as real literal unions instead of the generated `string`),
@@ -131,7 +137,8 @@ jobIds)` is its single-statement write, which reads each batch's status once
   unrouted-jobs callout. Fails open (returns `0`) on a query error, same
   convention as `listPrintJobs`. `countFailedJobs(vendorId)`: count of the
   vendor's failed labels (`failedLabels`) queued or requeued in the last 24
-  hours, for the Overview notice; returns `0` on a query error. `hasPrintedJob(vendorId)`: whether the
+  hours (`recentlyQueuedFilter`, shared with
+  `reprint-all.ts`), for the Overview notice; returns `0` on a query error. `hasPrintedJob(vendorId)`: whether the
   vendor has any `printed` job (one-row query), used by the overview's
   first-run steps; returns `false` on a query error.
 - `print-job-payload.ts` — `payloadField(payload, key, fallback = "Not given")`:
