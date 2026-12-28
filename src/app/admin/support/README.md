@@ -13,7 +13,8 @@ number the calling kit sent, or say there is none.
   (`failed` by default, `stuck`, `unrouted`, `offline`), optionally narrowed by
   `?vendor=<uuid>` (anything else is a 404).
 - `support-list.tsx` — the view links, vendor filter, rows, pager and the
-  empty and "could not load" states.
+  empty and "could not load" states. From `xl` a row's facts and buttons sit
+  side by side.
 - `actions.ts` — `reprintJobAction()` and `cancelJobAction()`. Refusals happen
   before any audit row; the write runs through `runAdminAction()`. Both are
   `high` risk, so a reason is required.

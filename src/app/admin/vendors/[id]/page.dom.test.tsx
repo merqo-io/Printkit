@@ -75,7 +75,7 @@ describe("/admin/vendors/[id]", () => {
     const { container } = await open();
     const text = container.textContent;
     expect(text).toContain("1 print job failed in the last 24 hours");
-    expect(text).toContain("3 print jobs stuck waiting to print");
+    expect(text).toContain("3 print jobs stuck waiting to print right now");
     expect(text).not.toContain("no matching booth");
     expect(text).toContain("Counter (NIIMBOT B1): online");
     expect(text).toContain("offline, last seen");
@@ -97,14 +97,14 @@ describe("/admin/vendors/[id]", () => {
       { failed: 2, stuck: 0, unrouted: 1 },
       [
         "2 print jobs failed in the last 24 hours",
-        "1 print job waiting with no matching booth",
+        "1 print job waiting with no matching booth right now",
       ],
     ],
     [
       { failed: 0, stuck: 1, unrouted: 2 },
       [
-        "1 print job stuck waiting to print",
-        "2 print jobs waiting with no matching booth",
+        "1 print job stuck waiting to print right now",
+        "2 print jobs waiting with no matching booth right now",
       ],
     ],
   ])("counts print jobs, not labels: %j", async (attention, lines) => {

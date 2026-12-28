@@ -9,7 +9,7 @@ const { calls, results, createServiceClient, getUserById } = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/supabase/server", () => ({ createServiceClient }));
 
-import { listActivity } from "./activity";
+import { latestActivity, listActivity } from "./activity";
 
 const builder: object = new Proxy(
   {},
@@ -237,5 +237,81 @@ describe("a row a vendor or device wrote", () => {
       reason: "Testing",
       outcome: "started",
     });
+  });
+});
+
+describe("latestActivity", () => {
+  const ids = ["v1", "v2", "v3", "staff-1"];
+  const emails = new Map(ids.map((id) => [id, `${id}@example.test`]));
+  const people = { emails, vendorIds: new Set(["v1", "v2", "v3"]) };
+
+  it("reads the newest rows only, up to the limit", async () => {
+    read(row("bench_booth_created", {}));
+    await latestActivity(5, people);
+    expect(calls).toContainEqual(["limit", 5]);
+    expect(calls).toContainEqual(["order", "created_at", { ascending: false }]);
+  });
+
+  it("names people from the list it is given, with no lookup of its own", async () => {
+    getUserById.mockClear();
+    read(row("virtual_printer_started", { vendorId: "v1" }));
+    const [got] = (await latestActivity(5, people))!;
+    expect(got.actor).toBe("staff-1@example.test");
+    expect(got.target).toBe("v1@example.test");
+    expect(getUserById).not.toHaveBeenCalled();
+  });
+
+  it("shows ids, still without a lookup, when the users are unread", async () => {
+    getUserById.mockClear();
+    read(row("printer_paired", {}, { admin_id: "v2" }));
+    const [got] = (await latestActivity(5, { ...people, emails: null }))!;
+    expect(got.actor).toBe("v2");
+    expect(got.targetHref).toBeUndefined();
+    expect(getUserById).not.toHaveBeenCalled();
+  });
+
+  it("links the vendor a staff action was about to their page", async () => {
+    read(
+      row("virtual_printer_started", { vendorId: "v1", showcase: true }),
+      row("bench_booth_deleted", { label: "Desk" }),
+    );
+    const [about, other] = (await latestActivity(5, people))!;
+    expect(about).toMatchObject({
+      target: "v1@example.test",
+      targetHref: "/admin/vendors/v1",
+    });
+    expect(other.targetHref).toBeUndefined();
+  });
+
+  it("links the vendor who did something themselves, never a device", async () => {
+    read(
+      row("printer_paired", {}, { admin_id: "v2" }),
+      row("cloudprnt_mac_mismatch", {}, { admin_id: "v3" }),
+    );
+    const [own, device] = (await latestActivity(5, people))!;
+    expect(own).toMatchObject({
+      target: "v2@example.test",
+      targetHref: "/admin/vendors/v2",
+    });
+    expect(device.target).toBeNull();
+    expect(device.targetHref).toBeUndefined();
+  });
+
+  it("links no staff member who is not a vendor, as on their bench booth", async () => {
+    read(
+      row("virtual_printer_started", { vendorId: "staff-1" }),
+      row("printer_paired", {}),
+    );
+    const [bench, paired] = (await latestActivity(5, people))!;
+    expect(bench.target).toBe("staff-1@example.test");
+    expect(bench.targetHref).toBeUndefined();
+    expect(paired.targetHref).toBeUndefined();
+  });
+
+  it("is null, never an empty list, when the read fails", async () => {
+    results.push({ data: null, count: null, error: { message: "boom" } });
+    expect(await latestActivity(5, people)).toBeNull();
+    createServiceClient.mockRejectedValue(new Error("no key"));
+    expect(await latestActivity(5, people)).toBeNull();
   });
 });

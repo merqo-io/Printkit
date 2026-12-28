@@ -32,8 +32,27 @@ vi.mock("@/lib/printers", () => ({
 }));
 vi.mock("@/lib/print-locations", () => ({ listActiveLocations: reads }));
 vi.mock("@/app/actions/auth", () => ({ signOutAction: vi.fn() }));
-vi.mock("@/lib/admin/overview", () => ({ getOverview: reads }));
-vi.mock("@/lib/admin/activity", () => ({ listActivity: reads }));
+vi.mock("@/lib/admin/overview", () => ({
+  // Every figure unread is a shape the page can draw.
+  getOverview: async () => {
+    await reads();
+    return {
+      failed: null,
+      stuck: null,
+      unrouted: null,
+      received: null,
+      printed: null,
+      printers: null,
+      vendors: null,
+      shops: { failed: null, stuck: null, unrouted: null },
+      people: { emails: null, vendorIds: new Set() },
+    };
+  },
+}));
+vi.mock("@/lib/admin/activity", () => ({
+  listActivity: reads,
+  latestActivity: reads,
+}));
 vi.mock("@/lib/admin/support", () => ({
   listSupportLabels: reads,
   listOfflinePrinters: reads,

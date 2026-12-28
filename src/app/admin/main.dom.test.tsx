@@ -14,6 +14,9 @@ vi.mock("@/lib/admin/overview", () => ({
     received: 0,
     printed: 0,
     printers: null,
+    vendors: null,
+    shops: { failed: null, stuck: null, unrouted: null },
+    people: { emails: null, vendorIds: new Set() },
   }),
 }));
 vi.mock("@/lib/admin/support", () => ({
@@ -28,6 +31,7 @@ vi.mock("@/lib/admin/bench", () => ({
 }));
 vi.mock("@/lib/admin/activity", () => ({
   listActivity: async () => ({ rows: [], total: 0 }),
+  latestActivity: async () => [],
 }));
 vi.mock("@/lib/admin/showcase", () => ({
   listShowcaseVendors: async () => ({ status: "ok", accounts: [] }),

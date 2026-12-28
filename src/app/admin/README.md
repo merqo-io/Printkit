@@ -18,11 +18,16 @@ goes to `/mfa`. There is no signing in as a vendor.
   Bench booths, Virtual printer and Activity. Each page renders its own `<main>`, so the
   frame adds none.
 - `admin-main.tsx` — the `<main>` for the pages and loading states that no
-  shared template wraps.
-- `page.tsx` — Overview: what needs attention, then key numbers with their time
-  period (`@/lib/admin/overview`). A failed read shows "Not loaded", never 0.
-  The problem figures link to their Support view.
-- `loading.tsx` — Overview's loading skeleton.
+  shared template wraps, at the width the templates use.
+- `page.tsx` — Overview, on the shared `AdminOverview` template. Needs attention
+  has a row per kind of job problem, naming up to three of the vendors behind it
+  and linking to its Support view. Then key numbers with their time period
+  (vendors with their plans, jobs received and printed, printers offline), the
+  newest audit rows, and vendor counts linking to the list: needs attention,
+  stuck and all vendors. Healthy, quiet and new are left out, as counting them
+  means reading two weeks of jobs on every load.
+  A failed read shows "Not loaded" or an alert, never 0 or an all clear.
+- `loading.tsx` — the shared Overview skeleton.
 - `vendors/` — the read-only vendor list and vendor page; see its own README.
 - `support/` — every vendor's failed, stuck and unrouted print jobs and offline
   printers, with staff reprint and cancel; see its own README.

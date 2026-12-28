@@ -158,6 +158,7 @@ describe("listVendors", () => {
         printers: 1,
         recentJobs: 1,
         status: "healthy",
+        reason: null,
       },
     ]);
   });
@@ -348,5 +349,65 @@ describe("loadVendor", () => {
       },
     );
     await expect(loadVendor(A, NOW)).rejects.toThrow("boom");
+  });
+});
+
+describe("why a vendor needs a look", () => {
+  const rowFor = async (id: string) =>
+    (await list()).rows.find((row) => row.id === id)?.reason;
+
+  it("counts each kind of troubled job", async () => {
+    use({
+      print_locations: [booth(A)],
+      print_jobs: [
+        job(A, { status: "failed", created_at: ago(0.5) }),
+        job(A, { status: "failed", created_at: ago(0.5) }),
+        job(A, { status: "queued" }),
+      ],
+    });
+    expect(await rowFor(A)).toBe(
+      "2 jobs failed in the last 24 hours, 1 job waiting with no booth right now",
+    );
+  });
+
+  it("uses the singular and plural, and says when", async () => {
+    use({
+      print_locations: [booth(A)],
+      print_jobs: [
+        job(A, { status: "failed", created_at: ago(0.5) }),
+        job(A, {
+          status: "sent",
+          sent_at: ago(1),
+          location_id: "booth",
+        }),
+        job(A, { status: "queued" }),
+        job(A, { status: "queued" }),
+      ],
+    });
+    expect(await rowFor(A)).toBe(
+      "1 job failed in the last 24 hours, 1 job stuck waiting to print right now, 2 jobs waiting with no booth right now",
+    );
+  });
+
+  it("says what a stuck or quiet vendor is missing", async () => {
+    const quiet = booth(C);
+    use({
+      print_locations: [booth(B), quiet],
+      printers: [printer(quiet)],
+      vendor_entitlements: [entitlement(A)],
+    });
+    expect(await rowFor(A)).toBe("No booth yet");
+    expect(await rowFor(B)).toBe("No printer set up");
+    expect(await rowFor(C)).toBe("No print jobs in the last 14 days");
+  });
+
+  it("says nothing for a healthy vendor", async () => {
+    const own = booth(A);
+    use({
+      print_locations: [own],
+      printers: [printer(own)],
+      print_jobs: [job(A)],
+    });
+    expect(await rowFor(A)).toBeNull();
   });
 });
