@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The History page no longer jumps up when it finishes loading.
 - A vendor with no booth or no printer set up now shows under "Needs attention" on the staff Overview and on that vendor's page, instead of "Nothing needs attention."
 - A long receipt on a Feie printer now prints as up to 5 numbered parts instead of silently dropping items, the total and the note. A receipt too long for 5 parts fails without printing.
 - Saving a label design no longer changes the label size of a Feie printer, which does not print designs.
