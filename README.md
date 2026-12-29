@@ -131,6 +131,8 @@ A vendor can now reprint an already-`printed` label, not just a `failed`
 one — see `src/app/dashboard/history/README.md`'s `reprintJob` entry.
 After a printer outage, "Reprint all failed" on the Failed filter requeues the
 last 24 hours of failed labels, up to 100 at a time.
+History can be searched by customer name or order number (`?q=`), on top of the
+filter and paging; labels older than 90 days have had those details deleted.
 Reprint first asks "Print this label again?" so a double tap cannot queue two
 labels, and a failed job in History explains its `failure_reason` in plain
 words. The printer picker cards show only the essentials, with the rest behind

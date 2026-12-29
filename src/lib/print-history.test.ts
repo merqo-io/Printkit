@@ -3,6 +3,7 @@ import {
   decodeHistoryCursor,
   isHistoryCursor,
   listPrintHistoryPage,
+  parseHistorySearch,
 } from "./print-history";
 
 const rows = Array.from({ length: 51 }, (_, index) => ({
@@ -153,4 +154,90 @@ it("accepts a cursor the previous page produced", async () => {
   const { supabase } = client([rows.slice(0, 51)]);
   const { nextCursor } = await listPrintHistoryPage(supabase, "vendor");
   expect(isHistoryCursor(nextCursor!)).toBe(true);
+});
+
+const filterFor = (term: string) =>
+  `payload->>customer_name.ilike."*${term}*",payload->>order_number.ilike."*${term}*"`;
+
+describe("history search", () => {
+  it.each([
+    ["Ada", "Ada"],
+    ["  #A12 ", "A12"],
+    ["## 7", "7"],
+    ["Tan (VIP)", "Tan _VIP_"],
+    ['a%b_c*d,e"f\\g\nh\u0000', "a_b_c_d_e_f_g_h_"],
+    ['x*",vendor_id.neq."y', "x___vendor_id.neq._y"],
+  ])("queries %j safely", async (input, term) => {
+    const { chain, supabase } = client([]);
+    await listPrintHistoryPage(supabase, "vendor", { search: input });
+    expect(chain.or).toHaveBeenCalledWith(filterFor(term));
+  });
+
+  it("keeps the typed text apart from the query term", () => {
+    expect(parseHistorySearch(" #Tan (VIP) ")).toEqual({
+      text: "Tan (VIP)",
+      term: "Tan _VIP_",
+    });
+  });
+
+  it("drops a leading # before the cap", () => {
+    expect(parseHistorySearch("#".repeat(64) + "Ada")).toEqual({
+      text: "Ada",
+      term: "Ada",
+    });
+  });
+
+  it.each([
+    "#".repeat(64) + "Ada",
+    "#" + "a".repeat(80),
+    "# #12",
+    " #Tan (VIP) ",
+  ])("parses its own text the same way for %j", (input) => {
+    const parsed = parseHistorySearch(input)!;
+    expect(parseHistorySearch(parsed.text)).toEqual(parsed);
+  });
+
+  it.each([undefined, "", "   ", "#", "%_*", "( )", ["Ada"], 7, null])(
+    "treats %j as no search",
+    (input) => {
+      expect(parseHistorySearch(input)).toBeNull();
+    },
+  );
+
+  it("caps the length without splitting a surrogate pair", () => {
+    expect(parseHistorySearch("a".repeat(200))?.term).toHaveLength(64);
+    const capped = parseHistorySearch("a".repeat(63) + "\u{1F600}");
+    expect(capped).toEqual({ text: "a".repeat(63), term: "a".repeat(63) });
+  });
+
+  it("adds no search filter for an empty search", async () => {
+    const { chain, supabase } = client([]);
+    await listPrintHistoryPage(supabase, "vendor", { search: "" });
+    expect(chain.or).not.toHaveBeenCalled();
+  });
+
+  it("is ANDed with the vendor, failed filter and cursor on every batch", async () => {
+    const { chain, supabase } = client([rows.slice(0, 2)]);
+    const cursor = Buffer.from(
+      JSON.stringify({ createdAt: rows[0].created_at, id: rows[0].id }),
+    ).toString("base64url");
+    await listPrintHistoryPage(supabase, "vendor", {
+      failed: true,
+      search: "Ada",
+      cursor,
+    });
+    const filters = chain.or.mock.calls.map(([filter]) => filter);
+    expect(chain.limit).toHaveBeenCalledTimes(2);
+    expect(filters.filter((f) => f === filterFor("Ada"))).toHaveLength(2);
+    expect(filters.filter((f) => f.startsWith("created_at.lt."))).toHaveLength(
+      2,
+    );
+    expect(filters.filter((f) => f.startsWith("failure_reason"))).toHaveLength(
+      2,
+    );
+    expect(
+      chain.eq.mock.calls.filter(([column]) => column === "vendor_id"),
+    ).toHaveLength(2);
+    expect(chain.neq).toHaveBeenCalledWith("source_kit", "printkit-bench");
+  });
 });

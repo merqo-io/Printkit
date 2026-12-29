@@ -18,9 +18,7 @@ vi.mock("@/lib/vendor-session", () => ({
   }),
 }));
 vi.mock("@/lib/print-history", async (importOriginal) => ({
-  isHistoryCursor: (
-    await importOriginal<typeof import("@/lib/print-history")>()
-  ).isHistoryCursor,
+  ...(await importOriginal<typeof import("@/lib/print-history")>()),
   listPrintHistoryPage: vi.fn().mockResolvedValue({
     nextCursor: "next-page",
     jobs: [
@@ -58,6 +56,7 @@ vi.mock("@/lib/print-locations", () => ({
   listActiveLocations: vi.fn().mockResolvedValue([]),
 }));
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("../auto-refresh", () => ({ AutoRefresh: () => null }));
 
 import HistoryPage from "./page";

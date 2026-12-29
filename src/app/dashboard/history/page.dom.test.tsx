@@ -18,9 +18,7 @@ vi.mock("@/lib/vendor-session", () => ({
   }),
 }));
 vi.mock("@/lib/print-history", async (importOriginal) => ({
-  isHistoryCursor: (
-    await importOriginal<typeof import("@/lib/print-history")>()
-  ).isHistoryCursor,
+  ...(await importOriginal<typeof import("@/lib/print-history")>()),
   listPrintHistoryPage: vi
     .fn()
     .mockImplementation(async (_client, _vendor, options) => ({
@@ -59,6 +57,7 @@ vi.mock("@/lib/print-history", async (importOriginal) => ({
       ),
     })),
 }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/lib/print-locations", () => ({
   listActiveLocations: vi.fn().mockResolvedValue([]),
 }));
@@ -156,6 +155,7 @@ it("offers a return to the newest filtered page", async () => {
     {
       unrouted: true,
       failed: false,
+      search: "",
       cursor: validCursor,
     },
   );
@@ -200,6 +200,7 @@ it.each([{}, { unrouted: "1" }, { status: "failed" }])(
       {
         unrouted: "unrouted" in filter,
         failed: "status" in filter,
+        search: "",
         cursor: undefined,
       },
     );
@@ -366,6 +367,85 @@ describe("HistoryPage reprint all", () => {
     async (result) => {
       selectReprintable.mockResolvedValue(result);
       expect(await show({ status: "failed" })).toBeNull();
+    },
+  );
+});
+
+describe("HistoryPage search", () => {
+  const show = async (
+    params: Record<string, string | string[] | undefined>,
+  ) => {
+    render(await HistoryPage({ searchParams: Promise.resolve(params) }));
+  };
+  const options = () => vi.mocked(listPrintHistoryPage).mock.lastCall?.[2];
+  const href = (name: string) =>
+    screen.getByRole("link", { name }).getAttribute("href");
+
+  beforeEach(() => {
+    selectReprintable.mockReset();
+  });
+
+  it("searches, and keeps q URL-encoded on the pager and filter links", async () => {
+    vi.mocked(listPrintHistoryPage).mockResolvedValueOnce({
+      jobs: [],
+      nextCursor: "next-page",
+    });
+    await show({ q: " #A&1 ", status: "failed", cursor: validCursor });
+    expect(options()).toMatchObject({ search: "A&1", failed: true });
+    expect(
+      screen.getByRole("searchbox", { name: "Search labels" }),
+    ).toHaveValue("A&1");
+    expect(href("Older labels")).toBe(
+      "/dashboard/history?status=failed&q=A%261&cursor=next-page",
+    );
+    expect(href("Newest labels")).toBe(
+      "/dashboard/history?status=failed&q=A%261",
+    );
+    expect(href("All labels")).toBe("/dashboard/history?q=A%261");
+    expect(href("Failed")).toBe("/dashboard/history?status=failed&q=A%261");
+    expect(href("Needs a booth")).toBe("/dashboard/history?unrouted=1&q=A%261");
+  });
+
+  it("neither offers nor computes Reprint all failed while searching", async () => {
+    await show({ q: "Ada", status: "failed" });
+    expect(screen.queryByTestId("reprint-all")).not.toBeInTheDocument();
+    expect(selectReprintable).not.toHaveBeenCalled();
+  });
+
+  it("does not offer Cancel all queued beside results", async () => {
+    await show({ q: "Ada" });
+    expect(screen.getAllByText("Ada").length).toBeGreaterThan(0);
+    expect(
+      screen.queryByRole("button", { name: "Cancel all queued" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps refreshing the newest page", async () => {
+    await show({ q: "Ada" });
+    expect(screen.getByTestId("auto-refresh")).toBeInTheDocument();
+  });
+
+  it.each([{}, { unrouted: "1" }, { status: "failed" }])(
+    "says nothing matches, and why old labels can't be found %o",
+    async (filter) => {
+      vi.mocked(listPrintHistoryPage).mockResolvedValueOnce({
+        jobs: [],
+        nextCursor: null,
+      });
+      await show({ ...filter, q: "Zed" });
+      expect(screen.getByText("No matching labels.")).toBeInTheDocument();
+      expect(
+        screen.getByText(/No label matches "Zed".*older than 90 days/),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it.each([{ q: "" }, { q: "%%" }, { q: ["Ada", "Uma"] }])(
+    "ignores %o",
+    async (params) => {
+      await show(params);
+      expect(options()).toMatchObject({ search: "" });
+      expect(href("All labels")).toBe("/dashboard/history");
     },
   );
 });
