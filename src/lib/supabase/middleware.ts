@@ -12,6 +12,12 @@ function isProtectedPath(path: string): boolean {
   return path.startsWith("/dashboard");
 }
 
+// Staff pages keep their session fresh but never redirect to sign-in, which
+// would reveal that they exist; their own gate answers with a 404.
+function isStaffPath(path: string): boolean {
+  return ["/admin", "/mfa"].some((p) => path === p || path.startsWith(`${p}/`));
+}
+
 // A signed-in visitor has no use for the sign-in form, except where the page
 // must still be shown: a failed OAuth callback (`?error=`) explains itself
 // there, and an open password-reset window can lead back to it.
@@ -92,7 +98,9 @@ export async function updateSession(request: NextRequest) {
 
   const bounce = bouncesSignedInVisitor(request);
 
-  if (!isProtectedPath(request.nextUrl.pathname) && !bounce) {
+  const isProtected = isProtectedPath(request.nextUrl.pathname);
+
+  if (!isProtected && !bounce && !isStaffPath(request.nextUrl.pathname)) {
     clearHostOnlyDuplicates(
       request,
       supabaseResponse,
@@ -138,7 +146,7 @@ export async function updateSession(request: NextRequest) {
     return redirectResponse;
   }
 
-  if (!user) {
+  if (!user && isProtected) {
     const { pathname, search } = request.nextUrl;
     const url = request.nextUrl.clone();
     url.pathname = "/login";

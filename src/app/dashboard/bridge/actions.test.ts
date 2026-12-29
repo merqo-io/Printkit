@@ -1,9 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const getVendorSessionMock = vi.fn();
-vi.mock("@/lib/vendor-session", () => ({
-  getVendorSession: () => getVendorSessionMock(),
+// The real session helper runs, so a redirect or a terms check would show.
+const { getUserMock, redirectMock, legalMock } = vi.hoisted(() => ({
+  getUserMock: vi.fn(),
+  redirectMock: vi.fn(),
+  legalMock: vi.fn(),
 }));
+vi.mock("next/navigation", () => ({ redirect: redirectMock }));
+vi.mock("@/lib/legal-gate", () => ({
+  checkLegalAcceptance: legalMock,
+  requireCurrentLegalAcceptance: legalMock,
+}));
+const signedIn = { data: { user: { id: "vendor-1" } }, error: null };
+const rpcMock = vi.fn().mockResolvedValue({ data: true, error: null });
 
 const updatePrintJobStatusMock = vi.fn();
 vi.mock("@/lib/print-jobs", () => ({
@@ -32,7 +41,11 @@ const sessionFromMock = vi.fn((table: string) => {
 
 const insertMock = vi.fn().mockResolvedValue({ error: null });
 const locationMaybeSingleMock = vi.fn();
+const printerRowMock = vi.fn();
 const serviceFromMock = vi.fn((table: string) => {
+  if (table === "printers") {
+    return { select: () => ({ eq: () => ({ maybeSingle: printerRowMock }) }) };
+  }
   if (table === "admin_audit") {
     return { insert: insertMock };
   }
@@ -45,10 +58,15 @@ const serviceFromMock = vi.fn((table: string) => {
   }
   throw new Error(`unexpected table on service client: ${table}`);
 });
-const service = { from: serviceFromMock };
+const service = { from: serviceFromMock, rpc: rpcMock };
 
 vi.mock("@/lib/supabase/server", () => ({
   createServiceClient: () => Promise.resolve(service),
+  createServerClient: () =>
+    Promise.resolve({
+      auth: { getUser: getUserMock },
+      from: sessionFromMock,
+    }),
 }));
 
 const claimJobMock = vi.fn();
@@ -75,6 +93,7 @@ import {
   bridgeHeartbeat,
   ensureBridgePrinter,
 } from "./actions";
+import { CHECK_FAILED_ERROR } from "./bridge-messages";
 
 describe("reportPrintResult", () => {
   beforeEach(() => {
@@ -82,11 +101,7 @@ describe("reportPrintResult", () => {
     maybeSingleMock.mockReset();
     sessionFilters.length = 0;
     sessionFromMock.mockClear();
-    getVendorSessionMock.mockReset();
-    getVendorSessionMock.mockResolvedValue({
-      supabase: { from: sessionFromMock },
-      user: { id: "vendor-1" },
-    });
+    getUserMock.mockReset().mockResolvedValue(signedIn);
   });
 
   it("marks the job printed on success", async () => {
@@ -160,10 +175,7 @@ describe("attempt identity", () => {
     updatePrintJobStatusMock.mockReset().mockResolvedValue({ ok: true });
     maybeSingleMock.mockReset();
     sessionFilters.length = 0;
-    getVendorSessionMock.mockReset().mockResolvedValue({
-      supabase: { from: sessionFromMock },
-      user: { id: "vendor-1" },
-    });
+    getUserMock.mockReset().mockResolvedValue(signedIn);
   });
   it.each(["printed", "failed"] as const)(
     "acknowledges a duplicate %s result without another callback",
@@ -219,7 +231,7 @@ describe("attempt identity", () => {
           .success,
       ).toBe(false);
     }
-    expect(getVendorSessionMock).not.toHaveBeenCalled();
+    expect(getUserMock).not.toHaveBeenCalled();
   });
 });
 
@@ -228,11 +240,7 @@ describe("logBridgeEvent", () => {
     insertMock.mockClear();
     insertMock.mockResolvedValue({ error: null });
     serviceFromMock.mockClear();
-    getVendorSessionMock.mockReset();
-    getVendorSessionMock.mockResolvedValue({
-      supabase: { from: sessionFromMock },
-      user: { id: "vendor-1" },
-    });
+    getUserMock.mockReset().mockResolvedValue(signedIn);
   });
 
   it("inserts an admin_audit row for the given action", async () => {
@@ -247,15 +255,33 @@ describe("logBridgeEvent", () => {
     expect(result).toEqual({ success: true });
   });
 
-  it("passes through an optional detail payload", async () => {
-    await logBridgeEvent("bridge_disconnected", { reason: "manual" });
+  it("ignores any detail a caller sends", async () => {
+    const call = logBridgeEvent as (...args: unknown[]) => Promise<unknown>;
+    await call("bridge_disconnected", { reason: "x".repeat(10_000) });
 
     expect(insertMock).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "bridge_disconnected",
-        detail: { reason: "manual" },
+        detail: null,
       }),
     );
+  });
+
+  it("limits each user to 30 rows a minute under its own key", async () => {
+    await logBridgeEvent("printer_paired");
+
+    expect(rpcMock).toHaveBeenCalledWith("check_rate_limit", {
+      p_key: "bridge-log:vendor-1",
+      p_limit: 30,
+      p_window_seconds: 60,
+    });
+  });
+
+  it("inserts nothing over the limit", async () => {
+    rpcMock.mockResolvedValueOnce({ data: false, error: null });
+
+    expect((await logBridgeEvent("printer_paired")).success).toBe(false);
+    expect(insertMock).not.toHaveBeenCalled();
   });
 
   it("surfaces an error when the insert fails", async () => {
@@ -269,41 +295,81 @@ describe("logBridgeEvent", () => {
 
 describe("bridge job claiming and health", () => {
   beforeEach(() => {
-    getVendorSessionMock.mockReset().mockResolvedValue({
-      supabase: { from: sessionFromMock },
-      user: { id: "vendor-1" },
-    });
+    getUserMock.mockReset().mockResolvedValue(signedIn);
     locationMaybeSingleMock.mockReset().mockResolvedValue({
       data: { id: "loc-1" },
+      error: null,
+    });
+    printerRowMock.mockReset().mockResolvedValue({
+      data: { connector: "bridge", catalog_id: "niimbot-b1" },
       error: null,
     });
     claimJobMock.mockReset();
     sweepLocationMock.mockClear();
     createPrinterMock.mockReset();
-    getPrinterByLocationMock.mockReset();
+    getPrinterByLocationMock.mockReset().mockResolvedValue({
+      id: "printer-1",
+      catalog_id: "niimbot-b1",
+      connector: "bridge",
+    });
     touchPrinterSeenMock.mockClear();
   });
 
   it("claims a job before the bridge prints it", async () => {
     claimJobMock.mockResolvedValue({ id: "job-1", sent_at: ATTEMPT });
 
-    expect(await claimBridgeJob("loc-1", "job-1")).toEqual({
+    expect(await claimBridgeJob("loc-1")).toEqual({
       ok: true,
       jobId: "job-1",
       sentAt: ATTEMPT,
     });
-    expect(claimJobMock).toHaveBeenCalledWith("loc-1", "job-1");
+    expect(claimJobMock).toHaveBeenCalledWith("loc-1");
   });
 
   it("reports nothing to print when the job was already claimed", async () => {
     claimJobMock.mockResolvedValue(null);
-    expect(await claimBridgeJob("loc-1", "job-1")).toEqual({ ok: false });
+    expect(await claimBridgeJob("loc-1")).toEqual({
+      ok: false,
+      reason: "empty",
+    });
   });
 
-  it("refuses to claim at a booth the vendor does not own", async () => {
+  it("says a booth of another account is not the vendor's", async () => {
     locationMaybeSingleMock.mockResolvedValue({ data: null, error: null });
 
-    expect(await claimBridgeJob("loc-9", "job-1")).toEqual({ ok: false });
+    expect(await claimBridgeJob("loc-9")).toEqual({
+      ok: false,
+      reason: "not-yours",
+    });
+    expect(claimJobMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["no printer", null],
+    ["a cloud printer", { connector: "cloud_poll", catalog_id: "virtual" }],
+    ["another bridge model", { connector: "bridge", catalog_id: "other" }],
+  ])("refuses to claim at a booth with %s", async (_name, data) => {
+    getPrinterByLocationMock.mockResolvedValue(data);
+    printerRowMock.mockResolvedValue({ data, error: null });
+
+    expect(await claimBridgeJob("loc-1")).toEqual({
+      ok: false,
+      reason: "refused",
+    });
+    expect(claimJobMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["booth", locationMaybeSingleMock],
+    ["printer", printerRowMock],
+  ])("does not refuse when the %s lookup fails", async (_name, lookup) => {
+    getPrinterByLocationMock.mockResolvedValue(null);
+    lookup.mockResolvedValue({ data: null, error: { message: "timeout" } });
+
+    expect(await claimBridgeJob("loc-1")).toEqual({
+      ok: false,
+      reason: "unavailable",
+    });
     expect(claimJobMock).not.toHaveBeenCalled();
   });
 
@@ -369,6 +435,8 @@ describe("bridge job claiming and health", () => {
 
   it("creates the Bluetooth printer row once", async () => {
     getPrinterByLocationMock.mockResolvedValue(null);
+    printerRowMock.mockResolvedValue({ data: null, error: null });
+    getPrinterByLocationMock.mockResolvedValue(null);
 
     await ensureBridgePrinter("loc-1");
 
@@ -390,6 +458,54 @@ describe("bridge job claiming and health", () => {
 
     expect(createPrinterMock).not.toHaveBeenCalled();
   });
+
+  it("does not create a printer row on a reconnect", async () => {
+    getPrinterByLocationMock.mockResolvedValue(null);
+    printerRowMock.mockResolvedValue({ data: null, error: null });
+
+    expect(
+      await ensureBridgePrinter("loc-1", { createIfMissing: false }),
+    ).toEqual({
+      success: false,
+      error: "This booth has no Bluetooth printer set up.",
+    });
+    expect(createPrinterMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["booth", locationMaybeSingleMock],
+    ["printer", printerRowMock],
+  ])("says so when the %s cannot be checked", async (_name, lookup) => {
+    getPrinterByLocationMock.mockResolvedValue(null);
+    lookup.mockResolvedValue({ data: null, error: { message: "timeout" } });
+
+    expect(await ensureBridgePrinter("loc-1")).toEqual({
+      success: false,
+      error: "Could not check this booth. Try again.",
+    });
+    expect(createPrinterMock).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])(
+    "answers a heartbeat with a removed printer as refused (paired %s)",
+    async (paired) => {
+      getPrinterByLocationMock.mockResolvedValue(null);
+      printerRowMock.mockResolvedValue({ data: null, error: null });
+
+      expect(await bridgeHeartbeat("loc-1", paired)).toBe("refused");
+      expect(touchPrinterSeenMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["booth", locationMaybeSingleMock],
+    ["printer", printerRowMock],
+  ])("is not a good beat when the %s lookup fails", async (_name, lookup) => {
+    getPrinterByLocationMock.mockResolvedValue(null);
+    lookup.mockResolvedValue({ data: null, error: { message: "timeout" } });
+
+    expect(await bridgeHeartbeat("loc-1", true)).toBe("unavailable");
+  });
 });
 
 it("rejects runtime print statuses and forged audit actions", async () => {
@@ -401,4 +517,59 @@ it("rejects runtime print statuses and forged audit actions", async () => {
   expect((await logBridgeEvent("admin_role_granted")).success).toBe(false);
   expect(updatePrintJobStatusMock).not.toHaveBeenCalled();
   expect(insertMock).not.toHaveBeenCalled();
+});
+
+describe.each([
+  ["signed out", { data: { user: null }, error: null }],
+  [
+    "auth server unavailable",
+    { data: { user: null }, error: { name: "AuthRetryableFetchError" } },
+  ],
+])("bridge actions when %s", (_, answer) => {
+  beforeEach(() => {
+    getUserMock.mockReset().mockResolvedValue(answer);
+    redirectMock.mockClear();
+    legalMock.mockClear();
+    for (const mock of [
+      serviceFromMock,
+      sessionFromMock,
+      claimJobMock,
+      sweepLocationMock,
+      updatePrintJobStatusMock,
+    ])
+      mock.mockClear();
+  });
+
+  it.each([
+    [
+      "reportPrintResult",
+      () => reportPrintResult("job-1", "printed", ATTEMPT),
+      { success: false, error: "Could not confirm your sign-in." },
+    ],
+    [
+      "logBridgeEvent",
+      () => logBridgeEvent("printer_paired"),
+      { success: false, error: "Could not confirm your sign-in." },
+    ],
+    [
+      "claimBridgeJob",
+      () => claimBridgeJob("loc-1"),
+      { ok: false, reason: "unavailable" },
+    ],
+    ["bridgeHeartbeat", () => bridgeHeartbeat("loc-1", true), "unavailable"],
+    [
+      "ensureBridgePrinter",
+      () => ensureBridgePrinter("loc-1"),
+      { success: false, error: CHECK_FAILED_ERROR },
+    ],
+  ])("%s returns a value and touches nothing", async (_name, run, expected) => {
+    expect(await run()).toEqual(expected);
+    expect(redirectMock).not.toHaveBeenCalled();
+    expect(legalMock).not.toHaveBeenCalled();
+    expect(serviceFromMock).not.toHaveBeenCalled();
+    expect(sessionFromMock).not.toHaveBeenCalled();
+    expect(claimJobMock).not.toHaveBeenCalled();
+    expect(sweepLocationMock).not.toHaveBeenCalled();
+    expect(updatePrintJobStatusMock).not.toHaveBeenCalled();
+  });
 });

@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { useAsyncAction } from "@merqo/ui";
+import { useEffect, useRef, useState } from "react";
+import { FormError, useAsyncAction } from "@merqo/ui";
 import { toast } from "sonner";
 import { Button } from "@merqo/ui/primitives";
 import { Input } from "@merqo/ui/primitives";
@@ -9,48 +9,68 @@ import { Label } from "@merqo/ui/primitives";
 import type { CatalogEntry } from "@/lib/printer-catalog";
 import { registerBrandCloudPrinter } from "./actions";
 import { SETUP_FAILED } from "./messages";
-import { Step, Steps, WaitingForPrinter } from "./setup-step";
+import { Step, Steps } from "./setup-step";
+import {
+  ReplaceConfirm,
+  useReplacement,
+  type Replacing,
+} from "./replace-confirm";
 
 export function VendorCloudSetup({
   entry,
   locationId,
+  replacing = null,
 }: {
   entry: CatalogEntry;
   locationId: string;
+  replacing?: Replacing | null;
 }) {
   const [sn, setSn] = useState("");
   const [key, setKey] = useState("");
   const { pending: busy, run } = useAsyncAction((fn: () => Promise<void>) =>
     fn(),
   );
-  const [registered, setRegistered] = useState(false);
+  const [error, setError] = useState("");
 
-  const onSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
+  const replacement = useReplacement(replacing, locationId);
+  const [confirming, setConfirming] = useState(false);
+  // This dialog has no trigger of its own to hand focus back to. Doing it
+  // before the dialog has closed is undone by its focus trap.
+  const addRef = useRef<HTMLButtonElement>(null);
+  const wasConfirming = useRef(false);
+  useEffect(() => {
+    if (wasConfirming.current && !confirming) addRef.current?.focus();
+    wasConfirming.current = confirming;
+  }, [confirming]);
+
+  const add = async () => {
     return run(async () => {
+      setError("");
       try {
         const result = await registerBrandCloudPrinter(
           locationId,
           entry.id,
-          sn.trim(),
-          key.trim(),
+          { sn: sn.trim(), key: key.trim() },
+          ...replacement.args,
         );
+        replacement.settle(result);
 
         if (!result.ok) {
-          toast.error(result.error);
+          setError(result.error);
           return;
         }
-        setRegistered(true);
         setKey("");
-        toast.success(
-          result.state === "online"
-            ? "Printer added and online"
-            : "Printer added. It will show as online once it is switched on.",
-        );
+        toast.success("Printer added.");
       } catch {
-        toast.error(SETUP_FAILED);
+        setError(SETUP_FAILED);
       }
     });
+  };
+
+  const onSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (replacement.current) setConfirming(true);
+    else void add();
   };
 
   return (
@@ -91,20 +111,26 @@ export function VendorCloudSetup({
           <p className="text-muted-foreground text-xs">
             We use the key once to claim the printer and never store it.
           </p>
-          <Button type="submit" disabled={busy || !sn || !key}>
+          <FormError message={error} />
+          <Button ref={addRef} type="submit" disabled={busy || !sn || !key}>
             {busy ? "Adding…" : "Add this printer"}
           </Button>
         </form>
+        {replacement.current && (
+          <ReplaceConfirm
+            replacing={replacement.current}
+            open={confirming}
+            onOpenChange={setConfirming}
+            onConfirm={add}
+          />
+        )}
       </Step>
 
       <Step number={3} title="Check it is connected">
-        {registered ? (
-          <WaitingForPrinter locationId={locationId} canDesign={false} />
-        ) : (
-          <p className="text-muted-foreground text-sm">
-            Add the printer above first.
-          </p>
-        )}
+        <p className="text-muted-foreground text-sm">
+          Feie printers do not report here yet. Print a test label from Printers
+          to check.
+        </p>
       </Step>
     </Steps>
   );

@@ -51,7 +51,7 @@ function solidPng(width: number, height: number): Uint8Array {
   return new Uint8Array(canvas.toBuffer("image/png"));
 }
 import { renderJobForPrinter } from "./render-job";
-import { joinLines, renderStickerTemplate } from "./render-sticker-template";
+import { renderStickerTemplate } from "./render-sticker-template";
 import { mmToPx } from "./label-raster";
 import type { Json } from "./types";
 
@@ -299,15 +299,6 @@ describe("overflow on live orders", () => {
         item_options: "x".repeat(240),
       }),
     ).toMatchObject({ ok: false, error: "text_overflow" });
-  });
-});
-
-describe("joinLines", () => {
-  it("adds no space between CJK lines", () => {
-    expect(joinLines("无糖少冰", "燕麦奶")).toBe("无糖少冰燕麦奶");
-  });
-  it("keeps a space between Latin lines", () => {
-    expect(joinLines("oat milk", "extra hot")).toBe("oat milk extra hot");
   });
 });
 

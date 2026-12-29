@@ -17,7 +17,7 @@ vi.mock("@/lib/legal-gate", () => ({
   requireCurrentLegalAcceptance: requireCurrentLegalAcceptanceMock,
 }));
 
-import { getVendorSession } from "./vendor-session";
+import { getSignedInSession, getVendorSession } from "./vendor-session";
 
 describe("getVendorSession", () => {
   beforeEach(() => {
@@ -63,5 +63,40 @@ describe("getVendorSession", () => {
     );
 
     await expect(getVendorSession()).rejects.toThrow("NEXT_REDIRECT");
+  });
+});
+
+describe("getSignedInSession", () => {
+  beforeEach(() => {
+    getUserMock.mockReset();
+    redirectMock.mockReset();
+    requireCurrentLegalAcceptanceMock.mockReset();
+  });
+
+  it("returns the session without a terms check", async () => {
+    getUserMock.mockResolvedValue({
+      data: { user: { id: "vendor-1", email: "vendor@test.dev" } },
+      error: null,
+    });
+    const session = await getSignedInSession();
+    expect(session).toMatchObject({ status: "ok", user: { id: "vendor-1" } });
+    expect(requireCurrentLegalAcceptanceMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [null, "signed-out"],
+    [{ name: "AuthApiError", status: 403 }, "signed-out"],
+    [{ name: "AuthRetryableFetchError", status: 0 }, "unavailable"],
+    [{ name: "AuthApiError", status: 500 }, "unavailable"],
+  ])("answers error %o as %s without redirecting", async (error, status) => {
+    getUserMock.mockResolvedValue({ data: { user: null }, error });
+    expect(await getSignedInSession()).toEqual({ status });
+    expect(redirectMock).not.toHaveBeenCalled();
+  });
+
+  it("answers unavailable when the auth call throws", async () => {
+    getUserMock.mockRejectedValue(new Error("offline"));
+    expect(await getSignedInSession()).toEqual({ status: "unavailable" });
+    expect(redirectMock).not.toHaveBeenCalled();
   });
 });

@@ -12,9 +12,9 @@ export const STORY_STEPS: {
     n: 1,
     tab: "Pair",
     who: "On your dashboard",
-    heading: "Pair your NIIMBOT B1 once.",
-    body: "Switch the printer on and pair it over Bluetooth from the helper phone or laptop that stays beside it. It remembers the printer after that.",
-    try: "Press Connect printer on the Printers page.",
+    heading: "Connect your NIIMBOT B1.",
+    body: "Switch the printer on and connect it over Bluetooth from the phone or laptop that stays beside it. After a reload or a new session, reconnect and pick the printer again.",
+    try: "Press Connect printer on your dashboard.",
   },
   {
     n: 2,

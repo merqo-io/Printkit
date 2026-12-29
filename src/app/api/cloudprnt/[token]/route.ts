@@ -3,7 +3,7 @@ import { RequestBodyError } from "@/lib/bounded-json";
 import {
   resolveDevice,
   renderJobPng,
-  logDeviceEvent,
+  logDeviceEventOnce,
   readCloudPollJob,
   claimCloudPollJob,
 } from "@/lib/connectors/cloud-poll/service";
@@ -25,8 +25,12 @@ import {
   rateLimit,
   CLOUDPRNT_LIMIT,
   RATE_WINDOW_SECONDS,
+  throttleAuthFailure,
 } from "@/lib/rate-limit";
 import { createServiceClient } from "@/lib/supabase/server";
+
+// A sweep or dispatch started here drains a 4G booth's queue after the response.
+export const maxDuration = 300;
 
 type RouteContext = { params: Promise<{ token: string }> };
 
@@ -34,6 +38,10 @@ type Device = { printer: PrinterRow; driver: CloudPollDriver };
 
 const unauthorized = () =>
   NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+// 503, not 401: the token may be fine, so the printer should keep asking.
+const unavailable = () =>
+  NextResponse.json({ error: "Try again" }, { status: 503 });
 
 const tooMany = () =>
   NextResponse.json({ error: "Too many requests" }, { status: 429 });
@@ -54,16 +62,26 @@ async function withinLimit(context: RouteContext): Promise<boolean> {
  * printer names its driver, and the location gets its lazy sweep before any
  * work happens.
  */
-async function openDevice(context: RouteContext): Promise<Device | null> {
+async function openDevice(
+  request: Request,
+  context: RouteContext,
+): Promise<Device | Response> {
+  const rejected = async () =>
+    (await throttleAuthFailure(request, "cloudprnt-fail")) ?? unauthorized();
   const token = deviceTokenSchema.safeParse((await context.params).token);
-  if (!token.success) return null;
-  const printer = await resolveDevice(token.data);
-  if (!printer) return null;
+  if (!token.success) return rejected();
+  let printer: PrinterRow | null;
+  try {
+    printer = await resolveDevice(token.data);
+  } catch {
+    return unavailable();
+  }
+  if (!printer) return rejected();
 
   const driver = getCloudPollDriver(printer.driver);
   if (!driver) {
     console.error("cloudprnt: no driver built for", printer.driver);
-    return null;
+    return unauthorized();
   }
 
   await sweepLocation(printer.location_id);
@@ -73,8 +91,8 @@ async function openDevice(context: RouteContext): Promise<Device | null> {
 
 /**
  * Binds the first device that presents this token, then refuses any other
- * hardware using it. A vendor who replaces the printer clears the binding
- * from the printer's own settings.
+ * hardware using it. A vendor who replaces the printer makes a new address,
+ * which clears the binding.
  */
 async function deviceMatches(
   printer: PrinterRow,
@@ -87,7 +105,7 @@ async function deviceMatches(
   }
   if (printer.device_ref === deviceRef) return true;
 
-  await logDeviceEvent(printer, "cloudprnt_mac_mismatch", {
+  await logDeviceEventOnce(printer, "cloudprnt_mac_mismatch", {
     bound: printer.device_ref,
     presented: deviceRef,
   });
@@ -96,8 +114,8 @@ async function deviceMatches(
 
 export async function POST(request: Request, context: RouteContext) {
   if (!(await withinLimit(context))) return tooMany();
-  const device = await openDevice(context);
-  if (!device) return unauthorized();
+  const device = await openDevice(request, context);
+  if (device instanceof Response) return device;
 
   let poll;
   try {
@@ -123,21 +141,26 @@ export async function POST(request: Request, context: RouteContext) {
 
 export async function GET(request: Request, context: RouteContext) {
   if (!(await withinLimit(context))) return tooMany();
-  const device = await openDevice(context);
-  if (!device) return unauthorized();
+  const device = await openDevice(request, context);
+  if (device instanceof Response) return device;
 
   const token = deviceTokenSchema.safeParse(
     new URL(request.url).searchParams.get("token"),
   );
-  const revision = token.success
-    ? await readCloudPollJob(token.data, device.printer.location_id)
-    : null;
-  if (!revision || revision.status !== "queued")
-    return NextResponse.json(
-      { error: "Unknown job revision" },
-      { status: 404 },
-    );
-  const job = await claimCloudPollJob(device.printer.location_id, revision);
+  let job;
+  try {
+    const revision = token.success
+      ? await readCloudPollJob(token.data, device.printer.location_id)
+      : null;
+    if (!revision || revision.status !== "queued")
+      return NextResponse.json(
+        { error: "Unknown job revision" },
+        { status: 404 },
+      );
+    job = await claimCloudPollJob(device.printer.location_id, revision);
+  } catch {
+    return unavailable();
+  }
   if (!job) {
     return NextResponse.json({ error: "Unknown job" }, { status: 404 });
   }
@@ -157,14 +180,19 @@ export async function GET(request: Request, context: RouteContext) {
 
 export async function DELETE(request: Request, context: RouteContext) {
   if (!(await withinLimit(context))) return tooMany();
-  const device = await openDevice(context);
-  if (!device) return unauthorized();
+  const device = await openDevice(request, context);
+  if (device instanceof Response) return device;
 
   const confirmation = device.driver.parseConfirmation(request);
-  const job = await readCloudPollJob(
-    confirmation.jobId,
-    device.printer.location_id,
-  );
+  let job;
+  try {
+    job = await readCloudPollJob(
+      confirmation.jobId,
+      device.printer.location_id,
+    );
+  } catch {
+    return unavailable();
+  }
   if (!job)
     return NextResponse.json(
       { error: "Unknown job revision" },

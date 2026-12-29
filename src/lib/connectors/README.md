@@ -28,7 +28,11 @@ new brand is one driver file inside an existing connector.
   the brand's own tag language, because some printers cannot accept a
   full-label image). `RenderedJob` is either a label job (`layout`) or a
   receipt job (`receipt`, built by `../receipt-layout.ts`); the Feie driver
-  uses that to choose `Open_printMsg` over `Open_printLabelMsg`.
+  uses that to choose `Open_printMsg` over `Open_printLabelMsg`. A failed
+  `RegisterResult` carries `rejected` when the serial or key was refused,
+  as opposed to a call that got no usable answer. A failed `SendResult`
+  carries `refused` when PrintKit would not send the job: it fails with
+  `driver_error`, but a drain does not count it as the maker being down.
 - `registry.ts` — `registerDriver`/`getDriverMeta`/`listDriverMeta`/
   `isDriverAvailable`: driver id to metadata. Registering the same id twice
   throws rather than silently replacing a driver. `isDriverAvailable` is how

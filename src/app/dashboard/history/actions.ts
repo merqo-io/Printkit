@@ -2,7 +2,8 @@
 import { revalidatePath } from "next/cache";
 import { getVendorSession } from "@/lib/vendor-session";
 import { updatePrintJobStatus } from "@/lib/print-jobs";
-import { dispatchJob } from "@/lib/job-dispatch";
+import { dispatchJob, dispatchJobs } from "@/lib/job-dispatch";
+import { runAfterResponse } from "@/lib/after-response";
 import { saveLocationAlias } from "@/lib/print-locations";
 import {
   LABELS_UPGRADE_MESSAGE,
@@ -14,6 +15,9 @@ import type { ActionResult } from "@merqo/ui/kit-api";
 import { merqoUpgradeUrl } from "@/lib/upgrade-url";
 import { z } from "zod";
 import { uuidSchema } from "@/lib/schemas";
+import { requeueFailedJobs } from "@/lib/requeue";
+import { selectReprintable } from "@/lib/reprint-all";
+import { BENCH_SOURCE_KIT } from "@/lib/test-print";
 
 /**
  * The session-scoped read enforces vendor RLS. Only failed or printed jobs may
@@ -80,9 +84,7 @@ export async function reprintJob(input: string): Promise<ReprintResult> {
   });
   if (!result.ok) return { success: false, error: result.error };
 
-  dispatchJob(jobId).catch((err: unknown) => {
-    console.error("reprintJob: dispatchJob failed", err);
-  });
+  runAfterResponse("reprintJob: dispatchJob", () => dispatchJob(jobId));
 
   try {
     const { error: auditError } = await service.from("admin_audit").insert({
@@ -102,6 +104,69 @@ export async function reprintJob(input: string): Promise<ReprintResult> {
 
   revalidatePath("/dashboard/history");
   return { success: true };
+}
+
+export type ReprintAllResult =
+  | { success: true; requeued: number; needBooth: number; remaining: number }
+  | Extract<ReprintResult, { success: false }>;
+
+const REPRINT_ALL_FAILED = "Could not reprint the labels";
+
+/**
+ * Takes no ids: the selection is recomputed here, so a client can never choose
+ * what gets requeued. A second press finds nothing failed, because the write is
+ * conditional on status 'failed'.
+ */
+export async function reprintAllFailed(): Promise<ReprintAllResult> {
+  const { supabase, user } = await getVendorSession();
+  const selection = await selectReprintable(supabase, user.id);
+  if (!selection) return { success: false, error: REPRINT_ALL_FAILED };
+  const { ids, needBooth, remaining } = selection;
+  if (ids.length === 0) {
+    return { success: true, requeued: 0, needBooth, remaining };
+  }
+
+  const access = await vendorHasLabelAccess(user.id);
+  if (access === null) return { success: false, error: REPRINT_ALL_FAILED };
+  if (!access) {
+    return {
+      success: false,
+      error: LABELS_UPGRADE_MESSAGE,
+      upgradeUrl: merqoUpgradeUrl(),
+    };
+  }
+
+  const outcome = await requeueFailedJobs(user.id, ids);
+  if (!outcome) return { success: false, error: REPRINT_ALL_FAILED };
+  // The write returns rows in no particular order; keep the oldest first.
+  const written = new Set(outcome.jobIds);
+  const requeued = ids.filter((id) => written.has(id));
+
+  if (requeued.length > 0) {
+    runAfterResponse("reprintAllFailed: dispatch", () =>
+      dispatchJobs(requeued),
+    );
+    try {
+      const service = await createServiceClient();
+      const { error: auditError } = await service.from("admin_audit").insert({
+        admin_id: user.id,
+        action: "manual_reprint_all",
+        target_id: null,
+        detail: { count: requeued.length, ids: requeued },
+      });
+      if (auditError)
+        console.error(
+          "reprintAllFailed: admin_audit insert failed",
+          auditError.message,
+        );
+    } catch (error) {
+      console.error("reprintAllFailed: admin_audit insert rejected", error);
+    }
+  }
+
+  revalidatePath("/dashboard/history");
+  revalidatePath("/dashboard");
+  return { success: true, requeued: requeued.length, needBooth, remaining };
 }
 
 const ALREADY_SENT = "This label was already sent to the printer";
@@ -150,7 +215,9 @@ export async function cancelAllQueuedJobs(): Promise<CancelAllResult> {
     .from("print_jobs")
     .select("id")
     .eq("vendor_id", user.id)
-    .eq("status", "queued");
+    .eq("status", "queued")
+    // A staff member's bench prints are not their vendor queue.
+    .neq("source_kit", BENCH_SOURCE_KIT);
   if (error || !jobs) {
     return { success: false, error: "Could not cancel the waiting labels" };
   }
@@ -202,11 +269,14 @@ export async function assignPrintLocation(
     return { ok: false, error: "That booth doesn't belong to your account." };
   }
 
+  // Shared by every job this choice moves, so their creation order still
+  // decides which label prints first.
+  const requeuedAt = new Date().toISOString();
   const { data: assigned, error } = await service
     .from("print_jobs")
     .update({
       location_id: locationId,
-      requeued_at: new Date().toISOString(),
+      requeued_at: requeuedAt,
     })
     .eq("id", jobId)
     .eq("vendor_id", user.id)
@@ -224,18 +294,18 @@ export async function assignPrintLocation(
     return { ok: false, error: "This job is no longer waiting for a booth." };
   }
 
-  dispatchJob(jobId).catch((err: unknown) => {
-    console.error("assignPrintLocation: dispatchJob failed", err);
-  });
-
-  if (assigned.location_ref) {
-    await learnBooth(
-      user.id,
-      assigned.source_kit,
-      assigned.location_ref,
-      locationId,
-    );
-  }
+  const moved = assigned.location_ref
+    ? await learnBooth({
+        vendorId: user.id,
+        sourceKit: assigned.source_kit,
+        locationRef: assigned.location_ref,
+        locationId,
+        requeuedAt,
+      })
+    : [];
+  runAfterResponse("assignPrintLocation: dispatch", () =>
+    dispatchJobs([jobId, ...moved]),
+  );
 
   revalidatePath("/dashboard/history");
   return { ok: true };
@@ -245,43 +315,47 @@ export async function assignPrintLocation(
  * Remembers the vendor's choice for this booth and moves its other waiting
  * jobs too. Best effort: the chosen job is already assigned, so a failure here
  * only means the vendor is asked again, never that the assignment is lost.
+ * Returns the ids of the jobs it moved.
  */
-async function learnBooth(
-  vendorId: string,
-  sourceKit: string,
-  locationRef: string,
-  locationId: string,
-): Promise<void> {
-  const saved = await saveLocationAlias({
-    vendorId,
-    sourceKit,
-    externalRef: locationRef,
-    locationId,
-  });
-  if (!saved) return;
+async function learnBooth({
+  vendorId,
+  sourceKit,
+  locationRef,
+  locationId,
+  requeuedAt,
+}: {
+  vendorId: string;
+  sourceKit: string;
+  locationRef: string;
+  locationId: string;
+  requeuedAt: string;
+}): Promise<string[]> {
+  try {
+    const saved = await saveLocationAlias({
+      vendorId,
+      sourceKit,
+      externalRef: locationRef,
+      locationId,
+    });
+    if (!saved) return [];
 
-  const service = await createServiceClient();
-  const { data: moved, error } = await service
-    .from("print_jobs")
-    .update({
-      location_id: locationId,
-      requeued_at: new Date().toISOString(),
-    })
-    .eq("vendor_id", vendorId)
-    .eq("source_kit", sourceKit)
-    .eq("location_ref", locationRef)
-    .eq("status", "queued")
-    .is("location_id", null)
-    .select("id");
-  if (error) {
-    console.error("assignPrintLocation: reroute failed", error.message);
-    return;
+    const service = await createServiceClient();
+    const { data: moved, error } = await service
+      .from("print_jobs")
+      .update({ location_id: locationId, requeued_at: requeuedAt })
+      .eq("vendor_id", vendorId)
+      .eq("source_kit", sourceKit)
+      .eq("location_ref", locationRef)
+      .eq("status", "queued")
+      .is("location_id", null)
+      .select("id");
+    if (error) {
+      console.error("assignPrintLocation: reroute failed", error.message);
+      return [];
+    }
+    return (moved ?? []).map((row) => row.id);
+  } catch (err) {
+    console.error("assignPrintLocation: reroute failed", err);
+    return [];
   }
-  await Promise.allSettled(
-    (moved ?? []).map((row) =>
-      dispatchJob(row.id).catch((err: unknown) => {
-        console.error("assignPrintLocation: dispatchJob failed", err);
-      }),
-    ),
-  );
 }

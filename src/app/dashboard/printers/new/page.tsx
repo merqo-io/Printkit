@@ -4,10 +4,12 @@ import { listActiveLocations } from "@/lib/print-locations";
 import Link from "next/link";
 import { EmptyState, PageContainer, PageHeader } from "@merqo/ui";
 import { Button } from "@merqo/ui/primitives";
+import { LabelsPlanNotice } from "@/components/labels-plan-notice";
 import { safeQkitUrl } from "@/components/setup-steps-empty";
 import { TextLink } from "@/components/text-link";
 import { PrintersBackLink } from "@/components/printers-back-link";
 import { PrinterPicker } from "./printer-picker";
+import { getPrinterByLocation } from "@/lib/printers";
 
 export const metadata: Metadata = {
   title: "Choose a printer",
@@ -19,9 +21,10 @@ export default async function NewPrinterPage({
   searchParams: Promise<{ location?: string }>;
 }) {
   const { user } = await getVendorSession();
-  const [locations, { location }] = await Promise.all([
+  const [locations, { location }, planNotice] = await Promise.all([
     listActiveLocations(user.id),
     searchParams,
+    LabelsPlanNotice({ vendorId: user.id }),
   ]);
 
   // A link that names a booth opens that booth or nothing: falling back to
@@ -29,6 +32,7 @@ export default async function NewPrinterPage({
   const booth = location
     ? locations.find((item) => item.id === location)
     : locations[0];
+  const current = booth ? await getPrinterByLocation(booth.id) : null;
 
   return (
     <PageContainer width="form">
@@ -51,10 +55,12 @@ export default async function NewPrinterPage({
         }
       />
 
+      {planNotice && <div className="mb-4">{planNotice}</div>}
+
       {booth ? (
         <PrinterPicker
           locationId={booth.id}
-          includeDev={process.env.VERCEL_ENV !== "production"}
+          currentCatalogId={current?.catalog_id}
           verifiedOnly={process.env.VERCEL_ENV === "production"}
         />
       ) : (

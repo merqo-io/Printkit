@@ -48,6 +48,13 @@ app _asks_ the database for, never what the database _permits_.
 
 - `db-hygiene.test.sql`: `0015`: the foreign key indexes exist and every PrintKit table has RLS on.
 
+- `label-batches.test.sql`: label order through `job_ids` and `claim_job`,
+  including a full requeue; `label_batch_status` roll-up, retry, legacy and
+  atomicity cases; the `driver_ref` index.
+
+- `account-erasure.test.sql`: deleting an `auth.users` row removes the vendor's
+  rows and keeps the `admin_audit` row, which nobody can update or delete.
+
 ## Connectivity
 
 Run with `supabase test db` (Supabase CLI, Docker required), which applies
@@ -66,6 +73,8 @@ check rejects an unknown kind and `ref` rejects 65 characters, and that
 not executable by `authenticated`.
 
 `vendor-entitlements.test.sql` covers the entitlement cache: RLS own-row read, no client write grant, service-role-only execute on `apply_vendor_entitlement` and `vendor_has_label_access`, stale-push no-op, and the access truth table (no row, live paid, lapsed paid, running and expired event pass).
+
+`showcase-vendors.test.sql` covers the showcase list: no access for `anon` or `authenticated`, select only for `service_role`, and removal with the auth user.
 
 `cloudprnt-revision.test.sql` covers conditional claim revisions and stale outcomes. `admin-membership-scope.test.sql` checks authenticated users cannot probe another user through the admin-membership helper. These prepared SQL regressions remain unrun while the local database engine is unavailable.
 

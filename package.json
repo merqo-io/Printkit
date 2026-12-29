@@ -1,6 +1,6 @@
 {
   "name": "printkit",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "private": true,
   "packageManager": "pnpm@11.10.0",
   "engines": {
@@ -12,6 +12,7 @@
     "build": "next build",
     "start": "next start",
     "test": "vitest run",
+    "test:chain": "vitest run --config vitest.chain.config.ts",
     "test:watch": "vitest",
     "test:mutation": "stryker run",
     "test:e2e": "playwright test",
@@ -21,7 +22,7 @@
     "test:operators": "node --test test/operators/*.test.mjs"
   },
   "dependencies": {
-    "@merqo/ui": "github:merqo-io/merqo-ui#3a99300297c37344ab24357f848e24075b9b51af",
+    "@merqo/ui": "github:merqo-io/merqo-ui#1c8240bf7410e4d36d1599c097cf830f7be666e2",
     "@mmote/niimbluelib": "0.0.1-alpha.43",
     "@napi-rs/canvas": "^1.0.9",
     "@supabase/ssr": "^0.10.3",

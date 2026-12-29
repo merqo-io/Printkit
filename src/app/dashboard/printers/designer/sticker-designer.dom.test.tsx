@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -23,9 +24,20 @@ vi.mock("./actions", () => ({
   uploadStickerLogo: mocks.upload,
   removeStickerLogo: mocks.removeLogo,
 }));
-import { defaultStickerTemplate } from "@/lib/sticker-template";
+import { portraitStickerTemplate } from "@/test/fixtures/portrait-sticker-template";
 import { StickerDesigner } from "./sticker-designer";
+import { BoothSwitcher } from "./booth-switcher";
 
+const typeWidth = (value: string) => {
+  const field = screen.getByLabelText("Width (mm)");
+  fireEvent.change(field, { target: { value } });
+  fireEvent.blur(field);
+};
+const blocksReload = () => {
+  const event = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+};
 const openAdd = () => {
   const trigger = screen.getByRole("button", { name: "Add field" });
   trigger.focus();
@@ -39,6 +51,7 @@ const addItem = async (name: string | RegExp) => {
 describe("sticker designer prototype", () => {
   beforeEach(() => {
     save.mockReset();
+    removeLogo.mockReset().mockResolvedValue({ ok: true, kept: false });
     router.refresh.mockReset();
     testPrint.mockReset();
   });
@@ -77,7 +90,7 @@ describe("sticker designer prototype", () => {
   it("never shows a printer-size notice, whatever the printer label is", () => {
     render(
       <StickerDesigner
-        initialTemplate={defaultStickerTemplate}
+        initialTemplate={portraitStickerTemplate}
         printer={{
           model: "FP-N20W",
           connector: "cloud_poll",
@@ -93,7 +106,7 @@ describe("sticker designer prototype", () => {
   it("shrinks below the field extents without an error when a printer is paired", () => {
     render(
       <StickerDesigner
-        initialTemplate={defaultStickerTemplate}
+        initialTemplate={portraitStickerTemplate}
         printer={{
           model: "FP-N20W",
           connector: "cloud_poll",
@@ -118,7 +131,7 @@ describe("sticker designer prototype", () => {
     expect(screen.getByLabelText("Left (mm)")).toHaveValue(4);
   });
   it("moves a focused element with the arrow keys and clamps to the label", () => {
-    render(<StickerDesigner />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     const element = screen.getByRole("button", { name: "Select Order number" });
     expect(element).toHaveAccessibleDescription(/arrow keys/i);
     element.focus();
@@ -209,7 +222,12 @@ describe("sticker designer prototype", () => {
   });
   it("saves an owned booth design and clears the saved status after an edit", async () => {
     save.mockResolvedValueOnce({ ok: true });
-    render(<StickerDesigner locationId="booth" />);
+    render(
+      <StickerDesigner
+        initialTemplate={portraitStickerTemplate}
+        locationId="booth"
+      />,
+    );
     fireEvent.click(screen.getByRole("button", { name: "Save design" }));
     const savedNote = await screen.findByText("Design saved for this booth.");
     expect(savedNote).toBeInTheDocument();
@@ -248,7 +266,7 @@ describe("sticker designer prototype", () => {
     }
   });
   it("places a new field clear of the existing ones", async () => {
-    render(<StickerDesigner />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     // The default layout has no 30 x 6 mm gap, so free the bottom row first.
     fireEvent.click(
       screen.getByRole("button", { name: "Select Customer name" }),
@@ -263,7 +281,7 @@ describe("sticker designer prototype", () => {
       read("Field width (mm)"),
       read("Field height (mm)"),
     ];
-    for (const e of defaultStickerTemplate.elements.slice(0, -1)) {
+    for (const e of portraitStickerTemplate.elements.slice(0, -1)) {
       const apart =
         x >= e.xMm + e.widthMm ||
         e.xMm >= x + w ||
@@ -289,7 +307,7 @@ describe("sticker designer prototype", () => {
         .mockResolvedValue({ ok: true, blob: async () => new Blob(["x"]) }),
     );
     try {
-      render(<StickerDesigner />);
+      render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
       fireEvent.click(
         screen.getByRole("button", { name: "Render print preview" }),
       );
@@ -345,7 +363,13 @@ describe("sticker designer prototype", () => {
     it("saves a changed design first, then sends", async () => {
       save.mockResolvedValueOnce({ ok: true });
       testPrint.mockResolvedValueOnce({ ok: true, offline: true });
-      render(<StickerDesigner locationId="booth" printer={online} />);
+      render(
+        <StickerDesigner
+          initialTemplate={portraitStickerTemplate}
+          locationId="booth"
+          printer={online}
+        />,
+      );
       fireEvent.change(screen.getByLabelText("Left (mm)"), {
         target: { value: "4" },
       });
@@ -357,7 +381,13 @@ describe("sticker designer prototype", () => {
     });
     it("does not send when the save fails", async () => {
       save.mockResolvedValueOnce({ ok: false, error: "Save broke" });
-      render(<StickerDesigner locationId="booth" printer={online} />);
+      render(
+        <StickerDesigner
+          initialTemplate={portraitStickerTemplate}
+          locationId="booth"
+          printer={online}
+        />,
+      );
       fireEvent.change(screen.getByLabelText("Left (mm)"), {
         target: { value: "4" },
       });
@@ -378,7 +408,13 @@ describe("sticker designer prototype", () => {
       });
       save.mockResolvedValueOnce({ ok: true });
       testPrint.mockResolvedValueOnce({ ok: true, offline: false });
-      render(<StickerDesigner locationId="booth" printer={online} />);
+      render(
+        <StickerDesigner
+          initialTemplate={portraitStickerTemplate}
+          locationId="booth"
+          printer={online}
+        />,
+      );
       fireEvent.change(screen.getByLabelText("Left (mm)"), {
         target: { value: "4" },
       });
@@ -395,7 +431,13 @@ describe("sticker designer prototype", () => {
         });
         return { ok: true };
       });
-      render(<StickerDesigner locationId="booth" printer={online} />);
+      render(
+        <StickerDesigner
+          initialTemplate={portraitStickerTemplate}
+          locationId="booth"
+          printer={online}
+        />,
+      );
       editLeft();
       press();
       expect(
@@ -411,7 +453,13 @@ describe("sticker designer prototype", () => {
         error: "A test label was just sent.",
         retryAfterSeconds: 7,
       });
-      render(<StickerDesigner locationId="booth" printer={online} />);
+      render(
+        <StickerDesigner
+          initialTemplate={portraitStickerTemplate}
+          locationId="booth"
+          printer={online}
+        />,
+      );
       press();
       expect(
         await screen.findByText("Printer is busy, try again in 7s."),
@@ -424,7 +472,13 @@ describe("sticker designer prototype", () => {
         offline: false,
         designIgnored: true,
       });
-      render(<StickerDesigner locationId="booth" printer={online} />);
+      render(
+        <StickerDesigner
+          initialTemplate={portraitStickerTemplate}
+          locationId="booth"
+          printer={online}
+        />,
+      );
       press();
       expect(
         await screen.findByText(/Saved design couldn.t be used/),
@@ -433,6 +487,7 @@ describe("sticker designer prototype", () => {
     it("notes that a Feie printer prints the standard label", () => {
       render(
         <StickerDesigner
+          initialTemplate={portraitStickerTemplate}
           locationId="booth"
           printer={{ ...online, connector: "vendor_cloud" }}
         />,
@@ -443,7 +498,13 @@ describe("sticker designer prototype", () => {
     });
     it("shows the cooldown refusal and a thrown failure", async () => {
       testPrint.mockResolvedValueOnce({ ok: false, error: "Wait a minute" });
-      render(<StickerDesigner locationId="booth" printer={online} />);
+      render(
+        <StickerDesigner
+          initialTemplate={portraitStickerTemplate}
+          locationId="booth"
+          printer={online}
+        />,
+      );
       fireEvent.click(screen.getByRole("button", { name: "Print test label" }));
       expect(await screen.findByRole("alert")).toHaveTextContent(
         "Wait a minute",
@@ -457,9 +518,9 @@ describe("sticker designer prototype", () => {
   });
   it("no longer offers Queue position but still renders a saved one", async () => {
     const template = {
-      ...defaultStickerTemplate,
+      ...portraitStickerTemplate,
       elements: [
-        ...defaultStickerTemplate.elements,
+        ...portraitStickerTemplate.elements,
         {
           id: "queue",
           kind: "field" as const,
@@ -511,7 +572,7 @@ describe("sticker designer prototype", () => {
     render(
       <StickerDesigner
         initialTemplate={{
-          ...defaultStickerTemplate,
+          ...portraitStickerTemplate,
           widthMm: 40,
           heightMm: 30,
         }}
@@ -631,7 +692,7 @@ describe("sticker designer prototype", () => {
       ).toBeInTheDocument();
     });
     it("removes the selected canvas element with Delete or Backspace", () => {
-      render(<StickerDesigner />);
+      render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
       const field = screen.getByRole("button", {
         name: "Select Customer name",
       });
@@ -642,7 +703,7 @@ describe("sticker designer prototype", () => {
       const other = screen.getAllByRole("button", { name: /^Select / })[0];
       fireEvent.keyDown(other, { key: "Backspace" });
       expect(screen.getAllByRole("button", { name: /^Select / })).toHaveLength(
-        defaultStickerTemplate.elements.length - 2,
+        portraitStickerTemplate.elements.length - 2,
       );
     });
     it("selects and focuses the adjacent element after Delete", async () => {
@@ -663,7 +724,7 @@ describe("sticker designer prototype", () => {
     });
     it("never removes the last element", () => {
       render(<StickerDesigner />);
-      const count = defaultStickerTemplate.elements.length;
+      const count = portraitStickerTemplate.elements.length;
       for (let index = 0; index < count; index += 1) {
         const [first] = screen.getAllByRole("button", { name: /^Select / });
         fireEvent.keyDown(first, { key: "Delete" });
@@ -679,10 +740,10 @@ describe("sticker designer prototype", () => {
       ).toBeDisabled();
     });
     it("removes through the panel header button", () => {
-      render(<StickerDesigner />);
+      render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
       fireEvent.click(screen.getByRole("button", { name: "Remove field" }));
       expect(screen.getAllByRole("button", { name: /^Select / })).toHaveLength(
-        defaultStickerTemplate.elements.length - 1,
+        portraitStickerTemplate.elements.length - 1,
       );
     });
     it("titles the panel with the selected element and follows selection", () => {
@@ -799,7 +860,7 @@ describe("sticker designer prototype", () => {
         url: "https://signed/1",
       });
       removeLogo.mockResolvedValue({ ok: true, kept: false });
-      render(<StickerDesigner locationId="booth" />);
+      const view = render(<StickerDesigner locationId="booth" />);
       pick();
       await screen.findByAltText("Logo");
       const clicked = vi.spyOn(fileInput(), "click");
@@ -813,6 +874,7 @@ describe("sticker designer prototype", () => {
         await screen.findByRole("menuitem", { name: "Remove logo" }),
       );
       expect(screen.queryByAltText("Logo")).not.toBeInTheDocument();
+      view.unmount();
       expect(removeLogo).toHaveBeenCalledWith("booth", first);
     });
     it("disables Remove logo in the Add menu while the logo layer is locked", async () => {
@@ -865,7 +927,7 @@ describe("sticker designer prototype", () => {
           url: "https://signed/2",
         });
       removeLogo.mockResolvedValue({ ok: true, kept: false });
-      render(<StickerDesigner locationId="booth" />);
+      const view = render(<StickerDesigner locationId="booth" />);
       pick("Upload logo");
       const image = await screen.findByAltText("Logo");
       expect(image.getAttribute("src")).toBe("https://signed/1");
@@ -877,8 +939,11 @@ describe("sticker designer prototype", () => {
           "https://signed/2",
         ),
       );
-      expect(removeLogo).toHaveBeenCalledWith("booth", first);
       expect(screen.getAllByAltText("Logo")).toHaveLength(1);
+      // Undo can bring the first logo back, so its file stays.
+      expect(removeLogo).not.toHaveBeenCalled();
+      view.unmount();
+      expect(removeLogo).toHaveBeenCalledWith("booth", first);
     });
     it("shows the server's reason when an upload is rejected", async () => {
       upload.mockResolvedValueOnce({
@@ -890,37 +955,118 @@ describe("sticker designer prototype", () => {
       expect(await screen.findByRole("alert")).toHaveTextContent("PNG or JPEG");
       expect(screen.queryByAltText("Logo")).not.toBeInTheDocument();
     });
-    it("removes the logo from the design and deletes the stored file", async () => {
+    it("deletes a removed logo's file only once the designer is left", async () => {
       upload.mockResolvedValueOnce({
         ok: true,
         path: first,
         url: "https://signed/1",
       });
       removeLogo.mockResolvedValue({ ok: true, kept: false });
-      render(<StickerDesigner locationId="booth" />);
+      const view = render(<StickerDesigner locationId="booth" />);
       pick("Upload logo");
       await screen.findByAltText("Logo");
       fireEvent.click(screen.getByRole("button", { name: "Remove logo" }));
       expect(screen.queryByAltText("Logo")).not.toBeInTheDocument();
+      expect(removeLogo).not.toHaveBeenCalled();
+      view.unmount();
       expect(removeLogo).toHaveBeenCalledWith("booth", first);
     });
-    it("keeps showing a logo the server kept when the removal is undone", async () => {
-      upload.mockResolvedValueOnce({
-        ok: true,
-        path: first,
-        url: "https://signed/1",
-      });
-      removeLogo.mockResolvedValue({ ok: true, kept: true });
-      render(<StickerDesigner locationId="booth" />);
-      pick("Upload logo");
+    const uploaded = {
+      ok: true as const,
+      path: first,
+      url: "https://signed/1",
+    };
+    const saveDesign = () =>
+      fireEvent.click(screen.getByRole("button", { name: /^Save/ }));
+    const logosSent = () =>
+      (
+        save.mock.lastCall?.[1] as { elements: { kind: string }[] }
+      ).elements.filter((element) => element.kind === "logo").length;
+
+    it("saves a logo restored by Undo, its file never having been deleted", async () => {
+      upload.mockResolvedValueOnce(uploaded);
+      save.mockResolvedValue({ ok: true });
+      const view = render(<StickerDesigner locationId="booth" />);
+      pick();
       await screen.findByAltText("Logo");
       fireEvent.click(screen.getByRole("button", { name: "Remove logo" }));
-      await waitFor(() => expect(removeLogo).toHaveBeenCalled());
       fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-      expect(await screen.findByAltText("Logo")).toHaveAttribute(
-        "src",
-        "https://signed/1",
+      expect(await screen.findByAltText("Logo")).toBeInTheDocument();
+      saveDesign();
+      await waitFor(() => expect(logosSent()).toBe(1));
+      await screen.findByText("Design saved for this booth.");
+      view.unmount();
+      expect(removeLogo).not.toHaveBeenCalled();
+    });
+    it("deletes an upload that Undo has taken back for good", async () => {
+      upload.mockResolvedValueOnce(uploaded);
+      removeLogo.mockResolvedValue({ ok: true, kept: false });
+      render(<StickerDesigner locationId="booth" />);
+      pick();
+      await screen.findByAltText("Logo");
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+      expect(removeLogo).toHaveBeenCalledWith("booth", first);
+    });
+    const slowUpload = () => {
+      let finish: () => void = () => {};
+      upload.mockImplementationOnce(
+        () => new Promise((resolve) => (finish = () => resolve(uploaded))),
       );
+      return () => act(async () => finish());
+    };
+    it("keeps edits made while a logo uploads", async () => {
+      const finish = slowUpload();
+      save.mockResolvedValue({ ok: true });
+      render(<StickerDesigner locationId="booth" />);
+      pick();
+      typeWidth("50");
+      await finish();
+      expect(screen.getByLabelText("Width (mm)")).toHaveValue(50);
+      expect(screen.getByAltText("Logo")).toBeInTheDocument();
+    });
+    it("leaves one logo when Undo restores the old one during an upload", async () => {
+      upload.mockResolvedValueOnce({ ...uploaded, path: second });
+      render(<StickerDesigner locationId="booth" />);
+      pick();
+      await screen.findByAltText("Logo");
+      fireEvent.click(screen.getByRole("button", { name: "Remove logo" }));
+      const finish = slowUpload();
+      pick();
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+      await finish();
+      expect(screen.getAllByAltText("Logo")).toHaveLength(1);
+    });
+    it("asks before leaving while a logo uploads", async () => {
+      const finish = slowUpload();
+      save.mockResolvedValue({ ok: true });
+      render(<StickerDesigner locationId="booth" />);
+      pick();
+      expect(blocksReload()).toBe(true);
+      await finish();
+    });
+    it("does not bring back a logo removed while its replacement uploads", async () => {
+      upload.mockResolvedValueOnce({ ...uploaded, path: second });
+      removeLogo.mockResolvedValue({ ok: true, kept: false });
+      removeLogo.mockClear();
+      render(<StickerDesigner locationId="booth" />);
+      pick();
+      await screen.findByAltText("Logo");
+      const finish = slowUpload();
+      pick();
+      fireEvent.click(screen.getByRole("button", { name: "Remove logo" }));
+      await finish();
+      expect(screen.queryByAltText("Logo")).not.toBeInTheDocument();
+      expect(removeLogo).toHaveBeenCalledWith("booth", first);
+    });
+    it("deletes an upload that finishes after the designer is left", async () => {
+      const finish = slowUpload();
+      removeLogo.mockResolvedValue({ ok: true, kept: false });
+      removeLogo.mockClear();
+      const view = render(<StickerDesigner locationId="booth" />);
+      pick();
+      view.unmount();
+      await finish();
+      expect(removeLogo).toHaveBeenCalledWith("booth", first);
     });
     it("sends logo elements and the location to the print preview", async () => {
       upload.mockResolvedValueOnce({
@@ -952,6 +1098,97 @@ describe("sticker designer prototype", () => {
       } finally {
         vi.unstubAllGlobals();
       }
+    });
+  });
+  describe("leaving with unsaved changes", () => {
+    const edit = () => typeWidth("50");
+
+    it("asks nothing until something changes, or once the change is undone", () => {
+      render(<StickerDesigner locationId="booth" />);
+      expect(blocksReload()).toBe(false);
+      edit();
+      expect(blocksReload()).toBe(true);
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+      expect(blocksReload()).toBe(false);
+    });
+    it("asks nothing right after a save", async () => {
+      save.mockResolvedValue({ ok: true });
+      render(<StickerDesigner locationId="booth" />);
+      edit();
+      fireEvent.click(screen.getByRole("button", { name: /^Save/ }));
+      await screen.findByText("Design saved for this booth.");
+      expect(blocksReload()).toBe(false);
+    });
+    it("asks nothing when a layer flag is switched on and off again", () => {
+      render(<StickerDesigner locationId="booth" />);
+      for (const name of [/^Lock drink/i, /^Unlock drink/i])
+        fireEvent.click(screen.getByRole("button", { name }));
+      expect(blocksReload()).toBe(false);
+    });
+    it("counts text still being typed on the sticker", () => {
+      const id = "30000000-0000-4000-8000-000000000001";
+      render(
+        <StickerDesigner
+          locationId="booth"
+          initialTemplate={{
+            ...portraitStickerTemplate,
+            elements: [
+              {
+                id,
+                kind: "text",
+                text: "Hello",
+                xMm: 3,
+                yMm: 15,
+                widthMm: 20,
+                heightMm: 6,
+                fontSizeMm: 3,
+                bold: false,
+                align: "left",
+              },
+            ],
+          }}
+        />,
+      );
+      fireEvent.doubleClick(
+        document.querySelector(`[data-element-id="${id}"]`)!,
+      );
+      const editor = screen.getByLabelText("Edit text on the sticker");
+      expect(blocksReload()).toBe(false);
+      fireEvent.change(editor, { target: { value: "Fresh" } });
+      expect(blocksReload()).toBe(true);
+      fireEvent.keyDown(editor, { key: "Escape" });
+      expect(blocksReload()).toBe(false);
+    });
+    it("stays on the booth when the vendor declines to discard the changes", () => {
+      const push = vi.fn();
+      Object.assign(router, { push });
+      const ask = vi.spyOn(window, "confirm").mockReturnValue(false);
+      render(
+        <>
+          <BoothSwitcher
+            currentId="booth"
+            booths={[
+              { id: "booth", label: "One" },
+              { id: "other", label: "Two" },
+            ]}
+          />
+          <StickerDesigner locationId="booth" />
+        </>,
+      );
+      const picker = screen.getByRole("combobox", { name: "Booth" });
+      const choose = () =>
+        fireEvent.change(picker, { target: { value: "other" } });
+      edit();
+      choose();
+      expect(ask).toHaveBeenCalled();
+      expect(push).not.toHaveBeenCalled();
+      expect(picker).toHaveValue("booth");
+      ask.mockReturnValue(true);
+      choose();
+      expect(push).toHaveBeenCalledWith(
+        "/dashboard/printers/designer?location=other",
+      );
+      ask.mockRestore();
     });
   });
 });

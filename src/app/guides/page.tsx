@@ -15,7 +15,7 @@ const GUIDES = [
     href: "/guides/bluetooth-printers",
     title: "Bluetooth printers",
     summary:
-      "Print labels with a Bluetooth printer, why it needs a second device, and what to do instead.",
+      "Set up a NIIMBOT B1 Bluetooth label printer, and why it needs a second device.",
   },
 ] as const;
 
@@ -33,7 +33,7 @@ const GLOSSARY = [
   {
     term: "Label",
     meaning:
-      "The sticker or slip that comes out of the printer for one item in an order, such as a cup of kopi.",
+      "The sticker that comes out of the printer for one item in an order, such as a cup of kopi.",
   },
   {
     term: "Order",

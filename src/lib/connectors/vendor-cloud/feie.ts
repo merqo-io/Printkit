@@ -13,7 +13,7 @@ import type {
 } from "@/lib/connectors/types";
 
 const DEFAULT_API_BASE = "https://api.jp.feieyun.com/Api/Open/";
-const TIMEOUT_MS = 5000;
+export const TIMEOUT_MS = 5000;
 const registrationField = z
   .string()
   .trim()
@@ -141,7 +141,11 @@ export const feieDriver: VendorCloudDriver = {
   ): Promise<RegisterResult> {
     const parsed = registrationSchema.safeParse(input);
     if (!parsed.success) {
-      return { ok: false, error: "Enter the printer's SN and KEY." };
+      return {
+        ok: false,
+        error: "Enter the printer's SN and KEY.",
+        rejected: true,
+      };
     }
 
     const { sn, key } = parsed.data;
@@ -154,36 +158,51 @@ export const feieDriver: VendorCloudDriver = {
     const rejection = addRejection(result.data);
     return rejection === null
       ? { ok: true, deviceRef: sn }
-      : { ok: false, error: rejection };
+      : { ok: false, error: rejection, rejected: true };
   },
 
   async unregisterPrinter(deviceRef: string): Promise<void> {
     await call("Open_printerDelList", { snlist: deviceRef });
   },
 
+  /**
+   * A long receipt goes out as several orders. The job keeps the last one's
+   * id, so the callback and the status query mean the whole ticket printed.
+   */
   async send(deviceRef: string, job: RenderedJob): Promise<SendResult> {
-    const params: Record<string, string> = {
-      sn: deviceRef,
-      content: job.receipt
-        ? toFeieReceiptMarkup(job.receipt)
-        : toFeieMarkup(job.layout),
-      times: "1",
-    };
+    const parts = job.receipt
+      ? toFeieReceiptMarkup(job.receipt)
+      : [toFeieMarkup(job.layout)];
+    if (!parts) {
+      return {
+        ok: false,
+        error: "The receipt is too long for this printer.",
+        refused: true,
+      };
+    }
+
+    const params: Record<string, string> = { sn: deviceRef, times: "1" };
     // Without a reachable callback the sweep's status query still settles
     // the job, only more slowly, so a missing origin is not a failure.
     const site = publicSiteUrl();
     if (site) params.backurl = `${site}/api/feie/callback`;
 
-    const result = await call(
-      job.receipt ? "Open_printMsg" : "Open_printLabelMsg",
-      params,
-    );
-
-    if (!result.ok) return result;
-    if (typeof result.data !== "string" || result.data === "") {
-      return { ok: false, error: "The printer's service returned no job id." };
+    let driverRef = "";
+    for (const content of parts) {
+      const result = await call(
+        job.receipt ? "Open_printMsg" : "Open_printLabelMsg",
+        { ...params, content },
+      );
+      if (!result.ok) return result;
+      if (typeof result.data !== "string" || result.data === "") {
+        return {
+          ok: false,
+          error: "The printer's service returned no job id.",
+        };
+      }
+      driverRef = result.data;
     }
-    return { ok: true, driverRef: result.data };
+    return { ok: true, driverRef };
   },
 
   async queryJob(driverRef: string): Promise<"pending" | "printed" | "failed"> {

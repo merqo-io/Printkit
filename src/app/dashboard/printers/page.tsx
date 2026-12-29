@@ -5,6 +5,7 @@ import { listLocationPrinterSummaries } from "@/lib/location-printer-summaries";
 import { getCatalogEntry } from "@/lib/printer-catalog";
 import { locationRowId } from "@/lib/manage-url";
 import { PageContainer, PageHeader } from "@merqo/ui";
+import { LabelsPlanNotice } from "@/components/labels-plan-notice";
 import { Panel } from "@/components/panel";
 import {
   SetupStepsEmpty,
@@ -35,10 +36,19 @@ function setupStepsHref(locationId: string, catalogId: string): string {
   )}&model=${encodeURIComponent(catalogId)}`;
 }
 
+// A dev-only model is never offered to vendors, so it gets no "new model" badge.
+function isSettledModel(catalogId: string): boolean {
+  const entry = getCatalogEntry(catalogId);
+  return !!entry && (entry.hardwareVerified || entry.devOnly);
+}
+
 export default async function PrintersPage() {
   const { user } = await getVendorSession();
   const qkitUrl = process.env.NEXT_PUBLIC_QKIT_URL || null;
-  const rows = await listLocationPrinterSummaries(user.id);
+  const [rows, planNotice] = await Promise.all([
+    listLocationPrinterSummaries(user.id),
+    LabelsPlanNotice({ vendorId: user.id }),
+  ]);
   const qkitHref = safeQkitUrl(process.env.NEXT_PUBLIC_QKIT_URL);
 
   return (
@@ -49,6 +59,8 @@ export default async function PrintersPage() {
         title="Printers"
         description="One printer per booth. New orders print by themselves once a booth has a printer that is online."
       />
+
+      {planNotice && <div className="mb-4">{planNotice}</div>}
 
       {rows.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -95,9 +107,7 @@ export default async function PrintersPage() {
                       connectorLabel={
                         CONNECTOR_LABEL[printer.connector] ?? printer.connector
                       }
-                      verified={
-                        !!getCatalogEntry(printer.catalog_id)?.hardwareVerified
-                      }
+                      verified={isSettledModel(printer.catalog_id)}
                       state={state}
                       lastSeenAt={printer.last_seen_at}
                     />
@@ -107,8 +117,10 @@ export default async function PrintersPage() {
                       <PrinterOfflineHint
                         className="text-muted-foreground text-sm"
                         printer={printer}
-                        href={setupStepsHref(location.id, printer.catalog_id)}
-                        linkLabel="View setup steps"
+                        {...(!getCatalogEntry(printer.catalog_id)?.devOnly && {
+                          href: setupStepsHref(location.id, printer.catalog_id),
+                          linkLabel: "View setup steps",
+                        })}
                       />
                     ) : null
                   }

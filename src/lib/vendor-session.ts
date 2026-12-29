@@ -7,6 +7,38 @@ type SessionUser = NonNullable<
   Awaited<ReturnType<VendorSupabaseClient["auth"]["getUser"]>>["data"]["user"]
 >;
 
+// An auth server that cannot answer says nothing about the session.
+export function isAuthUnavailable(
+  error: { name?: string; status?: number } | null | undefined,
+): boolean {
+  return (
+    error?.name === "AuthRetryableFetchError" || (error?.status ?? 0) >= 500
+  );
+}
+
+export type SignedInSession =
+  | { status: "ok"; supabase: VendorSupabaseClient; user: SessionUser }
+  | { status: "signed-out" }
+  | { status: "unavailable" };
+
+// Sign-in check for the bridge's server actions. It never redirects, because a
+// redirect unmounts the dashboard layout and drops the Bluetooth connection,
+// and it has no terms check: a booth keeps printing while new terms wait.
+export async function getSignedInSession(): Promise<SignedInSession> {
+  try {
+    const supabase = await createServerClient();
+    const {
+      data: { user },
+      error,
+    } = await supabase.auth.getUser();
+    if (user) return { status: "ok", supabase, user };
+    return { status: isAuthUnavailable(error) ? "unavailable" : "signed-out" };
+  } catch (err) {
+    console.error("bridge: session check failed", err);
+    return { status: "unavailable" };
+  }
+}
+
 // Shared dashboard auth guard: gets a session-scoped Supabase client and the
 // authenticated user, redirecting to /login if there isn't one. Also bounces
 // a signed-in vendor with a stale/missing legal acceptance to /legal/accept —

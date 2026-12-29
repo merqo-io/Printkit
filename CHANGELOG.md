@@ -8,11 +8,108 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `pnpm test:chain` runs one print end to end on a local Supabase: intake, claim, label image, result and kit callback (`chain/README.md`).
+- History can be searched by customer name or order number, together with the All / Failed / Needs a booth filter. Labels older than 90 days can't be found this way, because those details are deleted.
+- "Reprint all failed" on History's Failed filter puts the last 24 hours of failed labels back in the queue in their original order, 100 at a time.
+- The staff Overview shows vendor totals by plan, how many need attention or are stuck, recent activity, and the vendors behind failed, stuck and unrouted print jobs. The staff vendor list says why a vendor needs a look.
+- The staff Support page shows each print job's order number on its row and in the Reprint and Cancel dialogs.
+
+### Fixed
+
+- A vendor with no booth or no printer set up now shows under "Needs attention" on the staff Overview and on that vendor's page, instead of "Nothing needs attention."
+- A long receipt on a Feie printer now prints as up to 5 numbered parts instead of silently dropping items, the total and the note. A receipt too long for 5 parts fails without printing.
+- Saving a label design no longer changes the label size of a Feie printer, which does not print designs.
+- A label cancelled by staff no longer tells the vendor that they cancelled it.
+- "Cancel all queued" on the history page no longer cancels the staff bench prints of a vendor who is also staff.
+- Receipts with long names or with Tamil, Thai, Arabic or emoji text now wrap onto more lines at full size, without splitting characters or shrinking to unreadable print.
+- Resizing a label design to some sizes no longer leaves a box just past the margin, which could silently replace a booth's starting layout with the default.
+
+### Changed
+
+- The staff portal uses the full width of a wide screen on every tab, and Overview, the vendor list and the vendor page follow the shared admin layout from `@merqo/ui`.
+- Moved @merqo/ui from v0.85.1 to v0.86.0 (1c8240b), which carries the shared admin layout and its Overview template.
+- The default label (no saved design) now uses a left-aligned cup-sticker layout: the queue number and unit position on the first row, then the drink and its options, with the order number and customer name at the bottom. A new design in the label designer, including on 50 x 30 mm printers, starts from the same arrangement with a queue number field. Saved designs are unchanged.
+- Change printer no longer removes the booth's printer first. It opens the picker, and the current printer keeps working until you confirm Replace printer while setting up the new one.
+- The staff portal's actions, audit writes and Activity page now use the shared admin standard from `@merqo/ui`. Each staff action writes a "started" row before it changes anything, stops if that fails, then writes "completed" or "failed". The Activity page filters by action from a list, names who acted by email ("System" for device events) and shows only known details.
+
+### Added
+
+- History has a "Failed" filter for labels that did not print, and the Overview says how many did not print in the last 24 hours, with a button that opens the filtered list.
+- Staff can reprint a failed print job or cancel a waiting one for a vendor from the Support page, one at a time, with a reason recorded in the activity log.
+- A read-only Support page in the staff portal (`/admin/support`): every vendor's failed, stuck and unrouted print jobs and offline printers, narrowable to one vendor. The Overview figures and the vendor page's attention items link to it.
+- Staff can send a test label or test receipt to their own bench booths on the admin Virtual printer page, with no paid plan. Bench prints never appear in vendor history, hub figures, failure logs or kit callbacks.
+- When a vendor's print job fails, the founder gets a Telegram alert through merqo, at most one per vendor every 15 minutes. It carries only the vendor id, a failed-job count and the reason.
+- Calling kits can ask for the print status of up to 20 orders at once (`POST /api/v1/print-jobs/status`), so an order whose status callback was lost can still be updated.
+- A read-only Vendors section in the staff portal: a list at `/admin/vendors`, most urgent first, with search and a status filter, and a page per vendor with plan, booths, printers, recent jobs and activity. The Activity log can be narrowed to one vendor, and the portal header links to the hub and shows who is signed in.
+- Kits can reprint only the failed labels of an order (`POST /api/v1/print-jobs/requeue`); labels that printed or are still waiting are left alone.
+- Overview, Printers, Choose a printer and Set up a printer now say up front when your account has no paid plan or active event pass, so labels will not print, with a link to upgrade. Printer setup stays open.
+- Festive decorations on the vendor dashboard and the sign-in page during the Chinese New Year, Hari Raya Puasa, National Day, Deepavali and Christmas runs (Singapore dates): a strip under the nav, an ornament beside the wordmark and a pattern in the empty space below the content. The account menu has a per-device Subtle, Colour or Off choice while a run is on. Nothing shows outside a run, on the label designer, on admin pages or in print.
+- The merqo dashboard can show a vendor's own PrintKit numbers: labels printed and failed print jobs in the last 7 days, and printers set up (`GET /api/merqo/vendor-metrics`).
+- A staff-only portal at `/admin`: Overview (what needs attention, then key numbers) and a read-only Activity log with action and date filters. Only admins with a second factor get in (set up at `/mfa`); everyone else gets a 404.
+- The staff virtual printer can also run on booths of showcase accounts, such as a demo vendor, listed by hand in the database (migration `0024`).
+- Bench booths at `/admin/bench`: admins create, rename and delete test booths of their own, each change recorded in the Activity log. They are left out of vendor booth lists, the Overview figures and the data sent to merqo.
+
+### Fixed
+
+- Waiting for a printer to connect in setup no longer drops this tab's Bluetooth printer when the session has ended or the terms need accepting.
+- Printer setup no longer claims a printer is set up or connected when it is not: an address that was never used says "Not connected yet", a new address waits for its own first check-in, a long wait or a lost connection says what to check, and 4G printer setup no longer waits for a connection it cannot report, shows why Feie failed and does not leave the printer on the booth.
+- The default label (no saved design, or a design that cannot print) no longer clips text: the order number, names, items and options now wrap and shrink to fit the label, small text stays readable, and options are no longer cut at 22 characters when there is room.
+- Tamil, Thai, Arabic, Korean and emoji now print on labels and receipts instead of empty boxes. A character no bundled font has prints as `?`, in the designer preview too.
+- Setup, History, Bluetooth and guide wording now matches the buttons vendors actually have: failed labels say to press Reprint (test prints say to send another test), an unconfirmed label is no longer blamed on the paper, and the printer picker shows only filters that apply to the printers listed.
+- Bluetooth printing from the browser now prints the queue oldest first and no longer stops after 10 labels.
+- A brief network drop while downloading a label is retried instead of failing the label, and the pause message no longer blames the printer for a download or drawing problem.
+- Labels and callbacks are no longer lost when the server freezes after a response, and kit callbacks are retried.
+- Batches, receipts and rerouted orders print in label order, and the API answers without waiting for the printer maker.
+- 4G printers get one job at a time, oldest first, and waiting jobs whose send was lost are sent again; a slow printer's late "printed" report now corrects a timed-out job.
+- Replacing a Star CloudPRNT printer works after making a new address.
+- History now refreshes on its own (every 15 seconds while a label is waiting or sent, otherwise every minute), and Overview marks timed-out labels as failed before showing them instead of leaving them queued.
+- A tab holding a Bluetooth printer is no longer redirected away (and disconnected) by its own background requests, or by the label designer's offline check, when you are signed out or new terms are waiting.
+- Connecting a Bluetooth printer while signed out now says so instead of leaving the page.
+- A paused Bluetooth printer now shows as offline instead of online until you press Resume, and the pause message says waiting labels are kept for 30 minutes.
+- The Bluetooth activity log accepts no extra data and at most 30 entries a minute per account.
+- A tab connected to a Bluetooth printer refreshes Overview, History and Printers only while it is confirmed signed in, so an ended session no longer sends it to the sign-in page and drops the printer.
+- Label design: you are asked before unsaved changes are lost by switching booth, following a link, reloading or closing the tab. The browser's Back button does not ask.
+- Label design: a logo restored with Undo can be saved, and edits made while a logo uploads are no longer reverted.
+- Label design: new boxes, and an options box with room for one line, can now be saved.
+- Label previews and test labels now show the queue line that real orders print.
+- Saving a label design now ships the label fonts with the dashboard routes.
+- Bluetooth bridge: after a label fails to download or print, the tab claims nothing more until the vendor presses Resume (or reconnects), so waiting labels stay queued instead of failing one after another. Saving a print result is retried twice before the "could not be saved" message.
+- Bluetooth bridge: a tab disconnects and says so when its booth's printer is removed or changed, including while paused and at once when that is done in the same tab. It offers printer setup, and no reconnect can register the removed printer again. A booth owned by another account is reported as such. Either message can be dismissed, and it clears by itself once the booth is opened again with its printer set up. A failed lookup does not disconnect.
+- Bluetooth bridge: a signed-out tab now asks the vendor to sign in again, and after three missed heartbeats it says PrintKit cannot be reached. Both clear on the next heartbeat that succeeds. While the session is not confirmed the tab calls no heartbeat, claim or result action, so it is not navigated away from its Bluetooth connection. New `GET /api/bridge/session` answers which of the two it is.
+- Bluetooth bridge: a refused booth registration shows its real reason instead of "Could not pair with the printer".
+- Bluetooth bridge: a job claimed just before the tab disconnected, and never printed, is reported failed instead of waiting in `sent` for the timeout.
+- The offline advice for a Bluetooth printer no longer says "from this page" on Overview, which has no connect control.
+- The Bluetooth test label now uses the booth's active saved design, as real orders do.
+- Raspberry Pi agent: after a failed print (out of labels, lid open) it stops claiming for 30 seconds, doubling to 5 minutes, then tries one job again, so a queue is no longer failed label after label. Pi owners get it by pulling and running `sudo ./install.sh` again.
+- Raspberry Pi agent: it now connects to the printer before asking for a job, so a printer that is off no longer claims and fails every label or shows as online.
+- Raspberry Pi agent: the label download and the result report are retried, so one network fault no longer fails a job or leads to a duplicate reprint. A report that never gets through is logged and never turned into "failed".
+- A database error while checking a device token, or while reading a job for the Pi agent, now answers 503 (also on the CloudPRNT route) instead of 401 or 404. The agent treats 401 as unpaired only after at least five in a row over two minutes, then exits with code 78, which systemd does not restart.
+- Raspberry Pi agent: stopping or restarting the service now lets the job in hand print and report before exiting, so a restart no longer leads to a duplicate reprint. The result report is retried until past PrintKit's 120 second window.
+- CloudPRNT: a database error while reading or claiming a job now answers 503 instead of 404, so a printer does not drop its confirmation of a printed label.
+- Updating the Raspberry Pi agent: `install.sh` now restarts a running service, and `pair` and `use` say that a running service needs a restart. Pi owners get these fixes by pulling and running `sudo ./install.sh` again.
+- The labels of one order now keep their order in the queue: the batch's job list and a bridge agent pulling its next job follow label order, including after a full requeue. CloudPRNT and Feie dispatch are not covered for a requeued or pushed batch (migration `0021`).
+- A vendor account with audit-log rows can now be deleted; the audit rows stay unchanged (migration `0022`).
+
+### Changed
+
+- Bumped @merqo/ui to 0.84.0: the festive components, plus the shared fixes from 0.82.0 and 0.83.0 (audit log columns line up with their values, the admin tab strip shows that more tabs are off-screen).
+- A signed-in vendor is no longer sent to accept the terms again when merqo gives no answer and their cached acceptance is under 24 hours old (from @merqo/ui 0.84.0).
+- The virtual printer moved to the staff portal at `/admin/virtual-printer`, for booths on the admin's own account, and each start is recorded in the Activity log. Vendor pages, the printer picker and the setup steps no longer mention it in any environment; a booth using it shows as a normal printer named "Label printer". The old `/dashboard/printers/virtual` and `/dashboard/dev/virtual-printer` addresses are gone.
+- The landing page and public guides describe only what a vendor can use: the NIIMBOT B1 over Bluetooth with a helper device. The WiFi and 4G printer claims are gone, the Bluetooth guide's steps follow the order the dashboard allows, reconnecting after a reload is stated, and they say printing labels needs a paid plan or an event pass.
+
+- Print-status callbacks from the Feie cloud find their job through an index instead of scanning the jobs table (migration `0023`).
+
+## [0.16.0] - 2026-12-23
+
+### Added
+
+- `GET /api/v1/print-locations/status` now returns `registered` in every 200 answer, so a calling kit can tell a location with no printer from one PrintKit has no active record of.
 - Dashboard: every signed-in page and its loading skeleton now wrap in the shared `PageContainer` at one of two widths (full for overview, printers, history and the label designer; a centred form width for Bluetooth, choose a printer, setup and virtual printer), so pages no longer change width between routes. The label designer is a canvas tool and now uses the full width instead of a `max-w-6xl` cap. A new test fails when a dashboard `page.tsx` or `loading.tsx` carries a `max-w-*` class.
 - Label designer: an "Add text" button in the toolbar adds a text box and opens it for typing straight away, and double-clicking any custom text on the label edits it in place (Enter or clicking away saves, Escape cancels, one Undo step). Selecting an order field now says it is filled from each order and points to the text box for your own words. A "Show as printed" toggle shows the label in black and white as it will print.
 
 ### Fixed
 
+- Label designer: on a crowded label "Add text" now also tries narrower boxes, after the shorter heights, before it places the new box over another element.
 - Tests: the canvas zoom and layers panel text walk-throughs have a 60 second timeout, because each re-renders the whole designer many times and timed out under load. Run alone, the canvas zoom test takes 8.8 s here and 10.1 s (a failure) on staging, and the layers panel test 5.7 s here and 8.8 s on staging, so the timeouts do not hide a cost this branch added.
 
 - Label designer: "Add text" now places the new text box in a free spot instead of on top of the order number, keeps it selected and in edit mode, does nothing once the text limit is reached, and gives each toolbar its own accessibility id.
@@ -25,6 +122,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - Moved @merqo/ui from 0.81.0 to v0.85.1 (3a99300): the shared legal documents are now version 2026-12-27, the Privacy Policy discloses the daily encrypted database backup stored on GitHub, and vendors re-accept on their next sign-in. From 0.84.0, a cached acceptance under 24 hours old also stands when merqo gives no definitive answer.
+- Label designer: the page loads the saved design and the booth's printer at the same time, so it opens sooner.
 - Bumped @merqo/ui from 0.76.0 to 0.81.0 (d28772f): PricingLadder billing toggle and paywall sections, DataTable header nodes and word-boundary wrapping, FoundersSpots "Limited spots", SkeletonReveal, Input/Textarea `showCount`, skeleton `delayMs`, StatTile `animateValue`, TabsList sliding indicator, popovers scale from their trigger.
 - Moved @merqo/ui to v0.76.0 (1f2df33). 0.75.0 adds an optional `onDestroyed` to the tour components and 0.76.0 adds `PageContainer` and `findPageWidthViolations`; neither changes anything this kit already used.
 - Align with @merqo/ui standards: the label designer's selection frame, name tag and resize handles use theme tokens instead of blue and white, the layers warning uses the warning text token, the phone and viewport checks use `useMediaQuery`, the offline recheck uses `usePolling` (so it also refreshes once straight away), and the local `Notice` is replaced by the shared `Alert`.

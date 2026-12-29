@@ -28,6 +28,43 @@ describe("updateSession", () => {
     expect(getUser).not.toHaveBeenCalled();
   });
 
+  it.each(["/admin", "/admin/activity", "/mfa"])(
+    "refreshes the session on %s without redirecting a signed-out visitor",
+    async (path) => {
+      const signedOut = vi.fn().mockResolvedValue({ data: { user: null } });
+      createServerClient.mockImplementation(() => ({
+        auth: { getUser: signedOut },
+      }));
+
+      const response = await updateSession(
+        new NextRequest(`https://printkit.merqo.io${path}`),
+      );
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("location")).toBeNull();
+      expect(signedOut).toHaveBeenCalled();
+    },
+  );
+
+  it("returns a refreshed cookie on a staff path", async () => {
+    createServerClient.mockImplementation((_url, _key, { cookies }) => ({
+      auth: {
+        getUser: vi.fn().mockImplementation(async () => {
+          cookies.setAll([
+            { name: "sb-x-auth-token", value: "fresh", options: {} },
+          ]);
+          return { data: { user: { id: "u1" } } };
+        }),
+      },
+    }));
+
+    const response = await updateSession(
+      new NextRequest("https://printkit.merqo.io/admin"),
+    );
+
+    expect(response.cookies.get("sb-x-auth-token")?.value).toBe("fresh");
+  });
+
   it("allows an authenticated user through on a protected path", async () => {
     const request = new NextRequest("https://printkit.merqo.io/dashboard");
 

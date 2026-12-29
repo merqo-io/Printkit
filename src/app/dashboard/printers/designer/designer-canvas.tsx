@@ -21,6 +21,7 @@ export function DesignerCanvas({
   editingId,
   onEditStart,
   onEditEnd,
+  onTextDraft,
   selectedId,
   logoUrls,
   zoom,
@@ -39,6 +40,7 @@ export function DesignerCanvas({
   editingId: string;
   onEditStart: (id: string) => void;
   onEditEnd: (id: string, refocus: boolean) => void;
+  onTextDraft: (unsaved: boolean) => void;
   selectedId: string;
   logoUrls: Record<string, string>;
   zoom: ReturnType<typeof useCanvasZoom>;
@@ -88,6 +90,7 @@ export function DesignerCanvas({
                 editing={editingId === element.id}
                 onEditStart={() => onEditStart(element.id)}
                 onEditEnd={(refocus) => onEditEnd(element.id, refocus)}
+                onTextDraft={onTextDraft}
                 pressed={selectedId === element.id}
                 logoUrls={logoUrls}
                 onKeyDown={(event) => onNudge(event, element)}

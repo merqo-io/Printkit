@@ -81,10 +81,15 @@ export const INFO_COPY: Record<InfoTopic, { title: string; body: string }> = {
 };
 
 export const BLUETOOTH_WARNING =
-  "We do not recommend this setup. A Bluetooth printer needs a second device that stays switched on next to it all day. If you are choosing a new printer, pick one that works with an iPad alone.";
+  "A Bluetooth printer needs a second device that stays switched on next to it all day: an Android phone, a laptop or a Raspberry Pi. An iPad or iPhone cannot do this job.";
 
 /** The short answer to "which printer should I buy", shown above the
  *  picker. It says the same thing as the `ipad_alone` and `helper_device`
  *  topics, for a vendor who has not opened either. */
 export const PRINTER_CHOICE_ADVICE =
   "A printer that connects to the internet by itself works with just your iPad. A Bluetooth-only printer needs a second device next to it all day: an Android phone, a laptop or a Raspberry Pi.";
+
+/** Replaces the advice above when nothing listed works alone, so there is no
+ *  choice to describe. */
+export const BLUETOOTH_ONLY_ADVICE =
+  "Your printer connects by Bluetooth, so it needs an Android phone, a laptop or a Raspberry Pi next to it all day.";

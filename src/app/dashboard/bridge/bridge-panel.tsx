@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import {
   Alert,
   AlertDescription,
@@ -15,8 +16,11 @@ import {
   AlertTitle,
   Button,
 } from "@merqo/ui/primitives";
+import { FormError } from "@merqo/ui";
 import { BridgeConnect } from "./bridge-connect";
 import { useBridge } from "./bridge-provider";
+import { BridgeNotice } from "./bridge-notice";
+import { BridgeRefusal, useRefusalRecheck } from "./bridge-refusal";
 
 /**
  * A booth's Bluetooth printer on the dedicated page: the shared connect
@@ -93,9 +97,8 @@ function DryRunPanel({
   locationId: string;
   label: string | null;
 }) {
-  const { state, booth, connectDryRun, disconnect, dryRunLabels } = useBridge();
+  const { state, booth, dryRunLabels, error } = useBridge();
   const mine = booth?.locationId === locationId;
-  const active = mine && state === "connected";
 
   return (
     <div className="space-y-6">
@@ -106,36 +109,8 @@ function DryRunPanel({
           the kit is notified, but no label comes out of a printer.
         </AlertDescription>
       </Alert>
-      {active ? (
-        <Button variant="outline" onClick={disconnect}>
-          Stop dry run
-        </Button>
-      ) : (
-        <AlertDialog>
-          <AlertDialogTrigger asChild>
-            <Button disabled={mine && state === "connecting"}>
-              Start dry run
-            </Button>
-          </AlertDialogTrigger>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Start a dry run?</AlertDialogTitle>
-              <AlertDialogDescription>
-                Real orders waiting at this booth will be marked printed and the
-                kit will be told they were printed, but nothing is printed.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={() => connectDryRun(locationId, label)}
-              >
-                Start dry run
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      )}
+      {mine && state === "error" && error && <FormError message={error} />}
+      <DryRunControl locationId={locationId} label={label} />
       {dryRunLabels.length > 0 && (
         <ul className="flex flex-wrap gap-4">
           {dryRunLabels.map((entry) => (
@@ -154,5 +129,58 @@ function DryRunPanel({
         </ul>
       )}
     </div>
+  );
+}
+
+/** Start or stop, unless the booth was let go and needs setup first. */
+function DryRunControl({
+  locationId,
+  label,
+}: {
+  locationId: string;
+  label: string | null;
+}) {
+  const { support, state, booth, connectDryRun, disconnect, refusal } =
+    useBridge();
+  const stopRef = useRef<HTMLButtonElement>(null);
+  useRefusalRecheck(locationId);
+  const mine = booth?.locationId === locationId;
+
+  if (refusal?.locationId === locationId) return <BridgeRefusal />;
+  if (mine && state === "connected") {
+    return (
+      <>
+        <BridgeNotice
+          // The header announces it, and is hidden without Bluetooth.
+          announce={support !== "supported"}
+          focusAfterResume={stopRef}
+        />
+        <Button ref={stopRef} variant="outline" onClick={disconnect}>
+          Stop dry run
+        </Button>
+      </>
+    );
+  }
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button disabled={mine && state === "connecting"}>Start dry run</Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Start a dry run?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Real orders waiting at this booth will be marked printed and the kit
+            will be told they were printed, but nothing is printed.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction onClick={() => connectDryRun(locationId, label)}>
+            Start dry run
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

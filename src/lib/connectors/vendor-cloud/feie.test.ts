@@ -91,6 +91,7 @@ describe("feie: registerPrinter", () => {
     expect(result).toEqual({
       ok: false,
       error: "Enter the printer's SN and KEY.",
+      rejected: true,
     });
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -108,6 +109,7 @@ describe("feie: registerPrinter", () => {
       ok: false,
       error:
         "The printer rejected that KEY. Check the label under the printer.",
+      rejected: true,
     });
   });
 
@@ -131,10 +133,10 @@ describe("feie: registerPrinter", () => {
     });
 
     const result = await feieDriver.registerPrinter({ sn: "SN1", key: "K" });
-    expect(result.ok).toBe(false);
+    expect(result).toMatchObject({ ok: false, rejected: true });
   });
 
-  it("surfaces the maker's own reason for a rejection", async () => {
+  it("does not call a failed request a refusal of the serial or key", async () => {
     feieResponds({ ret: 1002, msg: "printer already bound" });
 
     expect(
@@ -303,3 +305,72 @@ it.each(["SN#KEY", "SN\nOTHER", "SN\rOTHER"])(
     expect(fetchMock).not.toHaveBeenCalled();
   },
 );
+
+describe("feie: a long receipt", () => {
+  const receiptJob = (count: number) => ({
+    jobId: job.jobId,
+    dpi: job.dpi,
+    receipt: buildReceipt(
+      {
+        _printkit_receipt: "v1" as const,
+        order_number: "42",
+        items: Array.from({ length: count }, (_, i) => ({
+          name: `Item${i} 招牌烧鸡饭套餐加卤蛋和青菜豆腐汤`,
+          qty: 1,
+          price: 5,
+        })),
+      },
+      { variant: "customer", paperWidthMm: 58 },
+    ),
+  });
+
+  function feieAnswers(...answers: unknown[]) {
+    const fetchMock = vi.fn(
+      async (_input: RequestInfo | URL, _init?: RequestInit) =>
+        new Response(JSON.stringify(answers.shift())),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+
+  const sent = (fetchMock: ReturnType<typeof feieAnswers>) =>
+    fetchMock.mock.calls.map(
+      ([, init]) => (init?.body as URLSearchParams).get("content") ?? "",
+    );
+
+  it("posts every part in order and keeps the last order id", async () => {
+    const fetchMock = feieAnswers(
+      { ret: 0, data: "order-1" },
+      { ret: 0, data: "order-2" },
+    );
+
+    const result = await feieDriver.send("SN1", receiptJob(70));
+
+    expect(result).toEqual({ ok: true, driverRef: "order-2" });
+    expect(sent(fetchMock).map((content) => content.slice(0, 5))).toEqual([
+      "(1/2)",
+      "(2/2)",
+    ]);
+  });
+
+  it("stops at the first part that fails", async () => {
+    const fetchMock = feieAnswers(
+      { ret: 0, data: "order-1" },
+      { ret: 1, msg: "printer busy" },
+    );
+
+    const result = await feieDriver.send("SN1", receiptJob(200));
+
+    expect(result).toEqual({ ok: false, error: "printer busy" });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends nothing for a receipt over 5 parts", async () => {
+    const fetchMock = feieAnswers();
+
+    const result = await feieDriver.send("SN1", receiptJob(400));
+
+    expect(result).toMatchObject({ ok: false, refused: true });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

@@ -1,16 +1,14 @@
-// Must match TEST_PRINT_SOURCE_KIT in src/lib/test-print.ts (this script cannot import TS).
-// kit-callback.ts skips callbacks for it, so a real kit with this slug would lose callbacks.
-const RESERVED_KIT_SLUG = "printkit-test";
+// Must match the source kits in src/lib/test-print.ts (this script cannot import TS).
+// PrintKit treats their jobs as its own, so a real kit with one of these would be mishandled.
+const RESERVED_KIT_SLUGS = ["printkit-test", "printkit-bench"];
 
 function assertKitSlug(kitSlug) {
   if (!kitSlug || !/^[a-z][a-z\d_-]{0,31}$/.test(kitSlug))
     throw new Error(
       "Use a lowercase kit slug, followed by optional --callback-url URL --callback-secret-stdin.",
     );
-  if (kitSlug === RESERVED_KIT_SLUG)
-    throw new Error(
-      `Kit slug "${RESERVED_KIT_SLUG}" is reserved for test prints.`,
-    );
+  if (RESERVED_KIT_SLUGS.includes(kitSlug))
+    throw new Error(`Kit slug "${kitSlug}" is reserved by PrintKit.`);
 }
 
 export function parseKeyOptions(args) {

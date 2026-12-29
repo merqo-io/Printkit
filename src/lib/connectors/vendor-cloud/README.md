@@ -12,7 +12,8 @@ stall, which is what suits an outdoor cart.
 - `feie.ts` — the Feie driver (Asia-Pacific station). Signs every request
   `sha1(user + ukey + stime)`, times out after 5 seconds, and turns a
   network failure, malformed JSON or a non-zero `ret` into a failure result
-  rather than an exception. `registerPrinter` sends the printer's SN and
+  rather than an exception. A refused serial or
+  KEY is marked `rejected`, so setup can tell it from a failed call. `registerPrinter` sends the printer's SN and
   KEY once and keeps only the SN, and reads Feie's `data.no` list, since
   Feie answers `ret: 0` even when it refused the printer (a wrong KEY, or
   a printer bound to 3 accounts already; "already added" counts as success); `send` posts the label markup with a `backurl` pointing at
@@ -24,18 +25,26 @@ stall, which is what suits an outdoor cart.
   `failed`, so a network blip cannot invent a print failure.
 - `feie-markup.ts` — `toFeieMarkup(layout)`. Feie prints text itself, so a
   label is sent as tags rather than a PNG: its `<IMG>` tag only accepts a
-  square image of at most 224 px, far too small for a whole label.
+  square image of at most 224 px, far too small for a whole label. The standard
+  label arrives from `buildLabelLayout` as a left-aligned cup-sticker layout
+  with the unit position right-aligned on the top row. Name, item
+  and options are cut at 22 characters (`FEIE_MAX_LABEL_CHARS`).
   Coordinates are dots at 8 per millimetre; label size stays in
   millimetres. Text uses font `12`, Feie's Simplified Chinese 24x24 font,
   which also covers Latin; a Chinese character counts as two Latin widths
-  when centring. Layout sizes map to Feie magnification 1 to 4, alignment
+  when centring or right-aligning. Layout sizes map to Feie magnification 1 to 4, alignment
   becomes an x offset (Feie has no alignment attribute), markup-breaking
   characters are escaped, and elements are dropped whole rather than
   letting the content exceed Feie's 5000 byte limit.
 - `toFeieReceiptMarkup(receipt)` (also in `feie-markup.ts`) — receipt and
   kitchen tickets as Feie text tags (`<C>`, `<CB>`, `<B>`, `<BOLD>`, `<BR>`,
-  `<QR>`, `<CUT>`), padded to the paper's column count. Whole lines are
-  dropped at the 5000 byte limit, but the final feed and cut are kept. A job
+  `<QR>`, `<CUT>`), wrapped with `wrapReceiptToCells` and padded to the
+  paper's column count. A ticket over Feie's 5000 byte limit is split
+  between lines into at most 5 numbered parts of up to 4800 bytes, cut only
+  after the last; anything longer fails without printing. `feieDriver.send`
+  posts the parts in order, stops at the first error and keeps the last
+  order id as `driver_ref`. A reprint after a partial failure repeats the
+  parts that already printed. A job
   carrying a `receipt` is sent through `Open_printMsg`; labels still use
   `Open_printLabelMsg`.
 - `service.ts` — `sendVendorCloudJob` (render a label, or a receipt for receipt jobs, send, record `driver_ref`,
@@ -77,3 +86,7 @@ Driven by `../../job-dispatch.ts` (dispatch and sweep) and
 Reconciliation and callbacks conditionally persist against the captured sent attempt. Transient lookup/write failures request retry; stale or unknown attempts remain idempotent acknowledgements.
 
 Visible copy writes kit names in PascalCase (QKit, PrintKit) and merqo in lowercase; identifiers, slugs and URLs keep their lowercase form.
+
+Jobs reach `service.ts` one at a time per booth, from the drain in
+`../../job-dispatch.ts`. `sendVendorCloudJob` returns false only when the maker
+did not take the job, which the drain counts toward stopping.

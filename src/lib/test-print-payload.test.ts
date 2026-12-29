@@ -55,7 +55,11 @@ function fakeService(design: Reply, location: Reply) {
   return { service: service as never, reads };
 }
 
-const fallback = { customer_name: "Printer A", order_number: "TEST" };
+const fallback = {
+  customer_name: "Printer A",
+  order_number: "TEST",
+  queue_position: 4,
+};
 
 describe("buildTestPrintPayload", () => {
   it("freezes the saved design onto a sample order, scoped to the vendor", async () => {
@@ -176,7 +180,11 @@ describe("buildTestPrintPayload", () => {
     expect(
       await buildTestPrintPayload(invalid.service, "v1", "l1", ""),
     ).toEqual({
-      payload: { customer_name: "Test print", order_number: "TEST" },
+      payload: {
+        customer_name: "Test print",
+        order_number: "TEST",
+        queue_position: 4,
+      },
       designIgnored: true,
     });
   });

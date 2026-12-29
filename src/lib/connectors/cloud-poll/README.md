@@ -51,3 +51,9 @@ Driven by `src/app/api/cloudprnt/[token]/route.ts`. Depends on
 [connectors](../README.md)
 
 The job read lists its columns (`PRINT_JOB_COLUMNS` in `@/lib/columns`).
+
+`readCloudPollJob` and `claimCloudPollJob` return null only when there is no
+such job and throw when the query fails, which the route answers with 503.
+
+`logDeviceEventOnce` writes a device event only when the same one is not already
+on file, because a printer repeats a refused request every few seconds.

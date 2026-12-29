@@ -11,6 +11,9 @@ import {
   KIT_IP_LIMIT,
 } from "@/lib/rate-limit";
 
+// A sweep or dispatch started here drains a 4G booth's queue after the response.
+export const maxDuration = 300;
+
 const SOURCE_REF_MAX = 128;
 // Receipts carry up to 100 items; label payloads are a few fields.
 const LABEL_PAYLOAD_MAX_BYTES = 4096;

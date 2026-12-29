@@ -10,6 +10,9 @@ calls into PrintKit.
 - `vendor-activity/` — `GET`, one vendor's printer and job activity and
   recent incidents by email, for merqo's `/admin/vendors/[email]` page.
 
+- `vendor-metrics/` — `GET`, a vendor's own 7-day print numbers by email,
+  for the PrintKit tile on merqo's vendor dashboard.
+
 - `print-jobs/` — `GET`, read-only cross-vendor print-job feed with 24h
   per-status counts, for merqo's admin triage page.
 

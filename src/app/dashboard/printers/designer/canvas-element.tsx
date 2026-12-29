@@ -60,6 +60,7 @@ export function CanvasElement({
   editing,
   onEditStart,
   onEditEnd,
+  onTextDraft,
   onKeyDown,
   onPointerDown,
   onPointerMove,
@@ -81,6 +82,7 @@ export function CanvasElement({
   editing: boolean;
   onEditStart: () => void;
   onEditEnd: (refocus: boolean) => void;
+  onTextDraft: (unsaved: boolean) => void;
   onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => void;
   onPointerDown: (event: PointerEvent<HTMLButtonElement>) => void;
   onPointerMove: (event: PointerEvent<HTMLButtonElement>) => void;
@@ -151,6 +153,7 @@ export function CanvasElement({
             ...faceStyle(element, template, printer, printPreview),
           }}
           onCommit={(text) => onChange({ text })}
+          onDraft={onTextDraft}
           onDone={onEditEnd}
         />
       )}

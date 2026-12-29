@@ -8,6 +8,7 @@ vi.mock("./actions", () => ({
   uploadStickerLogo: vi.fn(),
   removeStickerLogo: vi.fn(),
 }));
+import { portraitStickerTemplate } from "@/test/fixtures/portrait-sticker-template";
 import { StickerDesigner } from "./sticker-designer";
 
 const canvas = () => {
@@ -35,14 +36,14 @@ describe("canvas zoom", () => {
   afterEach(() => vi.restoreAllMocks());
 
   it("fills the preview area at Fit, including a tall 50x60 label", () => {
-    render(<StickerDesigner />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     // Height limits it: (700 - 64) * 40 / 60.
     expect(canvas().style.width).toBe("424px");
     expect(readout()).toHaveTextContent("100%");
   });
 
   it("pins the zoom control inside a wrapper that spans the canvas area", () => {
-    render(<StickerDesigner />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     const wrapper = area().parentElement as HTMLElement;
     expect(wrapper.className).not.toContain("self-start");
     expect(area().className).toContain("lg:flex-1");
@@ -66,7 +67,7 @@ describe("canvas zoom", () => {
   });
 
   it("zooms in and out within bounds and returns to Fit", () => {
-    render(<StickerDesigner />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
     expect(readout()).toHaveTextContent("125%");
     expect(canvas().style.width).toBe("530px");
@@ -84,7 +85,7 @@ describe("canvas zoom", () => {
   }, 60_000);
 
   it("zooms with Ctrl or Cmd plus the wheel but not a plain wheel", () => {
-    render(<StickerDesigner />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     fireEvent.wheel(area(), { deltaY: -100 });
     expect(readout()).toHaveTextContent("100%");
     fireEvent.wheel(area(), { deltaY: -100, ctrlKey: true });
@@ -98,7 +99,7 @@ describe("canvas zoom", () => {
     ["at Fit", "Zoom in", 0],
     ["zoomed in", "Zoom in", 3],
   ])("drags a field by the same millimetres %s", (_name, button, clicks) => {
-    render(<StickerDesigner />);
+    render(<StickerDesigner initialTemplate={portraitStickerTemplate} />);
     for (let i = 0; i < clicks; i++)
       fireEvent.click(screen.getByRole("button", { name: button }));
     const widthPx = parseFloat(canvas().style.width);

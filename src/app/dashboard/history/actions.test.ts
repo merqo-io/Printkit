@@ -17,6 +17,10 @@ vi.mock("@/lib/print-jobs", () => ({
 }));
 
 const hasAccessMock = vi.fn();
+// Only reprintAllFailed uses these; reprint-all-actions.test.ts covers it.
+vi.mock("@/lib/requeue", () => ({ requeueFailedJobs: vi.fn() }));
+vi.mock("@/lib/reprint-all", () => ({ selectReprintable: vi.fn() }));
+
 vi.mock("@/lib/vendor-entitlement", () => ({
   LABELS_UPGRADE_MESSAGE: "upgrade message",
   vendorHasLabelAccess: (...args: unknown[]) => hasAccessMock(...args),
@@ -25,6 +29,9 @@ vi.mock("@/lib/vendor-entitlement", () => ({
 const dispatchJobMock = vi.fn().mockResolvedValue(undefined);
 vi.mock("@/lib/job-dispatch", () => ({
   dispatchJob: (...args: unknown[]) => dispatchJobMock(...args),
+  dispatchJobs: async (ids: string[]) => {
+    for (const id of ids) await dispatchJobMock(id);
+  },
 }));
 
 const ATTEMPT = "2026-10-09T00:00:00.123456+00:00";
@@ -577,7 +584,9 @@ describe("cancelAllQueuedJobs", () => {
     getVendorSessionMock.mockReset().mockResolvedValue({
       supabase: {
         from: () => ({
-          select: () => ({ eq: () => ({ eq: eqStatusMock }) }),
+          select: () => ({
+            eq: () => ({ eq: () => ({ neq: eqStatusMock }) }),
+          }),
         }),
       },
       user: { id: "vendor-1" },
@@ -605,6 +614,12 @@ describe("cancelAllQueuedJobs", () => {
       "cancelled",
       { expectedStatus: "queued", vendorId: "vendor-1" },
     );
+  });
+
+  it("leaves bench jobs out", async () => {
+    eqStatusMock.mockResolvedValue({ data: [], error: null });
+    await cancelAllQueuedJobs();
+    expect(eqStatusMock).toHaveBeenCalledWith("source_kit", "printkit-bench");
   });
 
   it("counts a cancelled row with an unreadable batch as cancelled", async () => {

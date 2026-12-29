@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const MAX_BATCH_LABELS = 100;
+export const MAX_BATCH_LABELS = 100;
 export const labelBatchSchema = z
   .array(
     z.object({

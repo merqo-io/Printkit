@@ -23,28 +23,46 @@ export function addableFields(template: StickerTemplate): FieldName[] {
   );
 }
 
-// A text box shrinks through these heights to squeeze into a crowded label before it is allowed to overlap.
-const TEXT_HEIGHTS_MM = [6, 4, 3];
+// A text box shrinks through these sizes to squeeze into a crowded label before it is allowed to overlap.
+// The narrowest width still shows the default word on one line.
+// The shortest is the least that holds one line of 3 mm text at 203 dpi, so a new box can always be saved.
+const TEXT_HEIGHTS_MM = [6, 4, 3.8];
+const TEXT_NARROW_WIDTHS_MM = [20, 10];
 
-function defaultBox(template: StickerTemplate, heightsMm = [6]) {
+function defaultBox(
+  template: StickerTemplate,
+  heightsMm = [6],
+  narrowerWidthsMm: number[] = [],
+) {
   const { marginMm: m } = template;
-  const widthMm = Math.min(30, template.widthMm - 2 * m);
-  const fits = heightsMm
-    .map((h) => Math.min(h, template.heightMm - 2 * m))
-    .map((heightMm) => ({
-      heightMm,
-      spot: findOpenSpot(template, widthMm, heightMm),
-    }));
-  const found = fits.find((f) => f.spot);
-  const heightMm = found?.heightMm ?? fits[0].heightMm;
+  const fullWidthMm = Math.min(30, template.widthMm - 2 * m);
+  // Every height is tried at one width before the next narrower one.
+  const sizes = [fullWidthMm, ...narrowerWidthsMm].flatMap((w) =>
+    heightsMm.map((h) => ({
+      widthMm: Math.min(w, fullWidthMm),
+      heightMm: Math.min(h, template.heightMm - 2 * m),
+    })),
+  );
+  let box = { xMm: m, yMm: m, ...sizes[0] };
+  for (const size of sizes) {
+    const spot = findOpenSpot(template, size.widthMm, size.heightMm);
+    if (spot) {
+      box = { ...spot, ...size };
+      break;
+    }
+  }
   return {
-    ...(found?.spot ?? { xMm: m, yMm: m }),
-    widthMm,
-    heightMm,
-    fontSizeMm: Math.min(3, heightMm),
+    ...box,
+    fontSizeMm: Math.min(3, box.heightMm),
     bold: false,
     align: "left" as const,
   };
+}
+
+// On a narrow label the sample booth name wraps onto a second line.
+function fieldHeightsMm(template: StickerTemplate, field: FieldName) {
+  const narrow = template.widthMm - 2 * template.marginMm < 24;
+  return [field === "booth_name" && narrow ? 8 : 6];
 }
 
 export function newFieldElement(
@@ -55,7 +73,7 @@ export function newFieldElement(
     id: crypto.randomUUID(),
     kind: "field",
     field,
-    ...defaultBox(template),
+    ...defaultBox(template, fieldHeightsMm(template, field)),
   };
 }
 
@@ -64,7 +82,7 @@ export function newTextElement(template: StickerTemplate): Element {
     id: crypto.randomUUID(),
     kind: "text",
     text: "Text",
-    ...defaultBox(template, TEXT_HEIGHTS_MM),
+    ...defaultBox(template, TEXT_HEIGHTS_MM, TEXT_NARROW_WIDTHS_MM),
   };
 }
 

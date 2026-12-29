@@ -17,7 +17,7 @@ page never reads as live and carries no price.
 - `screens.tsx` - shared pieces: the hero's job screen, the printer slot and the label. Every string is a real one: the Bridge panel's button and status text, `JobStatusBadge`, and the label designer's sample fields.
 - `rhythm.ts` - shared container and section padding classes.
 - `print-story.dom.test.tsx` - step switching, both devices updating, reduced motion.
-- `guardrails.dom.test.tsx` - no em dash, price or live claim; In build badge; four story steps and three FAQ rows; guide link; reduced-motion final state.
+- `guardrails.dom.test.tsx` - no em dash, price or live claim; In build badge; four story steps and three FAQ rows; guide link; reduced-motion final state; only the catalog's hardware-verified printers are named or implied.
 
 Buttons, the guide link and the story's in-screen buttons have a minimum height of 44px (`min-h-11`) for touch.
 

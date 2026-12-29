@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { Hero } from "./hero";
 import { PrintStory } from "./print-story";
+import { catalogName, listCatalog } from "@/lib/printer-catalog";
 import { LandingClosing, LandingFaq, LandingValue } from "./sections";
 
 afterEach(() => {
@@ -42,6 +43,23 @@ describe("landing guardrails", () => {
     expect(text).not.toMatch(
       /\b(live|now|available today|proven|tiers?|pro|shopkit|reachkit)\b/i,
     );
+  });
+
+  it("sells only the printers a vendor can pick in production", () => {
+    stubReducedMotion(true);
+    const { container } = renderLanding();
+    const text = container.textContent ?? "";
+    const verified = listCatalog({ verifiedOnly: true });
+    for (const entry of verified) {
+      expect(text).toContain(catalogName(entry));
+    }
+    const reachable = verified.flatMap((entry) => entry.connectivity);
+    for (const [link, claim] of [
+      ["wifi", /wi-?fi/i],
+      ["4g", /\b4g\b/i],
+    ] as const) {
+      if (!reachable.includes(link)) expect(text).not.toMatch(claim);
+    }
   });
 
   it("says it is in build", () => {

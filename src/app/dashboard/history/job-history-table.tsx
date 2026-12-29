@@ -66,7 +66,10 @@ export function JobHistoryTable({
           <JobStatusBadge status={job.status} />
           {job.status === "failed" && (
             <p className="text-muted-foreground max-w-xs text-xs">
-              {failureReasonText(job.failure_reason)}
+              {failureReasonText(
+                job.failure_reason,
+                isTestPrint(job.source_kit),
+              )}
             </p>
           )}
         </div>

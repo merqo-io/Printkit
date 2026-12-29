@@ -36,7 +36,9 @@ deliberate.
   visitor on `/login` is redirected to the safe `next` (its own query kept)
   or `/dashboard`, carrying refreshed auth cookies on the redirect. That
   bounce is skipped when `?error=` is set (`oauth` or `link`) or the recovery-window cookie
-  exists, since those pages must still show. Called from `src/proxy.ts`.
+  exists, since those pages must still show. `/admin` and `/mfa` only get the
+  session refreshed, never a `/login` redirect, so their own gate can answer
+  with a 404. Called from `src/proxy.ts`.
 
 ## Connectivity
 

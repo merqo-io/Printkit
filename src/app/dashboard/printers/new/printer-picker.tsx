@@ -16,7 +16,10 @@ import {
   worksWithIpadAlone,
   type CatalogEntry,
 } from "@/lib/printer-catalog";
-import { PRINTER_CHOICE_ADVICE } from "@/lib/printer-info-copy";
+import {
+  BLUETOOTH_ONLY_ADVICE,
+  PRINTER_CHOICE_ADVICE,
+} from "@/lib/printer-info-copy";
 import { cn } from "@merqo/ui/primitives";
 
 type Connection = "4g" | "wifi" | "bluetooth";
@@ -73,11 +76,12 @@ function Chip({
 
 export function PrinterPicker({
   locationId,
-  includeDev,
   verifiedOnly = false,
+  currentCatalogId,
 }: {
   locationId: string;
-  includeDev: boolean;
+  /** The model of the booth's printer, when it has one. */
+  currentCatalogId?: string;
   verifiedOnly?: boolean;
 }) {
   const [ipadOnly, setIpadOnly] = useState(false);
@@ -85,10 +89,18 @@ export function PrinterPicker({
   const [width, setWidth] = useState<number | null>(null);
   const [sort, setSort] = useState<Sort>("recommended");
 
-  const entries = useMemo(
-    () => listCatalog({ includeDev, verifiedOnly }),
-    [includeDev, verifiedOnly],
+  const entries = useMemo(() => listCatalog({ verifiedOnly }), [verifiedOnly]);
+
+  // A filter is offered only when it can tell the listed printers apart.
+  const comparable = entries.length > 1;
+  const someWorkAlone = entries.some(worksWithIpadAlone);
+  const showIpadChip = someWorkAlone && !entries.every(worksWithIpadAlone);
+  const listedConnections = (
+    Object.keys(CONNECTION_LABEL) as Connection[]
+  ).filter((connection) =>
+    entries.some((entry) => entry.connectivity.includes(connection)),
   );
+  const showConnectionChips = comparable && listedConnections.length > 1;
 
   const shown = useMemo(() => {
     const priceOrder = { low: 0, mid: 1, high: 2 };
@@ -126,68 +138,88 @@ export function PrinterPicker({
 
   return (
     <div className="space-y-6">
+      {currentCatalogId && (
+        <p className="text-sm font-medium">
+          Your current printer keeps working until you finish setting up a new
+          one.
+        </p>
+      )}
       <p className="text-muted-foreground text-sm">
-        {PRINTER_CHOICE_ADVICE}{" "}
+        {someWorkAlone ? PRINTER_CHOICE_ADVICE : BLUETOOTH_ONLY_ADVICE}{" "}
         <TextLink href="/guides/bluetooth-printers#why">Read why</TextLink>
       </p>
 
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <Chip active={ipadOnly} onClick={() => setIpadOnly(!ipadOnly)}>
-            Works with iPad alone
-          </Chip>
-          <InfoButton topic="ipad_alone" />
+      {comparable && (
+        <div className="space-y-3">
+          {(showIpadChip || showConnectionChips) && (
+            <div className="flex flex-wrap items-center gap-2">
+              {showIpadChip && (
+                <>
+                  <Chip
+                    active={ipadOnly}
+                    onClick={() => setIpadOnly(!ipadOnly)}
+                  >
+                    Works with iPad alone
+                  </Chip>
+                  <InfoButton topic="ipad_alone" />
+                </>
+              )}
 
-          <span className="bg-border mx-1 hidden h-6 w-px sm:block" />
+              {showIpadChip && showConnectionChips && (
+                <span className="bg-border mx-1 hidden h-6 w-px sm:block" />
+              )}
 
-          {(Object.keys(CONNECTION_LABEL) as Connection[]).map((connection) => (
-            <Chip
-              key={connection}
-              active={connections.includes(connection)}
-              onClick={() => toggleConnection(connection)}
-            >
-              {CONNECTION_LABEL[connection]}
-            </Chip>
-          ))}
+              {showConnectionChips &&
+                listedConnections.map((connection) => (
+                  <Chip
+                    key={connection}
+                    active={connections.includes(connection)}
+                    onClick={() => toggleConnection(connection)}
+                  >
+                    {CONNECTION_LABEL[connection]}
+                  </Chip>
+                ))}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-muted-foreground text-sm">Fits labels</span>
+            <InfoButton topic="label_width" />
+            {WIDTHS.map((value) => (
+              <Chip
+                key={value}
+                active={width === value}
+                onClick={() => setWidth(width === value ? null : value)}
+              >
+                {value} mm
+              </Chip>
+            ))}
+
+            <span className="bg-border mx-1 hidden h-6 w-px sm:block" />
+
+            <label className="text-muted-foreground text-sm" htmlFor="sort">
+              Sort
+            </label>
+            {/* Native on purpose: iPadOS opens its own touch picker for it. */}
+            <span className="relative inline-flex">
+              <select
+                id="sort"
+                value={sort}
+                onChange={(event) => setSort(event.target.value as Sort)}
+                className="border-input focus-visible:border-ring focus-visible:ring-ring/50 h-8 appearance-none rounded-md border bg-transparent pr-8 pl-3 text-sm shadow-xs outline-none focus-visible:ring-[3px] pointer-coarse:h-11 dark:bg-input/30"
+              >
+                <option value="recommended">Recommended</option>
+                <option value="setup">Easiest setup</option>
+                <option value="price">Lowest price</option>
+              </select>
+              <ChevronDown
+                aria-hidden
+                className="text-muted-foreground pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2"
+              />
+            </span>
+          </div>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-muted-foreground text-sm">Fits labels</span>
-          <InfoButton topic="label_width" />
-          {WIDTHS.map((value) => (
-            <Chip
-              key={value}
-              active={width === value}
-              onClick={() => setWidth(width === value ? null : value)}
-            >
-              {value} mm
-            </Chip>
-          ))}
-
-          <span className="bg-border mx-1 hidden h-6 w-px sm:block" />
-
-          <label className="text-muted-foreground text-sm" htmlFor="sort">
-            Sort
-          </label>
-          {/* Native on purpose: iPadOS opens its own touch picker for it. */}
-          <span className="relative inline-flex">
-            <select
-              id="sort"
-              value={sort}
-              onChange={(event) => setSort(event.target.value as Sort)}
-              className="border-input focus-visible:border-ring focus-visible:ring-ring/50 h-8 appearance-none rounded-md border bg-transparent pr-8 pl-3 text-sm shadow-xs outline-none focus-visible:ring-[3px] pointer-coarse:h-11 dark:bg-input/30"
-            >
-              <option value="recommended">Recommended</option>
-              <option value="setup">Easiest setup</option>
-              <option value="price">Lowest price</option>
-            </select>
-            <ChevronDown
-              aria-hidden
-              className="text-muted-foreground pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2"
-            />
-          </span>
-        </div>
-      </div>
+      )}
 
       {shown.length === 0 ? (
         <p className="text-muted-foreground text-sm">
@@ -196,7 +228,12 @@ export function PrinterPicker({
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2">
           {shown.map((entry) => (
-            <PrinterCard key={entry.id} entry={entry} locationId={locationId} />
+            <PrinterCard
+              key={entry.id}
+              entry={entry}
+              locationId={locationId}
+              current={entry.id === currentCatalogId}
+            />
           ))}
         </ul>
       )}
@@ -207,9 +244,11 @@ export function PrinterPicker({
 function PrinterCard({
   entry,
   locationId,
+  current,
 }: {
   entry: CatalogEntry;
   locationId: string;
+  current: boolean;
 }) {
   const needsHelper = !worksWithIpadAlone(entry);
   const recommended = isRecommended(entry);
@@ -235,6 +274,7 @@ function PrinterCard({
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
+        {current && <Badge variant="secondary">Current</Badge>}
         {recommended && <Badge>Recommended</Badge>}
         <Badge variant="outline">
           {isReceiptPrinter(entry) ? "Receipt" : "Label"}

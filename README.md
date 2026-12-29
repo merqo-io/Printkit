@@ -27,18 +27,30 @@ The secret is only sent to an `https:` URL without embedded credentials;
 anything else is skipped and logged.
 Its body names the job `source_ref`, with `order_id` kept beside it until
 every calling kit reads the new name. `GET /api/v1/print-locations/status`
-also returns `manage_url`, the PrintKit page for that location, so a calling
-kit links to it instead of building PrintKit paths.
+also returns `registered`, whether PrintKit has an active location for that
+`source_ref`, and `manage_url`, the PrintKit page for that location, so a
+calling kit links to it instead of building PrintKit paths.
 `GET /api/merqo/vendor-activity` (bearer `MERQO_METRICS_SECRET`) gives merqo's
 admin vendor page a vendor's printer and job activity plus recent failures
 from the `ops_events` log (30-day retention).
+`GET /api/merqo/vendor-metrics` (same bearer) gives merqo's vendor dashboard
+that vendor's labels printed and failed print jobs over the last 7 Singapore
+days, and printers set up.
 `POST /api/merqo/entitlement` (bearer `MERQO_PROVISION_SECRET`) receives merqo's
 per-vendor entitlement; label print jobs are allowed only with a live paid
 entitlement or a running event pass.
 Kit routes are rate limited per IP before auth (300/min) and per kit after (600/min), agent token routes per IP (240/min), and pairing 10/min per IP failing closed; the client IP comes from `x-vercel-forwarded-for`, `x-real-ip`, then the last `x-forwarded-for` hop. Kit-supplied `source_ref`/`location_ref` are capped at 128 characters.
 `next.config.ts` keeps `@napi-rs/canvas` (the label rasterizer's native
 module) out of the bundle and traces `src/assets/fonts/` into every API
-route.
+route and every dashboard route, where server actions such as saving a label
+design also render.
+
+Callbacks and printer dispatch run after the response (`src/lib/after-response.ts`);
+callbacks are retried, and a repeated `POST /api/v1/print-jobs` replays a finished
+outcome.
+
+A kit reprints an order's failed labels with `POST /api/v1/print-jobs/requeue`;
+repeating the create call never requeues them.
 
 Use Node 24 and pnpm 11.10.0 (the `packageManager` pin) for reproducible installs.
 The build allowlist grants only the locked shared-UI commit, esbuild and
@@ -81,12 +93,12 @@ The Overview fills the dashboard layout's full `max-w-7xl` width, shows three fi
 
 While the first-run panel's booth step is open, it shows "Signed in as <email>. Use the same account in QKit." (`src/app/dashboard/first-run-panel.tsx`). A vendor whose booths do not appear is usually signed in to PrintKit and QKit as different accounts, since PrintKit lists booths by its own user id.
 
-The Printers page lets a vendor remove or swap a booth's printer (with a confirm), regenerate a cloud printer's address, edit a Feie SN and KEY, and reach the designer through a visible Design label button in each printer row (not shown for receipt printers), and print a test label to any booth's printer (the "Test this printer" box keeps its test buttons in one row, each with an (i) tooltip saying what it prints; it goes through the normal queue, never reaches a calling kit, and shows as "Test print" in History, and the button is disabled while the printer is offline). The page refreshes itself; an offline virtual printer gets its own hint (press Start on its page) rather than the WiFi one. Overview and printers share a vendor-scoped batch loader. Connector setup flows live in separate local components; history uses shared DataTable with PrintKit-specific action eligibility. On a phone the Printers row buttons and the virtual printer Start and Stop are at least 44px tall, and the virtual printer booth select is full width.
+The Printers page lets a vendor remove or swap a booth's printer (with a confirm), regenerate a cloud printer's address, edit a Feie SN and KEY, and reach the designer through a visible Design label button in each printer row (not shown for receipt printers), and print a test label to any booth's printer (the "Test this printer" box keeps its test buttons in one row, each with an (i) tooltip saying what it prints; it goes through the normal queue, never reaches a calling kit, and shows as "Test print" in History, and the button is disabled while the printer is offline). The page refreshes itself. Overview and printers share a vendor-scoped batch loader. Connector setup flows live in separate local components; history uses shared DataTable with PrintKit-specific action eligibility. On a phone the Printers row buttons are at least 44px tall.
 
 Each page sets its own `metadata.title`, which the root layout's template turns into "PrintKit | <title>". Public pages open with the shared `LandingNav` (`SiteNav`, which shows Dashboard and the account menu with Sign out to a signed-in visitor; it stays a Server Component and passes no function props to the client account nav) and a dashboard page's way back is the shared `BackButton`. The footer is the family's shared `@merqo/ui` `Footer` in its compact single-row layout (as in QKit, with no FAQ link because PrintKit has no `/faq`), through `src/components/site-footer.tsx`, and `/about` renders the shared `AboutMerqo` story, with a call to action that links to the public Bluetooth printer guide. `/guides` is the public index of those guides, and the nav links to it. Every dashboard page is built from the shared parts in `src/components/` (`Panel`, `Notice`, `Steps`, `TextLink`) and the shared `@merqo/ui` `PageHeader`, and colour comes from the tokens in `src/app/globals.css`, including the `success`/`warning`/`info` status tokens, never from raw Tailwind colours. Rows that pair a name with a status, like `PrinterStatusRow`, stack below the `sm` breakpoint so they fit a phone. A Bluetooth bridge reports its booth online only while a printer is actually paired, its test print runs one at a time, and leaving the page while a printer is paired asks first. A dashboard error shows inside the dashboard (`src/app/dashboard/error.tsx`); both error pages' "Try again" re-fetches from the server, and a malformed history cursor falls back to the newest page.
 Shared dashboard nav/account menu, and `JobStatusBadge`'s shared
 `StatusBadge` shape, come from `@merqo/ui`
-(`github:merqo-io/merqo-ui#3a99300297c37344ab24357f848e24075b9b51af`, tagged `v0.85.1`, `package.json`; `pnpm-workspace.yaml` allows its build for that commit only). Its help icons take taps through a 44px touch area on touch devices, and a long tooltip wraps inside the viewport; where a help icon follows a button (Bluetooth setup) it carries a small margin so that area stays off the button. This audited source includes shared client-boundary and account-menu hardening; login uses its shared `GoogleMark` instead of a local copy. Earlier releases added
+(`github:merqo-io/merqo-ui#1c8240bf7410e4d36d1599c097cf830f7be666e2`, v0.86.0, `package.json`; `pnpm-workspace.yaml` allows its build for that commit only). Its help icons take taps through a 44px touch area on touch devices, and a long tooltip wraps inside the viewport; where a help icon follows a button (Bluetooth setup) it carries a small margin so that area stays off the button. This audited source includes shared client-boundary and account-menu hardening; login uses its shared `GoogleMark` instead of a local copy. Earlier releases added
 `DashboardTours`, a route-matched multi-tour router for kits with more than
 one dashboard-page tour; purely additive, this kit's own `DashboardTour`
 usage is unchanged; bumped again 2026-09-16 for per-kit terms-schedule
@@ -109,7 +121,7 @@ secondary, process-magenta accent) — see `src/app/globals.css`'s own header co
 The shared `@merqo/ui` `PageHeader` (props `eyebrow`, `title`, `description`,
 `action`, `back`, `responsive`) opens every dashboard page, and every `Button`
 size is at least 44px tall on touch screens, so tap targets stay
-finger-sized. The printer picker's sort select is 44px tall on touch screens too. The pinned `@merqo/ui` is v0.85.1 (3a99300; 0.85.1 moves the shared legal documents to version 2026-12-27, which discloses the daily encrypted database backup stored on GitHub, so vendors re-accept on their next sign-in; 0.84.0 lets a fresh cached legal acceptance stand when merqo gives no definitive answer; 0.82.0 to 0.85.0 otherwise add admin and festive pieces this kit does not use; before that, 0.77.0 to 0.81.0 are additive or visual only, including DataTable cells wrapping at word boundaries; 0.76.0 adds `PageContainer`, which gives every dashboard page and its `loading.tsx` one of two widths, `full` or `form`, and `findPageWidthViolations`, which `src/app/dashboard/page-width.test.ts` uses to keep `max-w-*` classes out of those files; 0.75.0 adds an optional tour `onDestroyed`, and 0.74.x changes only the footer reserve for `BackToTop` and dialog column sizing, with no breaking changes since 0.73.2; as of 0.73.2 (ab2e6b1; 0.73.2 bumps the shared Privacy Policy to version 2026-12-06 with an "Order receipts by email" section and Resend as a sub-processor, with no breaking changes since 0.70.0; 0.70.0 adds `kitDisplayName`, which renders kit slugs PascalCase (PrintKit, QKit) in the shared footer, about copy and metadata; 0.69.1 (53865f1) 0.69.1 and 0.69.0 change only the shared `AboutMerqo` copy: QKit has finished its pilot, the other kits are in early access, and PrintKit prints on a receipt or label printer, not only Bluetooth; 0.68.0 (5a08fd8) 0.68.0 turns the account menu's "Text size" into a "Text size · 100%" submenu with a preset list under a "Preferences" group; 0.66.0 added the shared type scale and the account menu's "Text size" control, which vendors use to scale dashboard text; 0.65.1 (35444a3) 0.65.1 evens the signed-in landing header so Dashboard sits 4px from About, as FAQ does, and 0.65.0 changes only plan-catalog and pricing pieces this kit does not use; 0.64.1 makes the shared `authErrorMessage` match rate-limit and network messages on word boundaries; 0.64.0 fixed the React #441 crash when `Timestamp` is server-rendered and normalised the legacy `starter` tier to `qkit`; 0.63.0 changes: the shared `SegmentedControl` and `useLeaveGuard` replace the local ones, `AutoRefresh` uses `usePolling`, and the 0.62.1 changes still apply: the shared `AboutMerqo` copy now says QKit is running in a pilot, lists PrintKit and drops the one-sign-in sentence, and `Footer` and `LandingNav` have 44px tap targets; `Timestamp` and `formatDateTime` (Singapore time) replace the kit's own date helper; `LandingNav` folds its `links` (About) into a burger below `sm`; `AppLinks` in the root layout gives its client components `next/link`, so none takes a `LinkComponent` prop; 0.54.0 added the shared `/auth/confirm` form and handler back `src/app/auth/confirm/`, the shared `ErrorPage`, `NotFound`, `GlobalError`, `EmptyState` and `FormError` replace the kit's own copies); the
+finger-sized. The printer picker's sort select is 44px tall on touch screens too. The pinned `@merqo/ui` is v0.86.0, commit 1c8240b (0.86.0 adds the shared admin layout and its Overview template; 0.85.1 moves the shared legal documents to version 2026-12-27, which discloses the daily encrypted database backup stored on GitHub, so vendors re-accept on their next sign-in; 0.85.0 runs the `FestiveBackdrop` pattern down both side margins of a wide page; 0.84.0 keeps a vendor in when merqo gives no answer and the cached legal acceptance is under 24 hours old, and adds the admin pieces behind the staff portal's actions and Activity page; 0.83.0 adds the festive decorations (`FestiveStrip`, `FestiveBackdrop`, `FestiveLoginDecoration`, `FestiveMotif` and the account menu's `festiveSwitch`), shown on the dashboard and sign-in page during a festival run and never on the label designer, `/admin` or anything printed; 0.77.0 to 0.81.0 are additive or visual only, including DataTable cells wrapping at word boundaries; 0.76.0 adds `PageContainer`, which gives every dashboard page and its `loading.tsx` one of two widths, `full` or `form`, and `findPageWidthViolations`, which `src/app/dashboard/page-width.test.ts` uses to keep `max-w-*` classes out of those files; 0.75.0 adds an optional tour `onDestroyed`, and 0.74.x changes only the footer reserve for `BackToTop` and dialog column sizing, with no breaking changes since 0.73.2; as of 0.73.2 (ab2e6b1; 0.73.2 bumps the shared Privacy Policy to version 2026-12-06 with an "Order receipts by email" section and Resend as a sub-processor, with no breaking changes since 0.70.0; 0.70.0 adds `kitDisplayName`, which renders kit slugs PascalCase (PrintKit, QKit) in the shared footer, about copy and metadata; 0.69.1 (53865f1) 0.69.1 and 0.69.0 change only the shared `AboutMerqo` copy: QKit has finished its pilot, the other kits are in early access, and PrintKit prints on a receipt or label printer, not only Bluetooth; 0.68.0 (5a08fd8) 0.68.0 turns the account menu's "Text size" into a "Text size · 100%" submenu with a preset list under a "Preferences" group; 0.66.0 added the shared type scale and the account menu's "Text size" control, which vendors use to scale dashboard text; 0.65.1 (35444a3) 0.65.1 evens the signed-in landing header so Dashboard sits 4px from About, as FAQ does, and 0.65.0 changes only plan-catalog and pricing pieces this kit does not use; 0.64.1 makes the shared `authErrorMessage` match rate-limit and network messages on word boundaries; 0.64.0 fixed the React #441 crash when `Timestamp` is server-rendered and normalised the legacy `starter` tier to `qkit`; 0.63.0 changes: the shared `SegmentedControl` and `useLeaveGuard` replace the local ones, `AutoRefresh` uses `usePolling`, and the 0.62.1 changes still apply: the shared `AboutMerqo` copy now says QKit is running in a pilot, lists PrintKit and drops the one-sign-in sentence, and `Footer` and `LandingNav` have 44px tap targets; `Timestamp` and `formatDateTime` (Singapore time) replace the kit's own date helper; `LandingNav` folds its `links` (About) into a burger below `sm`; `AppLinks` in the root layout gives its client components `next/link`, so none takes a `LinkComponent` prop; 0.54.0 added the shared `/auth/confirm` form and handler back `src/app/auth/confirm/`, the shared `ErrorPage`, `NotFound`, `GlobalError`, `EmptyState` and `FormError` replace the kit's own copies); the
 remove-printer confirm uses its `ConfirmDialog`. See `src/components/README.md`.
 
 The dashboard avatar menu has a "Bluetooth guide" link, and the dashboard
@@ -117,6 +129,10 @@ The dashboard avatar menu has a "Bluetooth guide" link, and the dashboard
 
 A vendor can now reprint an already-`printed` label, not just a `failed`
 one — see `src/app/dashboard/history/README.md`'s `reprintJob` entry.
+After a printer outage, "Reprint all failed" on the Failed filter requeues the
+last 24 hours of failed labels, up to 100 at a time.
+History can be searched by customer name or order number (`?q=`), on top of the
+filter and paging; labels older than 90 days have had those details deleted.
 Reprint first asks "Print this label again?" so a double tap cannot queue two
 labels, and a failed job in History explains its `failure_reason` in plain
 words. The printer picker cards show only the essentials, with the rest behind
@@ -161,6 +177,8 @@ return path travels in the `printkit_auth_next` cookie; see
 
 `e2e/` holds the Playwright public smoke, auth-guard and dashboard-states specs, run with `pnpm test:e2e` (see its own README).
 
+`chain/` holds one test of a print from intake to kit callback on a local Supabase, run with `pnpm test:chain` (see `chain/README.md`); `pnpm test` leaves it out.
+
 A signed-out vendor who opens a dashboard link is returned to it after
 sign-in: the proxy records the path as `next` on `/login`, and the login
 page and `/auth/callback` honour it for same-origin paths only (see
@@ -199,8 +217,6 @@ The sticker designer prototype supports configurable label geometry and a non-pr
 
 AGENTS.md is kept under 200 lines; file layout, data model and harness detail live in `docs/FILE-LAYOUT.md`, `docs/DATA-MODEL.md` and `docs/meta/`.
 
-`next.config.ts` also redirects the old `/dashboard/dev/virtual-printer` path permanently to `/dashboard/printers/virtual`, keeping the query string.
-
 ## Dead-code check
 
 `knip.json` lists the operator scripts and their tests as entries and excludes `bridge-agent/` and `.claude/`. knip is not a dependency; run it with the pinned command in `docs/meta/2026-10-24-fresh-eyes-sweep.md`.
@@ -215,7 +231,11 @@ The label designer has a "Print test label" button that saves unsaved changes fi
 
 The printers "More" menu uses `@merqo/ui/primitives`' `DropdownMenu`, and the label designer's fields are keyboard-movable (see `src/app/dashboard/printers/designer/README.md`). The designer also shows an "Editing" panel for the selected field, removes fields from a chip, the panel or the Delete key (undoable), and opens the print preview in a dialog. The selected field also has eight resize handles (drag to resize, clamped to the margins, one Undo step). Undo keeps the selected field, and a typed number edit is one Undo step.
 
-The in-browser virtual printer (`/dashboard/printers/virtual`) keeps polling in a background tab by running its timer in a Web Worker, resumes after a reload, and counts as online for 5 minutes after its last poll.
+The in-browser virtual printer is a staff tool at `/admin/virtual-printer`, for booths on the admin's own account; vendor pages, the printer picker and the setup steps leave it out. It keeps polling in a background tab by running its timer in a Web Worker, resumes after a reload, and counts as online for 5 minutes after its last poll.
+
+Staff actions in `/admin` (bench booth create, rename and delete, and starting the virtual printer) run through `@merqo/ui`'s `createAdminAction`, declared in `src/lib/admin/manifest.ts`. Each writes a `started` row to `admin_audit` before changing anything, stops if that write fails, then writes a `completed` or `failed` row.
+
+Staff can also look up vendors there, read-only: `/admin/vendors` lists accounts with a booth of their own, a job that needs attention or label access, and each has a page with booths, printers, recent jobs and activity.
 
 AGENTS.md and DESIGN.md follow the same convention: kit names in PascalCase (QKit, PayKit, PrintKit), merqo in lowercase; code, paths and identifiers keep their literal form.
 

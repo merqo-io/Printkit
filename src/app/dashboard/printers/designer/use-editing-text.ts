@@ -6,10 +6,14 @@ import type { StickerTemplate } from "@/lib/sticker-template";
 /** Which custom text box is being edited in place; empty when none is. */
 export function useEditingText() {
   const [editingId, setEditingId] = useState("");
+  const [textPending, setTextPending] = useState(false);
   return {
     editingId,
+    /** Text typed in the box and not yet part of the design. */
+    textPending,
+    setTextPending,
     startEdit: setEditingId,
-    /** Adds a custom text box through `add` (which selects it) and opens it for typing (Enter or Escape then returns focus to the box). No-op when the sticker is full. */
+    // Opens the new box for typing at once so a vendor never has to hunt for it.
     addTextBox(
       template: StickerTemplate,
       add: (element: StickerTemplate["elements"][number]) => void,

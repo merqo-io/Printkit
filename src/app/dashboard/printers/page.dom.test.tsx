@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
@@ -18,12 +18,62 @@ vi.mock("@/lib/vendor-session", () => ({
 vi.mock("@/lib/location-printer-summaries", () => ({
   listLocationPrinterSummaries: summaries,
 }));
+const labelAccess = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/vendor-entitlement", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/vendor-entitlement")>()),
+  vendorHasLabelAccess: labelAccess,
+}));
 vi.mock("../bridge/bridge-connect", () => ({
   BridgeConnect: ({ locationId }: { locationId: string }) => (
     <button>Connect printer for {locationId}</button>
   ),
 }));
 import PrintersPage from "./page";
+
+beforeEach(() => {
+  labelAccess.mockReset().mockResolvedValue(true);
+});
+
+it("warns a vendor without label access and keeps setup open", async () => {
+  labelAccess.mockResolvedValue(false);
+  summaries.mockResolvedValue([
+    {
+      location: { id: "a", label: "A", source_ref: "booth-a" },
+      printer: null,
+      state: "not_set_up",
+    },
+  ]);
+  render(await PrintersPage());
+  expect(labelAccess).toHaveBeenCalledWith("vendor-a");
+  expect(
+    screen.getByText(/needs a paid plan or an active event pass/),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("link", { name: "Choose a printer" }),
+  ).toBeInTheDocument();
+});
+
+it("warns in the empty state too", async () => {
+  labelAccess.mockResolvedValue(false);
+  summaries.mockResolvedValue([]);
+  render(await PrintersPage());
+  expect(
+    screen.getByText(/needs a paid plan or an active event pass/),
+  ).toBeVisible();
+});
+
+it.each([true, null])(
+  "shows no plan notice when access is %s",
+  async (value) => {
+    labelAccess.mockResolvedValue(value);
+    summaries.mockResolvedValue([]);
+    render(await PrintersPage());
+    expect(
+      screen.queryByText(/needs a paid plan or an active event pass/),
+    ).not.toBeInTheDocument();
+  },
+);
+
 it("shows setup links and live status from the scoped summaries", async () => {
   summaries.mockResolvedValue([
     {
@@ -108,7 +158,7 @@ it.each([
     );
   }
   expect(screen.getByRole("button", { name: "Remove printer" })).toBeVisible();
-  expect(screen.getByRole("button", { name: "Change printer" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Change printer" })).toBeTruthy();
   expect(screen.queryByRole("menuitem")).toBeNull();
 });
 it("explains booths come from QKit and links to add one", async () => {
@@ -131,17 +181,25 @@ it("shows the connect control inline for a bridge printer, not a link", async ()
 it.each([
   ["cloud_poll", "star-mc-label2", /connected to WiFi/],
   ["vendor_cloud", "feie-fp-n20w", /has signal/],
-  ["bridge", "niimbot-b1", /Connect it from this page/],
+  [
+    "bridge",
+    "niimbot-b1",
+    /Connect it in Chrome, or check the Raspberry Pi is on/,
+  ],
 ])("shows an offline hint for %s", async (connector, catalog, hint) => {
   summaries.mockResolvedValue([row(connector, catalog, "offline")]);
   render(await PrintersPage());
   expect(screen.getByText(hint)).toBeVisible();
 });
-it("shows the virtual printer its own offline hint, not the WiFi one", async () => {
+it("keeps a dev-only printer's card neutral, with no setup link", async () => {
   summaries.mockResolvedValue([row("cloud_poll", "virtual", "offline")]);
-  render(await PrintersPage());
-  expect(screen.getByText(/press Start for this booth/)).toBeVisible();
-  expect(screen.queryByText(/connected to WiFi/)).toBeNull();
+  const { container } = render(await PrintersPage());
+  expect(screen.getByText("Check the printer is on.")).toBeVisible();
+  expect(screen.queryByRole("link", { name: "View setup steps" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Printer address" })).toBeNull();
+  expect(screen.queryByText(/still being checked/)).toBeNull();
+  expect(container.innerHTML).not.toMatch(/setup\?/);
+  expect(container.textContent).not.toMatch(/virtual/i);
 });
 it("shows no offline hint for an online printer", async () => {
   summaries.mockResolvedValue([row("cloud_poll", "star-mc-label2", "online")]);

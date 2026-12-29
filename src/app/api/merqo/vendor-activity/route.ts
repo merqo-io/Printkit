@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createServiceClient } from "@/lib/supabase/server";
+import { BENCH_SOURCE_KIT } from "@/lib/test-print";
 import { listAllUsers } from "@/lib/list-all-users";
 import { bearerOk } from "@/lib/merqo-auth";
 import {
@@ -29,23 +30,34 @@ async function readStats(
   const [printers, jobs, failed, last] = await Promise.all([
     supabase
       .from("printers")
-      .select("id", { count: "exact", head: true })
-      .eq("vendor_id", vendorId),
+      // printers has two foreign keys to print_locations, so name one.
+      .select(
+        "id, print_locations!printers_location_id_fkey!inner(source_kit)",
+        {
+          count: "exact",
+          head: true,
+        },
+      )
+      .eq("vendor_id", vendorId)
+      .neq("print_locations.source_kit", BENCH_SOURCE_KIT),
     supabase
       .from("print_jobs")
       .select("id", { count: "exact", head: true })
       .eq("vendor_id", vendorId)
+      .neq("source_kit", BENCH_SOURCE_KIT)
       .gte("created_at", since),
     supabase
       .from("print_jobs")
       .select("id", { count: "exact", head: true })
       .eq("vendor_id", vendorId)
+      .neq("source_kit", BENCH_SOURCE_KIT)
       .gte("created_at", since)
       .eq("status", "failed"),
     supabase
       .from("print_jobs")
       .select("created_at")
       .eq("vendor_id", vendorId)
+      .neq("source_kit", BENCH_SOURCE_KIT)
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle(),

@@ -3,6 +3,8 @@ import type { Database } from "@/lib/types";
 import type { PrintJobStatus } from "@/lib/print-jobs";
 import { createServerClient } from "@/lib/supabase/server";
 import { sweepUnroutedJobs } from "@/lib/job-dispatch";
+import { BENCH_SOURCE_KIT } from "@/lib/test-print";
+import { failedLabels } from "@/lib/failed-labels";
 
 /**
  * `print_jobs.status`/`job_type` come back as plain `string` from the
@@ -36,6 +38,7 @@ export async function listPrintJobs(
     .from("print_jobs")
     .select("*, print_locations(label)")
     .eq("vendor_id", vendorId)
+    .neq("source_kit", BENCH_SOURCE_KIT)
     .order("created_at", { ascending: false })
     .limit(limit);
 
@@ -69,6 +72,37 @@ export async function countUnroutedJobs(vendorId: string): Promise<number> {
   return count ?? 0;
 }
 
+/**
+ * The `or` filter for labels that entered the queue in the last 24 hours. There
+ * is no failure time column, so the window applies to a label's creation or
+ * latest requeue. Shared so the Overview count and "Reprint all failed" cover
+ * the same labels.
+ */
+export function recentlyQueuedFilter(): string {
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  return `created_at.gte.${since},requeued_at.gte.${since}`;
+}
+
+/**
+ * Count of the vendor's labels that did not print in the last 24 hours, for the
+ * Overview notice.
+ */
+export async function countFailedJobs(vendorId: string): Promise<number> {
+  const supabase = await createServerClient();
+  const { count, error } = await failedLabels(
+    supabase
+      .from("print_jobs")
+      .select("id", { count: "exact", head: true })
+      .eq("vendor_id", vendorId),
+  ).or(recentlyQueuedFilter());
+
+  if (error) {
+    console.error("countFailedJobs failed", error.message);
+    return 0;
+  }
+  return count ?? 0;
+}
+
 /** Whether the vendor has ever had a label print; drives the first-run steps. */
 export async function hasPrintedJob(vendorId: string): Promise<boolean> {
   const supabase = await createServerClient();
@@ -77,6 +111,7 @@ export async function hasPrintedJob(vendorId: string): Promise<boolean> {
     .select("id")
     .eq("vendor_id", vendorId)
     .eq("status", "printed")
+    .neq("source_kit", BENCH_SOURCE_KIT)
     .limit(1);
 
   if (error) {

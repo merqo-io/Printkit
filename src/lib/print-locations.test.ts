@@ -134,7 +134,8 @@ describe("listActiveLocations", () => {
       data: [{ id: "loc-1", label: "Kopitiam Cart", source_ref: "booth-1" }],
       error: null,
     });
-    const eqActiveMock = vi.fn().mockReturnValue({ order: orderMock });
+    const neqKitMock = vi.fn().mockReturnValue({ order: orderMock });
+    const eqActiveMock = vi.fn().mockReturnValue({ neq: neqKitMock });
     const eqVendorMock = vi.fn().mockReturnValue({ eq: eqActiveMock });
     const selectMock = vi.fn().mockReturnValue({ eq: eqVendorMock });
     fromMock.mockReturnValue({ select: selectMock });
@@ -144,6 +145,7 @@ describe("listActiveLocations", () => {
     expect(selectMock).toHaveBeenCalledWith("id, label, source_ref");
     expect(eqVendorMock).toHaveBeenCalledWith("vendor_id", "vendor-1");
     expect(eqActiveMock).toHaveBeenCalledWith("active", true);
+    expect(neqKitMock).toHaveBeenCalledWith("source_kit", "printkit-bench");
     expect(orderMock).toHaveBeenCalledWith("created_at", { ascending: true });
     expect(result).toEqual([
       { id: "loc-1", label: "Kopitiam Cart", source_ref: "booth-1" },
@@ -157,7 +159,9 @@ describe("listActiveLocations", () => {
     fromMock.mockReturnValue({
       select: vi.fn().mockReturnValue({
         eq: vi.fn().mockReturnValue({
-          eq: vi.fn().mockReturnValue({ order: orderMock }),
+          eq: vi.fn().mockReturnValue({
+            neq: vi.fn().mockReturnValue({ order: orderMock }),
+          }),
         }),
       }),
     });
@@ -255,5 +259,40 @@ describe("saveLocationAlias", () => {
         locationId: "l",
       }),
     ).toBe(false);
+  });
+});
+
+describe("booth lookups with throwOnError", () => {
+  const answer = (error: { message: string } | null, data: unknown = null) => {
+    const chain = {
+      select: () => chain,
+      eq: () => chain,
+      maybeSingle: () => Promise.resolve({ data, error }),
+    };
+    return chain;
+  };
+  const boom = { message: "connection reset" };
+  const throwing = { throwOnError: true };
+
+  it("throws instead of reading an error as no booth", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    fromMock.mockReturnValueOnce(answer(boom));
+    await expect(
+      resolveActiveLocation("qkit", "booth-1", throwing),
+    ).rejects.toThrow("connection reset");
+
+    fromMock.mockReturnValueOnce(answer(boom));
+    await expect(
+      resolveLocationAlias("vendor-1", "qkit", "booth-9", throwing),
+    ).rejects.toThrow("connection reset");
+
+    fromMock
+      .mockReturnValueOnce(answer(null, { location_id: "loc-1" }))
+      .mockReturnValueOnce(answer(boom));
+    await expect(
+      resolveLocationAlias("vendor-1", "qkit", "booth-9", throwing),
+    ).rejects.toThrow("connection reset");
+    vi.restoreAllMocks();
   });
 });

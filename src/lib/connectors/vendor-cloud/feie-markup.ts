@@ -2,6 +2,7 @@ import type { LabelElement, LabelLayout } from "@/lib/label-layout";
 import {
   cellCount as receiptCells,
   columnsFor,
+  wrapReceiptToCells,
   type PaperWidthMm,
   type Receipt,
   type ReceiptBlock,
@@ -55,6 +56,25 @@ function escapeMarkup(text: string): string {
     .replace(/"/g, "&quot;");
 }
 
+/** Longest name, item or options line, in UTF-16 units, that a ticket carries. */
+export const FEIE_MAX_LABEL_CHARS = 22;
+
+const CUT_BLOCKS = new Set(["name", "item", "options"]);
+
+// The limit counts UTF-16 units, but the cut falls between graphemes so an
+// emoji or combined character is never printed in half.
+function truncate(text: string): string {
+  if (text.length <= FEIE_MAX_LABEL_CHARS) return text;
+  let kept = "";
+  for (const { segment } of new Intl.Segmenter(undefined, {
+    granularity: "grapheme",
+  }).segment(text)) {
+    if (kept.length + segment.length > FEIE_MAX_LABEL_CHARS - 1) break;
+    kept += segment;
+  }
+  return `${kept}…`;
+}
+
 function alignedX(element: Extract<LabelElement, { kind: "text" }>): number {
   const widthDots =
     cellCount(element.text) * CHAR_WIDTH_DOTS * MAGNIFICATION[element.size];
@@ -74,10 +94,13 @@ function renderElement(element: LabelElement): string {
   }
 
   const magnification = MAGNIFICATION[element.size];
-  return `<TEXT x="${Math.round(alignedX(element))}" y="${dots(
+  const text = CUT_BLOCKS.has(element.block ?? "")
+    ? truncate(element.text)
+    : element.text;
+  return `<TEXT x="${Math.round(alignedX({ ...element, text }))}" y="${dots(
     element.yMm,
   )}" font="${FONT}" w="${magnification}" h="${magnification}" r="0">${escapeMarkup(
-    element.text,
+    text,
   )}</TEXT>`;
 }
 
@@ -136,22 +159,51 @@ function receiptLine(block: ReceiptBlock, paper: PaperWidthMm): string {
   return wrap(" ".repeat(Math.max(0, pad)) + body) + "<BR>";
 }
 
-/**
- * Receipt ticket in Feie's text tags, one line per block. Blocks are dropped
- * whole at the content limit, but the trailing feed and cut always survive.
- */
-export function toFeieReceiptMarkup(receipt: Receipt): string {
-  const tail = receipt.blocks.slice(-2);
-  const reserved = tail
-    .map((b) => receiptLine(b, receipt.paperWidthMm))
-    .join("");
-  const budget = FEIE_CONTENT_LIMIT - Buffer.byteLength(reserved, "utf8");
+// A split part stays under Feie's limit with some room to spare. Five parts
+// bounds the time one send takes and the paper a runaway order can use.
+const PART_LIMIT = 4800;
+export const MAX_PARTS = 5;
 
-  let markup = "";
-  for (const block of receipt.blocks.slice(0, -2)) {
-    const next = markup + receiptLine(block, receipt.paperWidthMm);
-    if (Buffer.byteLength(next, "utf8") > budget) break;
-    markup = next;
+function partHeader(part: number, total: number): string {
+  return `(${part}/${total})<BR>`;
+}
+
+/**
+ * Receipt ticket in Feie's text tags, one line per block. A ticket over the
+ * content limit comes back as numbered parts, split between lines. Returns
+ * null when it cannot be printed whole, so that nothing is sent.
+ */
+export function toFeieReceiptMarkup(unwrapped: Receipt): string[] | null {
+  const receipt = wrapReceiptToCells(unwrapped);
+  const lines = receipt.blocks.map((block) =>
+    receiptLine(block, receipt.paperWidthMm),
+  );
+  // The feed and cut travel with the last printed line, so no part is ever
+  // only blank paper.
+  const units = [...lines.slice(0, -3), lines.slice(-3).join("")].map(
+    (text) => ({ text, bytes: Buffer.byteLength(text, "utf8") }),
+  );
+
+  const size = units.reduce((sum, unit) => sum + unit.bytes, 0);
+  if (size <= FEIE_CONTENT_LIMIT) return [lines.join("")];
+
+  const room =
+    PART_LIMIT - Buffer.byteLength(partHeader(MAX_PARTS, MAX_PARTS), "utf8");
+  const bodies: string[] = [];
+  let body = "";
+  let used = 0;
+  for (const unit of units) {
+    if (unit.bytes > room) return null;
+    if (used + unit.bytes > room) {
+      bodies.push(body);
+      body = "";
+      used = 0;
+    }
+    body += unit.text;
+    used += unit.bytes;
   }
-  return markup + reserved;
+  bodies.push(body);
+  if (bodies.length > MAX_PARTS) return null;
+
+  return bodies.map((text, i) => partHeader(i + 1, bodies.length) + text);
 }

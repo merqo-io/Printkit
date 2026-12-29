@@ -11,6 +11,7 @@ vi.mock("@/lib/vendor-session", () => ({
 vi.mock("@/lib/print-jobs-list", () => ({
   listPrintJobs: vi.fn().mockResolvedValue([]),
   countUnroutedJobs: vi.fn().mockResolvedValue(0),
+  countFailedJobs: vi.fn().mockResolvedValue(0),
   hasPrintedJob: vi.fn().mockResolvedValue(false),
 }));
 vi.mock("@/lib/waiting-jobs", () => ({
@@ -23,16 +24,27 @@ vi.mock("@/lib/location-printer-summaries", () => ({
   listLocationPrinterSummaries: vi.fn().mockResolvedValue([]),
 }));
 
+const labelAccess = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/vendor-entitlement", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/vendor-entitlement")>()),
+  vendorHasLabelAccess: labelAccess,
+}));
+vi.mock("@/lib/job-dispatch", () => ({
+  sweepVendorJobs: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 import { listLocationPrinterSummaries } from "@/lib/location-printer-summaries";
 import {
+  countFailedJobs,
   countUnroutedJobs,
   hasPrintedJob,
   listPrintJobs,
 } from "@/lib/print-jobs-list";
 import { countWaitingJobs } from "@/lib/waiting-jobs";
 import { hasStickerDesign } from "@/lib/sticker-design-status";
+import { sweepVendorJobs } from "@/lib/job-dispatch";
 import DashboardPage from "./page";
 
 function booth(state: "online" | "offline" | "not_set_up") {
@@ -57,7 +69,32 @@ describe("DashboardPage", () => {
     vi.mocked(hasPrintedJob).mockReset().mockResolvedValue(false);
     vi.mocked(hasStickerDesign).mockReset().mockResolvedValue(true);
     vi.mocked(countWaitingJobs).mockReset().mockResolvedValue(0);
+    labelAccess.mockReset().mockResolvedValue(true);
   });
+
+  it("warns above the other notices when labels are not included", async () => {
+    labelAccess.mockResolvedValue(false);
+    vi.mocked(countUnroutedJobs).mockResolvedValue(1);
+    render(await DashboardPage());
+    expect(labelAccess).toHaveBeenCalledWith("vendor-1");
+    const [first] = screen.getAllByRole("note");
+    expect(first).toHaveTextContent(
+      /needs a paid plan or an active event pass/,
+    );
+    // Setting a printer up stays open to a vendor without a plan.
+    expect(screen.getByRole("list")).toBeVisible();
+  });
+
+  it.each([true, null])(
+    "shows no plan notice when access is %s",
+    async (value) => {
+      labelAccess.mockResolvedValue(value);
+      render(await DashboardPage());
+      expect(
+        screen.queryByText(/needs a paid plan or an active event pass/),
+      ).not.toBeInTheDocument();
+    },
+  );
 
   it("asks for waiting labels only at booths that are not online", async () => {
     vi.mocked(listLocationPrinterSummaries).mockResolvedValue([
@@ -76,6 +113,17 @@ describe("DashboardPage", () => {
     render(await DashboardPage());
     expect(countWaitingJobs).toHaveBeenCalledWith({}, "vendor-1", []);
     expect(screen.queryByText(/labels waiting/)).not.toBeInTheDocument();
+  });
+
+  it("counts the vendor's failed labels above the waiting notice", async () => {
+    vi.mocked(countFailedJobs).mockResolvedValueOnce(2);
+    vi.mocked(countWaitingJobs).mockResolvedValueOnce(1);
+    render(await DashboardPage());
+    expect(countFailedJobs).toHaveBeenCalledWith("vendor-1");
+    const failed = screen.getByText(/2 labels did not print/);
+    expect(
+      failed.compareDocumentPosition(screen.getByText(/1 label is waiting/)),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it("shows the signed-in account while no booth exists", async () => {
@@ -226,6 +274,25 @@ describe("DashboardPage", () => {
     );
   });
 
+  it("keeps the link to Printers for an offline dev-only printer", async () => {
+    const offline = booth("offline");
+    vi.mocked(listLocationPrinterSummaries).mockResolvedValue([
+      {
+        ...offline,
+        printer: {
+          ...offline.printer,
+          connector: "cloud_poll",
+          catalog_id: "virtual",
+        },
+      },
+    ]);
+    render(await DashboardPage());
+    expect(screen.getByText("Check the printer is on.")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Go to Printers" }),
+    ).toHaveAttribute("href", "/dashboard/printers");
+  });
+
   it("shows no offline hint for an online booth", async () => {
     vi.mocked(listLocationPrinterSummaries).mockResolvedValue([
       booth("online"),
@@ -279,5 +346,24 @@ describe("DashboardPage", () => {
           element?.tagName === "P" && element.textContent === sentence,
       ),
     ).toBeInTheDocument();
+  });
+
+  it("sweeps the vendor's jobs before reading anything", async () => {
+    let finishSweep = () => {};
+    vi.mocked(sweepVendorJobs).mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finishSweep = resolve;
+      }),
+    );
+    const page = DashboardPage();
+    await new Promise((done) => setTimeout(done));
+    expect(sweepVendorJobs).toHaveBeenLastCalledWith("vendor-1");
+    expect(listPrintJobs).not.toHaveBeenCalled();
+    expect(listLocationPrinterSummaries).not.toHaveBeenCalled();
+    expect(countUnroutedJobs).not.toHaveBeenCalled();
+
+    finishSweep();
+    await page;
+    expect(listPrintJobs).toHaveBeenCalledTimes(1);
   });
 });

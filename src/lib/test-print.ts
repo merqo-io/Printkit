@@ -4,6 +4,12 @@
  */
 export const TEST_PRINT_SOURCE_KIT = "printkit-test";
 
+/**
+ * `source_kit` of the admin's bench booths and their print jobs, which vendor
+ * routing and vendor or hub figures leave out.
+ */
+export const BENCH_SOURCE_KIT = "printkit-bench";
+
 export function isTestPrint(sourceKit: string): boolean {
   return sourceKit === TEST_PRINT_SOURCE_KIT;
 }

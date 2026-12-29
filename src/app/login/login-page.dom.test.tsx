@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { afterEach, describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -22,6 +22,20 @@ beforeEach(() => {
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import LoginPage from "./page";
+
+// Decorations follow the calendar, so the clock is pinned: ORDINARY_DAY by
+// default, CHRISTMAS_DAY where a run is wanted.
+const ORDINARY_DAY = new Date("2027-04-15T04:00:00Z");
+const CHRISTMAS_DAY = new Date("2026-12-10T04:00:00Z");
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(ORDINARY_DAY);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("LoginPage", () => {
   it("renders a single top-level heading with the Google and email/password form", () => {
@@ -148,4 +162,50 @@ it("sends the trimmed email to the reset link request", async () => {
       expect.anything(),
     ),
   );
+});
+
+describe("LoginPage festive decorations", () => {
+  // jsdom has no matchMedia, which the festive strip reads to size itself.
+  beforeEach(() => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({ matches: false })),
+    );
+    vi.setSystemTime(CHRISTMAS_DAY);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("decorates the page, the card corner and the wordmark during a run", () => {
+    const { container } = render(<LoginPage />);
+
+    expect(
+      container.querySelector('[data-festive="login"]'),
+    ).toBeInTheDocument();
+    expect(container.querySelector(".festive-beside")).not.toBeNull();
+    expect(
+      container
+        .querySelector("h1")!
+        .previousElementSibling!.querySelector("svg"),
+    ).not.toBeNull();
+  });
+
+  it("puts a box the width of the text behind the line under the card", () => {
+    render(<LoginPage />);
+
+    expect(
+      screen.getByText("PrintKit is the print companion for QKit booths."),
+    ).toHaveClass("bg-background", "mx-auto", "w-fit", "px-2", "py-1", "-my-1");
+  });
+
+  it("renders nothing festive outside a run", () => {
+    vi.setSystemTime(ORDINARY_DAY);
+    const { container } = render(<LoginPage />);
+
+    expect(
+      container.querySelector("[data-festive], .festive-beside"),
+    ).toBeNull();
+  });
 });

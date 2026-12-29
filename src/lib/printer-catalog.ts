@@ -200,14 +200,10 @@ export function getCatalogEntry(id: string): CatalogEntry | null {
   return PRINTER_CATALOG.find((entry) => entry.id === id) ?? null;
 }
 
-export function listCatalog(opts?: {
-  includeDev?: boolean;
-  verifiedOnly?: boolean;
-}): CatalogEntry[] {
+export function listCatalog(opts?: { verifiedOnly?: boolean }): CatalogEntry[] {
   return PRINTER_CATALOG.filter(
     (entry) =>
-      (!entry.devOnly || opts?.includeDev === true) &&
-      (!opts?.verifiedOnly || entry.hardwareVerified),
+      !entry.devOnly && (!opts?.verifiedOnly || entry.hardwareVerified),
   );
 }
 

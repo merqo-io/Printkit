@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { resolveAgent } from "@/lib/agent-auth";
+import { requireAgent } from "@/app/api/v1/bridge-agent/require-agent";
 import { enforceIpLimit, AGENT_IP_LIMIT } from "@/lib/rate-limit";
 import { renderJobForPrinter } from "@/lib/render-job";
 import { createServiceClient } from "@/lib/supabase/server";
@@ -18,10 +18,8 @@ type RouteContext = { params: Promise<{ id: string }> };
 export async function GET(request: Request, context: RouteContext) {
   const ipLimited = await enforceIpLimit(request, "agent-ip", AGENT_IP_LIMIT);
   if (ipLimited) return ipLimited;
-  const printer = await resolveAgent(request);
-  if (!printer) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const printer = await requireAgent(request);
+  if (printer instanceof Response) return printer;
 
   const parsed = uuidSchema.safeParse((await context.params).id);
   if (!parsed.success) {
@@ -38,7 +36,7 @@ export async function GET(request: Request, context: RouteContext) {
 
   if (error) {
     console.error("bridge-agent label: job read failed", error.message);
-    return NextResponse.json({ error: "Unknown job" }, { status: 404 });
+    return NextResponse.json({ error: "Try again" }, { status: 503 });
   }
   if (!job || job.status !== "sent") {
     return NextResponse.json({ error: "Unknown job" }, { status: 404 });

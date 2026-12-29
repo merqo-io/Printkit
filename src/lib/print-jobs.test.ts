@@ -17,7 +17,9 @@ vi.mock("@/lib/supabase/server", () => ({
 const dispatchJobMock = vi.fn().mockResolvedValue(undefined);
 const sweepUnroutedJobsMock = vi.fn().mockResolvedValue(undefined);
 vi.mock("@/lib/job-dispatch", () => ({
-  dispatchJob: (...args: unknown[]) => dispatchJobMock(...args),
+  dispatchJobs: async (ids: string[]) => {
+    for (const id of ids) await dispatchJobMock(id);
+  },
   sweepUnroutedJobs: (...args: unknown[]) => sweepUnroutedJobsMock(...args),
 }));
 
@@ -30,6 +32,12 @@ vi.mock("@/lib/kit-callback", () => ({
 const recordOpsEventMock = vi.fn().mockResolvedValue(undefined);
 vi.mock("@/lib/ops-events", () => ({
   recordOpsEvent: (...args: unknown[]) => recordOpsEventMock(...args),
+}));
+
+const operatorAlertMock = vi.fn().mockResolvedValue(undefined);
+vi.mock("@/lib/operator-alert", () => ({
+  alertOperatorOfPrintFailure: (...args: unknown[]) =>
+    operatorAlertMock(...args),
 }));
 
 const resolveActiveLocationMock = vi.fn();
@@ -227,7 +235,11 @@ describe("createPrintJob", () => {
     });
 
     expect(result).toEqual({ ok: true, id: "job-1" });
-    expect(resolveActiveLocationMock).toHaveBeenCalledWith("qkit", "booth-1");
+    expect(resolveActiveLocationMock).toHaveBeenCalledWith(
+      "qkit",
+      "booth-1",
+      undefined,
+    );
     expect(insertMock).toHaveBeenCalledWith({
       vendor_id: "vendor-1",
       job_type: "label",
@@ -347,6 +359,7 @@ describe("learned booth aliases", () => {
       "vendor-1",
       "qkit",
       "booth-9",
+      undefined,
     );
     expect(insertMock).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -815,6 +828,30 @@ describe("updatePrintJobStatus", () => {
     expect(recordOpsEventMock).not.toHaveBeenCalled();
   });
 
+  it("records no ops event for a bench job", async () => {
+    recordOpsEventMock.mockClear();
+    updateMock.mockReturnValue({
+      eq: () => ({
+        select: () => ({
+          single: () =>
+            Promise.resolve({
+              data: {
+                vendor_id: "admin-1",
+                source_kit: "printkit-bench",
+                source_ref: "bench-1",
+                created_at: "2026-10-08T01:00:00.123456+00:00",
+              },
+              error: null,
+            }),
+        }),
+      }),
+    });
+
+    await updatePrintJobStatus("job-1", "failed", "printer_offline");
+
+    expect(recordOpsEventMock).not.toHaveBeenCalled();
+  });
+
   it("records no ops event for a non-failed status", async () => {
     recordOpsEventMock.mockClear();
     updateMock.mockReturnValue({
@@ -856,6 +893,69 @@ describe("updatePrintJobStatus", () => {
       code: "not_updated",
     });
     expect(notifyKitPrintStatusMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("operator alert on a failed job", () => {
+  function failingRow(sourceKit: string) {
+    updateMock.mockReturnValue({
+      eq: () => ({
+        select: () => ({
+          single: () =>
+            Promise.resolve({
+              data: {
+                vendor_id: "vendor-1",
+                source_kit: sourceKit,
+                source_ref: "order-1",
+                created_at: "2026-10-08T01:00:00.123456+00:00",
+              },
+              error: null,
+            }),
+        }),
+      }),
+    });
+  }
+
+  beforeEach(() => {
+    updateMock.mockReset();
+    operatorAlertMock.mockReset().mockResolvedValue(undefined);
+  });
+
+  it("alerts with the vendor and reason only", async () => {
+    failingRow("qkit");
+
+    await updatePrintJobStatus("job-1", "failed", "driver_error");
+
+    expect(operatorAlertMock).toHaveBeenCalledTimes(1);
+    expect(operatorAlertMock).toHaveBeenCalledWith("vendor-1", "driver_error");
+  });
+
+  it.each([
+    ["a printed job", "qkit", "printed", undefined],
+    ["a cancelled job", "qkit", "failed", "cancelled"],
+    ["a test print", "printkit-test", "failed", "expired"],
+    ["a bench job", "printkit-bench", "failed", "expired"],
+  ] as const)("stays quiet for %s", async (_name, kit, status, reason) => {
+    failingRow(kit);
+
+    await updatePrintJobStatus("job-1", status, reason);
+
+    expect(operatorAlertMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["rejects", () => Promise.reject(new Error("timeout"))],
+    ["never settles", () => new Promise<void>(() => {})],
+  ])("keeps the print result when the alert %s", async (_name, behaviour) => {
+    failingRow("qkit");
+    operatorAlertMock.mockImplementation(behaviour);
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await expect(
+      updatePrintJobStatus("job-1", "failed", "expired"),
+    ).resolves.toEqual({ ok: true });
+
+    error.mockRestore();
   });
 });
 

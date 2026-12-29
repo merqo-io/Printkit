@@ -3,12 +3,15 @@ import { getVendorSession } from "@/lib/vendor-session";
 import {
   listPrintJobs,
   countUnroutedJobs,
+  countFailedJobs,
   hasPrintedJob,
 } from "@/lib/print-jobs-list";
 import { countWaitingJobs } from "@/lib/waiting-jobs";
+import { sweepVendorJobs } from "@/lib/job-dispatch";
 import { hasStickerDesign } from "@/lib/sticker-design-status";
 import { listLocationPrinterSummaries } from "@/lib/location-printer-summaries";
 import { PageContainer, PageHeader } from "@merqo/ui";
+import { LabelsPlanNotice } from "@/components/labels-plan-notice";
 import { Panel } from "@/components/panel";
 import { PrinterOfflineHint } from "@/components/printer-offline-hint";
 import { PrinterStatusRow } from "@/components/printer-status-row";
@@ -16,6 +19,7 @@ import { TextLink } from "@/components/text-link";
 import { JobHistoryTable } from "./history/job-history-table";
 import { AutoRefresh } from "./auto-refresh";
 import { DesignLabelCard } from "./design-label-card";
+import { FailedJobsNotice } from "./failed-jobs-notice";
 import { FirstRunPanel } from "./first-run-panel";
 import { UnroutedJobsNotice } from "./unrouted-jobs-notice";
 import { WaitingJobsNotice } from "./waiting-jobs-notice";
@@ -26,14 +30,25 @@ export const metadata: Metadata = {
 
 export default async function DashboardPage() {
   const { supabase, user } = await getVendorSession();
-  const [recentJobs, printers, unroutedCount, hasPrinted, hasDesign] =
-    await Promise.all([
-      listPrintJobs(supabase, user.id, 5),
-      listLocationPrinterSummaries(user.id),
-      countUnroutedJobs(user.id),
-      hasPrintedJob(user.id),
-      hasStickerDesign(supabase, user.id),
-    ]);
+  // Settle timeouts before reading so an expired label never shows as queued.
+  await sweepVendorJobs(user.id);
+  const [
+    recentJobs,
+    printers,
+    unroutedCount,
+    failedCount,
+    hasPrinted,
+    hasDesign,
+    planNotice,
+  ] = await Promise.all([
+    listPrintJobs(supabase, user.id, 5),
+    listLocationPrinterSummaries(user.id),
+    countUnroutedJobs(user.id),
+    countFailedJobs(user.id),
+    hasPrintedJob(user.id),
+    hasStickerDesign(supabase, user.id),
+    LabelsPlanNotice({ vendorId: user.id }),
+  ]);
 
   const locations = printers.map(({ location }) => location);
   const waitingCount = await countWaitingJobs(
@@ -63,7 +78,9 @@ export default async function DashboardPage() {
       />
 
       <div className="space-y-8">
+        {planNotice}
         <UnroutedJobsNotice count={unroutedCount} />
+        <FailedJobsNotice count={failedCount} />
         <WaitingJobsNotice count={waitingCount} />
 
         <FirstRunPanel

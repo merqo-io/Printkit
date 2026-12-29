@@ -16,8 +16,8 @@ const VALUES = [
   },
   {
     icon: Bluetooth,
-    title: "Works with the printer you own",
-    body: "A NIIMBOT B1 over Bluetooth, or a WiFi or 4G printer that needs no helper device at all.",
+    title: "Prints on the NIIMBOT B1",
+    body: "A small label printer that connects over Bluetooth, with an Android phone, a laptop or a Raspberry Pi beside it.",
   },
   {
     icon: ListChecks,
@@ -31,15 +31,15 @@ export const GUIDE_HREF = "/guides/bluetooth-printers";
 export const LANDING_FAQ = [
   {
     q: "Where do the orders come from?",
-    a: "From QKit. In QKit you turn on printing for your booth, and PrintKit queues each order as a print job for it.",
+    a: "From QKit. In QKit you turn on printing for your booth, and PrintKit queues each order as a print job for it. Printing labels needs a paid plan or an active event pass.",
   },
   {
-    q: "Do I need a Bluetooth printer?",
-    a: "No. A printer that reaches the internet itself, over WiFi or a 4G SIM, needs no helper device. Bluetooth is for vendors who already own a Bluetooth label printer.",
+    q: "Which printer do I need?",
+    a: "A NIIMBOT B1. It is the label printer PrintKit has been tested with, and it connects over Bluetooth.",
   },
   {
-    q: "Why does a Bluetooth printer need a phone or laptop beside it?",
-    a: "A Bluetooth printer has no internet connection and only listens within about 10 metres, so a helper carries each label across. It runs Chrome on Android, Windows or a Mac. An iPad or iPhone cannot do it. The guide below has the steps.",
+    q: "Why does the printer need a second device beside it?",
+    a: "A Bluetooth printer has no internet connection and only listens within about 10 metres, so a helper carries each label across. It can be an Android phone, a Windows laptop or a Mac running Chrome, or a Raspberry Pi. An iPad or iPhone cannot do it. The guide below has the steps.",
   },
 ];
 
@@ -103,7 +103,7 @@ export function LandingClosing() {
       <div className={CONTAINER}>
         <ClosingCall
           heading="Get your orders printing."
-          line="Pair a printer and send a test label."
+          line="Connect your printer and send a test label."
           action={
             <Button asChild size="lg" className="h-12 rounded-lg px-[26px]">
               <Link href="/login">

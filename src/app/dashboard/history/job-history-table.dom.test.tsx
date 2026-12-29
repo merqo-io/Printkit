@@ -112,7 +112,7 @@ describe("JobHistoryTable", () => {
     ["expired", /did not pick this label up within 30 minutes/i],
     ["printer_offline", /printer was offline/i],
     ["driver_error", /could not take this label/i],
-    ["device_reported_error", /no paper or an open lid/i],
+    ["device_reported_error", /It may have printed/i],
     ["unrouted", /No booth matched this order/i],
     [null, /did not print\. Check the printer/i],
     ["something_new", /did not print\. Check the printer/i],
@@ -124,6 +124,24 @@ describe("JobHistoryTable", () => {
     );
     expect(screen.getByText(text)).toBeInTheDocument();
     if (reason) expect(screen.queryByText(reason)).not.toBeInTheDocument();
+  });
+
+  it("points a failed test print to Printers instead of Reprint", () => {
+    render(
+      <JobHistoryTable
+        jobs={[
+          {
+            ...JOB,
+            status: "failed",
+            source_kit: "printkit-test",
+            failure_reason: "expired",
+          },
+        ]}
+      />,
+    );
+    expect(
+      screen.getByText(/Send another test from Printers\./),
+    ).toBeInTheDocument();
   });
 
   it("shows no failure line for a printed job", () => {

@@ -32,11 +32,6 @@ const PAGES: [string, () => Promise<MetadataModule>, string][] = [
     "Connect a Bluetooth printer",
   ],
   [
-    "/dashboard/printers/virtual",
-    () => import("./dashboard/printers/virtual/page"),
-    "Virtual printer",
-  ],
-  [
     "/dev/ui-states/unrouted",
     () => import("./dev/ui-states/unrouted/page"),
     "Unrouted jobs preview",

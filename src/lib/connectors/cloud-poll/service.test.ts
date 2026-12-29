@@ -27,7 +27,7 @@ import {
   renderJobPng,
   readCloudPollJob,
   claimCloudPollJob,
-  logDeviceEvent,
+  logDeviceEventOnce,
 } from "./service";
 import { cloudPollJobToken } from "./job-token";
 import { hashDeviceToken } from "@/lib/device-credentials";
@@ -98,9 +98,34 @@ describe("renderJobPng", () => {
   });
 });
 
-describe("logDeviceEvent", () => {
+const limitMock = vi.fn();
+function auditHolds(rows: unknown[]) {
+  const query = {
+    eq: () => query,
+    contains: vi.fn(() => query),
+    limit: limitMock.mockResolvedValue({ data: rows, error: null }),
+  };
+  selectMock.mockReturnValue(query);
+  return query;
+}
+
+describe("logDeviceEventOnce", () => {
+  beforeEach(() => {
+    insertMock.mockClear();
+    auditHolds([]);
+  });
+
+  it("does not write again for an event already on file", async () => {
+    const query = auditHolds([{ id: "audit-1" }]);
+
+    await logDeviceEventOnce(printer, "cloudprnt_mac_mismatch", { bound: "a" });
+
+    expect(query.contains).toHaveBeenCalledWith("detail", { bound: "a" });
+    expect(insertMock).not.toHaveBeenCalled();
+  });
+
   it("writes an audit row against the printer's vendor", async () => {
-    await logDeviceEvent(printer, "cloudprnt_mac_mismatch", { bound: "a" });
+    await logDeviceEventOnce(printer, "cloudprnt_mac_mismatch", { bound: "a" });
 
     expect(insertMock).toHaveBeenCalledWith({
       admin_id: "vendor-1",
@@ -113,16 +138,20 @@ describe("logDeviceEvent", () => {
   it("never throws when the audit write fails", async () => {
     insertMock.mockResolvedValue({ error: { message: "boom" } });
     await expect(
-      logDeviceEvent(printer, "cloudprnt_mac_mismatch", {}),
+      logDeviceEventOnce(printer, "cloudprnt_mac_mismatch", {}),
     ).resolves.toBeUndefined();
   });
 });
 
-describe("logDeviceEvent when the client itself fails", () => {
+describe("logDeviceEventOnce when the client itself fails", () => {
+  beforeEach(() => {
+    auditHolds([]);
+  });
+
   it("swallows the error", async () => {
     insertMock.mockRejectedValueOnce(new Error("network"));
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    await expect(logDeviceEvent(printer, "x", {})).resolves.toBeUndefined();
+    await expect(logDeviceEventOnce(printer, "x", {})).resolves.toBeUndefined();
   });
 });
 
@@ -174,15 +203,15 @@ it.each([null, revision.id, "malformed"])(
     expect(selectMock).not.toHaveBeenCalled();
   },
 );
-it("fails closed on missing jobs and failed reads", async () => {
+it("returns null for a missing job and throws on a failed read", async () => {
   returnedJob(null);
   expect(
     await readCloudPollJob(cloudPollJobToken(revision), "loc-1"),
   ).toBeNull();
   returnedJob(null, { message: "offline" });
-  expect(
-    await readCloudPollJob(cloudPollJobToken(revision), "loc-1"),
-  ).toBeNull();
+  await expect(
+    readCloudPollJob(cloudPollJobToken(revision), "loc-1"),
+  ).rejects.toThrow("Print job lookup failed");
 });
 it("passes both queue timestamps into the atomic claim", async () => {
   rpcMock.mockResolvedValue({
@@ -199,10 +228,12 @@ it("passes both queue timestamps into the atomic claim", async () => {
     p_requeued_at: null,
   });
 });
-it("returns no claim after a competing revision change or database fault", async () => {
+it("returns no claim after a competing revision change, and throws on a database fault", async () => {
   rpcMock
     .mockResolvedValueOnce({ data: [], error: null })
     .mockResolvedValueOnce({ data: null, error: { message: "offline" } });
   expect(await claimCloudPollJob("loc-1", revision)).toBeNull();
-  expect(await claimCloudPollJob("loc-1", revision)).toBeNull();
+  await expect(claimCloudPollJob("loc-1", revision)).rejects.toThrow(
+    "Print job claim failed",
+  );
 });

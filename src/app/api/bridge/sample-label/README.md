@@ -8,7 +8,8 @@ an order will produce.
 ## Contents
 
 - `route.ts` — `GET ?location=<id>`. Session-authenticated; renders a
-  sample at the booth printer's own size and dpi.
+  sample at the booth printer's own size and dpi, from the booth's active
+  saved design when it has one and the default layout otherwise.
 - `route.test.ts` — 401 without a session, 400 for a missing or non-UUID
   `location` (nothing read), 404 for an unknown booth, 200 PNG otherwise.
 

@@ -28,7 +28,7 @@ type Result = {
 function query(pick: (calls: unknown[][]) => Result) {
   const calls: unknown[][] = [];
   const q: Record<string, unknown> = {};
-  for (const m of ["select", "eq", "gte", "order", "limit"]) {
+  for (const m of ["select", "eq", "neq", "gte", "order", "limit"]) {
     q[m] = (...args: unknown[]) => {
       calls.push([m, ...args]);
       return q;

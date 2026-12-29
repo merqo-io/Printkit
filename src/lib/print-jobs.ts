@@ -1,11 +1,15 @@
 import { createServiceClient } from "@/lib/supabase/server";
 import { notifyKitPrintStatus } from "@/lib/kit-callback";
 import { recordOpsEvent } from "@/lib/ops-events";
-import { dispatchJob, sweepUnroutedJobs } from "@/lib/job-dispatch";
+import { alertOperatorOfPrintFailure } from "@/lib/operator-alert";
+import { BENCH_SOURCE_KIT, TEST_PRINT_SOURCE_KIT } from "@/lib/test-print";
+import { runAfterResponse } from "@/lib/after-response";
+import { dispatchJobs, sweepUnroutedJobs } from "@/lib/job-dispatch";
 import {
   resolveActiveLocation,
   listActiveLocations,
   resolveLocationAlias,
+  type LookupOptions,
 } from "@/lib/print-locations";
 import type { Json } from "@/lib/types";
 import { labelBatchSchema, type LabelBatch } from "@/lib/label-batch";
@@ -44,42 +48,58 @@ export type CreatePrintJobResult =
   | { ok: true; id: string; jobIds?: ReceiptJobIds; replayed?: boolean }
   | { ok: false; status: number; error: string };
 
-async function notifyBatchStatus(batchId: string): Promise<boolean> {
+/**
+ * Reconciles a batch's aggregate status and tells the kit a terminal outcome.
+ * Null when it could not be read. `skipFailed` is for a requeue: the batch can
+ * still read "failed" there, and that failure was already reported.
+ */
+export async function notifyBatchStatus(
+  batchId: string,
+  { skipFailed = false }: { skipFailed?: boolean } = {},
+): Promise<{ status: string; updatedAt: string } | null> {
   const supabase = await createServiceClient();
   const { data, error } = await supabase.rpc("label_batch_status", {
     p_batch_id: batchId,
   });
   const batch = data?.[0];
-  if (error || !batch) return false;
-  if (batch.status === "printed" || batch.status === "failed") {
-    void notifyKitPrintStatus(
-      batch.source_kit,
-      batch.source_ref,
-      batch.status,
-      batch.updated_at,
+  if (error || !batch) return null;
+  const { source_kit, source_ref, status, updated_at } = batch;
+  if (status === "printed" || (status === "failed" && !skipFailed)) {
+    runAfterResponse("notifyKitPrintStatus", () =>
+      notifyKitPrintStatus(source_kit, source_ref, status, updated_at),
     );
   }
-  return true;
+  return { status, updatedAt: updated_at };
 }
 
 /**
- * Best-effort `locationRef` -> `location_id` resolution for
- * `createPrintJob` — never throws, since a routing failure must not block
- * job creation. `resolveActiveLocation` isn't itself vendor-scoped, so a
+ * Best-effort `locationRef` -> `location_id` resolution. Never throws unless
+ * `throwOnError` is set, since a routing failure must not block job creation. `resolveActiveLocation` isn't itself vendor-scoped, so a
  * match belonging to a different vendor is treated as unresolved rather
  * than silently routing the job somewhere that vendor's bridges will
  * never poll.
  */
-async function resolveLocationRef(
+export async function resolveLocationRef(
   sourceKit: string,
   locationRef: string,
   vendorId: string,
+  options?: LookupOptions,
 ): Promise<string | null> {
   try {
-    const location = await resolveActiveLocation(sourceKit, locationRef);
+    const location = await resolveActiveLocation(
+      sourceKit,
+      locationRef,
+      options,
+    );
     if (location && location.vendorId === vendorId) return location.id;
-    return await resolveLocationAlias(vendorId, sourceKit, locationRef);
+    return await resolveLocationAlias(
+      vendorId,
+      sourceKit,
+      locationRef,
+      options,
+    );
   } catch (err) {
+    if (options?.throwOnError) throw err;
     console.error("resolveActiveLocation failed", err);
   }
   return null;
@@ -146,8 +166,10 @@ async function createLabelBatch(
       error: "Could not create label batch.",
     };
   }
+  // Sent after the response: the calling kit must not wait on a printer maker.
   // Only queued children can be claimed; retries never requeue sent labels.
-  await Promise.allSettled(data[0].job_ids.map((id) => dispatchJob(id)));
+  const jobIds = data[0].job_ids;
+  runAfterResponse("createLabelBatch: dispatch", () => dispatchJobs(jobIds));
   // A repeat request also repairs a lost terminal callback, without printing again.
   if (!(await notifyBatchStatus(data[0].id)))
     console.error("Batch status reconciliation failed");
@@ -262,10 +284,9 @@ async function createReceiptJobs(
     locationRef: input.locationRef,
   });
   if (!result.ok) return result;
-  await Promise.allSettled(
-    [result.jobIds.customer, result.jobIds.kitchen].map((id) =>
-      dispatchJob(id),
-    ),
+  const { customer, kitchen } = result.jobIds;
+  runAfterResponse("createReceiptJobs: dispatch", () =>
+    dispatchJobs([customer, kitchen]),
   );
   return {
     ok: true,
@@ -273,6 +294,30 @@ async function createReceiptJobs(
     jobIds: result.jobIds,
     replayed: result.replayed,
   };
+}
+
+/**
+ * A kit repeats a request when it never heard back, which can include the
+ * outcome: tell it again. The receiver ignores an attempt it already has.
+ */
+async function replayTerminalStatus(input: CreatePrintJobInput): Promise<void> {
+  try {
+    const supabase = await createServiceClient();
+    const { data } = await supabase
+      .from("print_jobs")
+      .select(
+        "status, job_type, batch_id, source_kit, source_ref, sent_at, requeued_at, created_at",
+      )
+      .eq("source_kit", input.sourceKit)
+      .eq("source_ref", input.sourceRef)
+      .eq("vendor_id", input.vendorId)
+      .maybeSingle();
+    if (data?.status === "printed" || data?.status === "failed") {
+      await propagateStatus(data, data.status);
+    }
+  } catch (err) {
+    console.error("replayTerminalStatus failed", err);
+  }
 }
 
 /**
@@ -328,6 +373,7 @@ export async function createPrintJob(
 
   if (error) {
     if (error.code === "23505") {
+      await replayTerminalStatus(input);
       return {
         ok: false,
         status: 409,
@@ -345,9 +391,7 @@ export async function createPrintJob(
     return { ok: false, status: 500, error: "Could not create print job." };
   }
 
-  dispatchJob(data.id).catch((err: unknown) => {
-    console.error("dispatchJob failed", err);
-  });
+  runAfterResponse("createPrintJob: dispatch", () => dispatchJobs([data.id]));
 
   return { ok: true, id: data.id };
 }
@@ -380,6 +424,7 @@ type Conditions = {
   driverRef?: string;
   sentAt?: string | null;
   requeuedAt?: string | null;
+  failureReason?: PrintJobFailureReason;
 };
 
 type Filterable<Q> = {
@@ -409,6 +454,8 @@ function applyConditions<Q extends Filterable<Q>>(
     q = q.eq("vendor_id", conditions.vendorId);
   if (conditions?.driverRef !== undefined)
     q = q.eq("driver_ref", conditions.driverRef);
+  if (conditions?.failureReason !== undefined)
+    q = q.eq("failure_reason", conditions.failureReason);
   // A status may recur after reprint; match the observed attempt as well.
   if (conditions?.sentAt !== undefined)
     q = matchNullable(q, "sent_at", conditions.sentAt);
@@ -432,22 +479,44 @@ async function propagateStatus(
   data: StatusChangedRow,
   status: PrintJobStatus,
 ): Promise<boolean> {
-  if (data.batch_id) return notifyBatchStatus(data.batch_id);
+  if (data.batch_id) return (await notifyBatchStatus(data.batch_id)) !== null;
   if (status === "printed" || status === "failed") {
-    // Fire-and-forget: never throws, and must not add the callback's own
-    // timeout to this call. Kits without a callback configured are no-ops.
+    // The callback's timeouts and retries must not slow this call. Kits
+    // without a callback configured are no-ops.
     const attemptAt = data.sent_at ?? data.requeued_at ?? data.created_at;
     // The kit created one order; it never saw the :customer/:kitchen refs.
     const receipt =
       data.job_type === "receipt" ? splitReceiptRef(data.source_ref) : null;
-    void notifyKitPrintStatus(
-      data.source_kit,
-      receipt ?? data.source_ref,
-      status,
-      attemptAt,
+    runAfterResponse("notifyKitPrintStatus", () =>
+      notifyKitPrintStatus(
+        data.source_kit,
+        receipt ?? data.source_ref,
+        status,
+        attemptAt,
+      ),
     );
   }
   return true;
+}
+
+/**
+ * Not awaited: a print result must not depend on the alert. Call after the ops
+ * event is recorded, which the alert's count reads.
+ */
+function alertOnFailedJob(
+  job: { vendor_id: string; source_kit: string },
+  status: PrintJobStatus,
+  failureReason: PrintJobFailureReason | undefined,
+): void {
+  if (status !== "failed" || failureReason === "cancelled") return;
+  if (
+    job.source_kit === TEST_PRINT_SOURCE_KIT ||
+    job.source_kit === BENCH_SOURCE_KIT
+  )
+    return;
+  runAfterResponse("print failure alert", () =>
+    alertOperatorOfPrintFailure(job.vendor_id, failureReason),
+  );
 }
 
 /**
@@ -495,7 +564,11 @@ export async function updatePrintJobStatus(
     };
   }
 
-  if (status === "failed" && failureReason !== "cancelled") {
+  if (
+    status === "failed" &&
+    failureReason !== "cancelled" &&
+    data.source_kit !== BENCH_SOURCE_KIT
+  ) {
     await recordOpsEvent(supabase, {
       vendorId: data.vendor_id,
       kind: "print_failed",
@@ -503,6 +576,8 @@ export async function updatePrintJobStatus(
       code: failureReason ?? "unknown",
     });
   }
+
+  alertOnFailedJob(data, status, failureReason);
 
   if (!(await propagateStatus(data, status)))
     return {

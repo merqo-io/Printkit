@@ -70,18 +70,20 @@ export default async function DesignerPage({
     return <NoBoothState />;
   }
   if (!location) notFound();
-  const { data, error } = await supabase
-    .from("sticker_templates")
-    .select("design")
-    .eq("location_id", location.id)
-    .eq("active", true)
-    .maybeSingle();
+  const [{ data, error }, printerRow] = await Promise.all([
+    supabase
+      .from("sticker_templates")
+      .select("design")
+      .eq("location_id", location.id)
+      .eq("active", true)
+      .maybeSingle(),
+    getPrinterByLocation(location.id),
+  ]);
   if (error) throw new Error("Could not load sticker design");
   const initial = data ? stickerTemplateSchema.safeParse(data.design) : null;
   if (initial && !initial.success)
     throw new Error("Stored sticker design is invalid");
   const logoUrls = await signLogoUrls(supabase.storage, initial?.data);
-  const printerRow = await getPrinterByLocation(location.id);
   const printer = printerRow ? designerPrinter(printerRow) : undefined;
   return (
     <PageContainer className="space-y-2 sm:space-y-6 lg:space-y-4">

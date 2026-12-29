@@ -8,8 +8,8 @@ beforeAll(() => {
   Element.prototype.hasPointerCapture = () => false;
 });
 
-function renderPicker(includeDev = false) {
-  render(<PrinterPicker locationId="loc-1" includeDev={includeDev} />);
+function renderPicker() {
+  render(<PrinterPicker locationId="loc-1" />);
 }
 
 function cardNames(): string[] {
@@ -26,15 +26,28 @@ function card(printerId: string): HTMLElement {
 
 describe("PrinterPicker", () => {
   it("lists only hardware-tested printers when verifiedOnly is set", () => {
-    render(
-      <PrinterPicker locationId="loc-1" includeDev={false} verifiedOnly />,
-    );
+    render(<PrinterPicker locationId="loc-1" verifiedOnly />);
     expect(document.querySelector("[data-printer]")).not.toBeNull();
     expect(card("niimbot-b1")).toBeTruthy();
     expect(
       document.querySelector('[data-printer="star-mc-label2"]'),
     ).toBeNull();
     expect(document.querySelector('[data-printer="feie-fp-n20w"]')).toBeNull();
+  });
+
+  it("offers no filters or iPad talk when only one printer is listed", () => {
+    render(<PrinterPicker locationId="loc-1" verifiedOnly />);
+    expect(document.querySelectorAll("[data-printer]")).toHaveLength(1);
+    expect(document.querySelector("[aria-pressed]")).toBeNull();
+    expect(screen.queryByText("Fits labels")).toBeNull();
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(
+      screen.getByText(/Your printer connects by Bluetooth/),
+    ).toBeInTheDocument();
+    // The catalog's own notes, folded under Details, are about the printer
+    // rather than the picker.
+    document.querySelector("details")?.remove();
+    expect(document.body.textContent).not.toContain("iPad");
   });
 
   it("lists untested printers when verifiedOnly is off", () => {
@@ -153,12 +166,9 @@ describe("PrinterPicker", () => {
     expect(screen.getAllByText("None").length).toBeGreaterThan(0);
   });
 
-  it("hides the development printer unless it is asked for", () => {
+  it("never lists the development printer", () => {
     renderPicker();
     expect(cardNames()).not.toContain("Virtual printer");
-
-    render(<PrinterPicker locationId="loc-1" includeDev />);
-    expect(cardNames()).toContain("Virtual printer");
   });
 
   it("carries the booth through to the setup link", () => {
@@ -251,4 +261,24 @@ describe("PrinterPicker", () => {
       }
     },
   );
+});
+
+it("marks the booth's current model and says it keeps working", () => {
+  const { container } = render(
+    <PrinterPicker locationId="loc-1" currentCatalogId="niimbot-b1" />,
+  );
+  expect(
+    screen.getByText(
+      "Your current printer keeps working until you finish setting up a new one.",
+    ),
+  ).toBeInTheDocument();
+  const card = container.querySelector('[data-printer="niimbot-b1"]');
+  expect(card?.textContent).toContain("Current");
+  expect(screen.getAllByText("Current")).toHaveLength(1);
+});
+
+it("says nothing about a current printer on a booth without one", () => {
+  render(<PrinterPicker locationId="loc-1" />);
+  expect(screen.queryByText("Current")).toBeNull();
+  expect(screen.queryByText(/current printer keeps working/)).toBeNull();
 });

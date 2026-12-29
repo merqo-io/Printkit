@@ -11,11 +11,14 @@ export function InlineTextEdit({
   value,
   style,
   onCommit,
+  onDraft,
   onDone,
 }: {
   value: string;
   style: CSSProperties;
   onCommit: (text: string) => void;
+  /** Whether the box holds text that would be lost if the page were left now. */
+  onDraft: (unsaved: boolean) => void;
   /** `refocus` is true when a key ended the edit, so the element takes focus back. */
   onDone: (refocus: boolean) => void;
 }) {
@@ -30,12 +33,20 @@ export function InlineTextEdit({
     return () => cancelAnimationFrame(frame);
   }, []);
 
+  // The box can unmount without finishing, when its element goes away.
+  const report = useRef(onDraft);
+  useEffect(() => {
+    report.current = onDraft;
+  });
+  useEffect(() => () => report.current(false), []);
+
   function finish(commit: boolean, refocus: boolean) {
     // Enter unmounts the input, and the browser may blur it on the way out.
     if (finished.current) return;
     finished.current = true;
     const text = ref.current?.value ?? value;
     if (commit && text !== value && !textProblem(text)) onCommit(text);
+    onDraft(false);
     onDone(refocus);
   }
 
@@ -45,6 +56,10 @@ export function InlineTextEdit({
       type="text"
       aria-label="Edit text on the sticker"
       defaultValue={value}
+      onChange={(event) => {
+        const text = event.target.value;
+        onDraft(text !== value && !textProblem(text));
+      }}
       maxLength={CUSTOM_TEXT_MAX_LENGTH}
       // Typing must not reach the canvas shortcuts (delete, arrows, undo) or start a drag.
       onKeyDown={(event) => {

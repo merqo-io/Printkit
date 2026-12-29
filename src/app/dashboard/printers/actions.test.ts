@@ -33,6 +33,7 @@ const starPrinter: PrinterFixture = {
 let printer: PrinterFixture | null = starPrinter;
 let readError: { message: string } | null = null;
 let deleteError: { message: string } | null = null;
+let deletedRows: { id: string }[] = [];
 
 vi.mock("@/lib/supabase/server", () => ({
   createServiceClient: () =>
@@ -63,10 +64,10 @@ vi.mock("@/lib/supabase/server", () => ({
             const del = {
               eq: (column: string, value: string) => {
                 deleteEqs.push([column, value]);
-                return deleteEqs.length % 2 === 0
-                  ? Promise.resolve({ error: deleteError })
-                  : del;
+                return del;
               },
+              select: () =>
+                Promise.resolve({ data: deletedRows, error: deleteError }),
             };
             return del;
           },
@@ -95,6 +96,7 @@ beforeEach(() => {
   printer = starPrinter;
   readError = null;
   deleteError = null;
+  deletedRows = [{ id: "printer-1" }];
 });
 
 describe("removePrinter", () => {
@@ -176,6 +178,15 @@ describe("removePrinter", () => {
       ok: false,
       error: "Could not remove the printer.",
     });
+  });
+
+  it("succeeds without a second audit entry when the row is already gone", async () => {
+    deletedRows = [];
+
+    expect(await removePrinter("22222222-2222-4222-8222-222222222222")).toEqual(
+      { ok: true },
+    );
+    expect(auditInsert).not.toHaveBeenCalled();
   });
 
   it("reports a delete failure and writes no audit entry", async () => {

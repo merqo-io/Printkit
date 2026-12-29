@@ -10,7 +10,9 @@ import { merqoBaseUrl } from "@merqo/ui/kit-api";
  * Is this vendor's terms + privacy acceptance current with the versions
  * @merqo/ui's LEGAL_VERSIONS requires? Merqo owns the acceptance record, so
  * the shared check asks it and caches the answer in printkit.legal_check_state.
- * Fails closed, which routes the vendor to /legal/accept.
+ * A false answer routes the vendor to /legal/accept. It fails closed, except
+ * that a current acceptance cached in the last 24 hours stands while merqo
+ * gives no answer, so an outage there does not lock vendors out.
  */
 export function checkLegalAcceptance(email: string): Promise<boolean> {
   return checkSharedLegalAcceptance(email, {

@@ -12,7 +12,11 @@ vi.mock("@/lib/vendor-entitlement", () => ({
   vendorHasLabelAccess: access,
 }));
 const dispatch = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/job-dispatch", () => ({ dispatchJob: dispatch }));
+const dispatchMany = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/job-dispatch", () => ({
+  dispatchJob: dispatch,
+  dispatchJobs: dispatchMany,
+}));
 const insertPair = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/print-jobs", () => ({ insertReceiptPair: insertPair }));
 
@@ -63,6 +67,7 @@ beforeEach(() => {
   state.recent = [];
   access.mockResolvedValue(true);
   dispatch.mockResolvedValue(undefined);
+  dispatchMany.mockReset().mockResolvedValue(undefined);
   insertPair.mockResolvedValue({
     ok: true,
     jobIds: { customer: "job-c", kitchen: "job-k" },
@@ -86,8 +91,7 @@ describe("sendTestReceipt", () => {
         }),
       }),
     );
-    expect(dispatch).toHaveBeenCalledWith("job-c");
-    expect(dispatch).toHaveBeenCalledWith("job-k");
+    expect(dispatchMany).toHaveBeenCalledWith(["job-c", "job-k"]);
   });
 
   it("trims and truncates a long booth name so the sample stays a valid receipt", async () => {
@@ -159,6 +163,6 @@ describe("sendTestReceipt", () => {
       ok: false,
       error: "Could not send the test receipt.",
     });
-    expect(dispatch).not.toHaveBeenCalled();
+    expect(dispatchMany).not.toHaveBeenCalled();
   });
 });

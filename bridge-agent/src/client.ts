@@ -68,6 +68,17 @@ export class UnauthorizedError extends Error {
   }
 }
 
+/** Carries the status so the loop can tell a passing fault from a final answer. */
+export class HttpError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(`${message} (${status})`);
+    this.name = "HttpError";
+  }
+}
+
 /**
  * The agent's whole conversation with printkit: poll, download, report.
  * Every call carries the agent token, which is the only thing that decides
@@ -134,7 +145,7 @@ export class PrintkitClient {
 
     if (response.status === 204) return null;
     if (response.status === 401) throw new UnauthorizedError();
-    if (!response.ok) throw new Error(`Poll failed (${response.status})`);
+    if (!response.ok) throw new HttpError("Poll failed", response.status);
 
     const body = (await response.json()) as {
       job_id?: unknown;
@@ -156,7 +167,7 @@ export class PrintkitClient {
 
     if (response.status === 401) throw new UnauthorizedError();
     if (!response.ok) {
-      throw new Error(`Label download failed (${response.status})`);
+      throw new HttpError("Label download failed", response.status);
     }
     return new Uint8Array(await response.arrayBuffer());
   }
@@ -177,7 +188,7 @@ export class PrintkitClient {
 
     if (response.status === 401) throw new UnauthorizedError();
     if (!response.ok) {
-      throw new Error(`Reporting the result failed (${response.status})`);
+      throw new HttpError("Reporting the result failed", response.status);
     }
   }
 }

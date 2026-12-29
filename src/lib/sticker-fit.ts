@@ -4,7 +4,7 @@ type Element = StickerTemplate["elements"][number];
 
 const MIN_BOX_MM = 2;
 const MAX_FONT_MM = 30;
-// Absorbs float error so a box that exactly touches the margin is not read as past it.
+// Absorbs float error so flooring a whole number of tenths does not lose one.
 const EPSILON = 1e-9;
 
 const round1 = (value: number) => Math.round(value * 10) / 10;
@@ -13,7 +13,8 @@ const floor1 = (value: number) => Math.floor(value * 10 + EPSILON) / 10;
 /**
  * Places a box of `size` starting near `start` inside [min, max]. Rounding and
  * the schema's minimum box size can push a box past the margin, so the box is
- * shrunk by 0.1 mm, then moved back, until the end edge fits.
+ * shrunk by 0.1 mm, then moved back, until the end edge fits. The comparison is
+ * exact because the schema's is: float error past the margin rejects a design.
  */
 function fitAxis(
   start: number,
@@ -23,9 +24,9 @@ function fitAxis(
 ): [number, number] {
   let length = Math.max(MIN_BOX_MM, Math.min(round1(size), floor1(max - min)));
   let position = Math.max(min, Math.min(round1(start), max - length));
-  while (position + length > max + EPSILON && length > MIN_BOX_MM)
+  while (position + length > max && length > MIN_BOX_MM)
     length = round1(length - 0.1);
-  while (position + length > max + EPSILON && position > min)
+  while (position + length > max && position > min)
     position = Math.max(min, round1(position - 0.1));
   return [position, length];
 }
@@ -79,16 +80,17 @@ export function fitTemplateToSize(
   return { ...template, widthMm, heightMm, elements };
 }
 
+// The same comparisons as the schema, with no tolerance for float error.
 const inside = (
   element: Element,
   width: number,
   height: number,
   margin: number,
 ) =>
-  element.xMm >= margin - EPSILON &&
-  element.yMm >= margin - EPSILON &&
-  element.xMm + element.widthMm <= width - margin + EPSILON &&
-  element.yMm + element.heightMm <= height - margin + EPSILON;
+  element.xMm >= margin &&
+  element.yMm >= margin &&
+  element.xMm + element.widthMm <= width - margin &&
+  element.yMm + element.heightMm <= height - margin;
 
 /**
  * Pulls every element that sticks out of the printable area back inside, so

@@ -35,6 +35,8 @@ export async function renderJobPng(
 }
 
 // The device credential scopes the location; the opaque token scopes its revision.
+// Null means there is no such revision. A failed query throws instead, because
+// a printer drops its confirmation on a 404.
 export async function readCloudPollJob(
   token: string | null,
   locationId: string,
@@ -50,7 +52,7 @@ export async function readCloudPollJob(
     .maybeSingle();
   if (error) {
     console.error("readCloudPollJob failed", error.message);
-    return null;
+    throw new Error("Print job lookup failed");
   }
   return data && cloudPollJobToken(data) === token ? data : null;
 }
@@ -68,23 +70,32 @@ export async function claimCloudPollJob(
   });
   if (error) {
     console.error("claimCloudPollJob failed", error.message);
-    return null;
+    throw new Error("Print job claim failed");
   }
   return data?.[0] ?? null;
 }
 
 /**
  * Records a device-level event worth disputing later (a printer presenting
- * a token bound to different hardware). Never throws: an audit failure must
- * not change what the route answers.
+ * a token bound to different hardware). A printer repeats the same request
+ * every few seconds, so an event already on file is not written again. Never
+ * throws: an audit failure must not change what the route answers.
  */
-export async function logDeviceEvent(
+export async function logDeviceEventOnce(
   printer: PrinterRow,
   action: string,
-  detail: Record<string, unknown>,
+  detail: Record<string, string>,
 ): Promise<void> {
   try {
     const supabase = await createServiceClient();
+    const { data: seen } = await supabase
+      .from("admin_audit")
+      .select("id")
+      .eq("action", action)
+      .eq("target_id", printer.id)
+      .contains("detail", detail)
+      .limit(1);
+    if (seen?.length) return;
     const { error } = await supabase.from("admin_audit").insert({
       admin_id: printer.vendor_id,
       action,
