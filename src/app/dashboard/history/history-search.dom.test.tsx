@@ -73,6 +73,16 @@ describe("HistorySearch", () => {
     expect(box()).toHaveValue("Ada L");
   });
 
+  it("leaves the search again when the same one is submitted before it lands", () => {
+    const { rerender } = render(view("Ada"));
+    type("");
+    type("Ada");
+    fireEvent.submit(screen.getByRole("search"));
+    rerender(view("Ada"));
+    type("");
+    expect(push).toHaveBeenCalledTimes(2);
+  });
+
   it("keeps what is typed while the cleared page loads", () => {
     const { rerender } = render(view("Ada"));
     type("");

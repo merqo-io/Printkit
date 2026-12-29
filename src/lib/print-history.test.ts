@@ -175,9 +175,26 @@ describe("history search", () => {
 
   it("keeps the typed text apart from the query term", () => {
     expect(parseHistorySearch(" #Tan (VIP) ")).toEqual({
-      text: "#Tan (VIP)",
+      text: "Tan (VIP)",
       term: "Tan _VIP_",
     });
+  });
+
+  it("drops a leading # before the cap", () => {
+    expect(parseHistorySearch("#".repeat(64) + "Ada")).toEqual({
+      text: "Ada",
+      term: "Ada",
+    });
+  });
+
+  it.each([
+    "#".repeat(64) + "Ada",
+    "#" + "a".repeat(80),
+    "# #12",
+    " #Tan (VIP) ",
+  ])("parses its own text the same way for %j", (input) => {
+    const parsed = parseHistorySearch(input)!;
+    expect(parseHistorySearch(parsed.text)).toEqual(parsed);
   });
 
   it.each([undefined, "", "   ", "#", "%_*", "( )", ["Ada"], 7, null])(

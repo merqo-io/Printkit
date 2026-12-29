@@ -391,27 +391,33 @@ describe("HistoryPage search", () => {
       nextCursor: "next-page",
     });
     await show({ q: " #A&1 ", status: "failed", cursor: validCursor });
-    expect(options()).toMatchObject({ search: "#A&1", failed: true });
+    expect(options()).toMatchObject({ search: "A&1", failed: true });
     expect(
       screen.getByRole("searchbox", { name: "Search labels" }),
-    ).toHaveValue("#A&1");
+    ).toHaveValue("A&1");
     expect(href("Older labels")).toBe(
-      "/dashboard/history?status=failed&q=%23A%261&cursor=next-page",
+      "/dashboard/history?status=failed&q=A%261&cursor=next-page",
     );
     expect(href("Newest labels")).toBe(
-      "/dashboard/history?status=failed&q=%23A%261",
+      "/dashboard/history?status=failed&q=A%261",
     );
-    expect(href("All labels")).toBe("/dashboard/history?q=%23A%261");
-    expect(href("Failed")).toBe("/dashboard/history?status=failed&q=%23A%261");
-    expect(href("Needs a booth")).toBe(
-      "/dashboard/history?unrouted=1&q=%23A%261",
-    );
+    expect(href("All labels")).toBe("/dashboard/history?q=A%261");
+    expect(href("Failed")).toBe("/dashboard/history?status=failed&q=A%261");
+    expect(href("Needs a booth")).toBe("/dashboard/history?unrouted=1&q=A%261");
   });
 
   it("neither offers nor computes Reprint all failed while searching", async () => {
     await show({ q: "Ada", status: "failed" });
     expect(screen.queryByTestId("reprint-all")).not.toBeInTheDocument();
     expect(selectReprintable).not.toHaveBeenCalled();
+  });
+
+  it("does not offer Cancel all queued beside results", async () => {
+    await show({ q: "Ada" });
+    expect(screen.getAllByText("Ada").length).toBeGreaterThan(0);
+    expect(
+      screen.queryByRole("button", { name: "Cancel all queued" }),
+    ).not.toBeInTheDocument();
   });
 
   it("keeps refreshing the newest page", async () => {

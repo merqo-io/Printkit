@@ -190,7 +190,8 @@ export default async function HistoryPage({
           jobs={jobs}
           locations={locations}
           emptyMessage={emptyMessageFor(filter, search, cursor)}
-          queuedCount={queued.count ?? 0}
+          // "Cancel all queued" cancels every queued label, not just the matches.
+          queuedCount={search ? 0 : (queued.count ?? 0)}
         />
       )}
       <HistoryPager

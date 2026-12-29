@@ -36,7 +36,7 @@ export function HistorySearch({
   }
 
   const change = (value: string) => {
-    const clears = value === "" && search !== "" && !field.cleared;
+    const clears = value === "" && field.value !== "" && search !== "";
     setField({ search, value, cleared: field.cleared || clears });
     if (clears) router.push(clearHref);
   };

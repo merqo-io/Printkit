@@ -12,6 +12,7 @@ export default function HistoryLoading() {
         <Skeleton className="h-11 flex-1" />
         <Skeleton className="h-11 w-20" />
       </div>
+      <Skeleton className="mt-4 h-11 w-80 max-w-full" />
       <ListSkeleton rows={5} className="mt-4" />
     </PageContainer>
   );

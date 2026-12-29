@@ -56,22 +56,20 @@ function capSearch(value: string): string {
 }
 
 /**
- * Reads `?q=`. `text` is what the vendor typed, for the field and links; `term`
- * is the form that is safe inside a filter string. Null means no search.
+ * Reads `?q=`. `text` is what the vendor typed, without a leading "#" and capped,
+ * for the field and links; `term` is the form that is safe inside a filter string. Null means no search.
  */
 export function parseHistorySearch(
   value: unknown,
 ): { text: string; term: string } | null {
   const parsed = searchSchema.safeParse(value);
   if (!parsed.success) return null;
-  const text = parsed.data.trim();
-  // Order numbers are stored without the "#" that people write before them.
-  const term = capSearch(text.replace(/^#+/, "").trim()).replace(
-    UNSAFE_IN_SEARCH,
-    "_",
-  );
+  // Order numbers are stored without the "#" that people write before them. It
+  // goes before the cap so that parsing `text` again gives the same `term`.
+  const text = capSearch(parsed.data.replace(/^[#\s]+/, "").trimEnd());
+  const term = text.replace(UNSAFE_IN_SEARCH, "_");
   if (/^[_\s]*$/.test(term)) return null;
-  return { text: capSearch(text), term };
+  return { text, term };
 }
 
 /** The filtered rows after `cursor`, before ordering and the limit. */
