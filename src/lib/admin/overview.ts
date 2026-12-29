@@ -36,6 +36,12 @@ const NAMED_VENDORS = 3;
 /** The vendors behind one kind of problem. `names` is null when unreadable. */
 export type AffectedVendors = { count: number; names: string[] | null };
 
+/** Vendors whose status is stuck, which is not about their jobs. */
+export type StuckVendors = {
+  count: number;
+  named: { name: string; reason: string }[] | null;
+};
+
 // Healthy, quiet and new rest on two weeks of jobs, which this page leaves
 // unread, so only the statuses that do not are counted.
 export type CountedStatus = Extract<VendorStatus, "attention" | "stuck">;
@@ -55,6 +61,7 @@ export type Overview = {
   printed: number | null;
   printers: { offline: number; total: number } | null;
   vendors: VendorTotals | null;
+  stuckVendors: StuckVendors | null;
   shops: Record<LabelProblem, AffectedVendors | null>;
   people: People;
 };
@@ -172,11 +179,27 @@ function printerFigures(printers: VendorSources["printers"], now: Date) {
 type CountedSources = Omit<VendorSources, "recent">;
 type Read<T> = { [K in keyof T]: T[K] | null };
 
-// Every total rests on all of these, so one failed read leaves them all unread.
-function vendorTotals(sources: Read<CountedSources>, now: Date) {
+function stuckAmong(
+  vendors: ReturnType<typeof tallyVendors>,
+  emails: Map<string, string> | null,
+): StuckVendors {
+  const stuck = vendors.flatMap(({ id, status, reason }) =>
+    status === "stuck" && reason ? [{ id, reason }] : [],
+  );
+  if (stuck.length === 0) return { count: 0, named: [] };
+  if (!emails) return { count: stuck.length, named: null };
+  const named = stuck
+    .map(({ id, reason }) => ({ name: emails.get(id) || id, reason }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .slice(0, NAMED_VENDORS);
+  return { count: stuck.length, named };
+}
+
+// A status rests on all of these, so one failed read leaves every vendor unread.
+function tallyRead(sources: Read<CountedSources>, now: Date) {
   if (Object.values(sources).some((rows) => rows === null)) return null;
   const read = sources as CountedSources;
-  return totalsOf(tallyVendors({ ...read, recent: [] }, now));
+  return tallyVendors({ ...read, recent: [] }, now);
 }
 
 // Any one read proves who it names a vendor, so a failed one only drops links.
@@ -217,6 +240,7 @@ export async function getOverview(now: Date = new Date()): Promise<Overview> {
       printed: null,
       printers: null,
       vendors: null,
+      stuckVendors: null,
       shops: { failed: null, stuck: null, unrouted: null },
       people: { emails: null, vendorIds: new Set() },
     };
@@ -253,6 +277,7 @@ export async function getOverview(now: Date = new Date()): Promise<Overview> {
   ]);
 
   const sources = { booths, printers, failed, stuck, unrouted, plans };
+  const tallied = tallyRead(sources, now);
 
   return {
     failed: failed?.length ?? null,
@@ -261,7 +286,8 @@ export async function getOverview(now: Date = new Date()): Promise<Overview> {
     received,
     printed,
     printers: printers && printerFigures(printers, now),
-    vendors: vendorTotals(sources, now),
+    vendors: tallied && totalsOf(tallied),
+    stuckVendors: tallied && stuckAmong(tallied, emails),
     shops: {
       failed: affected(failed, emails),
       stuck: affected(stuck, emails),

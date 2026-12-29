@@ -16,7 +16,7 @@ the service client, so callers must pass the gate first.
 - `overview.ts` — `getOverview()`: failed, stuck, unrouted, received and printed
   job figures, the worst-hit vendors behind each problem, vendor totals by plan,
   the needs attention and stuck counts (the vendor list's rules, without its two
-  weeks of jobs), offline printers, and the users and vendor ids that
+  weeks of jobs), the stuck vendors with why, offline printers, and the users and vendor ids that
   `latestActivity()` names and links. Each figure is null when its own read fails.
   `readTrackedPrinters()` is the offline rule, shared with Support.
 - `support.ts` — `listSupportLabels()` and `listOfflinePrinters()` for the

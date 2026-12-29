@@ -13,7 +13,6 @@ import { ATTENTION_WORDS } from "@/lib/admin/job-words";
 import { loadFailed } from "@/lib/admin/load-failed";
 import { admin, LEGACY_ACTIONS } from "@/lib/admin/manifest";
 import { supportHref } from "@/lib/admin/support-views";
-import type { Attention } from "@/lib/admin/vendor-rule";
 import { loadVendor, type VendorDetail } from "@/lib/admin/vendors";
 import { PLAN_NAMES } from "../plan-names";
 import { BoothsPanel, JobsPanel } from "./vendor-panels";
@@ -70,17 +69,23 @@ function keyFacts(vendor: VendorDetail): AdminKeyFact[] {
   ];
 }
 
-function attentionItems(
-  vendor: string,
-  attention: Attention,
-): AdminAttentionItem[] {
-  return (["failed", "stuck", "unrouted"] as const)
+function attentionItems({
+  id,
+  attention,
+  status,
+  reason,
+}: VendorDetail): AdminAttentionItem[] {
+  const jobs: AdminAttentionItem[] = (["failed", "stuck", "unrouted"] as const)
     .filter((view) => attention[view] > 0)
     .map((view) => ({
       id: view,
       title: ATTENTION_WORDS[view](attention[view]),
-      href: supportHref(view, { vendor }),
+      href: supportHref(view, { vendor: id }),
     }));
+  // Only the stuck status: "attention" is already told job by job above.
+  return status === "stuck" && reason
+    ? [...jobs, { id: "vendor-stuck", title: reason }]
+    : jobs;
 }
 
 export default async function AdminVendorDetailPage({
@@ -103,7 +108,7 @@ export default async function AdminVendorDetailPage({
           name: vendor.name,
           status: vendor.status,
           facts: keyFacts(vendor),
-          attention: attentionItems(vendor.id, vendor.attention),
+          attention: attentionItems(vendor),
           activity: vendor.activity,
         }
       }
