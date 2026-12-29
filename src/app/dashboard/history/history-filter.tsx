@@ -11,7 +11,19 @@ export type LabelFilter = "all" | "failed" | "unrouted";
  * cannot cross into the client `SegmentedControl`; imported here, `Link` is
  * already on the client side of the boundary.
  */
-export function HistoryFilter({ filter }: { filter: LabelFilter }) {
+export function HistoryFilter({
+  filter,
+  search = "",
+}: {
+  filter: LabelFilter;
+  search?: string;
+}) {
+  const href = (params: Record<string, string>) => {
+    const query = new URLSearchParams(params);
+    if (search) query.set("q", search);
+    const suffix = query.toString();
+    return suffix ? "/dashboard/history?" + suffix : "/dashboard/history";
+  };
   return (
     <SegmentedControl
       ariaLabel="Filter labels"
@@ -20,17 +32,17 @@ export function HistoryFilter({ filter }: { filter: LabelFilter }) {
       options={[
         {
           label: "All labels",
-          href: "/dashboard/history",
+          href: href({}),
           selected: filter === "all",
         },
         {
           label: "Failed",
-          href: "/dashboard/history?status=failed",
+          href: href({ status: "failed" }),
           selected: filter === "failed",
         },
         {
           label: "Needs a booth",
-          href: "/dashboard/history?unrouted=1",
+          href: href({ unrouted: "1" }),
           selected: filter === "unrouted",
         },
       ]}
