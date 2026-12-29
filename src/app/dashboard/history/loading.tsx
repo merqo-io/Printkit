@@ -8,7 +8,11 @@ export default function HistoryLoading() {
       <Skeleton className="h-4 w-20" />
       <Skeleton className="mt-3 h-9 w-48" />
       <Skeleton className="mt-3 h-4 w-5/6 sm:w-80" />
-      <ListSkeleton rows={5} className="mt-8" />
+      <div className="mt-8 flex gap-2">
+        <Skeleton className="h-11 flex-1" />
+        <Skeleton className="h-11 w-20" />
+      </div>
+      <ListSkeleton rows={5} className="mt-4" />
     </PageContainer>
   );
 }
