@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `pnpm test:chain` runs one print end to end on a local Supabase: intake, claim, label image, result and kit callback (`chain/README.md`).
 - "Reprint all failed" on History's Failed filter puts the last 24 hours of failed labels back in the queue in their original order, 100 at a time.
 - The staff Overview shows vendor totals by plan, how many need attention or are stuck, recent activity, and the vendors behind failed, stuck and unrouted print jobs. The staff vendor list says why a vendor needs a look.
 - The staff Support page shows each print job's order number on its row and in the Reprint and Cancel dialogs.
