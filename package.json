@@ -12,6 +12,7 @@
     "build": "next build",
     "start": "next start",
     "test": "vitest run",
+    "test:chain": "vitest run --config vitest.chain.config.ts",
     "test:watch": "vitest",
     "test:mutation": "stryker run",
     "test:e2e": "playwright test",

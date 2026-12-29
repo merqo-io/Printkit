@@ -12,4 +12,5 @@ src/lib/types.ts                  — DB types, generated via `supabase gen type
 scripts/create-kit-key.mjs        — mint + store a hashed bearer secret for a calling kit
 supabase/migrations/              — SQL schema + RLS + grants
 supabase/tests/rls.test.sql       — pgTAP RLS suite
+chain/                            — print chain test on a local Supabase (`pnpm test:chain`)
 ```

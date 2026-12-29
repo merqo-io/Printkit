@@ -6,7 +6,7 @@
   per-calling-kit callback config migration note (env vars → `kit_api_keys`
   columns) and a note that `NEXT_PUBLIC_QKIT_URL` is optional and only
   drives the Overview's first-run QKit link. Only `main` and `staging` deploy from git (staging via Vercel's git integration on push to `staging`); ad-hoc previews come from the `vercel` CLI. Repo links point at the `merqo-io` GitHub organization.
-- `FILE-LAYOUT.md` — source tree map, moved out of `AGENTS.md`.
+- `FILE-LAYOUT.md` — source tree map, moved out of `AGENTS.md`, including the `chain/` print chain test.
 - `DATA-MODEL.md` — tables, job and batch rules, RLS and the audit trail with the `admin_audit` actions vendors, devices and staff write; keep it in step with `../supabase/migrations/`.
 - `meta/` — standing backlog / cross-cutting project-management docs.
 - `superpowers/` — per-feature specs (`specs/`), implementation plans
