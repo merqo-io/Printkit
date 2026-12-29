@@ -53,30 +53,71 @@ function whoIsAffected({ count, names }: AffectedVendors) {
   return `At ${names.join(", ")}${othersAfter({ count, names })}.`;
 }
 
+const listHref = (status: "attention" | "stuck" | null) =>
+  adminVendorListHref("/admin/vendors", {
+    q: "",
+    status,
+    page: 1,
+    filters: {},
+  });
+
+function stuckVendorRows(
+  stuck: Overview["stuckVendors"],
+): AdminOverviewAttentionItem[] {
+  // Not "stuck", which is the id of the stuck jobs row.
+  const id = "vendors-stuck";
+  if (!stuck) {
+    return [
+      {
+        id,
+        title: "Stuck vendors could not be checked",
+        detail: "Reload to try again.",
+      },
+    ];
+  }
+  const { count, named } = stuck;
+  if (count === 0) return [];
+  return [
+    {
+      id,
+      title: count === 1 ? "1 vendor is stuck" : `${count} vendors are stuck`,
+      detail: whoIsAffected({
+        count,
+        names: named && named.map(({ name, reason }) => `${name} (${reason})`),
+      }),
+      href: listHref("stuck"),
+    },
+  ];
+}
+
 function attentionItems(overview: Overview) {
-  if (PROBLEMS.every(([view]) => overview[view] === null)) return null;
-  return PROBLEMS.flatMap(([view, label]): AdminOverviewAttentionItem[] => {
-    const jobs = overview[view];
-    const shops = overview.shops[view];
-    if (jobs === null) {
+  const unread = PROBLEMS.every(([view]) => overview[view] === null);
+  if (unread && !overview.stuckVendors) return null;
+  const jobRows = PROBLEMS.flatMap(
+    ([view, label]): AdminOverviewAttentionItem[] => {
+      const jobs = overview[view];
+      const shops = overview.shops[view];
+      if (jobs === null) {
+        return [
+          {
+            id: view,
+            title: `${label} could not be checked`,
+            detail: "Reload to try again.",
+          },
+        ];
+      }
+      if (jobs === 0) return [];
       return [
         {
           id: view,
-          title: `${label} could not be checked`,
-          detail: "Reload to try again.",
+          title: ATTENTION_WORDS[view](jobs),
+          detail: shops && whoIsAffected(shops),
+          href: supportHref(view),
         },
       ];
-    }
-    if (jobs === 0) return [];
-    return [
-      {
-        id: view,
-        title: ATTENTION_WORDS[view](jobs),
-        detail: shops && whoIsAffected(shops),
-        href: supportHref(view),
-      },
-    ];
-  });
+    },
+  );
+  return [...jobRows, ...stuckVendorRows(overview.stuckVendors)];
 }
 
 const figure = (count: number | null) =>
@@ -116,14 +157,6 @@ function keyNumbers(overview: Overview): AdminOverviewMetric[] | null {
     },
   ];
 }
-
-const listHref = (status: "attention" | "stuck" | null) =>
-  adminVendorListHref("/admin/vendors", {
-    q: "",
-    status,
-    page: 1,
-    filters: {},
-  });
 
 function statusShortcuts({ vendors }: Overview): AdminOverviewShortcutGroup {
   return {

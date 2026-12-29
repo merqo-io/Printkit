@@ -47,6 +47,7 @@ const UNREAD = {
   printed: null,
   printers: null,
   vendors: null,
+  stuckVendors: null,
   shops: { failed: null, stuck: null, unrouted: null },
   people: { emails: null, vendorIds: new Set() },
 };
@@ -165,6 +166,55 @@ describe("getOverview", () => {
       attention: await listed("attention"),
       stuck: await listed("stuck"),
     });
+  });
+
+  it("names stuck vendors by email with why, three at most", async () => {
+    const own = booth(B);
+    use(
+      {
+        print_locations: [booth(A), own, booth(C)],
+        printers: [printer(own)],
+        // A failed job outranks having no booth, so D is not also stuck.
+        print_jobs: [failedJob(D)],
+        vendor_entitlements: [entitlement(D)],
+      },
+      EMAILS,
+    );
+    expect((await getOverview(NOW)).stuckVendors).toEqual({
+      count: 2,
+      named: [
+        { name: "a@example.test", reason: "No printer set up" },
+        { name: "c@example.test", reason: "No printer set up" },
+      ],
+    });
+  });
+
+  it("counts every stuck vendor but names three, and falls back to the id", async () => {
+    use({ vendor_entitlements: [A, B, C, D].map((id) => entitlement(id)) }, {});
+    const { stuckVendors } = await getOverview(NOW);
+    expect(stuckVendors?.count).toBe(4);
+    expect(stuckVendors?.named).toEqual(
+      [A, B, C].map((id) => ({ name: id, reason: "No booth yet" })),
+    );
+  });
+
+  it("counts stuck vendors but leaves them unnamed when users cannot be listed", async () => {
+    const db = use({ print_locations: [booth(A)] }, EMAILS);
+    db.client.auth.admin.listUsers = async () => ({
+      data: { users: [] },
+      error: { message: "boom" },
+    });
+    expect((await getOverview(NOW)).stuckVendors).toEqual({
+      count: 1,
+      named: null,
+    });
+  });
+
+  it("leaves stuck vendors unread when one of their reads fails", async () => {
+    use({ print_locations: [booth(A)] }, EMAILS, {
+      "printers.select": { message: "boom" },
+    });
+    expect((await getOverview(NOW)).stuckVendors).toBeNull();
   });
 
   it("does not read two weeks of jobs", async () => {

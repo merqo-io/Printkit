@@ -21,7 +21,9 @@ goes to `/mfa`. There is no signing in as a vendor.
   shared template wraps, at the width the templates use.
 - `page.tsx` — Overview, on the shared `AdminOverview` template. Needs attention
   has a row per kind of job problem, naming up to three of the vendors behind it
-  and linking to its Support view. Then key numbers with their time period
+  and linking to its Support view. A last row counts the vendors whose status is
+  stuck (no booth or no printer), names up to three with why, and links to the
+  list filtered to them. Then key numbers with their time period
   (vendors with their plans, jobs received and printed, printers offline), the
   newest audit rows, and vendor counts linking to the list: needs attention,
   stuck and all vendors. Healthy, quiet and new are left out, as counting them

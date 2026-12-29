@@ -299,6 +299,21 @@ describe("loadVendor", () => {
     expect(db.selects.join()).not.toMatch(/payload|device_ref|callback|\*/);
   });
 
+  it("says why a vendor with no booth or no printer is stuck", async () => {
+    use({
+      print_locations: [booth(A)],
+      vendor_entitlements: [entitlement(B)],
+    });
+    expect(await loadVendor(A, NOW)).toMatchObject({
+      status: "stuck",
+      reason: "No printer set up",
+    });
+    expect(await loadVendor(B, NOW)).toMatchObject({
+      status: "stuck",
+      reason: "No booth yet",
+    });
+  });
+
   it("lists the latest 15 jobs, newest first", async () => {
     use({
       print_locations: [booth(A)],

@@ -26,6 +26,7 @@ const QUIET = {
     plans: { paid: 3, pass: 1, free: 5 },
     statuses: { attention: 0, stuck: 4 },
   },
+  stuckVendors: { count: 0, named: [] },
   shops: { failed: NONE, stuck: NONE, unrouted: NONE },
   people: { emails: new Map(), vendorIds: new Set<string>() },
 };
@@ -37,6 +38,7 @@ const UNREAD = {
   printed: null,
   printers: null,
   vendors: null,
+  stuckVendors: null,
   shops: { failed: null, stuck: null, unrouted: null },
   people: { emails: null, vendorIds: new Set<string>() },
 };
@@ -125,6 +127,71 @@ describe("admin overview: needs attention", () => {
     expect(
       screen.queryByText("Nothing needs attention."),
     ).not.toBeInTheDocument();
+  });
+});
+
+const NO_BOOTH = { name: "a@example.test", reason: "No booth yet" };
+const NO_PRINTER = { name: "b@example.test", reason: "No printer set up" };
+
+describe("admin overview: stuck vendors", () => {
+  it("has no row when no vendor is stuck", async () => {
+    await show();
+    expect(block("Needs attention")).not.toHaveTextContent(
+      /vendors? (is|are) stuck/,
+    );
+  });
+
+  it("names one stuck vendor with the reason and links to the list", async () => {
+    await show({ stuckVendors: { count: 1, named: [NO_BOOTH] } });
+    const list = block("Needs attention");
+    expect(
+      within(list).getByRole("link", { name: "1 vendor is stuck" }),
+    ).toHaveAttribute("href", "/admin/vendors?status=stuck");
+    expect(list).toHaveTextContent("At a@example.test (No booth yet).");
+    expect(
+      screen.queryByText("Nothing needs attention."),
+    ).not.toBeInTheDocument();
+  });
+
+  it("counts the vendors it does not name", async () => {
+    const third = { name: "c@example.test", reason: "No booth yet" };
+    await show({
+      stuckVendors: { count: 5, named: [NO_BOOTH, NO_PRINTER, third] },
+    });
+    const list = block("Needs attention");
+    expect(
+      within(list).getByRole("link", { name: "5 vendors are stuck" }),
+    ).toBeInTheDocument();
+    expect(list).toHaveTextContent(
+      "At a@example.test (No booth yet), b@example.test (No printer set up), c@example.test (No booth yet) and 2 more vendors.",
+    );
+  });
+
+  it("says the names could not be loaded", async () => {
+    await show({ stuckVendors: { count: 2, named: null } });
+    const list = block("Needs attention");
+    expect(list).toHaveTextContent("2 vendors are stuck");
+    expect(list).toHaveTextContent("Vendor names could not be loaded.");
+  });
+
+  it("never reads all clear when stuck vendors are unread", async () => {
+    await show({ vendors: null, stuckVendors: null });
+    expect(block("Needs attention")).toHaveTextContent(
+      "Stuck vendors could not be checked",
+    );
+    expect(
+      screen.queryByText("Nothing needs attention."),
+    ).not.toBeInTheDocument();
+  });
+
+  it("comes after the job problems", async () => {
+    await show({
+      failed: 1,
+      unrouted: 1,
+      stuckVendors: { count: 1, named: [NO_BOOTH] },
+    });
+    const links = within(block("Needs attention")).getAllByRole("link");
+    expect(links.at(-1)).toHaveTextContent("1 vendor is stuck");
   });
 });
 

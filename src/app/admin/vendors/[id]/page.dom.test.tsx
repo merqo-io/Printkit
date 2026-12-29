@@ -37,6 +37,7 @@ const vendor: VendorDetail = {
   plan: { kind: "paid" },
   attention: { failed: 1, stuck: 3, unrouted: 0 },
   status: "attention",
+  reason: "1 job failed in the last 24 hours",
   firstBoothAt: AT,
   booths: [
     booth("one", [
@@ -135,6 +136,37 @@ describe("/admin/vendors/[id]", () => {
     });
     const { container } = await open();
     expect(container.textContent).not.toMatch(/label/i);
+  });
+
+  it.each(["No booth yet", "No printer set up"])(
+    "lists a stuck vendor's reason: %s",
+    async (reason) => {
+      loadVendor.mockResolvedValue({
+        ...vendor,
+        status: "stuck",
+        reason,
+        attention: { failed: 0, stuck: 0, unrouted: 0 },
+      });
+      await open();
+      expect(screen.getByText(reason)).toBeInTheDocument();
+      expect(
+        screen.queryByText("Nothing needs attention."),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it("adds no status item for a vendor who is not stuck", async () => {
+    loadVendor.mockResolvedValue({
+      ...vendor,
+      status: "quiet",
+      reason: "No print jobs in the last 14 days",
+      attention: { failed: 0, stuck: 0, unrouted: 0 },
+    });
+    await open();
+    expect(screen.getByText("Nothing needs attention.")).toBeInTheDocument();
+    expect(
+      screen.queryByText("No print jobs in the last 14 days"),
+    ).not.toBeInTheDocument();
   });
 
   it("keeps an event pass and its end date in one element", async () => {

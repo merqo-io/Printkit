@@ -328,6 +328,15 @@ export async function loadVendor(input: string, now: Date = new Date()) {
   const printerCount = booths.reduce((sum, b) => sum + b.printers.length, 0);
   const labels = new Map(booths.map((b) => [b.id, b.label]));
   const firstBoothAt = booths[0]?.created_at ?? null;
+  const status = vendorStatus(
+    {
+      needsAttention: needsAttention(record.attention),
+      firstBoothAt,
+      hasPrinter: printerCount > 0,
+      recentJobs: recentCount.count,
+    },
+    now,
+  );
 
   return {
     id,
@@ -335,15 +344,8 @@ export async function loadVendor(input: string, now: Date = new Date()) {
     name: email || id,
     plan: record.plan,
     attention: record.attention,
-    status: vendorStatus(
-      {
-        needsAttention: needsAttention(record.attention),
-        firstBoothAt,
-        hasPrinter: printerCount > 0,
-        recentJobs: recentCount.count,
-      },
-      now,
-    ),
+    status,
+    reason: reasonFor(status, record.attention, booths.length > 0),
     firstBoothAt,
     booths,
     printerCount,
