@@ -5,6 +5,10 @@ vi.mock("@/lib/vendor-session", () => ({
   getVendorSession: () => Promise.resolve({ user: { id: "vendor-1" } }),
 }));
 vi.mock("@/lib/print-jobs", () => ({ updatePrintJobStatus: vi.fn() }));
+// Only reprintAllFailed uses these; reprint-all-actions.test.ts covers it.
+vi.mock("@/lib/requeue", () => ({ requeueFailedJobs: vi.fn() }));
+vi.mock("@/lib/reprint-all", () => ({ selectReprintable: vi.fn() }));
+
 vi.mock("@/lib/vendor-entitlement", () => ({
   LABELS_UPGRADE_MESSAGE: "upgrade",
   vendorHasLabelAccess: vi.fn(),

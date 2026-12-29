@@ -10,6 +10,9 @@ import { AutoRefresh } from "../auto-refresh";
 import { HistoryFilter, type LabelFilter } from "./history-filter";
 import { JobHistoryTable } from "./job-history-table";
 import { BENCH_SOURCE_KIT } from "@/lib/test-print";
+import { selectReprintable } from "@/lib/reprint-all";
+import { listLocationPrinterSummaries } from "@/lib/location-printer-summaries";
+import { ReprintAllButton } from "./reprint-all-button";
 
 export const metadata: Metadata = {
   title: "History",
@@ -27,6 +30,22 @@ function readFilter(params: {
 }): LabelFilter {
   if (params.unrouted === "1") return "unrouted";
   return params.status === "failed" ? "failed" : "all";
+}
+
+/** What "Reprint all failed" would do, or null when there is nothing to offer. */
+async function reprintOffer(
+  supabase: Parameters<typeof selectReprintable>[0],
+  vendorId: string,
+) {
+  const selection = await selectReprintable(supabase, vendorId);
+  if (!selection || selection.ids.length === 0) return null;
+  const targets = new Set(selection.locationIds);
+  const offlineBooths = (await listLocationPrinterSummaries(vendorId))
+    .filter(
+      ({ location, state }) => targets.has(location.id) && state !== "online",
+    )
+    .map(({ location }) => location.label);
+  return { ...selection, offlineBooths };
 }
 
 /** A pager link, which keeps the active filter. */
@@ -79,6 +98,10 @@ export default async function HistoryPage({
       .eq("status", "queued")
       .neq("source_kit", BENCH_SOURCE_KIT),
   ]);
+  const offer =
+    filter === "failed" && !cursor
+      ? await reprintOffer(supabase, user.id)
+      : null;
   // A label still on its way can change status within seconds.
   const inFlight = jobs.some(
     (job) => job.status === "queued" || job.status === "sent",
@@ -95,6 +118,15 @@ export default async function HistoryPage({
         description="Every label, newest first."
       />
       <HistoryFilter filter={filter} />
+      {offer && (
+        <ReprintAllButton
+          count={offer.ids.length}
+          remaining={offer.remaining}
+          needBooth={offer.needBooth}
+          mayHavePrinted={offer.mayHavePrinted}
+          offlineBooths={offer.offlineBooths}
+        />
+      )}
 
       <JobHistoryTable
         jobs={jobs}

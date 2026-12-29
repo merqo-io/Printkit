@@ -17,6 +17,10 @@ vi.mock("@/lib/print-jobs", () => ({
 }));
 
 const hasAccessMock = vi.fn();
+// Only reprintAllFailed uses these; reprint-all-actions.test.ts covers it.
+vi.mock("@/lib/requeue", () => ({ requeueFailedJobs: vi.fn() }));
+vi.mock("@/lib/reprint-all", () => ({ selectReprintable: vi.fn() }));
+
 vi.mock("@/lib/vendor-entitlement", () => ({
   LABELS_UPGRADE_MESSAGE: "upgrade message",
   vendorHasLabelAccess: (...args: unknown[]) => hasAccessMock(...args),

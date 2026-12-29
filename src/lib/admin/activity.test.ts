@@ -10,6 +10,7 @@ const { calls, results, createServiceClient, getUserById } = vi.hoisted(() => ({
 vi.mock("@/lib/supabase/server", () => ({ createServiceClient }));
 
 import { latestActivity, listActivity } from "./activity";
+import { LEGACY_ACTIONS } from "./manifest";
 
 const builder: object = new Proxy(
   {},
@@ -169,6 +170,16 @@ describe("listActivity", () => {
     const got = await entry(action, detail);
     expect(got.target).toBe(target);
     expect(got.detail).toBe(summary);
+  });
+
+  it("labels a reprint of all failed jobs, naming no job", async () => {
+    const got = await entry("manual_reprint_all", null, { target_id: null });
+    expect(LEGACY_ACTIONS).toContainEqual({
+      name: got.action,
+      label: "Reprint all failed",
+    });
+    expect(got.target).toBeNull();
+    expect(got.detail).toBeUndefined();
   });
 
   it("never shows a detail key it does not know", async () => {

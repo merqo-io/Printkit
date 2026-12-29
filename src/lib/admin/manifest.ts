@@ -63,6 +63,7 @@ export const LEGACY_ACTIONS: AdminLegacyAction[] = [
   { name: "printer_paired", label: "Printer paired" },
   { name: "bridge_disconnected", label: "Bridge disconnected" },
   { name: "manual_reprint_triggered", label: "Manual reprint" },
+  { name: "manual_reprint_all", label: "Reprint all failed" },
   { name: "printer_removed", label: "Printer removed" },
   { name: "test_print_sent", label: "Test print sent" },
   { name: "cloudprnt_mac_mismatch", label: "Printer MAC mismatch" },

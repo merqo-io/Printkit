@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 
 const { excluded } = vi.hoisted(() => ({
@@ -61,6 +61,20 @@ vi.mock("@/lib/print-history", async (importOriginal) => ({
 }));
 vi.mock("@/lib/print-locations", () => ({
   listActiveLocations: vi.fn().mockResolvedValue([]),
+}));
+
+const { selectReprintable, summaries } = vi.hoisted(() => ({
+  selectReprintable: vi.fn(),
+  summaries: vi.fn(),
+}));
+vi.mock("@/lib/reprint-all", () => ({ selectReprintable }));
+vi.mock("@/lib/location-printer-summaries", () => ({
+  listLocationPrinterSummaries: summaries,
+}));
+vi.mock("./reprint-all-button", () => ({
+  ReprintAllButton: (props: object) => (
+    <div data-testid="reprint-all">{JSON.stringify(props)}</div>
+  ),
 }));
 
 vi.mock("../auto-refresh", () => ({
@@ -298,4 +312,60 @@ describe("failed filter", () => {
     await renderWith({ status: "failed", ...params });
     expect(screen.getAllByText(message).length).toBeGreaterThan(0);
   });
+});
+
+describe("HistoryPage reprint all", () => {
+  const selection = {
+    ids: ["a", "b"],
+    remaining: 1,
+    needBooth: 1,
+    mayHavePrinted: true,
+    locationIds: ["loc-1", "loc-2"],
+  };
+  const booth = (id: string, label: string, state: string) => ({
+    location: { id, label },
+    state,
+  });
+  const show = async (params: { status?: string; cursor?: string }) => {
+    render(await HistoryPage({ searchParams: Promise.resolve(params) }));
+    return screen.queryByTestId("reprint-all");
+  };
+
+  beforeEach(() => {
+    selectReprintable.mockReset().mockResolvedValue(selection);
+    summaries
+      .mockReset()
+      .mockResolvedValue([
+        booth("loc-1", "Cart A", "online"),
+        booth("loc-2", "Cart B", "offline"),
+        booth("loc-3", "Cart C", "offline"),
+      ]);
+  });
+
+  it("offers it on the newest failed page, naming offline target booths", async () => {
+    const button = await show({ status: "failed" });
+    expect(JSON.parse(button!.textContent!)).toEqual({
+      count: 2,
+      remaining: 1,
+      needBooth: 1,
+      mayHavePrinted: true,
+      offlineBooths: ["Cart B"],
+    });
+  });
+
+  it.each([{}, { status: "failed", cursor: validCursor }])(
+    "stays hidden for %o",
+    async (params) => {
+      expect(await show(params)).toBeNull();
+      expect(selectReprintable).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([null, { ...selection, ids: [] }])(
+    "stays hidden when the selection is %o",
+    async (result) => {
+      selectReprintable.mockResolvedValue(result);
+      expect(await show({ status: "failed" })).toBeNull();
+    },
+  );
 });

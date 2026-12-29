@@ -28,6 +28,7 @@ const VENDOR_ACTIONS = [
   "printer_paired",
   "bridge_disconnected",
   "manual_reprint_triggered",
+  "manual_reprint_all",
   "printer_removed",
   "test_print_sent",
   "cloudprnt_mac_mismatch",

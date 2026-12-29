@@ -15,6 +15,8 @@ import type { ActionResult } from "@merqo/ui/kit-api";
 import { merqoUpgradeUrl } from "@/lib/upgrade-url";
 import { z } from "zod";
 import { uuidSchema } from "@/lib/schemas";
+import { requeueFailedJobs } from "@/lib/requeue";
+import { selectReprintable } from "@/lib/reprint-all";
 import { BENCH_SOURCE_KIT } from "@/lib/test-print";
 
 /**
@@ -102,6 +104,69 @@ export async function reprintJob(input: string): Promise<ReprintResult> {
 
   revalidatePath("/dashboard/history");
   return { success: true };
+}
+
+export type ReprintAllResult =
+  | { success: true; requeued: number; needBooth: number; remaining: number }
+  | Extract<ReprintResult, { success: false }>;
+
+const REPRINT_ALL_FAILED = "Could not reprint the labels";
+
+/**
+ * Takes no ids: the selection is recomputed here, so a client can never choose
+ * what gets requeued. A second press finds nothing failed, because the write is
+ * conditional on status 'failed'.
+ */
+export async function reprintAllFailed(): Promise<ReprintAllResult> {
+  const { supabase, user } = await getVendorSession();
+  const selection = await selectReprintable(supabase, user.id);
+  if (!selection) return { success: false, error: REPRINT_ALL_FAILED };
+  const { ids, needBooth, remaining } = selection;
+  if (ids.length === 0) {
+    return { success: true, requeued: 0, needBooth, remaining };
+  }
+
+  const access = await vendorHasLabelAccess(user.id);
+  if (access === null) return { success: false, error: REPRINT_ALL_FAILED };
+  if (!access) {
+    return {
+      success: false,
+      error: LABELS_UPGRADE_MESSAGE,
+      upgradeUrl: merqoUpgradeUrl(),
+    };
+  }
+
+  const outcome = await requeueFailedJobs(user.id, ids);
+  if (!outcome) return { success: false, error: REPRINT_ALL_FAILED };
+  // The write returns rows in no particular order; keep the oldest first.
+  const written = new Set(outcome.jobIds);
+  const requeued = ids.filter((id) => written.has(id));
+
+  if (requeued.length > 0) {
+    runAfterResponse("reprintAllFailed: dispatch", () =>
+      dispatchJobs(requeued),
+    );
+    try {
+      const service = await createServiceClient();
+      const { error: auditError } = await service.from("admin_audit").insert({
+        admin_id: user.id,
+        action: "manual_reprint_all",
+        target_id: null,
+        detail: { count: requeued.length, ids: requeued },
+      });
+      if (auditError)
+        console.error(
+          "reprintAllFailed: admin_audit insert failed",
+          auditError.message,
+        );
+    } catch (error) {
+      console.error("reprintAllFailed: admin_audit insert rejected", error);
+    }
+  }
+
+  revalidatePath("/dashboard/history");
+  revalidatePath("/dashboard");
+  return { success: true, requeued: requeued.length, needBooth, remaining };
 }
 
 const ALREADY_SENT = "This label was already sent to the printer";

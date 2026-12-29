@@ -47,7 +47,7 @@ Moved out of `AGENTS.md` to keep the always-loaded context small.
   the acting vendor or staff member, or for a device event the printer's
   vendor. Actions written:
   - vendor: `printer_paired`, `bridge_disconnected`, `test_print_sent`,
-    `manual_reprint_triggered`, `printer_removed`;
+    `manual_reprint_triggered`, `manual_reprint_all`, `printer_removed`;
   - device: `cloudprnt_mac_mismatch` (once per distinct mismatch);
   - staff: `bench_booth_created`, `bench_booth_renamed`,
     `bench_booth_deleted`, `virtual_printer_started`.

@@ -73,19 +73,28 @@ export async function countUnroutedJobs(vendorId: string): Promise<number> {
 }
 
 /**
+ * The `or` filter for labels that entered the queue in the last 24 hours. There
+ * is no failure time column, so the window applies to a label's creation or
+ * latest requeue. Shared so the Overview count and "Reprint all failed" cover
+ * the same labels.
+ */
+export function recentlyQueuedFilter(): string {
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  return `created_at.gte.${since},requeued_at.gte.${since}`;
+}
+
+/**
  * Count of the vendor's labels that did not print in the last 24 hours, for the
- * Overview notice. There is no failure time column, so the window applies to
- * when a label entered the queue: its creation or latest requeue.
+ * Overview notice.
  */
 export async function countFailedJobs(vendorId: string): Promise<number> {
-  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
   const supabase = await createServerClient();
   const { count, error } = await failedLabels(
     supabase
       .from("print_jobs")
       .select("id", { count: "exact", head: true })
       .eq("vendor_id", vendorId),
-  ).or(`created_at.gte.${since},requeued_at.gte.${since}`);
+  ).or(recentlyQueuedFilter());
 
   if (error) {
     console.error("countFailedJobs failed", error.message);
