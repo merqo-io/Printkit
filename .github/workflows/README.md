@@ -10,9 +10,13 @@ secret scan, dependency audit).
 ## Contents
 
 - `ci.yml` — triggers on push to `main` and on every PR. Jobs: `test`
-  ("check + unit" — harness-integrity check, `pnpm check`, `pnpm exec vitest --run --coverage`, then
-  a changed-line coverage gate via `diff-cover` against `origin/main`,
-  failing under 80%); `db` ("db (migrations + pgTAP RLS)"); `build` ("build
+  ("check + unit" — harness-integrity check, `pnpm check`, `pnpm exec vitest --run --coverage`,
+  a changed-line coverage gate via `diff-cover` against the PR's base branch
+  (`origin/main` on pushes), failing under 80%, then an install and build of
+  the Raspberry Pi agent in `bridge-agent/`); `db` ("db (migrations + pgTAP
+  RLS)" — `supabase start`, the pgTAP suite, then the print chain test
+  `pnpm test:chain` (see `chain/README.md`) against the same local stack,
+  with its keys held in that one step); `build` ("build
   (next build)" — `pnpm build` with dummy Supabase env vars); `mutation`
   ("mutation (changed lib)" — Stryker against changed `src/lib` files, ignoring deleted ones);
   `changelog` (PR-only — if `src/` changed, `CHANGELOG.md` must also be in
@@ -52,7 +56,7 @@ The `readme-freshness` gate skips `.claude/.harness-base/`, a snapshot of seeded
 
 ## Timeouts and concurrency
 
-Every job in `ci.yml` and `security.yml` sets `timeout-minutes` (twice the slowest recent successful run, minimum 10; CodeQL 30; `mutation` 35 because a large lib diff legitimately runs long) so a hung job cannot burn runner minutes. Both files also share a workflow-level `concurrency` group keyed on the PR number or ref: a new push to a PR cancels its in-flight run, while pushes to `main` and `staging` and scheduled runs always finish.
+Every job in `ci.yml` and `security.yml` sets `timeout-minutes` (twice the slowest recent successful run, minimum 10; CodeQL 30; `db` 20 because it boots a local Supabase stack and runs two suites on it; `mutation` 35 because a large lib diff legitimately runs long) so a hung job cannot burn runner minutes. Both files also share a workflow-level `concurrency` group keyed on the PR number or ref: a new push to a PR cancels its in-flight run, while pushes to `main` and `staging` and scheduled runs always finish.
 
 ## Parent
 

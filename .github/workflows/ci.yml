@@ -32,23 +32,49 @@ jobs:
       - run: pnpm check
       - run: pnpm exec vitest --run --coverage
       - name: Changed-line coverage (>= 80%)
-        run: pipx run diff-cover coverage/cobertura-coverage.xml --compare-branch=origin/main --fail-under=80
+        # A PR into staging is measured against staging, so it is not charged for
+        # lines that are only waiting to be promoted. Pushes have no base ref.
+        env:
+          BASE_REF: ${{ github.base_ref || 'main' }}
+        run: pipx run diff-cover coverage/cobertura-coverage.xml --compare-branch="origin/$BASE_REF" --fail-under=80
+      # The Pi agent is a separate npm package that the root install and
+      # type check leave out, so only its own build proves it compiles.
+      - name: Build the bridge agent
+        run: |
+          npm ci --prefix bridge-agent --ignore-scripts
+          npm run build --prefix bridge-agent
 
   db:
     name: db (migrations + pgTAP RLS)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: pnpm/action-setup@a15d269cd4658e1107c09f1fabf4cbd7bd1f308a # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24.22.1
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - uses: supabase/setup-cli@ab058987d8d6c725971f6cf9d0b5c98467e30bd1 # v1.7.1
         with:
           version: 2.109.0
       # `supabase start` boots the local stack and applies every migration in
       # supabase/migrations — so a malformed migration fails here. `test db` then
       # runs the pgTAP suite (supabase/tests/rls.test.sql), which carries its own
-      # inline fixtures, so no seed or API keys are needed.
+      # inline fixtures, so no seed is needed. The print chain test seeds its own
+      # rows and takes the local stack's generated keys, so no repository secret
+      # is needed either.
       - run: supabase start
       - run: supabase test db
+      # One step, so the keys stay in its shell and never reach GITHUB_ENV.
+      - name: Print chain test
+        run: |
+          eval "$(supabase status -o env | grep '^[A-Z_]*=')"
+          export NEXT_PUBLIC_SUPABASE_URL="$API_URL"
+          export NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$PUBLISHABLE_KEY"
+          export SUPABASE_SECRET_KEY="$SECRET_KEY"
+          pnpm test:chain
       - if: always()
         run: supabase stop
 
