@@ -175,6 +175,8 @@ return path travels in the `printkit_auth_next` cookie; see
 
 `e2e/` holds the Playwright public smoke, auth-guard and dashboard-states specs, run with `pnpm test:e2e` (see its own README).
 
+`chain/` holds one test of a print from intake to kit callback on a local Supabase, run with `pnpm test:chain` (see `chain/README.md`); `pnpm test` leaves it out.
+
 A signed-out vendor who opens a dashboard link is returned to it after
 sign-in: the proxy records the path as `next` on `/login`, and the login
 page and `/auth/callback` honour it for same-origin paths only (see
