@@ -9,6 +9,7 @@
 - `FILE-LAYOUT.md` — source tree map, moved out of `AGENTS.md`, including the `chain/` print chain test.
 - `DATA-MODEL.md` — tables, job and batch rules, RLS and the audit trail with the `admin_audit` actions vendors, devices and staff write; keep it in step with `../supabase/migrations/`.
 - `meta/` — standing backlog / cross-cutting project-management docs.
+- `CONSTITUTION.md` holds the project invariants, `harness.md` describes the hooks and merge gates, and `adr/` holds the decision records.
 - `superpowers/` — per-feature specs (`specs/`), implementation plans
   (`plans/`) and manual/hardware test plans (`testing/`). Granular per-task history for the MVP build itself lives at
   `.superpowers/sdd/` (repo root, outside `docs/`).

@@ -2,10 +2,10 @@
 
 # AGENTS.md — PrintKit
 
-> STOP — This project diverges from the stock templateCentral Next.js stack on
+> STOP — This project diverges from the stock Protostar Next.js stack on
 > the data layer only. Auth/DB/realtime are **Supabase** (`@supabase/ssr`), not
 > better-auth + Drizzle. Authorization is enforced in Postgres via **RLS**, not
-> an app repository layer. Runtime matches tc: Next 16, route protection in
+> an app repository layer. Runtime matches Protostar: Next 16, route protection in
 > `src/proxy.ts`, and `cookies()`/`headers()`/`params`/`searchParams` are async.
 
 ## What PrintKit is
@@ -97,24 +97,24 @@ platform-operator audit trail, service-role insert/select only).
 | `/next-verify`      | typecheck + lint + test in one pass                          |
 | `/supabase-migrate` | apply `supabase/migrations` + regenerate types (safety gate) |
 
-### templateCentral plugin skills
+### Protostar plugin skills
 
-templateCentral has **no Supabase support** (auth=better-auth, db=Drizzle/Kysely/Mongoose,
+Protostar has **no Supabase support** (auth=better-auth, db=Drizzle/Kysely/Mongoose,
 no realtime). Use only the stack-agnostic ones here:
 
 | Skill                       | When to use                                                          |
 | --------------------------- | -------------------------------------------------------------------- |
-| `templatecentral:standards` | naming/validation/drift-check (expect Supabase-vs-tc drift findings) |
+| `protostar:standards` | naming/validation/drift-check (expect Supabase drift findings)          |
 
-Do **not** run `templatecentral:add (auth)` or `(database)` — they install
+Do **not** run `protostar:add (auth)` or `(database)` — they install
 better-auth / Drizzle and will break RLS.
 
-The templateCentral 7.2.2 review (adopted / not-adopted history, 2026-11-04)
-is in `docs/meta/templatecentral-adoption-log.md`.
+Past harness reviews (adopted / not-adopted history, including the move from
+templateCentral to Protostar) are in `docs/meta/templatecentral-adoption-log.md`.
 
 ## AI Harness
 
-Full hook-by-hook, husky and CI detail: `docs/meta/ai-harness-reference.md`.
+Full hook-by-hook, git-hook and CI detail: `docs/meta/ai-harness-reference.md`.
 Enforcement points an agent must obey:
 
 - PreToolUse(Read|Edit|Write): secret-file reads and writes are hard-blocked
@@ -124,31 +124,37 @@ Enforcement points an agent must obey:
   protected-branch force pushes and destructive guard edits.
 - UserPromptSubmit: credential-shaped input is blocked; injection-phrase
   matches add advisory context.
-- PostToolUse: `tsc --noEmit --incremental` and a comment-hygiene scan after
-  every Edit/Write (feedback-only, never block).
-- Stop: runs the test suite; exit 2 feeds failures back.
+- PreToolUse(Bash) also blocks reading environment files.
+- PostToolUse: comment-hygiene feedback after every Edit/Write (never blocks).
+- Stop: typechecks and tests uncommitted changes; exit 2 feeds failures back,
+  at most three times, then reports `UNVERIFIED:`.
 - SessionStart: prints the always-on invariants only (this file is loaded
   through the `CLAUDE.md` import).
 - `permissions`: `deny` covers secret reads/edits (`.env.local` and other
   `.env.<env>` variants, `./secrets/**`; `.env.example` is the one whitelisted
-  env file) and irreversible ops (`rm -rf`, `git push --force`/`-f`,
-  `git reset --hard`, `git clean -fd/-fx`, `git filter-branch`, ref-delete).
-  `ask` gates `Edit(...)` (covers Edit and Write) on `AGENTS.md`, `CLAUDE.md`,
-  `docs/CONSTITUTION.md`, `.claude/harness.json`, `.claude/settings.json`,
-  `.claude/settings.local.json`. Deny always wins (enforced even under
-  bypass); it's a guardrail, not a sandbox.
-- Git hooks (husky): pre-commit runs format/lint/typecheck, a frozen-lockfile
-  install gated on `package.json` changes, gitleaks on staged files, and
-  warn-only readme-coupling and comment-hygiene checks; commit-msg enforces
-  Conventional Commits; pre-push runs the harness integrity check + quality
-  gate.
-- CI hard gates: changed-line coverage (`diff-cover` ≥80%), `build`,
-  changelog-touched, readme-freshness, comment hygiene, harness integrity,
-  lockfile-in-sync, and `security.yml` (gitleaks, the fail-closed deps gate `.claude/deps-gate.sh` —
-  `pnpm audit` high/critical, expiring suppressions only in
-  `.claude/dep-audit-allow.txt` — and CodeQL).
+  env file), irreversible ops (`rm -rf`, `git push --force`/`-f`,
+  `git reset --hard`, `git clean -fd/-fx`, `git filter-branch`, ref-delete),
+  bare shells and `eval`. `ask` gates `curl`, `wget` and `Edit(...)` (covers
+  Edit and Write) on `AGENTS.md`, `CLAUDE.md`, `docs/CONSTITUTION.md`,
+  `.claude/harness.json`, `.claude/settings.json`, `.claude/settings.local.json`.
+  Deny always wins (enforced even under bypass); it's a guardrail, not a
+  sandbox.
+- Git hooks (lefthook, `lefthook.yml`): pre-commit lints and formats staged
+  files, scans them with gitleaks when installed and runs the gate scripts;
+  commit-msg enforces Conventional Commits; pre-push runs the harness check,
+  `pnpm check`, tests and the merge gates in `.claude/gates.txt`. See
+  `docs/harness.md`.
+- CI hard gates: `ci.yml` runs the `.claude/ci-gates.sh` gates (changed-line
+  coverage >=80%, changelog, comments, dependency audit, secrets, dead code,
+  bundle budget, smoke and the rest of `.claude/gates.txt`), a README-freshness
+  check, harness integrity and a `db` job; `security.yml` adds a full-history
+  gitleaks scan, the same fail-closed dependency gate (`ci-gates.sh deps`, any
+  severity, production and dev; expiring suppressions only in
+  `.claude/dep-audit-allow.txt`) and CodeQL. Findings that predate a gate are
+  recorded in `.claude/gate-baseline.txt`; only new ones fail.
 - RLS isolation: `supabase/tests/rls.test.sql` via `supabase test db`.
-  Manifest: `.claude/harness.json`; project skills live in `.claude/skills/`.
+  Manifest: `.claude/harness.json`; project skills live in `.claude/skills/`
+  and the review agent in `.claude/agents/`.
 
 ## Skills Security
 

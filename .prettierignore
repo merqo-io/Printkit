@@ -9,3 +9,13 @@ reports
 .superpowers
 supabase/.temp
 supabase/.branches
+.claude
+lefthook.yml
+.github/
+.gitleaks.toml
+scripts/check-comments.mjs
+scripts/duplicate-tests-ts.mjs
+scripts/check-route-logging.mjs
+# Added by Protostar: seeded files prettier must not reformat
+azure-pipelines.yml
+azure-pipelines/

@@ -34,3 +34,9 @@ bridge-agent/dist/
 /test-results
 /playwright-report
 /playwright/.cache
+# Added by Protostar: files the harness gates write
+.agents
+diff-cover.txt
+sbom.json
+/coverage
+/dist/

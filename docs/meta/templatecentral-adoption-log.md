@@ -2,6 +2,44 @@
 
 Moved out of `AGENTS.md`.
 
+## Protostar 9.0.2 review
+
+templateCentral is now Protostar. `harness.json` moved 7.2.2 to 9.0.2 with
+`harness-refresh.sh --route adopt`. The seeded files are adopted as shipped
+unless listed below.
+
+Kept local or merged:
+
+- `settings.json`: hand-merged. Template deny and ask rules and hooks added; the
+  local bare-tool `allow` list stays (deny and ask still win). Hooks stay shell
+  strings, because a bare `bash` in exec form resolves to the WSL launcher on
+  Windows.
+- `block-no-verify.sh`: local parser kept (it blocks commits to `main` and
+  resolves Windows paths), with the `LEFTHOOK` and `GIT_CONFIG_*` blocks.
+- `protect-files.sh`: local guard kept (blocks reads, resolves symlinks, asks
+  before a dependency allowlist edit), with the gate files added to the ask list.
+- `user-prompt-guard.cjs`: template, plus the local injection advisory.
+- `stop-checks.sh`: template, with the limit raised to fit this suite.
+- `session-context.sh`, `dependabot.yml`: local.
+- `registry-hosts.txt`: adds `codeload.github.com` for `@merqo/ui`.
+- `ci.yml`: hand-written so the required check names stay; it runs every gate
+  in `gates.txt`, keeps the `db`, `e2e`, `mutation` and `readme-freshness`
+  jobs and the bridge agent build, and stays on Node 24.22.1.
+- `pnpm-workspace.yaml`: `minimumReleaseAge` 1440, pnpm's own default.
+
+Accepted with the template:
+
+- No `tsc` per edit, on `SubagentStop` or on pre-commit: the Stop hook
+  typechecks instead.
+- Pre-push runs the tests related to the change; CI runs the full suite.
+- Changelog entries may be `changelog.d/` fragments.
+
+CI differs from the template on a `staging` to `main` promote: change size is
+skipped, since each change already passed it.
+
+Not adopted: removing `.husky/` and `.claude/deps-gate.sh` (a follow-up
+change), test sharding, Node 26, pnpm 12.
+
 ## templateCentral 7.2.2 review (2026-11-04)
 
 `harness.json` moved 6.0.4 → 7.2.2 by 3-way merge (6.0.4 upstream → 7.2.2

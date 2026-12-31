@@ -11,56 +11,45 @@ code, skills and specifications remain unrestricted. The Bash guard continues
 to block hook bypasses, protected-branch force pushes and destructive guard edits.
 UserPromptSubmit: credential-shaped input is blocked; injection-phrase matches
 produce advisory context so quoted security research can proceed.
-PostToolUse: `tsc --noEmit --incremental` after every Edit/Write, plus a
-comment-hygiene scan (`post-edit-comment-check.sh`) flagging change-narration
-comments (`was`/`added`/dated/ticket-ref-shaped openers, per
-`.claude/comment-hygiene-patterns.txt`) and oversized comment blocks on the
-edited file. Both feedback-only, never block.
-Stop: exits 0 when `stop_hook_active` (no re-entry loop); else runs the test
-suite, exit 2 feeds failures back, exit 0 on pass.
-SessionStart (startup|resume|compact): re-injects the always-on invariants (`AGENTS.md` is already loaded through the
-`CLAUDE.md` import).
-`permissions`: max-privilege — bare-tool `allow` (Bash/Read/Edit/Write/web/Skill/
-Task) so common work doesn't prompt; `deny` covers secret reads/edits (`.env.local`
-and other `.env.<env>` variants, `./secrets/**` — `.env.example` is the one
-whitelisted env file) and irreversible ops (`rm -rf`, `git push --force`/`-f`,
-`git reset --hard`, `git clean -fd/-fx`, `git filter-branch`, ref-delete). `ask`
-gates `Edit(...)` (covers both Edit and Write) on the medium-security governance
-files: `AGENTS.md`, `CLAUDE.md`, `docs/CONSTITUTION.md`, `.claude/harness.json`,
-`.claude/settings.json`, `.claude/settings.local.json`. Deny always wins (enforced
-even under bypass); it's a guardrail, not a sandbox.
-Git hooks (husky): pre-commit runs format/lint/typecheck, a
-`--frozen-lockfile` install gated on `package.json` changes
-(lockfile-in-sync — also re-checked in CI), gitleaks secret-scan on staged
-files, a readme-coupling staleness warning, and a comment-hygiene warning
-(same pattern list as the PostToolUse hook, both warn-only); commit-msg enforces
-Conventional Commits; pre-push runs the harness integrity check + quality
-gate. Hard-local; coverage/changed-line gates run in CI. Migrated
-2026-08-01 off lefthook, whose unsigned `lefthook.exe` Windows Smart App
-Control blocks unconditionally.
-CI (GitHub Actions): `test` (check + unit + coverage) with a hard gate on
-changed-line coverage (`diff-cover` ≥80%), `build` (`next build` — the one
-job that catches Next.js client/server bundle-boundary errors `pnpm
-check`/`pnpm test` miss), existing `db` (pgTAP RLS) and `mutation`
-(Stryker, advisory) jobs, a lockfile-in-sync re-check, a changelog-touched
-check, a readme-freshness check, a comment-hygiene check (hard gate, scoped
-to added lines only, against the first 10 lines of
-`.claude/comment-hygiene-patterns.txt` — the narration-keyword patterns, not
-the lower-precision date/ticket-ref ones; `skip-comment-check` label
-bypasses), harness integrity, and (via `security.yml`) a full-history
-gitleaks scan + the dependency gate `.claude/deps-gate.sh` + CodeQL. The gate
-runs `pnpm audit --prod` on `pnpm-lock.yaml` and fails closed on high/critical
-advisories, a missing tool, no network or an unparseable report. pnpm-native
-suppressions (`auditConfig`, `ignoreGhsas`, `ignoreCves`, `audit.ignore`) are
-rejected in `package.json`, `pnpm-workspace.yaml` and `.npmrc`; the only
-suppression path is `.claude/dep-audit-allow.txt` (`<id> <YYYY-MM-DD> <reason>`,
-entries expire and may not be more than 180 days out; `protect-files.sh` asks
-before edits to it).
+PreToolUse(Bash) also blocks reading environment files.
+PostToolUse: comment-hygiene feedback after every Edit/Write (never blocks).
+Stop: typechecks and tests uncommitted changes; exit 2 feeds failures back, at
+most three times, then reports `UNVERIFIED:`.
+SessionStart (startup|resume|clear|compact): re-injects the always-on invariants
+(`AGENTS.md` is already loaded through the `CLAUDE.md` import).
+`permissions`: max-privilege, bare-tool `allow` (Bash/Read/Edit/Write/web/Skill/
+Task) so common work doesn't prompt; `deny` covers secret reads/edits
+(`.env.local` and other `.env.<env>` variants, `./secrets/**`; `.env.example`
+is the one whitelisted env file), irreversible ops (`rm -rf`, `git push
+--force`/`-f`, `git reset --hard`, `git clean -fd/-fx`, `git filter-branch`,
+ref-delete), bare shells and `eval`. `ask` gates `curl`, `wget` and
+`Edit(...)` (covers Edit and Write) on `AGENTS.md`, `CLAUDE.md`,
+`docs/CONSTITUTION.md`, `.claude/harness.json`, `.claude/settings.json` and
+`.claude/settings.local.json`. Deny always wins; it's a guardrail, not a
+sandbox.
+Git hooks (lefthook, `lefthook.yml`): pre-commit lints and formats staged
+files, scans them with gitleaks when installed and runs the gate scripts;
+commit-msg enforces Conventional Commits; pre-push runs the harness check,
+`pnpm check`, tests and the merge gates in `.claude/gates.txt`. A clone with
+`core.hooksPath` still set to `.husky/_` needs
+`git config --unset core.hooksPath`, then `pnpm exec lefthook install`. See
+`docs/harness.md`.
+CI (GitHub Actions): `ci.yml` runs the `.claude/ci-gates.sh` gates
+(changed-line coverage 80% or more, changelog, comments, dependency audit,
+secrets, dead code, bundle budget, smoke and the rest of
+`.claude/gates.txt`), a README-freshness check, harness integrity, the `db`
+(pgTAP RLS), `e2e` and advisory `mutation` jobs. `security.yml` adds a
+full-history gitleaks scan, the dependency gate and CodeQL. The dependency gate
+is `.claude/ci-gates.sh deps`: it fails closed on any advisory, of any
+severity, in production or dev dependencies, on a missing tool, no network or
+an unparseable report. The only suppression path is
+`.claude/dep-audit-allow.txt` (`<id> <YYYY-MM-DD> <reason>`, entries expire and
+may not be more than 90 days out; `protect-files.sh` asks before edits to it).
+Findings that predate a gate are recorded in `.claude/gate-baseline.txt`; only
+new ones fail.
 RLS isolation: `supabase/tests/rls.test.sql` via `supabase test db`.
-Project skills (directory form, `<name>/SKILL.md`): `.claude/skills/` |
-Manifest: `.claude/harness.json`. Fully armed: every `.claude/harness.json`
-entry carries a real sha256 as of the 2026-08-01 husky migration's
-`regen-harness.sh` run.
+Project skills (directory form, `<name>/SKILL.md`): `.claude/skills/` | Agent:
+`.claude/agents/code-reviewer.md` | Manifest: `.claude/harness.json`.
 
 ## Project-specific notes
 
