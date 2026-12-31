@@ -136,7 +136,7 @@ Enforcement points an agent must obey:
   `git reset --hard`, `git clean -fd/-fx`, `git filter-branch`, ref-delete),
   bare shells and `eval`. `ask` gates `curl`, `wget` and `Edit(...)` (covers
   Edit and Write) on `AGENTS.md`, `CLAUDE.md`, `docs/CONSTITUTION.md`,
-  `.claude/harness.json`, `.claude/settings.json`, `.claude/settings.local.json`.
+  `.claude/harness.json`, `.claude/settings.json` and the per-user settings.local.json.
   Deny always wins (enforced even under bypass); it's a guardrail, not a
   sandbox.
 - Git hooks (lefthook, `lefthook.yml`): pre-commit lints and formats staged

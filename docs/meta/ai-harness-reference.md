@@ -24,14 +24,14 @@ is the one whitelisted env file), irreversible ops (`rm -rf`, `git push
 --force`/`-f`, `git reset --hard`, `git clean -fd/-fx`, `git filter-branch`,
 ref-delete), bare shells and `eval`. `ask` gates `curl`, `wget` and
 `Edit(...)` (covers Edit and Write) on `AGENTS.md`, `CLAUDE.md`,
-`docs/CONSTITUTION.md`, `.claude/harness.json`, `.claude/settings.json` and
-`.claude/settings.local.json`. Deny always wins; it's a guardrail, not a
+`docs/CONSTITUTION.md`, `.claude/harness.json`, `.claude/settings.json` and the
+per-user settings.local.json. Deny always wins; it's a guardrail, not a
 sandbox.
 Git hooks (lefthook, `lefthook.yml`): pre-commit lints and formats staged
 files, scans them with gitleaks when installed and runs the gate scripts;
 commit-msg enforces Conventional Commits; pre-push runs the harness check,
 `pnpm check`, tests and the merge gates in `.claude/gates.txt`. A clone with
-`core.hooksPath` still set to `.husky/_` needs
+`core.hooksPath` still set to the old husky folder needs
 `git config --unset core.hooksPath`, then `pnpm exec lefthook install`. See
 `docs/harness.md`.
 CI (GitHub Actions): `ci.yml` runs the `.claude/ci-gates.sh` gates
