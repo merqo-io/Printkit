@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `GET /api/health` answers 200 with `status` and `timestamp`, without sign-in, for uptime checks.
 - `pnpm test:chain` runs one print end to end on a local Supabase: intake, claim, label image, result and kit callback (`chain/README.md`).
 - History can be searched by customer name or order number, together with the All / Failed / Needs a booth filter. Labels older than 90 days can't be found this way, because those details are deleted.
 - "Reprint all failed" on History's Failed filter puts the last 24 hours of failed labels back in the queue in their original order, 100 at a time.
