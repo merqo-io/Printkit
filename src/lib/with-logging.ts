@@ -5,6 +5,7 @@ type RouteHandler<C> = (
   context: C,
 ) => Promise<NextResponse>;
 
+// Logs the path only: query strings, headers and bodies can carry secrets.
 export function withLogging<C = unknown>(handler: RouteHandler<C>) {
   return async (
     request: NextRequest,
@@ -12,7 +13,6 @@ export function withLogging<C = unknown>(handler: RouteHandler<C>) {
   ): Promise<NextResponse> => {
     const start = Date.now();
     const requestId = crypto.randomUUID();
-    // Path only: query strings, headers and bodies can carry secrets.
     const log = (status: number) =>
       process.stdout.write(
         `${JSON.stringify({

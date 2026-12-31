@@ -20,12 +20,13 @@ Kept local or merged:
   before a dependency allowlist edit), with the gate files added to the ask list.
 - `user-prompt-guard.cjs`: template, plus the local injection advisory.
 - `stop-checks.sh`: template, with the limit raised to fit this suite.
-- `session-context.sh`, `dependabot.yml`: local.
+- `session-context.sh`: local. `dependabot.yml`: local, plus the 7-day cooldown.
 - `registry-hosts.txt`: adds `codeload.github.com` for `@merqo/ui`.
 - `ci.yml`: hand-written so the required check names stay; it runs every gate
   in `gates.txt`, keeps the `db`, `e2e`, `mutation` and `readme-freshness`
   jobs and the bridge agent build, and stays on Node 24.22.1.
-- `pnpm-workspace.yaml`: `minimumReleaseAge` 1440, pnpm's own default.
+- `pnpm-workspace.yaml`: `minimumReleaseAge` 1440, pnpm's own default;
+  `js-yaml` and `minimatch` overrides raised for the dependency gate.
 
 Accepted with the template:
 

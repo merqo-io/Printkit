@@ -1,17 +1,17 @@
 import { NextRequest } from "next/server";
-import { describe, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 import { GET } from "./route";
 
-describe("GET /api/health", () => {
-  it("answers 200 with a status and timestamp and nothing else", async () => {
-    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+it("answers a bare liveness body and logs no query string", async () => {
+  const log = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
 
-    const response = await GET(new NextRequest("http://localhost/api/health"));
+  const response = await GET(new NextRequest("http://x/api/health?t=hidden"));
+  const line = String(log.mock.calls[0][0]);
+  log.mockRestore();
 
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({
-      status: "ok",
-      timestamp: expect.any(String),
-    });
-  });
+  expect(response.status).toBe(200);
+  const body = await response.json();
+  expect(body).toEqual({ status: "ok", timestamp: expect.any(String) });
+  expect(line).toContain('"path":"/api/health","status":200');
+  expect(line).not.toContain("hidden");
 });
