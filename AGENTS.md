@@ -1,4 +1,4 @@
-<!-- templateCentral: nextjs@7.2.2 (Supabase variant — shared project, schema per kit) -->
+<!-- protostar: nextjs@7.2.2 -->
 
 # AGENTS.md — PrintKit
 
