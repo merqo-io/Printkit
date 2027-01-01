@@ -8,6 +8,9 @@ everything else sits flat here.
 
 ## Contents
 
+- `with-logging.ts`: `withLogging(handler)` for route handlers; logs method,
+  path, status, duration and request id, never query strings, headers or
+  bodies.
 - `device-credentials.ts` — mints a printer's device credential and
   `hasDeviceCredential(printerId)`, which reports whether one is stored. Only
   the digest is kept, so setup uses it to tell "address already made" from
