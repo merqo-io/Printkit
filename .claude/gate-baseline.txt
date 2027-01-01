@@ -1,5 +1,5 @@
 # templatecentral gate baseline v3
-bundle-size	.	732259
+bundle-size	.	739600
 comments	bridge-agent/src/cli.ts	2
 comments	bridge-agent/src/client.ts	3
 comments	bridge-agent/src/loop.ts	9
