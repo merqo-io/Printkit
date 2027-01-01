@@ -39,6 +39,8 @@ days, and printers set up.
 `POST /api/merqo/entitlement` (bearer `MERQO_PROVISION_SECRET`) receives merqo's
 per-vendor entitlement; label print jobs are allowed only with a live paid
 entitlement or a running event pass.
+`GET /api/health` needs no sign-in or database and answers 200 with `status` and
+`timestamp` only, for uptime checks.
 Kit routes are rate limited per IP before auth (300/min) and per kit after (600/min), agent token routes per IP (240/min), and pairing 10/min per IP failing closed; the client IP comes from `x-vercel-forwarded-for`, `x-real-ip`, then the last `x-forwarded-for` hop. Kit-supplied `source_ref`/`location_ref` are capped at 128 characters.
 `next.config.ts` keeps `@napi-rs/canvas` (the label rasterizer's native
 module) out of the bundle and traces `src/assets/fonts/` into every API

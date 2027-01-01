@@ -1,1 +1,0 @@
-- `GET /api/health` answers 200 with a status and timestamp, for the deploy smoke check.
