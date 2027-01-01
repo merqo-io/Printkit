@@ -19,7 +19,8 @@ Kept local or merged:
 - `protect-files.sh`: local guard kept (blocks reads, resolves symlinks, asks
   before a dependency allowlist edit), with the gate files added to the ask list.
 - `user-prompt-guard.cjs`: template, plus the local injection advisory.
-- `stop-checks.sh`: template, with the limit raised to fit this suite.
+- `stop-checks.sh`: template, unchanged. To fit this suite, `settings.json`
+  sets `STOP_GATE_LIMIT` to 1170 under a 1200 s hook timeout.
 - `session-context.sh`: local. `dependabot.yml`: local, plus the 7-day cooldown.
 - `registry-hosts.txt`: adds `codeload.github.com` for `@merqo/ui`.
 - `ci.yml`: hand-written so the required check names stay; it runs every gate

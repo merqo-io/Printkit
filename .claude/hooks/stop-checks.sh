@@ -11,7 +11,7 @@
 # lockfile, data, snapshot, deletion, rename) or more than 50 changed files runs `pnpm test`.
 # Only changes inside the project directory count, even when it is a subdirectory of the repository.
 # Inert (nothing runs): root *.md, root LICENSE*/CHANGELOG*, and .md, .png, .jpg, .jpeg, .gif or .ico files under the top-level docs/ directory.
-# Fails closed: a missing tool or a run past STOP_GATE_LIMIT seconds (default 1170, under the 1200 s hook timeout) exits 2 with a message.
+# Fails closed: a missing tool or a run past STOP_GATE_LIMIT seconds (default 270, under the 300 s hook timeout) exits 2 with a message.
 # Change detection never fails open: a missing project dir, a missing git, a broken repository or an unreadable index exits 2, not 0.
 # Only positive evidence (no .git entry here or in any parent, git itself working) lets the hook exit 0 as "not a repository".
 # A GIT_DIR, GIT_WORK_TREE or GIT_INDEX_FILE inherited from the hook environment must not redirect change detection.
@@ -121,7 +121,7 @@ $files
 EOF2
 [ "$n" -gt 50 ] && { any=1; cfg=1; }
 [ -n "$any" ] || pass
-LIMIT=${STOP_GATE_LIMIT:-1170}
+LIMIT=${STOP_GATE_LIMIT:-270}
 DEADLINE=$(( $(date +%s) + LIMIT ))
 OUT=$(mktemp "${TMPDIR:-/tmp}/stopgate.XXXXXX") || { echo "Stop gate: cannot create a temporary file" >&2; block "temporary file"; }
 CHILD=; WATCH=; p=
