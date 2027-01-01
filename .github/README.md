@@ -14,7 +14,7 @@ GitHub-specific configuration: CI/CD workflows and automated dependency updates.
 ### ci.yml
 
 Runs the `.claude/ci-gates.sh` gates, the bridge agent build and the `db`, `e2e`, `mutation` and
-`readme-freshness` jobs; the job list is in `workflows/README.md`.
+`changelog`, `readme-freshness` and `comment-hygiene` jobs; see `workflows/README.md`.
 
 ### security.yml
 

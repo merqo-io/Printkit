@@ -3,8 +3,8 @@
 ## Purpose
 
 GitHub Actions CI pipelines: `ci.yml` (harness integrity, merge gates, check,
-unit tests, build, e2e public smoke, db migrations + RLS, mutation, README-freshness
-gate) and `security.yml` (gitleaks secret scan, dependency audit, CodeQL).
+unit tests, build, e2e public smoke, db migrations + RLS, mutation, README-freshness,
+changelog and comment gates) and `security.yml` (gitleaks secret scan, dependency audit, CodeQL).
 
 ## Contents
 
@@ -23,7 +23,9 @@ gate) and `security.yml` (gitleaks secret scan, dependency audit, CodeQL).
   checks the bundle budget, then smoke-tests the built app); `mutation` ("mutation
   (changed lib)", PR-only, advisory, skipped on `staging` promotes); `readme-freshness`
   (PR-only: a changed folder needs its `README.md` in the diff, skippable via
-  `skip-readme-check`); `e2e` ("e2e (public smoke)": the Playwright specs in `e2e/`).
+  `skip-readme-check`); `changelog` and `comment-hygiene`
+  (PR-only: the `changelog` and `comments` gates of `.claude/ci-gates.sh` as their own
+  checks, because the `staging` ruleset requires those names); `e2e` ("e2e (public smoke)": the Playwright specs in `e2e/`).
 - `security.yml` — gitleaks secret scan + the fail-closed `.claude/ci-gates.sh deps` dependency audit, triggered on push to
   `main`, every PR, and a weekly cron.
   The gitleaks job installs the pinned release binary and checks its SHA-256, because gitleaks-action needs a paid license on organization-owned repos. It scans the PR commits, or the pushed range on `main`.

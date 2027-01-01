@@ -243,6 +243,29 @@ jobs:
           echo "Mutating: $FILES"
           pnpm exec stryker run --mutate "$FILES"
 
+  changelog:
+    if: github.event_name == 'pull_request'
+    permissions: { contents: read, pull-requests: read }
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require a changelog entry for app code changes (apply 'skip-changelog' label to bypass)
+        env:
+          {
+            BASE_REF: "${{ github.base_ref }}",
+            EVENT_LABELS: "${{ join(github.event.pull_request.labels.*.name, ' ') }}",
+            GH_TOKEN: "${{ github.token }}",
+            PR_NUMBER: "${{ github.event.pull_request.number }}",
+          }
+        run: |
+          # Live labels so a label added after the push counts on rerun; payload labels are a fallback.
+          LABELS=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json labels --jq '[.labels[].name] | join(" ")') || LABELS="$EVENT_LABELS"
+          LABELS="$LABELS" bash .claude/ci-gates.sh changelog "$BASE_REF"
+
   readme-freshness:
     if: github.event_name == 'pull_request'
     permissions: { contents: read, pull-requests: read }
@@ -289,6 +312,29 @@ jobs:
             echo "Update the listed README.md files, or apply the 'skip-readme-check' label to bypass."
             exit 1
           fi
+
+  comment-hygiene:
+    if: github.event_name == 'pull_request'
+    permissions: { contents: read, pull-requests: read }
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require no change-narration comments (apply 'skip-comment-check' label to bypass)
+        env:
+          {
+            BASE_REF: "${{ github.base_ref }}",
+            EVENT_LABELS: "${{ join(github.event.pull_request.labels.*.name, ' ') }}",
+            GH_TOKEN: "${{ github.token }}",
+            PR_NUMBER: "${{ github.event.pull_request.number }}",
+          }
+        run: |
+          # Live labels so a label added after the push counts on rerun; payload labels are a fallback.
+          LABELS=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json labels --jq '[.labels[].name] | join(" ")') || LABELS="$EVENT_LABELS"
+          LABELS="$LABELS" bash .claude/ci-gates.sh comments "$BASE_REF"
 
   e2e:
     name: e2e (public smoke)
