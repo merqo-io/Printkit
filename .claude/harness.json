@@ -30,7 +30,7 @@
     ".husky/lib/pre-commit.sh": { "origin_hash": "5f76b3061adf482c71501b7944e4620cd47962ca5f27e69d78b358659026f5b2", "path": ".husky/lib/pre-commit.sh" },
     ".husky/lib/pre-push.sh": { "origin_hash": "75e187e16d91839d979021fef6774232eedaec7678f91698a2f390d23c7e21ae", "path": ".husky/lib/pre-push.sh" },
     ".gitleaks.toml": { "origin_hash": "a1978b7a1e366072692ed55ab372a83b62908ccf6eaa5e2e261906c92c704e43", "path": ".gitleaks.toml" },
-    ".github/workflows/ci.yml": { "origin_hash": "bcb4ad7f9df3a92711e67a0e1f501cca3472d8b0694481d8c148380ec8ea8336", "path": ".github/workflows/ci.yml" },
+    ".github/workflows/ci.yml": { "origin_hash": "5e3258482d59134d13314dc765c379bde537e7edd7453d03bf60e939771adfcd", "path": ".github/workflows/ci.yml" },
     ".claude/verify-harness.sh": { "origin_hash": "6427011ebfc5d6a0369afc247615ca535b7ba00e6597e590fcce3d34d1804df1", "path": ".claude/verify-harness.sh" },
     ".claude/regen-harness.sh": { "origin_hash": "d8647b812b696e6335b8764f971bd3e234922bfa2267affabcd34f309434cf31", "path": ".claude/regen-harness.sh" },
     ".claude/deps-gate.sh": { "origin_hash": "ddfd9aa43a84429f576a38c7bda5eb754c95eea186baeb27f28c8b71479bf195", "path": ".claude/deps-gate.sh" },
