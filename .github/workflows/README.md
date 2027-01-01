@@ -2,34 +2,31 @@
 
 ## Purpose
 
-GitHub Actions CI pipelines: `ci.yml` (harness integrity, check, unit tests,
-coverage gate, build, e2e public smoke, mutation, db migrations + RLS, changelog gate,
-README-freshness gate, comment-hygiene gate) and `security.yml` (gitleaks
-secret scan, dependency audit).
+GitHub Actions CI pipelines: `ci.yml` (harness integrity, merge gates, check,
+unit tests, build, e2e public smoke, db migrations + RLS, mutation, README-freshness,
+changelog and comment gates) and `security.yml` (gitleaks secret scan, dependency audit, CodeQL).
 
 ## Contents
 
-- `ci.yml` — triggers on push to `main` and on every PR. Jobs: `test`
-  ("check + unit" — harness-integrity check, `pnpm check`, `pnpm exec vitest --run --coverage`,
-  a changed-line coverage gate via `diff-cover` against the PR's base branch
-  (`origin/main` on pushes), failing under 80%, then an install and build of
-  the Raspberry Pi agent in `bridge-agent/`); `db` ("db (migrations + pgTAP
-  RLS)" — `supabase start`, the pgTAP suite, then the print chain test
-  `pnpm test:chain` (see `chain/README.md`) against the same local stack,
-  with its keys held in that one step); `build` ("build
-  (next build)" — `pnpm build` with dummy Supabase env vars); `mutation`
-  ("mutation (changed lib)" — Stryker against changed `src/lib` files, ignoring deleted ones);
-  `changelog` (PR-only — if `src/` changed, `CHANGELOG.md` must also be in
-  the PR diff; skippable via `skip-changelog`); `readme-freshness` (PR-only
-  — if a folder's files changed, that folder's `README.md` must also be in
-  the PR diff; skippable via `skip-readme-check`); `comment-hygiene`
-  (PR-only — hard-fails on change-narration comments in _added_ lines only,
-  via the keyword patterns in `.claude/comment-hygiene-patterns.txt`;
-  skippable via `skip-comment-check`).
-  `mutation` skips staging -> main promote PRs (each change was mutation-tested on its own PR into staging); on feature PRs the Stryker step is capped at 25 minutes and only warns if it runs over, since the check is advisory.
-  The three skip labels are read live from the PR at run time, so adding a label and rerunning the failed job is enough (the job token has `pull-requests: read`).
-  Also `e2e` ("e2e (public smoke)": installs Chromium and runs the Playwright specs in `e2e/` against `pnpm dev` with dummy Supabase values).
-- `security.yml` — gitleaks secret scan + the fail-closed `.claude/deps-gate.sh` dependency audit, triggered on push to
+- `ci.yml` — triggers on push to `main` or `staging` and on every PR. Workflow-level
+  `permissions: contents: read` gives every job a read-only token. Jobs: `test`
+  ("check + unit": `pnpm install --frozen-lockfile`, `.claude/verify-harness.sh`,
+  the `.claude/ci-gates.sh` gates, `pnpm check`, `pnpm test:ci`, then an install and
+  build of the Raspberry Pi agent in `bridge-agent/`; the PR-only gates, including
+  changelog, comments and changed-line coverage, compare with the PR base branch and
+  honour the `skip-changelog`, `skip-comment-check` and `allow-gate-change` labels;
+  change size is skipped on a `staging` to `main` promote); `db` ("db (migrations +
+  pgTAP RLS)": `supabase start`, the pgTAP suite, then the print chain test
+  `pnpm test:chain` (see `chain/README.md`) against the same local stack, with its
+  keys held in that one step); `build` ("build (next build)": builds with dummy
+  Supabase values and a fixed, fake Server Actions key so the bundle size is stable,
+  checks the bundle budget, then smoke-tests the built app); `mutation` ("mutation
+  (changed lib)", PR-only, advisory, skipped on `staging` promotes); `readme-freshness`
+  (PR-only: a changed folder needs its `README.md` in the diff, skippable via
+  `skip-readme-check`); `changelog` and `comment-hygiene`
+  (PR-only: the `changelog` and `comments` gates of `.claude/ci-gates.sh` as their own
+  checks, because the `staging` ruleset requires those names); `e2e` ("e2e (public smoke)": the Playwright specs in `e2e/`).
+- `security.yml` — gitleaks secret scan + the fail-closed `.claude/ci-gates.sh deps` dependency audit, triggered on push to
   `main`, every PR, and a weekly cron.
   The gitleaks job installs the pinned release binary and checks its SHA-256, because gitleaks-action needs a paid license on organization-owned repos. It scans the PR commits, or the pushed range on `main`.
 
@@ -50,7 +47,7 @@ secret scan, dependency audit).
 
 `ci.yml`'s `test` job depends on `.claude/verify-harness.sh` and
 `.claude/harness.json` (see `.claude/README.md`) staying in sync.
-`security.yml` is what husky's `pre-commit` gitleaks step mirrors locally.
+`security.yml` is what the `secret-scan` step in `lefthook.yml` mirrors locally.
 
 The `readme-freshness` gate skips `.claude/.harness-base/`, a snapshot of seeded harness files with no READMEs of its own. It also exempts bookkeeping files that are not folder content: root `CHANGELOG.md`, `package.json`, `pnpm-lock.yaml` and `.claude/harness.json`.
 
@@ -64,4 +61,4 @@ Every job in `ci.yml` and `security.yml` sets `timeout-minutes` (twice the slowe
 
 The unit suite runs once with coverage. Vitest enforces at least 80% statements, branches, functions and lines over production source; any existing changed-line coverage gate remains in place.
 
-The three PR-only gates in `ci.yml` (changelog, README freshness, comment hygiene) fail when `origin/<base>` is missing, and read the base branch from `env`.
+The PR-only gates in `ci.yml` fail when `origin/<base>` is missing and read the base branch from `env`.

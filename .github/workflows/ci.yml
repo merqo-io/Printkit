@@ -16,11 +16,12 @@ jobs:
   test:
     name: check + unit
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: pnpm/action-setup@a15d269cd4658e1107c09f1fabf4cbd7bd1f308a # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -29,20 +30,112 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Harness integrity
         run: bash .claude/verify-harness.sh
-      - run: pnpm check
-      - run: pnpm exec vitest --run --coverage
-      - name: Changed-line coverage (>= 80%)
-        # A PR into staging is measured against staging, so it is not charged for
-        # lines that are only waiting to be promoted. Pushes have no base ref.
+      - name: Harness files match the base branch
+        if: github.event_name == 'pull_request'
         env:
-          BASE_REF: ${{ github.base_ref || 'main' }}
-        run: pipx run diff-cover coverage/cobertura-coverage.xml --compare-branch="origin/$BASE_REF" --fail-under=80
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          tmp=$(mktemp "$RUNNER_TEMP/verify-harness.XXXXXX")
+          mbase=$(git merge-base "refs/remotes/origin/$BASE_REF" HEAD)
+          if git show "$mbase:.claude/verify-harness.sh" > "$tmp" 2>/dev/null && grep -q 'verify-harness --base:' "$tmp"; then
+            bash "$tmp" --base "origin/$BASE_REF"
+          else
+            echo "::notice::the base branch predates the harness base check"
+          fi
+      # The label goes to the script, which never waives a change to the enforcement files.
+      - name: Gate config is no weaker than the base branch ('allow-gate-change' label bypasses)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ' ') }}
+        run: |
+          mbase=$(git merge-base "refs/remotes/origin/$BASE_REF" HEAD)
+          if git cat-file -e "$mbase:.claude/ci-gates.sh" 2>/dev/null; then
+            git show "$mbase:.claude/ci-gates.sh" > .claude/ci-gates.sh
+          fi
+          rc=0; bash .claude/ci-gates.sh ratchet "$BASE_REF" || rc=$?
+          git checkout -q HEAD -- .claude/ci-gates.sh
+          exit "$rc"
+      - name: Dependency audit
+        run: bash .claude/ci-gates.sh deps
+      - name: Docs check
+        run: bash scripts/check-docs.sh
+      - name: Test budget
+        run: bash .claude/ci-gates.sh testbudget staging
+      - name: Supply chain
+        run: bash .claude/ci-gates.sh supplychain
+      - name: Workflow hardening
+        run: bash .claude/ci-gates.sh workflows
+      - name: .env.example matches the code
+        run: bash .claude/ci-gates.sh envexample
+      - name: Dockerfile lint
+        run: bash .claude/ci-gates.sh dockerfile
+      - name: Licences
+        run: bash .claude/ci-gates.sh licences
+      - name: SBOM
+        run: bash .claude/ci-gates.sh sbom
+      - run: pnpm check
+      - name: Duplication (jscpd, .jscpd.json)
+        run: bash scripts/check-shared-gates.sh duplication
+      - name: Secret scan
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: bash .claude/ci-gates.sh secrets "$BASE_REF"
+      # A promote re-reads changes that each passed this budget on their way into staging.
+      - name: Change size
+        if: >-
+          github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'allow-gate-change') &&
+          !(github.head_ref == 'staging' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository)
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ' ') }}
+        run: bash .claude/ci-gates.sh changesize "$BASE_REF"
+      - name: Red on base
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ' ') }}
+        run: bash .claude/ci-gates.sh redonbase "$BASE_REF"
+      - name: Changelog for src changes
+        if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'skip-changelog')
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ' ') }}
+        run: bash .claude/ci-gates.sh changelog "$BASE_REF"
+      - name: Comments
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ' ') }}
+        run: bash .claude/ci-gates.sh comments "$BASE_REF"
+      - name: No suppression markers or removed tests
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ' ') }}
+        run: bash .claude/ci-gates.sh workarounds "$BASE_REF"
+      - name: Duplicate tests
+        run: bash .claude/ci-gates.sh duptests
+      - name: Exclude reasons
+        run: bash .claude/ci-gates.sh exclusions
+      - name: Dead code (knip)
+        run: bash .claude/ci-gates.sh deadcode
+      - name: Tests with coverage
+        run: pnpm test:ci --reporter=default --reporter=json --outputFile.json=report/merged.json
+      - name: Test count
+        run: bash .claude/ci-gates.sh testcount
       # The Pi agent is a separate npm package that the root install and
       # type check leave out, so only its own build proves it compiles.
       - name: Build the bridge agent
         run: |
           npm ci --prefix bridge-agent --ignore-scripts
           npm run build --prefix bridge-agent
+      - name: Changed-line coverage (>= 80%)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ' ') }}
+        run: bash .claude/ci-gates.sh diffcover "$BASE_REF"
 
   db:
     name: db (migrations + pgTAP RLS)
@@ -50,6 +143,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@a15d269cd4658e1107c09f1fabf4cbd7bd1f308a # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -81,48 +176,29 @@ jobs:
   build:
     name: build (next build)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       # next build renders dynamic routes at request time, so real Supabase
       # creds aren't needed — dummy values satisfy the non-null env reads.
       NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_dummy
       SUPABASE_SECRET_KEY: sb_secret_ci_dummy
+      # Next otherwise picks a random key per build and the measured bundle size varies.
+      NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@a15d269cd4658e1107c09f1fabf4cbd7bd1f308a # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24.22.1
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-
-  e2e:
-    name: e2e (public smoke)
-    runs-on: ubuntu-latest
-    timeout-minutes: 11
-    env:
-      # Boots the app with dummy Supabase values; no live database is needed.
-      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
-      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_dummy
-      SUPABASE_SECRET_KEY: sb_secret_ci_dummy
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-      - uses: pnpm/action-setup@a15d269cd4658e1107c09f1fabf4cbd7bd1f308a # v4.4.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 24.22.1
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm exec playwright test
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: failure()
-        with:
-          name: playwright-report
-          path: playwright-report/
-          retention-days: 7
+      - name: Build and check the bundle budget
+        run: bash .claude/ci-gates.sh bundle
+      - name: Smoke (the built app answers 2xx)
+        run: bash .claude/ci-gates.sh smoke
 
   mutation:
     name: mutation (changed lib)
@@ -137,6 +213,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: pnpm/action-setup@a15d269cd4658e1107c09f1fabf4cbd7bd1f308a # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -175,7 +252,8 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           fetch-depth: 0
-      - name: Require CHANGELOG for src changes (apply 'skip-changelog' label to bypass)
+          persist-credentials: false
+      - name: Require a changelog entry for app code changes (apply 'skip-changelog' label to bypass)
         env:
           {
             BASE_REF: "${{ github.base_ref }}",
@@ -186,14 +264,7 @@ jobs:
         run: |
           # Live labels so a label added after the push counts on rerun; payload labels are a fallback.
           LABELS=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json labels --jq '[.labels[].name] | join(" ")') || LABELS="$EVENT_LABELS"
-          base="origin/$BASE_REF"
-          git rev-parse --verify -q "$base^{commit}" >/dev/null || { echo "::error::$base not found (check out with full history, fetch-depth 0)"; exit 1; }
-          changed=$(git diff --name-only "$base"...HEAD)
-          if echo "$changed" | grep -qE '^src/' && ! echo "$changed" | grep -qx 'CHANGELOG.md'; then
-            echo " $LABELS " | grep -q ' skip-changelog ' && { echo "skip-changelog label present — OK"; exit 0; }
-            echo "::error::src/ changed but CHANGELOG.md was not updated. Add an entry or apply the 'skip-changelog' label."
-            exit 1
-          fi
+          LABELS="$LABELS" bash .claude/ci-gates.sh changelog "$BASE_REF"
 
   readme-freshness:
     if: github.event_name == 'pull_request'
@@ -204,6 +275,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Require README.md update for changed folders (apply 'skip-readme-check' label to bypass)
         env:
           {
@@ -250,6 +322,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Require no change-narration comments (apply 'skip-comment-check' label to bypass)
         env:
           {
@@ -261,29 +334,32 @@ jobs:
         run: |
           # Live labels so a label added after the push counts on rerun; payload labels are a fallback.
           LABELS=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json labels --jq '[.labels[].name] | join(" ")') || LABELS="$EVENT_LABELS"
-          patterns=".claude/comment-hygiene-patterns.txt"
-          base="origin/$BASE_REF"
-          git rev-parse --verify -q "$base^{commit}" >/dev/null || { echo "::error::$base not found (check out with full history, fetch-depth 0)"; exit 1; }
-          [ -f "$patterns" ] || { echo "::error::comment-hygiene pattern list missing (.claude/comment-hygiene-patterns.txt)"; exit 1; }
-          strict_patterns=$(mktemp)
-          head -n 10 "$patterns" > "$strict_patterns"
-          nl=$(printf '\nx'); nl=${nl%x}
-          flagged=""
-          for f in $(git diff --name-only "$base"...HEAD); do
-            case "$f" in *.ts|*.tsx|*.js|*.jsx|*.mjs|*.cjs) ;; *) continue ;; esac
-            [ -f "$f" ] || continue
-            while IFS= read -r content; do
-              stripped=$(printf '%s' "$content" | sed -E 's@^[[:space:]]*(#|//|\*|/\*\*?)[[:space:]]?@@')
-              if [ -n "$stripped" ] && printf '%s' "$stripped" | grep -qEf "$strict_patterns"; then
-                flagged="$flagged$nl  - $f: $stripped"
-              fi
-            done < <(git diff -U0 "$base"...HEAD -- "$f" | grep '^+' | grep -vE '^\+\+\+' | sed 's/^+//' | grep -E '^[[:space:]]*(#|//|\*|/\*\*?)')
-          done
-          rm -f "$strict_patterns"
-          if [ -n "$flagged" ]; then
-            echo " $LABELS " | grep -q ' skip-comment-check ' && { echo "skip-comment-check label present — OK"; exit 0; }
-            echo "::error::Change-narration comments found (see list below)"
-            printf '%s\n' "$flagged"
-            echo "State WHAT the code does now, not what changed, or apply the 'skip-comment-check' label to bypass."
-            exit 1
-          fi
+          LABELS="$LABELS" bash .claude/ci-gates.sh comments "$BASE_REF"
+
+  e2e:
+    name: e2e (public smoke)
+    runs-on: ubuntu-latest
+    timeout-minutes: 11
+    env:
+      # Boots the app with dummy Supabase values; no live database is needed.
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_dummy
+      SUPABASE_SECRET_KEY: sb_secret_ci_dummy
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@a15d269cd4658e1107c09f1fabf4cbd7bd1f308a # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24.22.1
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright test
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7

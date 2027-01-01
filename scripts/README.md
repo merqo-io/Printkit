@@ -1,4 +1,19 @@
-# Operator scripts
+# scripts
+
+## Purpose
+
+Operator scripts and the merge-gate scripts, all run outside the app.
+
+## Gate scripts
+
+- `check-route-logging.mjs` fails `pnpm check` when an App Router API handler under `src/app/api` is not wrapped in `withLogging()`.
+- `check-*.sh`, `check-comments.{mjs,py}`, `duplicate-tests-ts.mjs`, `scan-secrets.sh`, `test-budget.sh`, `smoke.sh`, `generate-sbom.sh`: one merge gate each, run by `lefthook.yml` and `.claude/ci-gates.sh` (`docs/harness.md`).
+- `gate-baseline.sh`, `gate-baselined.sh`: record findings that predate a gate and fail only new ones.
+- `gate-ratchet.sh`: refuses a change that weakens a gate compared with the base branch.
+- `lib.sh`, `seeded-files.sh`, `seeded-diff.sh`, `run-verify.sh`: shared helpers for the gates and git hooks.
+- `set-coverage-floor.sh`, `remove-harness.sh`: run by hand.
+
+## Operator scripts
 
 create-kit-key.mjs creates or rotates an inbound kit token and stores only its SHA256 hash. The new inbound token is intentionally printed once for transfer to the calling kit's secret store. Do not capture this command's output in shared logs.
 

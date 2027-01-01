@@ -1,4 +1,8 @@
+# pnpm's own default, so nothing loosens; raise to 10080 once the current security overrides are a week old.
+minimumReleaseAge: 1440
+
 allowBuilds:
+  lefthook: false
   "@merqo/ui@https://codeload.github.com/merqo-io/merqo-ui/tar.gz/1c8240bf7410e4d36d1599c097cf830f7be666e2": true
   "unrs-resolver@1.12.2": true
   "esbuild@0.25.12": true
@@ -12,7 +16,7 @@ overrides:
   sharp@<0.35.0: ">=0.35.0"
   nanoid@<3.3.17: ">=3.3.17"
   cross-spawn@<7.1.0: "7.1.2"
-  minimatch@>=7.0.0 <11.0.10: "11.0.10"
+  minimatch@>=7.0.0 <11.0.25: "11.0.25"
   semver@>=6.0.0 <6.3.2: "6.3.2"
   semver@>=7.0.0 <7.8.6: "7.8.6"
 

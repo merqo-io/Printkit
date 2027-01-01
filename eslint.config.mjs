@@ -1,5 +1,8 @@
 import next from "eslint-config-next";
-import sonarjs from "eslint-plugin-sonarjs";
+import {
+  default as sonarjs,
+  default as tcSonarjs,
+} from "eslint-plugin-sonarjs";
 import {
   merqoAdminAccess,
   merqoEslintPreset,
@@ -40,12 +43,7 @@ const eslintConfig = [
       // checkouts with their own node_modules/.next/etc — the globs above
       // are root-anchored (gitignore semantics) and don't reach into them.
       "**/.claude/worktrees/**",
-      // Harness re-sync merge-base snapshot: a byte-for-byte mirror of the
-      // seeded hook scripts. Linting it too would double every finding and
-      // risks eslint --fix rewriting it out of sync with harness.json's
-      // recorded hash — same reasoning as the pre-commit format-lint
-      // exclusion in .husky/lib/pre-commit.sh.
-      ".claude/.harness-base/**",
+      ".claude/**",
     ],
   },
   sonarjs.configs.recommended,
@@ -102,4 +100,20 @@ const eslintConfig = [
   },
 ];
 
-export default eslintConfig;
+const tcBase = eslintConfig;
+
+const tcConfig = [
+  {
+    ignores: [
+      "scripts/{check-comments,duplicate-tests-ts,check-route-logging}.mjs",
+    ],
+  },
+  ...[tcBase].flat(),
+  { ignores: ["coverage/**"] },
+  {
+    plugins: { sonarjs: tcSonarjs.configs.recommended.plugins.sonarjs },
+    rules: { "sonarjs/cognitive-complexity": ["error", 15] },
+  },
+];
+
+export default tcConfig;
